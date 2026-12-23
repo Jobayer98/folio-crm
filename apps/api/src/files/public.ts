@@ -3,4 +3,7 @@
 // `FileIntake.store` and `register`, and shows it by `statusOf`.
 export { FileParents, type FileParent, type FileParentRef } from "./parents.js";
 export { FileIntake, type NewFile, type StoredFile } from "./intake.js";
-export { statusOf, type FileStatusView } from "./files.js";
+export { Files, statusOf, type FileStatusView } from "./files.js";
+// Reads the one file of a multipart request on its way to `FileIntake.store`.
+export { expectedBytes, receiveFile } from "./upload.js";
+export { UploadFileForm } from "./types.js";

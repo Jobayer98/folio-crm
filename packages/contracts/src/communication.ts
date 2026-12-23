@@ -161,7 +161,15 @@ const oneLine = (max: number) =>
 
 const recipient = z.string().trim().toLowerCase().max(254, "Enter a valid email address.").email("Enter a valid email address.");
 const recipients = z.array(recipient).max(50, "Send to at most 50 people.");
+/** Files on one email, at most. */
+export const maxEmailAttachments = 20;
 const envelope = {
+  /** Files uploaded or copied for this email, in the order they are sent. */
+  attachmentIds: z
+    .array(id("Choose the files again."))
+    .max(maxEmailAttachments, `Attach at most ${maxEmailAttachments} files.`)
+    .refine(distinct, "Attach each file once.")
+    .optional(),
   fromAccountId: id("Choose the mailbox to send from."),
   to: recipients.min(1, "Enter at least one recipient."),
   cc: recipients.optional(),
@@ -198,6 +206,9 @@ export const sendNewEmailInput = z
     }
   });
 export type SendNewEmailInput = z.infer<typeof sendNewEmailInput>;
+
+/** `copyFileToAttachment`: a file of a record, copied for an email that is being written. */
+export const copyFileToAttachmentInput = z.strictObject({ fileId: id("Choose a file.") });
 
 /** The closed list of merge fields a template may use (BR-COM-010). */
 export const mergeFields = [

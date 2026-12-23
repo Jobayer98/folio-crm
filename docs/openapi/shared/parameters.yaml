@@ -295,6 +295,13 @@ LinkId:
   schema:
     type: "string"
     format: "uuid"
+AttachmentId:
+  name: "attachmentId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 MessageId:
   name: "messageId"
   in: "path"

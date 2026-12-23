@@ -183,6 +183,29 @@ export class ConversationCounts {
 export class ConversationCountsResponse {
   @ApiProperty({ type: ConversationCounts }) data!: ConversationCounts;
 }
+export const emailAttachmentStatuses = ["WAITING", "CHECKING", "READY", "BLOCKED", "REFUSED", "TOO_LARGE", "NO_ROOM", "FAILED", "UNAVAILABLE", "DELETED"] as const;
+/** A file of an email (BR-COM-015). Its content is offered only once it is checked: `fileId` then names it for downloadFile. */
+export class EmailAttachment {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) name!: string;
+  @ApiProperty({ type: "integer", minimum: 0, description: "Bytes, as far as they are known." }) size!: number;
+  @ApiProperty({
+    type: String,
+    enum: emailAttachmentStatuses,
+    description:
+      "WAITING: still to be fetched from the mailbox; CHECKING: waiting for the malware check; READY: can be downloaded; BLOCKED: malware was found; REFUSED: a type Folio does not keep; TOO_LARGE: past the size limit; NO_ROOM: the workspace's storage is full; FAILED: it could not be fetched or checked; UNAVAILABLE: this server takes no files; DELETED: removed from Folio.",
+  })
+  status!: (typeof emailAttachmentStatuses)[number];
+  @ApiProperty({ ...uuid, nullable: true, description: "For downloadFile, only while READY." }) fileId!: string | null;
+  @ApiProperty({ type: Boolean, description: "Whether the reader may ask to fetch it again." }) canRetry!: boolean;
+  @ApiProperty({ type: Boolean, description: "Whether the reader may delete it." }) canDelete!: boolean;
+}
+export class EmailAttachmentResponse {
+  @ApiProperty({ type: EmailAttachment }) data!: EmailAttachment;
+}
+export class CopyFileToAttachmentInput {
+  @ApiProperty(uuid) fileId!: string;
+}
 /** A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009). */
 export class ConversationMessage {
   @ApiProperty(uuid) id!: string;
@@ -201,6 +224,7 @@ export class ConversationMessage {
   @ApiProperty({ type: String, nullable: true, enum: ["QUEUED", "SENDING", "SENT", "DELIVERED", "FAILED"] }) status!: string | null;
   @ApiProperty({ type: String, nullable: true, maxLength: 60, description: "Why the latest attempt to send it failed." }) failureCode!: string | null;
   @ApiProperty({ type: Boolean, description: "Whether the reader may send a failed message again." }) canRetry!: boolean;
+  @ApiProperty({ type: [EmailAttachment], maxItems: 50, description: "The email's files, in its order." }) attachments!: EmailAttachment[];
 }
 export class ConversationMessageResponse {
   @ApiProperty({ type: ConversationMessage }) data!: ConversationMessage;
@@ -286,17 +310,20 @@ export class SendingAccount {
   @ApiProperty({ type: String, enum: kinds }) kind!: "PERSONAL" | "SHARED";
   @ApiProperty({ type: String, maxLength: 254 }) address!: string;
   @ApiProperty({ type: String, maxLength: 100 }) displayName!: string;
+  @ApiProperty({ type: "integer", minimum: 0, description: "Bytes of files one email may carry in all; 0 when it can carry none." }) maxAttachmentBytes!: number;
 }
 export class SendingAccountListResponse {
   @ApiProperty({ type: [SendingAccount] }) data!: SendingAccount[];
 }
 const addresses = { type: "array", items: { type: "string", format: "email", maxLength: 254 }, maxItems: 50 } as const;
+const attached = { type: "array", items: { type: "string", format: "uuid" }, maxItems: 20, uniqueItems: true, required: false } as const;
 export class SendReplyInput {
   @ApiProperty(uuid) fromAccountId!: string;
   @ApiProperty({ ...addresses, minItems: 1 }) to!: string[];
   @ApiProperty({ ...addresses, required: false }) cc?: string[];
   @ApiProperty({ type: String, minLength: 1, maxLength: 50000 }) body!: string;
   @ApiProperty({ type: String, maxLength: 200, required: false }) subject?: string;
+  @ApiProperty(attached) attachmentIds?: string[];
 }
 export class SendNewEmailInput {
   @ApiProperty(uuid) fromAccountId!: string;
@@ -306,6 +333,7 @@ export class SendNewEmailInput {
   @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) subject!: string;
   @ApiProperty({ type: String, enum: ["CONTACT", "LEAD", "COMPANY"], required: false }) recordType?: string;
   @ApiProperty({ ...uuid, required: false }) recordId?: string;
+  @ApiProperty(attached) attachmentIds?: string[];
 }
 /** An email accepted for sending, and the conversation it is in. */
 export class QueuedEmail {

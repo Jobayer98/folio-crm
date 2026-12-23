@@ -55,9 +55,27 @@ export function fakeMailbox() {
       const page = all.slice(from, from + 2);
       return { messages: page, cursor: String(from + page.length), more: from + page.length < all.length };
     },
+    /** Which messages' files were asked for, and which files were read, as "message/file". */
+    listed: [],
+    fetched: [],
+    /** Files by message ID, for a message with `attachments: "ASK"`. */
+    files: new Map(),
+    /** A file's bytes by "message/file"; a function is called instead, to throw or answer null. */
+    contents: new Map(),
+    async attachments(_token, _mailbox, messageId) {
+      inbound.listed.push(messageId);
+      return inbound.files.get(messageId) ?? [];
+    },
+    async attachment(_token, _mailbox, messageId, attachmentId) {
+      const key = `${messageId}/${attachmentId}`;
+      inbound.fetched.push(key);
+      const content = inbound.contents.get(key) ?? null;
+      return typeof content === "function" ? content() : content;
+    },
   };
   // `calls` holds what was sent; `next` answers the next send instead, once.
   const outbound = {
+    maxAttachmentBytes: 1024 * 1024,
     calls: [],
     next: null,
     async send(token, mail) {

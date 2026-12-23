@@ -1,11 +1,14 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
+import { FilesModule } from "../files/module.js";
 import { IntegrationsModule } from "../integrations/module.js";
 import { LeadsModule } from "../leads/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { ChannelAccounts } from "./accounts.js";
 import { Gmail } from "./adapters/email/gmail.js";
 import { Microsoft365 } from "./adapters/email/microsoft.js";
+import { AttachmentsController } from "./attachments-controller.js";
+import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { ChannelAccountsController, ConversationLinksController, ConversationsController, InboxesController, MessageBodyController } from "./controller.js";
 import { ConversationLinks } from "./conversations.js";
@@ -21,10 +24,10 @@ import { ConversationTimeline } from "./timeline.js";
 
 /** Conversations: mailbox accounts on Integrations connections, the inboxes they feed, and the mail they bring in. */
 @Module({
-  imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule],
+  imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule, FilesModule],
   // SendingController first: its fixed address "sending" would otherwise be read as an account's ID.
-  controllers: [SendingController, TemplatesController, ChannelAccountsController, InboxesController, ConversationsController, MessageBodyController, ConversationLinksController],
-  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Conversations, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, ConversationTimeline, CommunicationErasure],
+  controllers: [SendingController, TemplatesController, ChannelAccountsController, InboxesController, ConversationsController, MessageBodyController, ConversationLinksController, AttachmentsController],
+  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Attachments, Conversations, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, ConversationTimeline, CommunicationErasure],
   exports: [Conversations],
 })
 export class CommunicationModule {}

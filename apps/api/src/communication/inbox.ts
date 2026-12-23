@@ -23,6 +23,7 @@ import { Leads, assertVisible as assertLeadsVisible, summaries as leadSummaries 
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, isAdministrator, type ActorContext } from "../tenancy/public.js";
 import { assignableMembers, assignmentHistory, recordAssignment } from "./assignment.js";
+import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { REMOTE_IMAGE, emailDocument } from "./html.js";
 import { before, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
@@ -34,6 +35,7 @@ import type {
   ConversationListItem,
   ConversationMessage,
   ConversationMessagePage,
+  EmailAttachment,
 } from "./types.js";
 
 const PAGE = 25;
@@ -84,7 +86,7 @@ type MessageRow = Omit<typeof messages.$inferSelect, "bodyHtml" | "search"> & { 
 export const mayRetry = (actor: ActorContext, row: Pick<MessageRow, "status" | "failureCode" | "authorMembershipId">) =>
   row.status === "FAILED" && row.failureCode !== "BOUNCED" && (row.authorMembershipId === actor.membershipId || isAdministrator(actor));
 
-export const messageView = (actor: ActorContext, row: MessageRow, names: Names): ConversationMessage => ({
+export const messageView = (actor: ActorContext, row: MessageRow, names: Names, files: ReadonlyMap<string, EmailAttachment[]> = new Map()): ConversationMessage => ({
   id: row.id,
   direction: row.direction,
   visibility: row.visibility,
@@ -101,6 +103,7 @@ export const messageView = (actor: ActorContext, row: MessageRow, names: Names):
   status: row.status,
   failureCode: row.failureCode,
   canRetry: mayRetry(actor, row),
+  attachments: files.get(row.id) ?? [],
 });
 
 /** A list or detail read before member names are filled in, which happens outside the unit of work. */
@@ -121,6 +124,7 @@ export class Conversations {
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
     @Inject(Leads) private readonly leads: Leads,
+    @Inject(Attachments) private readonly attachments: Attachments,
   ) {}
 
   /** `listConversations`: newest activity first, keyset pages bound to the filter. */
@@ -192,7 +196,7 @@ export class Conversations {
       return this.messagePage(tx, actor, conversationId, position);
     });
     const names = await this.members.describeMembers(actor, loaded.memberIds);
-    return { data: loaded.rows.map((row) => messageView(actor, row, names)), before: loaded.before };
+    return { data: loaded.rows.map((row) => messageView(actor, row, names, loaded.files)), before: loaded.before };
   }
 
   /** `getMessageBody` (BR-COM-012): an email's cleaned HTML as a document for a sandboxed frame. 404 when it has none. */
@@ -501,7 +505,7 @@ export class Conversations {
         links: linked.map(({ id, recordType, recordId, origin, name }) => ({ id, recordType, recordId, origin, name })),
         suggestedCompanies,
         messagesBefore: page.before,
-        raw: { assignee: row.assigneeMembershipId, assignees, history, messages: page.rows },
+        raw: { assignee: row.assigneeMembershipId, assignees, history, messages: page.rows, files: page.files },
       },
       memberIds,
     };
@@ -515,7 +519,7 @@ export class Conversations {
       assignee: named(names, raw.assignee),
       assignees: raw.assignees.flatMap((id) => named(names, id) ?? []),
       history: raw.history.map((entry) => ({ from: named(names, entry.from), to: named(names, entry.to), actor: named(names, entry.actorId), at: iso(entry.at) })),
-      messages: raw.messages.map((message) => messageView(actor, message, names)),
+      messages: raw.messages.map((message) => messageView(actor, message, names, raw.files)),
     };
   }
 
@@ -539,6 +543,7 @@ export class Conversations {
       rows: shown.map(({ position: _position, ...row }) => row).reverse(),
       before: rows.length > MESSAGES && oldest ? encodeCursor(actor.workspaceId, `messages:${conversationId}`, { at: oldest.position, id: oldest.id }) : null,
       memberIds: shown.flatMap((row) => row.authorMembershipId ?? []),
+      files: await this.attachments.ofMessages(tx, actor, shown.map((row) => row.id)),
     };
   }
 
@@ -592,6 +597,7 @@ interface RawDetail {
   assignees: string[];
   history: Array<{ from: string | null; to: string | null; actorId: string | null; at: Date }>;
   messages: MessageRow[];
+  files: Map<string, EmailAttachment[]>;
 }
 
 /**

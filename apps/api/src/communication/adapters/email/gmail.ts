@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, verify as verifySignature, type JsonWebKey, type KeyObject } from "node:crypto";
+import { createHash, createPublicKey, randomUUID, verify as verifySignature, type JsonWebKey, type KeyObject } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import {
   GrantRefused,
@@ -10,10 +10,11 @@ import {
   type ReceivedHeaders,
 } from "../../../integrations/public.js";
 import { Participants, SafeHttp, SafeHttpError, type ProviderEndpoint } from "../../../platform/public.js";
-import { MailboxAdapters, SendRefused, type MailboxChanges, type MailboxMessage, type OutboundMail } from "../../adapters.js";
+import { AttachmentTooLarge, MailboxAdapters, SendRefused, type MailAttachment, type MailboxChanges, type MailboxMessage, type OutboundMail } from "../../adapters.js";
 import { decodeText, decodeWords, parseAddresses, rfcMessage, textOfHtml } from "./mime.js";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
+const UPLOAD = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart";
 const TOKEN = "https://oauth2.googleapis.com/token";
 const KEYS = "https://www.googleapis.com/oauth2/v3/certs";
 const SCOPES = ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send"] as const;
@@ -21,6 +22,9 @@ const HOSTS = ["gmail.googleapis.com", "oauth2.googleapis.com", "www.googleapis.
 const endpoint: ProviderEndpoint = { provider: "gmail", allowedHosts: HOSTS, maxResponseBytes: 5 * 1024 * 1024 };
 /** Reading one message costs 60 of the 6,000 units a user has each minute, so 90 requests stay below it. */
 const reading: ProviderEndpoint = { ...endpoint, ratePerMinute: 90 };
+/** A file comes as base64 in JSON, so the client's 25 MiB hold about 18 MiB of it. */
+const fetching: ProviderEndpoint = { ...reading, maxResponseBytes: 25 * 1024 * 1024, timeoutMs: 30_000 };
+const uploading: ProviderEndpoint = { ...endpoint, timeoutMs: 30_000 };
 const PAGE = 20;
 const PARALLEL = 5;
 const KEYS_MS = 3_600_000;
@@ -31,10 +35,11 @@ const CLOCK_SKEW_SECONDS = 60;
 const SKIPPED = new Set(["DRAFT", "SPAM", "TRASH", "CHAT"]);
 
 interface Part {
+  partId?: string;
   mimeType?: string;
   filename?: string;
   headers?: Array<{ name?: string; value?: string }>;
-  body?: { data?: string };
+  body?: { data?: string; attachmentId?: string; size?: number };
   parts?: Part[];
 }
 interface GmailMessage {
@@ -71,12 +76,31 @@ function bodyOf(part: Part | undefined, type: string, depth = 0): string | undef
   return undefined;
 }
 
+/** Every part, depth first, without what is inside an attached email: that belongs to the attached one. */
+function partsOf(part: Part | undefined, depth = 0): Part[] {
+  if (!part || depth > 20) return [];
+  const inside = part.mimeType?.toLowerCase() === "message/rfc822" ? [] : (part.parts ?? []);
+  return [part, ...inside.flatMap((child) => partsOf(child, depth + 1))];
+}
+
+/** The files, by part ID: Gmail documents it as fixed. A picture that the HTML shows by its Content-ID is left out. */
+function filesOf(message: GmailMessage, html: string | undefined): MailAttachment[] {
+  return partsOf(message.payload).flatMap((part) => {
+    const attachedEmail = part.mimeType?.toLowerCase() === "message/rfc822";
+    if (!part.partId || (!part.filename && !attachedEmail)) return [];
+    const contentId = headerOf(part, "content-id")?.replace(/[<>\s]/g, "");
+    if (contentId && html?.includes(`cid:${contentId}`)) return [];
+    return [{ externalId: part.partId, name: decodeWords(part.filename || "Attached email.eml"), size: part.body?.size ?? 0 }];
+  });
+}
+
 /** A Gmail message as Folio's port describes it, or null for a draft, spam, trash, or one without a sender. */
 function messageOf(message: GmailMessage): MailboxMessage | null {
   const labels = message.labelIds ?? [];
   const [from] = parseAddresses(headerOf(message.payload, "from"));
   if (!message.id || !from || labels.some((label) => SKIPPED.has(label))) return null;
   const html = bodyOf(message.payload, "text/html");
+  const attachments = filesOf(message, html);
   const rfcMessageId = idsIn(headerOf(message.payload, "message-id"))[0];
   const inReplyTo = idsIn(headerOf(message.payload, "in-reply-to"))[0];
   return {
@@ -92,6 +116,7 @@ function messageOf(message: GmailMessage): MailboxMessage | null {
     sentAt: new Date(Number(message.internalDate)).toISOString(),
     text: bodyOf(message.payload, "text/plain") ?? (html ? textOfHtml(html) : ""),
     ...(html ? { html } : {}),
+    ...(attachments.length ? { attachments } : {}),
     sent: labels.includes("SENT"),
   };
 }
@@ -121,6 +146,8 @@ class GmailRefusal extends Error {
 export class Gmail implements OnModuleInit {
   private keys = new Map<string, KeyObject>();
   private keysReadAt = 0;
+  /** Gmail takes 25 MB with the encoding, which adds a third. */
+  readonly maxAttachmentBytes = 18 * 1024 * 1024;
 
   constructor(
     @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
@@ -202,7 +229,7 @@ export class Gmail implements OnModuleInit {
    * position is taken before the window is read, so nothing that arrives meanwhile is missed.
    */
   async changes(accessToken: string, mailbox: { address: string }, cursor: string | null, since: Date): Promise<MailboxChanges> {
-    const key = createHash("sha256").update(mailbox.address).digest("hex").slice(0, 32);
+    const key = keyOf(mailbox.address);
     const read = <T>(path: string) => this.api<T>(accessToken, "GET", path, undefined, reading, key);
     const [kind, position = "", after = "", ...page] = (cursor ?? "").split(":");
     try {
@@ -263,6 +290,26 @@ export class Gmail implements OnModuleInit {
     }
   }
 
+  /** The attachment ID Gmail gives is not said to last, so the message is read again to find the part. */
+  async attachment(accessToken: string, mailbox: { address: string }, messageId: string, attachmentId: string): Promise<Buffer | null> {
+    const key = keyOf(mailbox.address);
+    const path = `/messages/${encodeURIComponent(messageId)}`;
+    try {
+      const message = await this.api<GmailMessage>(accessToken, "GET", `${path}?format=full`, undefined, reading, key);
+      const part = partsOf(message.payload).find((entry) => entry.partId === attachmentId);
+      if (!part) return null;
+      if (part.body?.data) return Buffer.from(part.body.data, "base64url");
+      if (!part.body?.attachmentId) return null;
+      const { data } = await this.api<{ data?: string }>(accessToken, "GET", `${path}/attachments/${encodeURIComponent(part.body.attachmentId)}`, undefined, fetching, key).catch((error: unknown) => {
+        throw error instanceof TooLarge ? new AttachmentTooLarge("The file is too large to read.") : error;
+      });
+      return data === undefined ? null : Buffer.from(data, "base64url");
+    } catch (error) {
+      if (error instanceof GmailRefusal && error.status === 404) return null;
+      throw unexpected(error);
+    }
+  }
+
   async send(accessToken: string, mail: OutboundMail) {
     try {
       if (mail.retry) {
@@ -270,14 +317,32 @@ export class Gmail implements OnModuleInit {
         const [found] = (await this.api<{ messages?: Array<{ id?: string; threadId?: string }> }>(accessToken, "GET", `/messages?${query}`)).messages ?? [];
         if (found?.id) return { externalId: found.id, threadId: found.threadId };
       }
-      const raw = rfcMessage(mail).toString("base64url");
-      const sent = await this.api<{ id?: string; threadId?: string }>(accessToken, "POST", "/messages/send", { raw, ...(mail.threadId ? { threadId: mail.threadId } : {}) });
+      const thread = mail.threadId ? { threadId: mail.threadId } : {};
+      const sent = mail.attachments?.length
+        ? await this.upload(accessToken, thread, rfcMessage(mail))
+        : await this.api<{ id?: string; threadId?: string }>(accessToken, "POST", "/messages/send", { raw: rfcMessage(mail).toString("base64url"), ...thread });
       if (!sent.id) throw new ProviderUnavailable("Gmail gave the sent message no ID.");
       return { externalId: sent.id, threadId: sent.threadId };
     } catch (error) {
-      if (error instanceof GmailRefusal && error.status === 400) throw new SendRefused("Gmail refused the message.");
+      if (error instanceof GmailRefusal && (error.status === 400 || error.status === 413)) throw new SendRefused("Gmail refused the message.");
       throw unexpected(error);
     }
+  }
+
+  /** Sending with files: the thread as JSON and then the email itself, which spares encoding it once more. */
+  private async upload(accessToken: string, thread: { threadId?: string }, email: Buffer): Promise<{ id?: string; threadId?: string }> {
+    const boundary = `folio-upload-${randomUUID()}`;
+    const response = await this.call(uploading, {
+      method: "POST",
+      url: UPLOAD,
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": `multipart/related; boundary="${boundary}"` },
+      body: Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(thread)}\r\n--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n`),
+        email,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    return this.answer(response);
   }
 
   private async token(form: Record<string, string>) {
@@ -308,12 +373,15 @@ export class Gmail implements OnModuleInit {
       headers: { Authorization: `Bearer ${accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    const { status } = response;
-    if (status >= 200 && status < 300) return (response.body.length ? JSON.parse(response.body.toString("utf8")) : {}) as T;
-    const reason = reasonOf(response.body);
+    return this.answer<T>(response);
+  }
+
+  private answer<T>({ status, body }: { status: number; body: Buffer }): T {
+    if (status >= 200 && status < 300) return (body.length ? JSON.parse(body.toString("utf8")) : {}) as T;
+    const reason = reasonOf(body);
     if (status === 429 || (status === 403 && /ratelimit|quota|dailylimit/i.test(reason))) throw new ProviderThrottled("Gmail's limit is reached.");
     if (status === 401 || status === 403) throw new GrantRefused("Gmail refused the grant.");
-    if (status === 400 || status === 404) throw new GmailRefusal(status);
+    if (status === 400 || status === 404 || status === 413) throw new GmailRefusal(status);
     throw new ProviderUnavailable(`Gmail answered ${status}.`);
   }
 
@@ -378,6 +446,9 @@ export class Gmail implements OnModuleInit {
     }
   }
 }
+
+/** Names a mailbox in the rate limit without its address. */
+const keyOf = (address: string) => createHash("sha256").update(address).digest("hex").slice(0, 32);
 
 type Read = <T>(path: string) => Promise<T>;
 class TooLarge extends ProviderUnavailable {}

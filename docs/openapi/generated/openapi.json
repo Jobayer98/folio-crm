@@ -22501,6 +22501,396 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/email-attachments": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "uploadEmailAttachment",
+        "summary": "Add a file to an email that is being written",
+        "description": "Workspace-scoped command for conversations.reply. One part named file, with the types, sizes and refusals of uploadFile (BR-FIL-002). The file is the caller's own draft: only they see it, until they send an email with its ID in attachmentIds. One that is not sent within 24 hours is deleted. A repeat adds another file. Audited as file.uploaded. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadFileForm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The file, waiting for its malware check.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAttachmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/email-attachments/from-file": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "copyFileToAttachment",
+        "summary": "Add a copy of a record's file to an email that is being written",
+        "description": "Workspace-scoped command for conversations.reply. The caller must see the file's record (404 otherwise) and the file must be clean (409 FILE_NOT_CLEAN). The email gets its own copy, so that it keeps what was sent; the copy counts toward the workspace's storage. Then as uploadEmailAttachment. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFileToAttachmentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The copy, waiting for its malware check.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAttachmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/email-attachments/{attachmentId}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "getEmailAttachment",
+        "summary": "Follow the check of an email's file",
+        "description": "Workspace-scoped read for a draft's author, and for whoever sees the conversation of a sent or received email; otherwise 404. Its content comes from downloadFile with fileId, once it is READY.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/AttachmentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAttachmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "deleteEmailAttachment",
+        "summary": "Remove a file from a draft, or delete the content of an email's file",
+        "description": "Workspace-scoped command. A draft's author removes it for good. Of a sent or received email only an Owner or Admin who sees the conversation deletes a file (403 otherwise): its content goes from Folio, its name stays, and the mailbox keeps the original. Audited as file.deleted. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/AttachmentId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/email-attachments/{attachmentId}/retry": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "retryEmailAttachment",
+        "summary": "Fetch a received file again",
+        "description": "Workspace-scoped command for conversations.reply on a conversation the caller sees. For a received file that could not be fetched or checked, or for which the storage was full; otherwise 409 ATTACHMENT_NOT_FAILED. Takes no body. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/AttachmentId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "It will be fetched again.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailAttachmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/message-templates": {
       "get": {
         "tags": [
@@ -39179,7 +39569,8 @@
           "id",
           "kind",
           "address",
-          "displayName"
+          "displayName",
+          "maxAttachmentBytes"
         ],
         "properties": {
           "id": {
@@ -39200,6 +39591,11 @@
           "displayName": {
             "type": "string",
             "maxLength": 100
+          },
+          "maxAttachmentBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bytes of files one email may carry in all; 0 when it can carry none."
           }
         }
       },
@@ -39739,6 +40135,75 @@
           "recordId": {
             "type": "string",
             "format": "uuid"
+          },
+          "attachmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 20,
+            "uniqueItems": true,
+            "description": "The caller's drafts from uploadEmailAttachment or copyFileToAttachment, in this order. 400 for one that is not theirs or already sent, or past the mailbox's maxAttachmentBytes; 409 ATTACHMENT_NOT_READY until each is READY."
+          }
+        }
+      },
+      "EmailAttachment": {
+        "type": "object",
+        "description": "A file of an email (BR-COM-015). Its content is offered only once it is checked: fileId then names it for downloadFile.",
+        "required": [
+          "id",
+          "name",
+          "size",
+          "status",
+          "fileId",
+          "canRetry",
+          "canDelete"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bytes, as far as they are known."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "CHECKING",
+              "READY",
+              "BLOCKED",
+              "REFUSED",
+              "TOO_LARGE",
+              "NO_ROOM",
+              "FAILED",
+              "UNAVAILABLE",
+              "DELETED"
+            ],
+            "description": "WAITING: still to be fetched from the mailbox; CHECKING: waiting for the malware check; READY: can be downloaded; BLOCKED: malware was found; REFUSED: a type Folio does not keep; TOO_LARGE: past the size limit; NO_ROOM: the workspace's storage is full; FAILED: it could not be fetched or checked; UNAVAILABLE: this server takes no files; DELETED: removed from Folio."
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "For downloadFile, only while READY."
+          },
+          "canRetry": {
+            "type": "boolean",
+            "description": "Whether the reader may ask to fetch it again."
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "Whether the reader may delete it."
           }
         }
       },
@@ -39761,7 +40226,8 @@
           "sentAt",
           "status",
           "failureCode",
-          "canRetry"
+          "canRetry",
+          "attachments"
         ],
         "properties": {
           "id": {
@@ -39879,6 +40345,14 @@
           "canRetry": {
             "type": "boolean",
             "description": "Whether the reader may send a failed message again."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailAttachment"
+            },
+            "maxItems": 50,
+            "description": "The email's files, in its order."
           }
         }
       },
@@ -40334,6 +40808,16 @@
           "subject": {
             "type": "string",
             "maxLength": 200
+          },
+          "attachmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 20,
+            "uniqueItems": true,
+            "description": "The caller's drafts from uploadEmailAttachment or copyFileToAttachment, in this order. 400 for one that is not theirs or already sent, or past the mailbox's maxAttachmentBytes; 409 ATTACHMENT_NOT_READY until each is READY."
           }
         }
       },
@@ -40498,6 +40982,29 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/ConversationLinkView"
+          }
+        }
+      },
+      "EmailAttachmentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmailAttachment"
+          }
+        }
+      },
+      "CopyFileToAttachmentInput": {
+        "type": "object",
+        "required": [
+          "fileId"
+        ],
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -41213,6 +41720,15 @@
       },
       "MessageId": {
         "name": "messageId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "AttachmentId": {
+        "name": "attachmentId",
         "in": "path",
         "required": true,
         "schema": {

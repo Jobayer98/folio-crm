@@ -9,6 +9,7 @@ import {
   inboxChannels,
   inboxMembers,
   inboxes,
+  messageAttachments,
   messageDeliveryEvents,
   messageTemplates,
   messages,
@@ -19,7 +20,7 @@ import { ErasurePurgers, Participants, type Transaction } from "../platform/publ
 export const COMMUNICATION_ERASURE = "communication.workspace";
 
 /** Children before parents. Mailbox access is revoked by Integrations, which runs after this. */
-const tables = [messageDeliveryEvents, messageTemplates, messages, conversationAssignments, conversationLinks, conversationParticipants, conversations, channelSyncStates, inboxChannels, inboxMembers, inboxes, channelAccounts] as const;
+const tables = [messageAttachments, messageDeliveryEvents, messageTemplates, messages, conversationAssignments, conversationLinks, conversationParticipants, conversations, channelSyncStates, inboxChannels, inboxMembers, inboxes, channelAccounts] as const;
 
 /** Communication's part of a workspace's erasure: every inbox and mailbox account, in batches. */
 @Injectable()

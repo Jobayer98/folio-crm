@@ -27,9 +27,10 @@ import {
   type StoredEvent,
   type Transaction,
 } from "../platform/public.js";
-import { MailboxAdapters, type MailboxMessage } from "./adapters.js";
+import { MailboxAdapters, type MailAttachment, type MailboxMessage } from "./adapters.js";
+import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
-import { MAIL_SOURCE, type MailAccount, classifyMail, ledgerId, mailPayload, normalizeMail, storeMail } from "./mail.js";
+import { MAIL_SOURCE, type MailAccount, classifyMail, ledgerId, mailPayload, normalizeAttachments, normalizeMail, storeMail } from "./mail.js";
 
 const SYNC_JOB = "communication.mailbox-sync";
 const POLL = "communication.mailbox-poll";
@@ -70,6 +71,7 @@ export class MailboxSync implements OnModuleInit {
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
     @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
+    @Inject(Attachments) private readonly attachments: Attachments,
   ) {}
 
   onModuleInit() {
@@ -80,7 +82,10 @@ export class MailboxSync implements OnModuleInit {
         retentionDays: readInboundPayloadDays(process.env),
         process: async (tx, delivery) => {
           const stored = await storeMail(tx, delivery);
-          if (stored) await this.audience.announce(tx, delivery.workspaceId, [stored.conversationId]);
+          if (stored) {
+            await this.audience.announce(tx, delivery.workspaceId, [stored.conversationId]);
+            this.attachments.request(delivery.workspaceId, stored.attachmentIds);
+          }
           return undefined;
         },
       },
@@ -182,7 +187,7 @@ export class MailboxSync implements OnModuleInit {
         if (await this.entitlements.isLocked(workspaceId)) return;
         const changes = await adapter.inbound.changes(token, { address: account.address }, cursor, since);
         if (changes.cursor === "" || Buffer.byteLength(changes.cursor) > CURSOR_BYTES) return this.stopped(workspaceId, accountId, "CURSOR_INVALID");
-        await this.take(account, changes.messages);
+        await this.take(account, changes.messages, async (messageId) => (await adapter.inbound.attachments?.(token, { address: account.address }, messageId)) ?? []);
         // The cursor moves only after the page is in the ledger: a crash reads the page again, and repeats change nothing.
         cursor = changes.cursor;
         more = changes.more;
@@ -206,13 +211,17 @@ export class MailboxSync implements OnModuleInit {
     await this.health.recordSuccess(workspaceId, account.connectionId);
   }
 
-  /** Each message of a page into the ledger: a private one as an empty row, decided before anything is written. */
-  private async take(account: MailAccount & { connectionId: string }, page: readonly MailboxMessage[]) {
+  /**
+   * Each message of a page into the ledger: a private one as an empty row, decided before anything is written. What
+   * files a message has is asked only once it is to be kept.
+   */
+  private async take(account: MailAccount & { connectionId: string }, page: readonly MailboxMessage[], filesOf: (messageId: string) => Promise<readonly MailAttachment[]>) {
     for (const message of page) {
       const mail = normalizeMail(message);
       if (!mail) continue;
       const verdict = await this.database.run({ workspaceId: account.workspaceId }, (tx) => classifyMail(tx, account, mail));
       if (verdict === "STORED") continue;
+      if (verdict === "KEEP" && message.attachments === "ASK") mail.attachments = normalizeAttachments(await filesOf(message.externalId));
       await this.ledger.receive({
         workspaceId: account.workspaceId,
         source: MAIL_SOURCE,

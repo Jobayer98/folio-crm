@@ -20,6 +20,7 @@ import { Database, Entitlements, JobQueues, Jobs, Participants, apiError, failur
 import { MemberDirectory, can, memberActor, type ActorContext } from "../tenancy/public.js";
 import { MailboxAdapters, SendRefused, type OutboundMail } from "./adapters.js";
 import { recordAssignment } from "./assignment.js";
+import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { mayRetry, messageColumns, messageView } from "./inbox.js";
 import { visibleConversation } from "./scope.js";
@@ -37,8 +38,8 @@ interface SendRequest {
   workspaceId: string;
   messageId: string;
 }
-type Account = Pick<typeof accounts.$inferSelect, "id" | "kind" | "address" | "displayName" | "status">;
-const accountColumns = { id: accounts.id, kind: accounts.kind, address: accounts.address, displayName: accounts.displayName, status: accounts.status };
+type Account = Pick<typeof accounts.$inferSelect, "id" | "kind" | "address" | "displayName" | "status" | "connectionId">;
+const accountColumns = { id: accounts.id, kind: accounts.kind, address: accounts.address, displayName: accounts.displayName, status: accounts.status, connectionId: accounts.connectionId };
 
 /** BR-COM-008: the mailboxes a member may send from: their own, and the shared ones feeding an inbox they belong to. */
 const sendableBy = (tx: Transaction, workspaceId: string, membershipId: string) =>
@@ -92,6 +93,7 @@ export class Sending implements OnModuleInit {
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
+    @Inject(Attachments) private readonly attachments: Attachments,
   ) {}
 
   onModuleInit() {
@@ -101,14 +103,27 @@ export class Sending implements OnModuleInit {
 
   /** `listSendingAccounts`: the active mailboxes the caller may send from, their own first. */
   async accounts(actor: ActorContext): Promise<{ data: SendingAccount[] }> {
-    const rows = await this.database.run({ workspaceId: actor.workspaceId }, (tx) =>
-      tx
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const rows = await tx
         .select(accountColumns)
         .from(accounts)
         .where(and(eq(accounts.workspaceId, actor.workspaceId), eq(accounts.status, "ACTIVE"), sendableBy(tx, actor.workspaceId, actor.membershipId)))
-        .orderBy(asc(accounts.kind), asc(accounts.address)),
+        .orderBy(asc(accounts.kind), asc(accounts.address));
+      const limits = await this.attachmentLimits(tx, actor.workspaceId, rows);
+      return { data: rows.map(({ id, kind, address, displayName }) => ({ id, kind, address, displayName, maxAttachmentBytes: limits.get(id) ?? 0 })) };
+    });
+  }
+
+  /** Bytes of files each mailbox can send in one email; 0 when its provider sends none or this server takes no files. */
+  private async attachmentLimits(tx: Transaction, workspaceId: string, from: readonly Account[]): Promise<Map<string, number>> {
+    if (!this.attachments.offered) return new Map();
+    const connections = await connectionStates(tx, workspaceId, from.map((account) => account.connectionId));
+    return new Map(
+      from.map((account) => {
+        const provider = connections.get(account.connectionId)?.provider;
+        return [account.id, (provider && this.participants.find(MailboxAdapters, provider)?.outbound?.maxAttachmentBytes) || 0];
+      }),
     );
-    return { data: rows.map(({ id, kind, address, displayName }) => ({ id, kind, address, displayName })) };
   }
 
   /** `sendReply`. */
@@ -192,7 +207,7 @@ export class Sending implements OnModuleInit {
   }
 
   /** Stores the message as QUEUED with a Message-ID of its own, and asks for the send once everything is committed. */
-  private async queue(tx: Transaction, actor: ActorContext, conversationId: string, account: Account, mail: { to: string[]; cc?: string[] | undefined; subject: string; body: string }) {
+  private async queue(tx: Transaction, actor: ActorContext, conversationId: string, account: Account, mail: { to: string[]; cc?: string[] | undefined; subject: string; body: string; attachmentIds?: string[] | undefined }) {
     const workspaceId = actor.workspaceId;
     const [latest] = await tx
       .select({ rfcMessageId: messages.rfcMessageId })
@@ -221,6 +236,8 @@ export class Sending implements OnModuleInit {
       status: "QUEUED",
       authorMembershipId: actor.membershipId,
     });
+    const attached = mail.attachmentIds ?? [];
+    if (attached.length) await this.attachments.attach(tx, actor, id, attached, (await this.attachmentLimits(tx, workspaceId, [account])).get(account.id) ?? 0);
     const people = [...mail.to.map((address) => ({ address, role: "TO" as const })), ...cc.map((address) => ({ address, role: "CC" as const }))];
     await tx.insert(participants).values(people.map((entry) => ({ workspaceId, conversationId, ...entry }))).onConflictDoNothing();
     await tx
@@ -233,13 +250,13 @@ export class Sending implements OnModuleInit {
   }
 
   private async answer(actor: ActorContext, sent: { conversationId: string; messageId: string }): Promise<{ data: QueuedEmail }> {
-    const row = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+    const { row, files } = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const [found] = await tx.select(messageColumns).from(messages).where(and(eq(messages.workspaceId, actor.workspaceId), eq(messages.id, sent.messageId)));
-      return found;
+      return { row: found, files: await this.attachments.ofMessages(tx, actor, found ? [found.id] : []) };
     });
     if (!row) throw notFound();
     const names = await this.members.describeMembers(actor, row.authorMembershipId ? [row.authorMembershipId] : []);
-    return { data: { conversationId: sent.conversationId, message: messageView(actor, row, names) } };
+    return { data: { conversationId: sent.conversationId, message: messageView(actor, row, names, files) } };
   }
 
   /** Queues the send unless it is waiting or running already. A failure here is logged; the sweep asks again. */
@@ -288,7 +305,9 @@ export class Sending implements OnModuleInit {
     if (!outbound) return this.failed(workspaceId, messageId, "NO_ADAPTER");
     let sent: Awaited<ReturnType<typeof outbound.send>>;
     try {
-      sent = await outbound.send(await this.tokens.access(workspaceId, connectionId), mail);
+      const files = await this.attachments.toSend(workspaceId, messageId);
+      if (!files) return await this.failed(workspaceId, messageId, "ATTACHMENT_MISSING");
+      sent = await outbound.send(await this.tokens.access(workspaceId, connectionId), files.length ? { ...mail, attachments: files } : mail);
     } catch (error) {
       if (error instanceof GrantRefused) {
         await this.tokens.refused(workspaceId, connectionId);
@@ -324,7 +343,7 @@ export class Sending implements OnModuleInit {
       const author = message.authorMembershipId ? await memberActor(tx, { workspaceId }, message.authorMembershipId) : null;
       if (!author || !can(author, "conversations.reply")) return this.fail(tx, workspaceId, message, "NOT_ALLOWED");
       const [account] = await tx
-        .select({ ...accountColumns, connectionId: accounts.connectionId })
+        .select(accountColumns)
         .from(accounts)
         .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, message.channelAccountId), sendableBy(tx, workspaceId, author.membershipId)));
       if (!account) return this.fail(tx, workspaceId, message, "NOT_ALLOWED");
@@ -374,9 +393,10 @@ export class Sending implements OnModuleInit {
       if (!message) return;
       // A provider that replaces the Message-ID lets a sync store the sent copy first: the message Folio wrote stays.
       if (result.externalId) {
-        await tx
-          .delete(messages)
-          .where(and(eq(messages.workspaceId, workspaceId), eq(messages.channelAccountId, message.channelAccountId), eq(messages.externalMessageId, result.externalId), ne(messages.id, messageId)));
+        const copy = and(eq(messages.workspaceId, workspaceId), eq(messages.channelAccountId, message.channelAccountId), eq(messages.externalMessageId, result.externalId), ne(messages.id, messageId));
+        const copies = await tx.select({ id: messages.id }).from(messages).where(copy).for("update");
+        await this.attachments.releaseOf(tx, workspaceId, copies.map((row) => row.id));
+        await tx.delete(messages).where(copy);
         await tx.update(messages).set({ externalMessageId: result.externalId }).where(where);
       }
       if (result.threadId) {

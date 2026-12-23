@@ -251,10 +251,35 @@ ConversationCountsResponse:
   required: [data]
   properties:
     data: {$ref: "#/ConversationCounts"}
+EmailAttachment:
+  type: object
+  description: "A file of an email (BR-COM-015). Its content is offered only once it is checked: fileId then names it for downloadFile."
+  required: [id, name, size, status, fileId, canRetry, canDelete]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, minLength: 1, maxLength: 200}
+    size: {type: integer, minimum: 0, description: "Bytes, as far as they are known."}
+    status:
+      type: string
+      enum: [WAITING, CHECKING, READY, BLOCKED, REFUSED, TOO_LARGE, NO_ROOM, FAILED, UNAVAILABLE, DELETED]
+      description: "WAITING: still to be fetched from the mailbox; CHECKING: waiting for the malware check; READY: can be downloaded; BLOCKED: malware was found; REFUSED: a type Folio does not keep; TOO_LARGE: past the size limit; NO_ROOM: the workspace's storage is full; FAILED: it could not be fetched or checked; UNAVAILABLE: this server takes no files; DELETED: removed from Folio."
+    fileId: {type: string, format: uuid, nullable: true, description: "For downloadFile, only while READY."}
+    canRetry: {type: boolean, description: "Whether the reader may ask to fetch it again."}
+    canDelete: {type: boolean, description: "Whether the reader may delete it."}
+EmailAttachmentResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/EmailAttachment"}
+CopyFileToAttachmentInput:
+  type: object
+  required: [fileId]
+  properties:
+    fileId: {type: string, format: uuid}
 ConversationMessage:
   type: object
   description: "A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009)."
-  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, hasHtml, remoteImages, sentAt, status, failureCode, canRetry]
+  required: [id, direction, visibility, from, author, to, cc, subject, text, truncated, hasHtml, remoteImages, sentAt, status, failureCode, canRetry, attachments]
   properties:
     id: {type: string, format: uuid}
     direction: {type: string, enum: [INBOUND, OUTBOUND]}
@@ -284,6 +309,7 @@ ConversationMessage:
     status: {type: string, nullable: true, enum: [QUEUED, SENDING, SENT, DELIVERED, FAILED]}
     failureCode: {type: string, nullable: true, maxLength: 60, description: "Why the latest attempt to send it failed."}
     canRetry: {type: boolean, description: "Whether the reader may send a failed message again."}
+    attachments: {type: array, items: {$ref: "#/EmailAttachment"}, maxItems: 50, description: "The email's files, in its order."}
 ConversationMessageResponse:
   type: object
   required: [data]
@@ -421,12 +447,13 @@ ConversationLeadResponse:
 SendingAccount:
   type: object
   description: "A mailbox the caller may send from (BR-COM-008): their own, or a shared one of an inbox they belong to."
-  required: [id, kind, address, displayName]
+  required: [id, kind, address, displayName, maxAttachmentBytes]
   properties:
     id: {type: string, format: uuid}
     kind: {type: string, enum: [PERSONAL, SHARED]}
     address: {type: string, maxLength: 254}
     displayName: {type: string, maxLength: 100}
+    maxAttachmentBytes: {type: integer, minimum: 0, description: "Bytes of files one email may carry in all; 0 when it can carry none."}
 SendingAccountListResponse:
   type: object
   required: [data]
@@ -442,6 +469,12 @@ SendReplyInput:
     cc: {type: array, items: {type: string, format: email, maxLength: 254}, maxItems: 50}
     body: {type: string, minLength: 1, maxLength: 50000}
     subject: {type: string, maxLength: 200}
+    attachmentIds:
+      type: array
+      items: {type: string, format: uuid}
+      maxItems: 20
+      uniqueItems: true
+      description: "The caller's drafts from uploadEmailAttachment or copyFileToAttachment, in this order. 400 for one that is not theirs or already sent, or past the mailbox's maxAttachmentBytes; 409 ATTACHMENT_NOT_READY until each is READY."
 SendNewEmailInput:
   type: object
   description: "At most 50 different people in to and cc together. recordType and recordId come together."
@@ -454,6 +487,12 @@ SendNewEmailInput:
     subject: {type: string, minLength: 1, maxLength: 200}
     recordType: {type: string, enum: [CONTACT, LEAD, COMPANY]}
     recordId: {type: string, format: uuid}
+    attachmentIds:
+      type: array
+      items: {type: string, format: uuid}
+      maxItems: 20
+      uniqueItems: true
+      description: "The caller's drafts from uploadEmailAttachment or copyFileToAttachment, in this order. 400 for one that is not theirs or already sent, or past the mailbox's maxAttachmentBytes; 409 ATTACHMENT_NOT_READY until each is READY."
 QueuedEmail:
   type: object
   description: "An email accepted for sending, and the conversation it is in."

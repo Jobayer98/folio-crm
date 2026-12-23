@@ -8,7 +8,7 @@ import { Sending } from "../dist/communication/sending.js";
 import { MailboxSync } from "../dist/communication/sync.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
 import { EventConsumer } from "../dist/platform/public.js";
-import { fakeHttp, mailboxContract } from "./mailbox-contract.mjs";
+import { fakeHttp, mailboxContract, readMail } from "./mailbox-contract.mjs";
 import { client, startStack } from "./stack.mjs";
 
 const PUSH_URL = "https://crm.example.test/hooks/p/microsoft";
@@ -21,13 +21,15 @@ function fakeGraph(address = "sales@lanternbay.test") {
   const stored = [];
   const outbox = [];
   const subscriptions = [];
+  const contents = new Map();
   let sequence = 0;
   let last = 0;
   const wire = (entry) => ({ emailAddress: { address: entry.address, name: entry.name ?? entry.address } });
-  const add = ({ at, thread, from = { address: "someone@elsewhere.test" }, to = [{ address }], cc = [], subject = "Hello", text = "Body", html, messageId, inReplyTo, folder = "INBOX" } = {}) => {
+  const add = ({ at, thread, from = { address: "someone@elsewhere.test" }, to = [{ address }], cc = [], subject = "Hello", text = "Body", html, messageId, inReplyTo, folder = "INBOX", files = [] } = {}) => {
     sequence += 1;
     const id = `AAMk-${sequence}-${"x".repeat(100)}`;
     last = at ?? Math.max(Date.now(), last);
+    contents.set(id, files);
     stored.push({
       id,
       conversationId: thread ?? `c-${sequence}`,
@@ -39,8 +41,9 @@ function fakeGraph(address = "sales@lanternbay.test") {
       ccRecipients: cc.map(wire),
       receivedDateTime: new Date(last).toISOString(),
       isDraft: folder === "DRAFT",
+      hasAttachments: files.some((file) => !file.shown),
       parentFolderId: { INBOX: "f-rule-folder", SENT: "f-sentitems", DRAFT: "f-drafts", SPAM: "f-junkemail" }[folder],
-      body: text === null ? { contentType: "html", content: html } : { contentType: "text", content: text },
+      body: text === null || html ? { contentType: "html", content: html } : { contentType: "text", content: text },
     });
     return id;
   };
@@ -61,10 +64,10 @@ function fakeGraph(address = "sales@lanternbay.test") {
     }
     if (path === "/me/sendMail") {
       assert.equal(headers["Content-Type"], "text/plain");
-      const [head, content] = Buffer.from(body, "base64").toString("utf8").split("\r\n\r\n");
-      const values = new Map(head.replace(/\r\n /g, " ").split("\r\n").map((line) => [line.slice(0, line.indexOf(":")).toLowerCase(), line.slice(line.indexOf(":") + 2)]));
+      const bytes = Buffer.from(body, "base64");
+      const { headers: values, text, files } = readMail(bytes);
       const list = (name) => parseAddresses(values.get(name)).map((entry) => entry.address);
-      const mail = { id: `AAMk-s${outbox.length + 1}`, to: list("to"), cc: list("cc"), bcc: list("bcc"), subject: decodeWords(values.get("subject")), messageId: values.get("message-id"), inReplyTo: values.get("in-reply-to"), text: Buffer.from(content, "base64").toString("utf8") };
+      const mail = { id: `AAMk-s${outbox.length + 1}`, to: list("to"), cc: list("cc"), bcc: list("bcc"), subject: decodeWords(values.get("subject")), messageId: values.get("message-id"), inReplyTo: values.get("in-reply-to"), text, files, longestLine: Math.max(...bytes.toString("latin1").split("\r\n").map((line) => line.length)) };
       outbox.push(mail);
       return { status: 202 };
     }
@@ -79,8 +82,17 @@ function fakeGraph(address = "sales@lanternbay.test") {
       else Object.assign(subscriptions[at], JSON.parse(body));
       return { status: method === "DELETE" ? 204 : 200 };
     }
-    assert.equal(path, "/me/messages");
     assert.equal(headers.Prefer, 'IdType="ImmutableId"');
+    const inside = /^\/me\/messages\/([^/]+)\/attachments(?:\/file-(\d+)\/\$value)?$/.exec(path);
+    if (inside) {
+      const files = contents.get(decodeURIComponent(inside[1]));
+      if (!files) return { status: 404 };
+      if (inside[2] === undefined) return { json: { value: files.map(({ name, content, shown }, index) => ({ id: `file-${index}`, name, size: content.length, isInline: Boolean(shown) })) } };
+      const file = files[Number(inside[2])];
+      return file.link ? { status: 405 } : { raw: file.content };
+    }
+    if (path.includes("/attachments/")) return { status: 404 };
+    assert.equal(path, "/me/messages");
     const filter = url.searchParams.get("$filter");
     const wanted = /^internetMessageId eq '(.*)'$/.exec(filter)?.[1];
     if (wanted) return { json: { value: http.lagging ? [] : outbox.filter((mail) => mail.messageId === wanted).map(({ id }) => ({ id, conversationId: "c-sent", isDraft: false })) } };
@@ -99,7 +111,7 @@ function fakeGraph(address = "sales@lanternbay.test") {
     expire() {
       this.cursor = null;
     },
-    routes: { read: /^GET .*\/me\/messages\?/, list: /\/me\/messages\?/, send: /^POST .*\/sendMail/ },
+    routes: { read: /^GET .*\/me\/messages\?/, list: /\/me\/messages\?/, send: /^POST .*\/sendMail/, file: /\/\$value$/ },
   };
 }
 
@@ -131,6 +143,17 @@ test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
     }
     assert.equal(more, false);
     assert.deepEqual(seen.sort(), ids.sort());
+  });
+
+  await t.test("AC-COM-022 a link to a file elsewhere has no content; files of an email deleted meanwhile are none", async () => {
+    const own = fakeGraph();
+    const reader = new Microsoft365(null, null, own.http);
+    const id = own.add({ files: [{ name: "Shared.docx", content: Buffer.from("x"), link: true }] });
+    const [file] = await reader.attachments("token", own.mailbox, id);
+    assert.equal(await reader.attachment("token", own.mailbox, id, file.externalId), null);
+    assert.deepEqual(await reader.attachments("token", own.mailbox, "gone"), []);
+    own.http.fail.push({ when: /attachments/, status: 500 });
+    await assert.rejects(reader.attachments("token", own.mailbox, id), ProviderUnavailable);
   });
 
   await t.test("a quiet mailbox keeps its place, and a late message within ten minutes is found", async () => {

@@ -14,6 +14,6 @@ import { FileSettling } from "./settling.js";
   imports: [AuthModule, TenancyModule],
   controllers: [FilesController],
   providers: [Files, FileIntake, FileParentAccess, FileParticipants, FileSettling, { provide: MalwareScanner, useClass: ClamAvScanner }],
-  exports: [FileIntake],
+  exports: [FileIntake, Files],
 })
 export class FilesModule {}

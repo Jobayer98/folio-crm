@@ -8,7 +8,7 @@ import { Sending } from "../dist/communication/sending.js";
 import { MailboxSync } from "../dist/communication/sync.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
 import { EventConsumer } from "../dist/platform/public.js";
-import { fakeHttp, mailboxContract } from "./mailbox-contract.mjs";
+import { fakeHttp, mailboxContract, readMail } from "./mailbox-contract.mjs";
 import { client, startStack } from "./stack.mjs";
 
 const READ = "https://www.googleapis.com/auth/gmail.readonly";
@@ -22,19 +22,28 @@ const configure = () =>
 function fakeGmail(address = "sales@lanternbay.test") {
   const stored = [];
   const outbox = [];
+  const contents = new Map();
   const signing = generateKeyPairSync("rsa", { modulusLength: 2048 });
   let sequence = 1000;
   let oldest = 0;
   const b64 = (value) => Buffer.from(value).toString("base64url");
   const person = ({ address: at, name }) => (name ? `${/^[\x20-\x7e]*$/.test(name) ? `"${name}"` : `=?UTF-8?B?${Buffer.from(name).toString("base64")}?=`} <${at}>` : at);
-  const add = ({ at = Date.now(), thread, from = { address: "someone@elsewhere.test" }, to = [{ address }], cc = [], subject = "Hello", text = "Body", html, messageId, inReplyTo, folder = "INBOX" } = {}) => {
+  const add = ({ at = Date.now(), thread, from = { address: "someone@elsewhere.test" }, to = [{ address }], cc = [], subject = "Hello", text = "Body", html, messageId, inReplyTo, folder = "INBOX", files = [] } = {}) => {
     sequence += 7;
     const id = `g${sequence}`;
     const parts = [
       ...(text === null ? [] : [{ mimeType: "text/plain", filename: "", headers: [{ name: "Content-Type", value: "text/plain; charset=UTF-8" }], body: { data: b64(text) } }]),
       ...(html ? [{ mimeType: "text/html", filename: "", body: { data: b64(html) } }] : []),
       { mimeType: "text/plain", filename: "notes.txt", body: { attachmentId: "a1" } },
+      ...files.map(({ name, type, content, shown }, index) => ({
+        partId: String(index + 2),
+        mimeType: type,
+        filename: name,
+        headers: shown ? [{ name: "Content-ID", value: `<${shown}>` }] : [],
+        body: { attachmentId: `file-${index}`, size: content.length },
+      })),
     ];
+    contents.set(id, files.map((file) => file.content));
     const headers = Object.entries({
       From: person(from),
       To: to.map(person).join(", "),
@@ -51,13 +60,13 @@ function fakeGmail(address = "sales@lanternbay.test") {
     const start = Number(url.searchParams.get("pageToken") ?? 0);
     return { rows: rows.slice(start, start + size), next: start + size < rows.length ? { nextPageToken: String(start + size) } : {} };
   };
-  const raw = (text) => {
-    const [head, body] = Buffer.from(text, "base64url").toString("utf8").split("\r\n\r\n");
-    const headers = new Map(head.replace(/\r\n /g, " ").split("\r\n").map((line) => [line.slice(0, line.indexOf(":")).toLowerCase(), line.slice(line.indexOf(":") + 2)]));
+  const raw = (bytes) => {
+    const { headers, text, files } = readMail(bytes);
     const people = (name) => parseAddresses(headers.get(name)).map((entry) => entry.address);
-    return { to: people("to"), cc: people("cc"), bcc: people("bcc"), subject: decodeWords(headers.get("subject")), messageId: headers.get("message-id"), inReplyTo: headers.get("in-reply-to"), text: Buffer.from(body, "base64").toString("utf8") };
+    return { to: people("to"), cc: people("cc"), bcc: people("bcc"), subject: decodeWords(headers.get("subject")), messageId: headers.get("message-id"), inReplyTo: headers.get("in-reply-to"), text, files, longestLine: Math.max(...bytes.toString("latin1").split("\r\n").map((line) => line.length)) };
   };
-  const http = fakeHttp(({ method, url, headers, body }) => {
+  let reads = 0;
+  const http = fakeHttp(({ method, url, headers, body, bytes }) => {
     const path = url.pathname.replace("/gmail/v1/users/me", "");
     if (url.hostname === "www.googleapis.com") return { json: { keys: [{ ...signing.publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256" }] } };
     if (url.hostname === "oauth2.googleapis.com") {
@@ -85,14 +94,35 @@ function fakeGmail(address = "sales@lanternbay.test") {
       const { rows, next } = page(stored.filter((message) => message.history > from), url);
       return { json: { history: rows.map((message) => ({ id: String(message.history), messagesAdded: [{ message: { id: message.id } }] })), ...next, historyId: String(sequence) } };
     }
+    const deliver = (email, threadId) => {
+      const id = `s${outbox.length + 1}`;
+      outbox.push({ id, threadId, ...raw(email) });
+      return { json: { id, threadId: threadId ?? `t-${id}` } };
+    };
     if (path === "/messages/send") {
       const { raw: text, threadId } = JSON.parse(body);
-      const id = `s${outbox.length + 1}`;
-      outbox.push({ id, threadId, ...raw(text) });
-      return { json: { id, threadId: threadId ?? `t-${id}` } };
+      return deliver(Buffer.from(text, "base64url"), threadId);
     }
+    if (path === "/upload/messages/send" || url.pathname === "/upload/gmail/v1/users/me/messages/send") {
+      assert.equal(url.searchParams.get("uploadType"), "multipart");
+      const boundary = /^multipart\/related; boundary="([^"]+)"$/.exec(headers["Content-Type"])[1];
+      const [, json, email, end] = bytes.toString("latin1").split(`--${boundary}`);
+      assert.equal(end, "--\r\n");
+      const inner = (part, type) => {
+        const head = `\r\nContent-Type: ${type}\r\n\r\n`;
+        assert.ok(part.startsWith(head), part.slice(0, 80));
+        return Buffer.from(part.slice(head.length, -2), "latin1");
+      };
+      return deliver(inner(email, "message/rfc822"), JSON.parse(inner(json, "application/json; charset=UTF-8").toString()).threadId);
+    }
+    // The ID of an attachment is good only for the read that gave it.
+    const file = /^\/messages\/([^/]+)\/attachments\/file-(\d+)-(\d+)$/.exec(path);
+    if (file) return Number(file[3]) === reads ? { json: { data: contents.get(file[1])[Number(file[2])].toString("base64url") } } : { status: 400 };
     const message = stored.find(({ id }) => path === `/messages/${id}`);
     if (!message) return { status: 404 };
+    reads += 1;
+    const fresh = (part) => (part.partId ? { ...part, body: { ...part.body, attachmentId: `${part.body.attachmentId}-${reads}` } } : part);
+    if (url.searchParams.get("format") === "full") return { json: { ...message, payload: { ...message.payload, parts: message.payload.parts.map(fresh) } } };
     return { json: url.searchParams.get("format") === "metadata" ? { ...message, payload: { headers: message.payload.headers } } : message };
   });
   /** A Pub/Sub push as Google signs it; `change` alters the claims, `key` and `kid` the signature. */
@@ -113,7 +143,7 @@ function fakeGmail(address = "sales@lanternbay.test") {
       sequence += 2;
     },
     remove: (id) => stored.splice(stored.findIndex((message) => message.id === id), 1),
-    routes: { read: /^GET .*\/(history|messages|profile)/, list: /\/messages\?/, send: /^POST .*\/messages\/send/ },
+    routes: { read: /^GET .*\/(history|messages|profile)/, list: /\/messages\?/, send: /^POST .*\/messages\/send/, file: /\/attachments\// },
   };
 }
 

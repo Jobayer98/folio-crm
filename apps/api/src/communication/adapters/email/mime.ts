@@ -1,4 +1,5 @@
-import type { MailAddress, OutboundMail } from "../../adapters.js";
+import { randomUUID } from "node:crypto";
+import type { MailAddress, MailFile, OutboundMail } from "../../adapters.js";
 
 /** One line without control characters: nothing in a value can start another header. */
 const line = (value: string) => value.replace(/[\p{Cc}\p{Cs}]+/gu, " ").trim();
@@ -26,7 +27,25 @@ function mailbox({ address, name }: MailAddress): string {
   return /^[\x20-\x7e]*$/.test(label) ? `"${label.replace(/["\\]/g, "\\$&")}" <${address}>` : `${encodeWords(label)} <${address}>`;
 }
 
-/** An email as RFC 5322 text: plain UTF-8, base64, with the Message-ID Folio chose. */
+const base64Lines = (bytes: Buffer) => bytes.toString("base64").replace(/.{76}/g, "$&\r\n");
+
+/** The name of a file: quoted when it is ASCII, else RFC 2231, percent-encoded in pieces that keep lines short. */
+function fileNameOf(name: string): string {
+  const text = line(name);
+  if (/^[\x20-\x7e]*$/.test(text)) return `;\r\n filename="${text.replace(/["\\]/g, "\\$&")}"`;
+  const pieces = [""];
+  for (const char of text) {
+    const code = /^[A-Za-z0-9._-]$/.test(char) ? char : [...Buffer.from(char)].map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("");
+    if ((pieces.at(-1) as string).length + code.length > 50) pieces.push("");
+    pieces[pieces.length - 1] += code;
+  }
+  return pieces.map((piece, index) => `;\r\n filename*${index}*=${index === 0 ? "UTF-8''" : ""}${piece}`).join("");
+}
+
+const filePart = (file: MailFile) =>
+  `Content-Type: ${line(file.type)}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment${fileNameOf(file.name)}\r\n\r\n${base64Lines(file.content)}\r\n`;
+
+/** An email as RFC 5322 text: plain UTF-8, base64, with the Message-ID Folio chose, and its files as further parts. */
 export function rfcMessage(mail: OutboundMail, date = new Date()): Buffer {
   const id = (value: string) => `<${line(value).replace(/[<>\s]/g, "")}>`;
   const headers = [
@@ -39,11 +58,14 @@ export function rfcMessage(mail: OutboundMail, date = new Date()): Buffer {
     ...(mail.references?.length ? [`References: ${mail.references.map(id).join("\r\n ")}`] : []),
     `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
   ];
-  const body = Buffer.from(mail.text.replace(/\r?\n/g, "\r\n")).toString("base64").replace(/.{76}/g, "$&\r\n");
-  return Buffer.from(`${headers.join("\r\n")}\r\n\r\n${body}\r\n`);
+  const text = `Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${base64Lines(Buffer.from(mail.text.replace(/\r?\n/g, "\r\n")))}\r\n`;
+  const head = headers.join("\r\n");
+  if (!mail.attachments?.length) return Buffer.from(`${head}\r\n${text}`);
+  // Base64 has no hyphen, so no part can hold the boundary.
+  const boundary = `folio-${randomUUID()}`;
+  const parts = [text, ...mail.attachments.map(filePart)].map((part) => `--${boundary}\r\n${part}`);
+  return Buffer.from(`${head}\r\nContent-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n${parts.join("")}--${boundary}--\r\n`);
 }
 
 /** Bytes as text: UTF-8 when they are valid UTF-8, else the declared charset, else UTF-8 with replacements. */

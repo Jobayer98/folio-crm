@@ -96,7 +96,7 @@ export class FilesController {
   }
 
   @Get("files/:fileId/content")
-  @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
+  @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read", "conversations.read")
   @readOperation()
   @uuidParam("fileId")
   @uuidParam("workspaceId")

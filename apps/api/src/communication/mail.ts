@@ -1,18 +1,20 @@
 import { createHash } from "node:crypto";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
+import { cleanFileName } from "@folio/contracts/files";
 import {
   channelAccounts as accounts,
   conversationLinks as links,
   conversationParticipants as participants,
   conversations,
   inboxChannels,
+  messageAttachments,
   messages,
 } from "@folio/database/schema/communication";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { findActiveContactIdsByEmail } from "../customers/public.js";
 import { findActiveLeadIdsByEmail } from "../leads/public.js";
 import { InboundRejected, type InboundDelivery, type Transaction } from "../platform/public.js";
-import type { MailAddress, MailboxMessage } from "./adapters.js";
+import type { MailAddress, MailAttachment, MailboxMessage } from "./adapters.js";
 import { assignNew } from "./assignment.js";
 import { messageReceived } from "./events.js";
 import { cleanHtml } from "./html.js";
@@ -27,6 +29,8 @@ const NAME_CHARS = 200;
 const HEADER_CHARS = 998;
 const REFERENCES = 50;
 const RECIPIENTS = 250;
+/** Files one received email is kept with; the original stays in the mailbox. */
+const ATTACHMENTS = 50;
 /** Addresses one contact or lead lookup takes. */
 const LOOKUP = 500;
 const ADDRESS = /^[^@\s]{1,64}@[^@\s]{1,252}$/;
@@ -53,6 +57,7 @@ export interface NormalizedMail {
   truncated: boolean;
   /** The cleaned HTML, compressed, in base64. Uncleaned HTML never reaches the database, not even the ledger. */
   html?: string;
+  attachments?: MailAttachment[];
   sent: boolean;
 }
 
@@ -77,6 +82,19 @@ function address(input: MailAddress | undefined): MailAddress | null {
   return name ? { address: value, name } : { address: value };
 }
 
+/** The files as they are kept: names a file can have, with their ending even when they are cut. */
+export function normalizeAttachments(found: readonly MailAttachment[]): MailAttachment[] {
+  return found.slice(0, ATTACHMENTS).flatMap(({ externalId, name, size }) => {
+    // A cut ID would name nothing, so such a file is left out.
+    if (externalId === "" || externalId.length > 1024) return [];
+    const whole = cleanFileName(name.replace(/\p{Cs}/gu, ""));
+    const characters = Array.from(whole);
+    const ending = /\.[A-Za-z0-9]{1,10}$/.exec(whole)?.[0] ?? "";
+    const kept = characters.length > NAME_CHARS ? characters.slice(0, NAME_CHARS - ending.length).join("") + ending : whole;
+    return [{ externalId, name: kept || "Attachment", size: Number.isSafeInteger(size) && size > 0 ? size : 0 }];
+  });
+}
+
 /**
  * The adapter's message, bounded and cleaned; null when it can't be kept at all (no usable sender or ID). The text is
  * cut at a code point boundary within `TEXT_BYTES`.
@@ -93,6 +111,7 @@ export function normalizeMail(message: MailboxMessage): NormalizedMail | null {
   if (Buffer.byteLength(text) > TEXT_BYTES) kept = kept.replace(/\uFFFD$/, "");
   const threadId = message.threadId ? clip(message.threadId, 255) : "";
   const html = message.html ? cleanHtml(message.html.replace(CONTROL, "")) : null;
+  const attachments = Array.isArray(message.attachments) ? normalizeAttachments(message.attachments) : [];
   return {
     externalId,
     threadId: threadId === "" ? null : threadId,
@@ -107,6 +126,7 @@ export function normalizeMail(message: MailboxMessage): NormalizedMail | null {
     text: kept,
     truncated: Buffer.byteLength(text) > TEXT_BYTES,
     ...(html ? { html: packed(html) } : {}),
+    ...(attachments.length ? { attachments } : {}),
     sent: message.sent,
   };
 }
@@ -130,9 +150,8 @@ function largest(count: number, fits: (n: number) => boolean) {
 /**
  * The ledger row's body for a kept message. JSON escaping and long recipient lists can pass the ledger's 256 KiB even
  * within the field bounds: then the HTML goes first, since the text says the same, then the text is cut, and only if
- * that is not enough are the recipients' names, then
- * the recipients that do not fit, dropped. One message can never stop a mailbox's sync. Without text and recipients,
- * the remaining bounded fields always fit.
+ * that is not enough are the recipients' names, then the recipients that do not fit and last the files dropped. One
+ * message can never stop a mailbox's sync. Without text, recipients and files, the remaining bounded fields always fit.
  */
 export function mailPayload(mail: NormalizedMail): Buffer {
   const whole = encoded(mail);
@@ -151,6 +170,10 @@ export function mailPayload(mail: NormalizedMail): Buffer {
     if (!fits(base)) {
       const named = base;
       const first = (n: number) => ({ ...named, to: named.to.slice(0, n), cc: named.cc.slice(0, Math.max(0, n - named.to.length)) });
+      if (mail.attachments && !fits(first(0))) {
+        const { attachments: _dropped, ...rest } = mail;
+        return mailPayload(rest);
+      }
       base = first(largest(named.to.length + named.cc.length, (n) => fits(first(n))));
     }
   }
@@ -275,9 +298,10 @@ async function accountOf(tx: Transaction, delivery: InboundDelivery): Promise<Ma
  * The ledger's processor for one message (BR-COM-003 to 005, 007), in the delivery's unit of work: the conversation,
  * its participants, the message, the automatic links, a new conversation's default assignment and the
  * `message-received` event commit together. Resolution runs again here, against the data as it is now; a message that
- * has become private is refused and its payload deleted at once. Returns the conversation, or undefined for a repeat.
+ * has become private is refused and its payload deleted at once. Returns the conversation and the files still to be
+ * fetched, or undefined for a repeat.
  */
-export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<{ conversationId: string } | undefined> {
+export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<{ conversationId: string; attachmentIds: string[] } | undefined> {
   if (!delivery.payload || delivery.payload.length === 0) throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
   const account = await accountOf(tx, delivery);
   if (!account) throw new InboundRejected("ACCOUNT_NOT_FOUND", { discardPayload: true });
@@ -373,6 +397,25 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
   }).returning({ id: messages.id });
   if (!message) throw new Error("A message insert returns its row.");
 
+  const files = mail.attachments ?? [];
+  const waiting = files.length
+    ? await tx
+        .insert(messageAttachments)
+        .values(
+          files.map((file, position) => ({
+            workspaceId: account.workspaceId,
+            messageId: message.id,
+            position,
+            name: file.name,
+            size: file.size,
+            externalId: file.externalId,
+            state: "WAITING" as const,
+            nextAttemptAt: sql`statement_timestamp() + interval '1 minute'`,
+          })),
+        )
+        .returning({ id: messageAttachments.id })
+    : [];
+
   // BR-COM-005: every matched contact and lead is linked; companies are only ever suggested.
   const auto = [
     ...found.contacts.map((contactId) => ({ contactId })),
@@ -391,5 +434,5 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
       .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.id, conversationId)));
     await messageReceived(tx, { conversationId, messageId: message.id, inboxId, matched: state?.matched ?? matched, assigneeMembershipId: assignee, newConversation });
   }
-  return { conversationId };
+  return { conversationId, attachmentIds: waiting.map((row) => row.id) };
 }

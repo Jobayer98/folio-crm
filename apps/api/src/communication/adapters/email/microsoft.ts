@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { GrantRefused, IntegrationProviders, ProviderThrottled, ProviderUnavailable, type NormalizedNotice, type ProviderAdapter } from "../../../integrations/public.js";
 import { Participants, SafeHttp, SafeHttpError, type ProviderEndpoint } from "../../../platform/public.js";
-import { MailboxAdapters, SendRefused, type MailAddress, type MailboxChanges, type MailboxMessage, type OutboundMail } from "../../adapters.js";
+import { AttachmentTooLarge, MailboxAdapters, SendRefused, type MailAddress, type MailAttachment, type MailboxChanges, type MailboxMessage, type OutboundMail } from "../../adapters.js";
 import { rfcMessage, textOfHtml } from "./mime.js";
 
 const API = "https://graph.microsoft.com/v1.0";
@@ -12,6 +12,8 @@ const HOSTS = ["graph.microsoft.com", "login.microsoftonline.com"] as const;
 const endpoint: ProviderEndpoint = { provider: "microsoft", allowedHosts: HOSTS, maxResponseBytes: 10 * 1024 * 1024 };
 /** Microsoft allows 10,000 requests per mailbox in ten minutes; this stays well below. */
 const reading: ProviderEndpoint = { ...endpoint, ratePerMinute: 300 };
+const fetching: ProviderEndpoint = { ...reading, maxResponseBytes: 25 * 1024 * 1024, timeoutMs: 30_000 };
+const ATTACHMENTS = 50;
 const PAGE = 20;
 const MAX_PAGE = 1000;
 /** How many messages already taken a cursor remembers; it must fit 2 KiB. One forgotten is read again and not stored twice. */
@@ -21,7 +23,7 @@ const OVERLAP_MS = 600_000;
 const FOLDERS_MS = 86_400_000;
 const SUBSCRIPTION_MS = 6 * 86_400_000;
 const SKIPPED = ["drafts", "junkemail", "deleteditems", "outbox", "conversationhistory"] as const;
-const FIELDS = "id,conversationId,internetMessageId,internetMessageHeaders,subject,from,toRecipients,ccRecipients,receivedDateTime,isDraft,parentFolderId";
+const FIELDS = "id,conversationId,internetMessageId,internetMessageHeaders,subject,from,toRecipients,ccRecipients,receivedDateTime,isDraft,parentFolderId,hasAttachments";
 
 interface Recipient {
   emailAddress?: { address?: string; name?: string };
@@ -38,6 +40,8 @@ interface GraphMessage {
   receivedDateTime?: string;
   isDraft?: boolean;
   parentFolderId?: string;
+  /** Microsoft does not count pictures of the layout here. */
+  hasAttachments?: boolean;
   body?: { contentType?: string; content?: string };
 }
 interface Folders {
@@ -46,6 +50,8 @@ interface Folders {
   readAt: number;
 }
 
+/** Names a mailbox in the rate limit without its address. */
+const keyOf = (address: string) => createHash("sha256").update(address).digest("hex").slice(0, 32);
 const short = (id: string) => createHash("sha256").update(id).digest("base64url").slice(0, 8);
 const people = (entries: readonly Recipient[] | undefined): MailAddress[] =>
   (entries ?? []).flatMap(({ emailAddress }) => {
@@ -81,6 +87,8 @@ const positionOf = (cursor: string): Position | null => {
 @Injectable()
 export class Microsoft365 implements OnModuleInit {
   private readonly folders = new Map<string, Folders>();
+  /** Larger files need an upload session and with it `Mail.ReadWrite`, which Folio does not ask for. */
+  readonly maxAttachmentBytes = 2 * 1024 * 1024;
 
   constructor(
     @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
@@ -174,7 +182,7 @@ export class Microsoft365 implements OnModuleInit {
    * Those already taken are known from the cursor.
    */
   async changes(accessToken: string, mailbox: { address: string }, cursor: string | null, since: Date): Promise<MailboxChanges> {
-    const key = createHash("sha256").update(mailbox.address).digest("hex").slice(0, 32);
+    const key = keyOf(mailbox.address);
     const position = (cursor && positionOf(cursor)) || { at: since.toISOString(), seen: [] };
     try {
       const folders = await this.foldersOf(accessToken, key);
@@ -229,6 +237,37 @@ export class Microsoft365 implements OnModuleInit {
     const found = { skipped, sent: await idOf("sentitems"), readAt: Date.now() };
     this.folders.set(key, found);
     return found;
+  }
+
+  async attachments(accessToken: string, mailbox: { address: string }, messageId: string): Promise<MailAttachment[]> {
+    const query = new URLSearchParams({ $select: "id,name,size,isInline", $top: String(ATTACHMENTS) });
+    const path = `/me/messages/${encodeURIComponent(messageId)}/attachments?${query}`;
+    try {
+      const { value = [] } = await this.api<{ value?: Array<{ id?: string; name?: string | null; size?: number; isInline?: boolean }> }>(accessToken, "GET", path, undefined, reading, keyOf(mailbox.address));
+      return value.flatMap((entry) => (entry.id && !entry.isInline ? [{ externalId: entry.id, name: entry.name ?? "", size: entry.size ?? 0 }] : []));
+    } catch (error) {
+      // The message was deleted meanwhile.
+      if (error instanceof GraphRefusal && error.status === 404) return [];
+      throw unexpected(error);
+    }
+  }
+
+  async attachment(accessToken: string, mailbox: { address: string }, messageId: string, attachmentId: string): Promise<Buffer | null> {
+    try {
+      const { status, body } = await this.call(fetching, {
+        method: "GET",
+        url: `${API}/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/$value`,
+        connectionId: keyOf(mailbox.address),
+        headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'IdType="ImmutableId"' },
+      });
+      // A link to a file in OneDrive has no content of its own: Microsoft answers 405.
+      if (status === 404 || status === 405) return null;
+      this.check(status);
+      return body;
+    } catch (error) {
+      if (error instanceof TooLarge) throw new AttachmentTooLarge("The file is too large to read.");
+      throw unexpected(error);
+    }
   }
 
   /** `Mail.Send` alone returns no ID: the copy in Sent Items is looked up, and a sync adds the ID when it is not there yet. */
@@ -357,6 +396,7 @@ function messageOf(row: GraphMessage, folders: Folders, own: string): MailboxMes
     sentAt: new Date(row.receivedDateTime).toISOString(),
     text: html === undefined ? content : textOfHtml(html),
     ...(html === undefined ? {} : { html }),
+    ...(row.hasAttachments ? { attachments: "ASK" as const } : {}),
     sent: (folders.sent !== null && row.parentFolderId === folders.sent) || from.address === own,
   };
 }

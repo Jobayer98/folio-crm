@@ -1,14 +1,42 @@
 import assert from "node:assert/strict";
-import { SendRefused } from "../dist/communication/adapters.js";
+import { AttachmentTooLarge, SendRefused } from "../dist/communication/adapters.js";
 import { GrantRefused, ProviderThrottled, ProviderUnavailable } from "../dist/integrations/public.js";
 import { SafeHttpError, hostAllowed } from "../dist/platform/safe-http.js";
 
 const day = 86_400_000;
 export const DAY_MS = day;
 
+/** What a reader makes of an email as it was sent: its text, and its files with their decoded names. */
+export function readMail(raw) {
+  const split = (bytes) => {
+    const at = bytes.indexOf("\r\n\r\n");
+    const headers = new Map();
+    for (const line of bytes.subarray(0, at).toString("utf8").replace(/\r\n /g, " ").split("\r\n")) headers.set(line.slice(0, line.indexOf(":")).toLowerCase(), line.slice(line.indexOf(":") + 2));
+    return { headers, content: bytes.subarray(at + 4) };
+  };
+  const decoded = ({ content }) => Buffer.from(content.toString("latin1"), "base64");
+  const whole = split(raw);
+  const boundary = /^multipart\/mixed; boundary="([^"]+)"$/.exec(whole.headers.get("content-type"))?.[1];
+  if (!boundary) return { headers: whole.headers, text: decoded(whole).toString("utf8"), files: [] };
+  const pieces = whole.content.toString("latin1").split(`--${boundary}`);
+  assert.equal(pieces.at(-1), "--\r\n", "the last boundary closes the email");
+  const [text, ...files] = pieces.slice(1, -1).map((piece) => split(Buffer.from(piece.slice(2), "latin1")));
+  const nameOf = (value) => {
+    const plain = /filename="((?:[^"\\]|\\.)*)"/.exec(value)?.[1];
+    if (plain !== undefined) return plain.replace(/\\(.)/g, "$1");
+    return decodeURIComponent([...value.matchAll(/filename\*\d+\*=([^;]*)/g)].map((match) => match[1].trim()).join("").replace(/^UTF-8''/, ""));
+  };
+  return {
+    headers: whole.headers,
+    text: decoded(text).toString("utf8"),
+    files: files.map((file) => ({ name: nameOf(file.headers.get("content-disposition")), type: file.headers.get("content-type"), content: decoded(file) })),
+  };
+}
+
 /**
  * Stands in for the safe HTTP client, which has its own tests: it refuses a host the adapter did not declare and hands
- * every other request to `serve({ method, url, headers, body })`, which answers `{ status, json }`. `fail` holds errors
+ * every other request to `serve({ method, url, headers, body, bytes })`, which answers `{ status, json }`, or `raw` for
+ * a body that is not JSON. `fail` holds errors
  * or answers for the next matching requests: `{ when: /regex on "METHOD url"/, status, json, code }`.
  */
 export function fakeHttp(serve) {
@@ -18,14 +46,14 @@ export function fakeHttp(serve) {
     async request(endpoint, { method, url, headers = {}, body }) {
       const target = new URL(url);
       if (target.protocol !== "https:" || !hostAllowed(target.hostname, endpoint.allowedHosts)) throw new SafeHttpError("HOST_NOT_ALLOWED");
-      const text = body === undefined ? "" : Buffer.from(body).toString("utf8");
-      const request = { method, url: target, headers, body: text };
+      const bytes = Buffer.from(body ?? "");
+      const request = { method, url: target, headers, body: bytes.toString("utf8"), bytes };
       http.requests.push(request);
       const planned = http.fail.findIndex(({ when }) => when.test(`${method} ${url}`));
       const plan = planned >= 0 ? http.fail.splice(planned, 1)[0] : null;
       if (plan?.code) throw new SafeHttpError(plan.code);
-      const { status = 200, json = {} } = plan ?? (await serve(request));
-      return { status, headers: {}, body: Buffer.from(JSON.stringify(json)) };
+      const { status = 200, json = {}, raw } = plan ?? (await serve(request));
+      return { status, headers: {}, body: raw ?? Buffer.from(JSON.stringify(json)) };
     },
   };
   return http;
@@ -50,8 +78,9 @@ export async function readAll(inbound, mailbox, cursor, since = new Date(Date.no
 /**
  * TC-COM-007: what every mailbox adapter must do, whatever the provider. `provider` is a fake of the provider's API:
  * `http` (from `fakeHttp`), `mailbox`, `add(fields)` stores a message and returns its ID, `expire(cursor)` makes the
- * change position too old, `sent()` lists what was sent as `{ to, cc, subject, text, messageId, inReplyTo, threadId }`,
- * and `routes` names requests: `{ read, list, send }` as regular expressions.
+ * change position too old, `sent()` lists what was sent as `{ to, cc, subject, text, files, messageId, inReplyTo, threadId }`,
+ * and `routes` names requests: `{ read, list, send, file }` as regular expressions. `add` takes
+ * `files: [{ name, type, content, shown }]`; one that is `shown` is a picture inside the layout.
  */
 export async function mailboxContract(t, { adapter, provider }) {
   const { http, mailbox, routes } = provider;
@@ -149,6 +178,39 @@ export async function mailboxContract(t, { adapter, provider }) {
     provider.cursor = cursor;
   });
 
+  await t.test("AC-COM-022 names an email's files, without pictures of its layout, and reads each one's bytes", async () => {
+    const binary = Buffer.from(Array.from({ length: 5000 }, (_, i) => (i * 7) % 256));
+    const id = provider.add({
+      html: '<p>See <img src="cid:logo@x"></p>',
+      files: [
+        { name: "Größe – März.pdf", type: "application/pdf", content: binary },
+        { name: "logo.png", type: "image/png", content: Buffer.from("logo"), shown: "logo@x" },
+        { name: "empty.txt", type: "text/plain", content: Buffer.alloc(0) },
+      ],
+    });
+    const { messages, cursor } = await readAll(inbound, mailbox, provider.cursor);
+    provider.cursor = cursor;
+    const [found] = messages;
+    const files = found.attachments === "ASK" ? await inbound.attachments("token", mailbox, id) : found.attachments;
+    assert.deepEqual(files.map((file) => [file.name, file.size]), [["Größe – März.pdf", 5000], ["empty.txt", 0]]);
+    const [pdf] = files;
+    assert.deepEqual(await inbound.attachment("token", mailbox, id, pdf.externalId), binary);
+    assert.deepEqual(await inbound.attachment("token", mailbox, id, pdf.externalId), binary, "a second time too");
+    assert.equal(await inbound.attachment("token", mailbox, id, "none"), null, "no such file");
+    assert.equal(await inbound.attachment("token", mailbox, "gone", pdf.externalId), null, "no such email");
+    for (const [plan, expected] of [
+      [{ code: "RESPONSE_TOO_LARGE" }, AttachmentTooLarge],
+      [{ status: 401 }, GrantRefused],
+      [{ status: 429 }, ProviderThrottled],
+      [{ code: "THROTTLED" }, ProviderThrottled],
+      [{ status: 500 }, ProviderUnavailable],
+      [{ code: "TIMEOUT" }, ProviderUnavailable],
+    ]) {
+      http.fail.push({ when: routes.file, ...plan });
+      await assert.rejects(inbound.attachment("token", mailbox, id, pdf.externalId), expected, JSON.stringify(plan));
+    }
+  });
+
   await t.test("reading failures are told apart: refused, may pass, and slow down", async () => {
     for (const [plan, expected, why] of [
       [{ status: 401 }, GrantRefused, "an access that no longer works"],
@@ -191,11 +253,34 @@ export async function mailboxContract(t, { adapter, provider }) {
     assert.equal(sent.inReplyTo, "<m-9@harborline.test>");
   });
 
+  await t.test("AC-COM-022 sends files whole, whatever their names, in the same thread", async () => {
+    assert.ok(outbound.maxAttachmentBytes >= 1024 * 1024);
+    const content = Buffer.from(Array.from({ length: 200_000 }, (_, i) => (i * 31) % 256));
+    const long = `${"Angebot für Größe ".repeat(10)}日本.pdf`;
+    const attachments = [
+      { name: "Offer.pdf", type: "application/pdf", content },
+      { name: long, type: "application/pdf", content: Buffer.from("%PDF") },
+      { name: 'a"b\\c\r\nBcc: thief@evil.test.txt', type: "text/plain", content: Buffer.alloc(0) },
+    ];
+    const answer = await outbound.send("token", mail({ key: "k-7", rfcMessageId: "k-7@lanternbay.test", threadId: "t-9", inReplyTo: "m-9@harborline.test", text: "Files\nbelow", attachments }));
+    const sent = provider.sent().at(-1);
+    assert.equal(answer.externalId, sent.id);
+    assert.equal(sent.text.replace(/\r\n/g, "\n"), "Files\nbelow");
+    assert.deepEqual([sent.messageId, sent.inReplyTo, sent.bcc ?? []], ["<k-7@lanternbay.test>", "<m-9@harborline.test>", []]);
+    assert.deepEqual(sent.files.map((file) => [file.name, file.type]), [["Offer.pdf", "application/pdf"], [long, "application/pdf"], ['a"b\\c Bcc: thief@evil.test.txt', "text/plain"]]);
+    assert.ok(sent.files.every((file, i) => file.content.equals(attachments[i].content)), "every byte arrives");
+    assert.ok(sent.longestLine <= 100, `lines stay short: ${sent.longestLine}`);
+    for (const [plan, expected] of [[{ status: 400 }, SendRefused], [{ status: 413 }, SendRefused], [{ status: 401 }, GrantRefused], [{ code: "TIMEOUT" }, ProviderUnavailable]]) {
+      http.fail.push({ when: routes.send, ...plan });
+      await assert.rejects(outbound.send("token", mail({ key: "k-8", rfcMessageId: "k-8@lanternbay.test", attachments })), expected, JSON.stringify(plan));
+    }
+  });
+
   await t.test("a second attempt finds the email that already went out, and sends only when there is none", async () => {
     const before = provider.sent().length;
     const again = await outbound.send("token", mail({ retry: true }));
     assert.equal(provider.sent().length, before, "not sent twice");
-    assert.equal(again.externalId, provider.sent().at(-1).id);
+    assert.equal(again.externalId, provider.sent().find((sent) => sent.messageId === "<k-1@lanternbay.test>").id);
     await outbound.send("token", mail({ retry: true, key: "k-2", rfcMessageId: "k-2@lanternbay.test" }));
     assert.equal(provider.sent().length, before + 1);
   });

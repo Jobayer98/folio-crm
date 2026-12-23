@@ -4196,6 +4196,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/email-attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a file to an email that is being written
+         * @description Workspace-scoped command for conversations.reply. One part named file, with the types, sizes and refusals of uploadFile (BR-FIL-002). The file is the caller's own draft: only they see it, until they send an email with its ID in attachmentIds. One that is not sent within 24 hours is deleted. A repeat adds another file. Audited as file.uploaded. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["uploadEmailAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/email-attachments/from-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a copy of a record's file to an email that is being written
+         * @description Workspace-scoped command for conversations.reply. The caller must see the file's record (404 otherwise) and the file must be clean (409 FILE_NOT_CLEAN). The email gets its own copy, so that it keeps what was sent; the copy counts toward the workspace's storage. Then as uploadEmailAttachment. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["copyFileToAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/email-attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow the check of an email's file
+         * @description Workspace-scoped read for a draft's author, and for whoever sees the conversation of a sent or received email; otherwise 404. Its content comes from downloadFile with fileId, once it is READY.
+         */
+        get: operations["getEmailAttachment"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a file from a draft, or delete the content of an email's file
+         * @description Workspace-scoped command. A draft's author removes it for good. Of a sent or received email only an Owner or Admin who sees the conversation deletes a file (403 otherwise): its content goes from Folio, its name stays, and the mailbox keeps the original. Audited as file.deleted. Requires the configured Origin and CSRF proof.
+         */
+        delete: operations["deleteEmailAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/email-attachments/{attachmentId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch a received file again
+         * @description Workspace-scoped command for conversations.reply on a conversation the caller sees. For a received file that could not be fetched or checked, or for which the storage was full; otherwise 409 ATTACHMENT_NOT_FAILED. Takes no body. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["retryEmailAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/message-templates": {
         parameters: {
             query?: never;
@@ -8450,6 +8534,8 @@ export interface components {
             kind: "PERSONAL" | "SHARED";
             address: string;
             displayName: string;
+            /** @description Bytes of files one email may carry in all; 0 when it can carry none. */
+            maxAttachmentBytes: number;
         };
         SendingAccountListResponse: {
             data: components["schemas"]["SendingAccount"][];
@@ -8591,6 +8677,30 @@ export interface components {
             recordType?: "CONTACT" | "LEAD" | "COMPANY";
             /** Format: uuid */
             recordId?: string;
+            /** @description The caller's drafts from uploadEmailAttachment or copyFileToAttachment, in this order. 400 for one that is not theirs or already sent, or past the mailbox's maxAttachmentBytes; 409 ATTACHMENT_NOT_READY until each is READY. */
+            attachmentIds?: string[];
+        };
+        /** @description A file of an email (BR-COM-015). Its content is offered only once it is checked: fileId then names it for downloadFile. */
+        EmailAttachment: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Bytes, as far as they are known. */
+            size: number;
+            /**
+             * @description WAITING: still to be fetched from the mailbox; CHECKING: waiting for the malware check; READY: can be downloaded; BLOCKED: malware was found; REFUSED: a type Folio does not keep; TOO_LARGE: past the size limit; NO_ROOM: the workspace's storage is full; FAILED: it could not be fetched or checked; UNAVAILABLE: this server takes no files; DELETED: removed from Folio.
+             * @enum {string}
+             */
+            status: "WAITING" | "CHECKING" | "READY" | "BLOCKED" | "REFUSED" | "TOO_LARGE" | "NO_ROOM" | "FAILED" | "UNAVAILABLE" | "DELETED";
+            /**
+             * Format: uuid
+             * @description For downloadFile, only while READY.
+             */
+            fileId: string | null;
+            /** @description Whether the reader may ask to fetch it again. */
+            canRetry: boolean;
+            /** @description Whether the reader may delete it. */
+            canDelete: boolean;
         };
         /** @description A message or an internal note. A note has an author and no sender, and is never sent (BR-COM-009). */
         ConversationMessage: {
@@ -8628,6 +8738,8 @@ export interface components {
             failureCode: string | null;
             /** @description Whether the reader may send a failed message again. */
             canRetry: boolean;
+            /** @description The email's files, in its order. */
+            attachments: components["schemas"]["EmailAttachment"][];
         };
         /** @description An email accepted for sending, and the conversation it is in. */
         QueuedEmail: {
@@ -8750,6 +8862,8 @@ export interface components {
             cc?: string[];
             body: string;
             subject?: string;
+            /** @description The caller's drafts from uploadEmailAttachment or copyFileToAttachment, in this order. 400 for one that is not theirs or already sent, or past the mailbox's maxAttachmentBytes; 409 ATTACHMENT_NOT_READY until each is READY. */
+            attachmentIds?: string[];
         };
         AssignConversationInput: {
             expectedVersion: number;
@@ -8796,6 +8910,13 @@ export interface components {
         };
         ConversationLinkResponse: {
             data: components["schemas"]["ConversationLinkView"];
+        };
+        EmailAttachmentResponse: {
+            data: components["schemas"]["EmailAttachment"];
+        };
+        CopyFileToAttachmentInput: {
+            /** Format: uuid */
+            fileId: string;
         };
         /** @description A saved email text (BR-COM-010); canEdit says whether the reader may change or delete it. */
         MessageTemplate: {
@@ -9330,6 +9451,7 @@ export interface components {
         ConversationId: string;
         LinkId: string;
         MessageId: string;
+        AttachmentId: string;
         TemplateId: string;
         ProductId: string;
         QuoteId: string;
@@ -20077,6 +20199,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueuedEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    uploadEmailAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadFileForm"];
+            };
+        };
+        responses: {
+            /** @description The file, waiting for its malware check. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAttachmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    copyFileToAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFileToAttachmentInput"];
+            };
+        };
+        responses: {
+            /** @description The copy, waiting for its malware check. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAttachmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getEmailAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAttachmentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteEmailAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    retryEmailAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                attachmentId: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It will be fetched again. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAttachmentResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

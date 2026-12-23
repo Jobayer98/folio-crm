@@ -464,6 +464,14 @@ paths:
     $ref: "./modules/communication/paths.yaml#/messageBody"
   "/api/v1/workspaces/{workspaceId}/messages/{messageId}/retry":
     $ref: "./modules/communication/paths.yaml#/messageRetry"
+  "/api/v1/workspaces/{workspaceId}/email-attachments":
+    $ref: "./modules/communication/paths.yaml#/emailAttachments"
+  "/api/v1/workspaces/{workspaceId}/email-attachments/from-file":
+    $ref: "./modules/communication/paths.yaml#/emailAttachmentFromFile"
+  "/api/v1/workspaces/{workspaceId}/email-attachments/{attachmentId}":
+    $ref: "./modules/communication/paths.yaml#/emailAttachment"
+  "/api/v1/workspaces/{workspaceId}/email-attachments/{attachmentId}/retry":
+    $ref: "./modules/communication/paths.yaml#/emailAttachmentRetry"
   "/api/v1/workspaces/{workspaceId}/message-templates":
     $ref: "./modules/communication/paths.yaml#/messageTemplates"
   "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}":

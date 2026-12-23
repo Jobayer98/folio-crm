@@ -4,9 +4,9 @@ import { readBlobDir, readFileLimits } from "@folio/config/env";
 import { cleanFileName, fileExtension, maxFileName, maxFilesPerRecord, type FileType } from "@folio/contracts/files";
 import { files, type FileOrigin } from "@folio/database/schema/files";
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
-import { BlobStore, BlobTooLarge, Database, Entitlements, apiError, blobKey, type BlobKey, type Transaction } from "../platform/public.js";
+import { BlobNotFound, BlobStore, BlobTooLarge, Database, Entitlements, apiError, blobKey, type BlobKey, type Transaction } from "../platform/public.js";
 import { ContentCheck, FileRefused } from "./detect.js";
 import type { FileParentRef } from "./parents.js";
 import { MalwareScanner } from "./scanner.js";
@@ -131,12 +131,15 @@ export class FileIntake {
       .where(and(eq(files.workspaceId, workspaceId), eq(files.id, id), eq(files.scanStatus, "UPLOADING")))
       .returning();
     if (!row) throw new Error("The stored file is gone.");
-    await append(tx, actor, {
-      action: "file.uploaded",
-      entityType: "file",
-      entityId: id,
-      changes: { name: row.name, size: row.byteSize, type: row.detectedType, origin: row.origin, target: auditTarget(row) },
-    });
+    // What arrives by itself is data, not something a member did.
+    if (row.origin !== "RECEIVED") {
+      await append(tx, actor, {
+        action: "file.uploaded",
+        entityType: "file",
+        entityId: id,
+        changes: { name: row.name, size: row.byteSize, type: row.detectedType, origin: row.origin, target: auditTarget(row) },
+      });
+    }
     if (row.scanStatus === "PENDING") this.database.afterCommit(() => this.settling.queueScan(row));
     return row;
   }
@@ -144,6 +147,42 @@ export class FileIntake {
   /** Removes what `store` kept, when it is not to be registered after all. */
   discard(stored: StoredFile): Promise<void> {
     return this.settling.tryRemove(stored);
+  }
+
+  /** A clean file's bytes, for the module that registered it; null when it is gone or not clean. */
+  async open(workspaceId: string, fileId: string): Promise<{ type: string; size: number; body: Readable } | null> {
+    const [row] = await this.database.run({ workspaceId }, (tx) => tx.select().from(files).where(and(eq(files.workspaceId, workspaceId), eq(files.id, fileId), eq(files.scanStatus, "CLEAN"))));
+    if (!row?.blobKey || !row.detectedType) return null;
+    try {
+      return { type: row.detectedType, size: row.byteSize, body: await this.blobs.getStream(row.blobKey as BlobKey) };
+    } catch (error) {
+      if (error instanceof BlobNotFound) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Gives up files the caller registered: they are gone for everyone once the unit of work commits, and their bytes right
+   * after. With `actor`, the member who decided it, that is in the audit log.
+   */
+  async release(tx: Transaction, workspaceId: string, ids: readonly string[], actor?: AuditActor): Promise<void> {
+    if (ids.length === 0) return;
+    const rows = await tx
+      .update(files)
+      .set({ scanStatus: "PENDING_DELETE", version: sql`${files.version} + 1`, updatedAt: now })
+      .where(and(eq(files.workspaceId, workspaceId), inArray(files.id, [...ids]), notInArray(files.scanStatus, ["UPLOADING", "PENDING_DELETE"])))
+      .returning();
+    for (const row of rows) {
+      if (actor) {
+        await append(tx, actor, {
+          action: "file.deleted",
+          entityType: "file",
+          entityId: row.id,
+          changes: { name: row.name, size: row.byteSize, type: row.detectedType, target: auditTarget(row) },
+        });
+      }
+      this.database.afterCommit(() => this.settling.tryRemove(row));
+    }
   }
 
   /** What the workspace's files take, and how much they may: the plan's number, or this server's when no plan applies. */
