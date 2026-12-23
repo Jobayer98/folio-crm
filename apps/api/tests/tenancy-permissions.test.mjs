@@ -326,7 +326,7 @@ test("TC-AUT-002 every Automation route declares permissions that exist in the t
     }
   }
   assert.deepEqual(declared.sort(), [
-    "activate:automation.manage", "create:automation.manage", "disable:automation.manage", "get:automation.read", "get:automation.read",
+    "activate:automation.manage", "create:automation.manage", "disable:automation.manage", "dryRun:automation.manage", "get:automation.read", "get:automation.read",
     "list:automation.read", "list:automation.read", "list:automation.read", "pause:automation.manage", "retry:automation.manage", "save:automation.manage",
   ]);
 });

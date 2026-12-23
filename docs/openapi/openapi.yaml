@@ -229,6 +229,8 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/fieldDescriptors"
   "/api/v1/workspaces/{workspaceId}/automation-rules":
     $ref: "./modules/automation/paths.yaml#/automationRules"
+  "/api/v1/workspaces/{workspaceId}/automation-rules/dry-run":
+    $ref: "./modules/automation/paths.yaml#/automationRuleDryRun"
   "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}":
     $ref: "./modules/automation/paths.yaml#/automationRule"
   "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/versions":

@@ -189,7 +189,7 @@ async function record(tx: Transaction, run: RunRow, stepIndex: number, step: Pic
  * The code of a refusal that belongs to the run, such as a missing permission or an archived record; null for anything
  * else, which the job repeats.
  */
-function ownCode(error: unknown): string | null {
+export function ownCode(error: unknown): string | null {
   if (!(error instanceof WorkRefused) && !(error instanceof HttpException && error.getStatus() < 500)) return null;
   const code = failureCode(error);
   if (code === "FORBIDDEN") return "NOT_PERMITTED";

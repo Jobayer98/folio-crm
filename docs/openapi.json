@@ -32538,6 +32538,142 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/dry-run": {
+      "post": {
+        "operationId": "dryRunAutomationRule",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DryRunAutomationRuleInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDryRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Try an automation rule on a record without changing anything",
+        "tags": [
+          "automation"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/versions": {
       "post": {
         "operationId": "saveAutomationRuleVersion",
@@ -46516,6 +46652,152 @@
           "ceiling"
         ],
         "additionalProperties": false
+      },
+      "DryRunAutomationRuleInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "minItems": 1,
+            "maxItems": 10
+          },
+          "ceiling": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "recordId",
+          "trigger",
+          "steps",
+          "ceiling"
+        ],
+        "additionalProperties": false
+      },
+      "AutomationDryRunStep": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create-task",
+              "assign-owner",
+              "add-tag",
+              "remove-tag",
+              "set-field",
+              "add-note",
+              "notify"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "WOULD_DO",
+              "NO_CHANGE",
+              "WOULD_FAIL",
+              "NOT_REACHED"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "index",
+          "action",
+          "outcome",
+          "code",
+          "people",
+          "dueAt",
+          "subject",
+          "text"
+        ]
+      },
+      "AutomationDryRun": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "boolean"
+          },
+          "recordName": {
+            "type": "string"
+          },
+          "steps": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationDryRunStep"
+            }
+          }
+        },
+        "required": [
+          "matches",
+          "recordName",
+          "steps"
+        ]
+      },
+      "AutomationDryRunResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutomationDryRun"
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "SaveAutomationRuleInput": {
         "type": "object",

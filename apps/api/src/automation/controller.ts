@@ -1,10 +1,11 @@
-import { Controller, Get, HttpCode, Inject, Post, Req } from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
 import { ApiAcceptedResponse, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import {
   automationRuleStatuses,
   automationRuleVersionInput,
   automationRunStatuses,
   createAutomationRuleInput,
+  dryRunAutomationRuleInput,
   listAutomationRulesQuery,
   listAutomationRunsQuery,
   noteMergeFields,
@@ -12,9 +13,10 @@ import {
   ruleTriggers,
   saveAutomationRuleInput,
 } from "@folio/contracts/automation";
-import type { Request } from "express";
-import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
+import type { Request, Response } from "express";
+import { RateLimiter, commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { RequirePermission, actorOf, can, delegablePermissions } from "../tenancy/public.js";
+import { RuleDryRun } from "./dry-run.js";
 import { RunHistory } from "./history.js";
 import { AutomationRules } from "./rules.js";
 import {
@@ -22,9 +24,11 @@ import {
   AutomationRuleListResponse,
   AutomationRuleResponse,
   AutomationRuleVersionInput,
+  AutomationDryRunResponse,
   AutomationRunListResponse,
   AutomationRunResponse,
   CreateAutomationRuleInput,
+  DryRunAutomationRuleInput,
   SaveAutomationRuleInput,
 } from "./types.js";
 
@@ -41,7 +45,11 @@ const expectedVersionOf = (req: Request) => {
 @ApiTags("automation")
 @Controller("api/v1/workspaces/:workspaceId/automation-rules")
 export class AutomationRulesController {
-  constructor(@Inject(AutomationRules) private readonly rules: AutomationRules) {}
+  constructor(
+    @Inject(AutomationRules) private readonly rules: AutomationRules,
+    @Inject(RuleDryRun) private readonly dryRuns: RuleDryRun,
+    @Inject(RateLimiter) private readonly limiter: RateLimiter,
+  ) {}
 
   @Get()
   @RequirePermission("automation.read")
@@ -84,6 +92,26 @@ export class AutomationRulesController {
     if (!input.success) throw invalid(input.error);
     const { name, ...draft } = input.data;
     return { data: await this.rules.create(actorOf(req), name, draft) };
+  }
+
+  /** Changes nothing; at most 20 a minute for a member, because each one does the work of a run. */
+  @Post("dry-run")
+  @HttpCode(200)
+  @RequirePermission("automation.manage")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "dryRunAutomationRule", summary: "Try an automation rule on a record without changing anything" })
+  @ApiBody({ type: DryRunAutomationRuleInput })
+  @ApiOkResponse({ type: AutomationDryRunResponse })
+  @errors(400, 401, 403, 404, 413, 429, 503)
+  async dryRun(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AutomationDryRunResponse> {
+    noQuery(req);
+    const actor = actorOf(req);
+    await this.limiter.limit(res, { name: "automation-dry-run", key: `automation-dry-run:${actor.workspaceId}:${actor.membershipId}`, max: 20, windowSeconds: 60, failClosed: false });
+    const input = dryRunAutomationRuleInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    const { name, recordId, ...draft } = input.data;
+    return { data: await this.dryRuns.run(actor, recordId, name, draft) };
   }
 
   @Post(":ruleId/versions")

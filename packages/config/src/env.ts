@@ -223,6 +223,12 @@ export function readNotificationRetention(env: Environment) {
   };
   return { readDays: days("NOTIFICATION_READ_DAYS", 90), unreadDays: days("NOTIFICATION_UNREAD_DAYS", 180) };
 }
+/** How many days a finished automation run is kept (Automation BR-AUT-011, `[OPEN]`): 90 until the owner sets it, never under 30, the database policy's floor. */
+export function readAutomationRunDays(env: Environment) {
+  const days = integer(env, "AUTOMATION_RUN_DAYS", 3650, 90);
+  if (days < 30) throw new Error("AUTOMATION_RUN_DAYS must be at least 30");
+  return days;
+}
 /**
  * What stops automation from running away (Automation BR-AUT-008, `[OPEN]`): how many runs may follow from one another,
  * how long a rule leaves a record alone, and how many runs a workspace and one rule may start in an hour.

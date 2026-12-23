@@ -22,6 +22,8 @@ export type AutomationRuleStatus = (typeof automationRuleStatuses)[number];
 export const automationPauseReasons = ["MEMBER", "CONDITION_INVALID", "AUTHOR_INACTIVE", "RATE_EXCEEDED"] as const;
 export const automationRunStatuses = ["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "SKIPPED", "SKIPPED_INVALID", "REFUSED"] as const;
 export type AutomationRunStatus = (typeof automationRunStatuses)[number];
+export const dryRunOutcomes = ["WOULD_DO", "NO_CHANGE", "WOULD_FAIL", "NOT_REACHED"] as const;
+export type DryRunOutcome = (typeof dryRunOutcomes)[number];
 
 /** What a parameter holds, which decides both its check and its control in the form. */
 export type ParameterType =
@@ -402,6 +404,8 @@ const content = {
 export const createAutomationRuleInput = z.strictObject({ name, ...content });
 /** `saveAutomationRuleVersion`: a new version by the caller, who becomes the rule's author. */
 export const saveAutomationRuleInput = z.strictObject({ expectedVersion: recordVersion, name: name.optional(), ...content });
+/** `dryRunAutomationRule`: the rule as it is on the page, saved or not, and the record to try it on (BR-AUT-010). */
+export const dryRunAutomationRuleInput = z.strictObject({ name: name.optional(), recordId: id("Choose a record."), ...content });
 export const automationRuleVersionInput = z.strictObject({ expectedVersion: recordVersion });
 
 export const listAutomationRulesQuery = z.strictObject({ status: z.enum(automationRuleStatuses, "Choose a status.").optional() });

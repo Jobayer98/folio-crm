@@ -1864,6 +1864,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try an automation rule on a record without changing anything
+         * @description Workspace-scoped command for automation.manage, at most 20 a minute for a member. Takes the rule as it is on the page, saved or not. Says whether the record meets the condition and what each step would do or fail on, also when it does not match. The first failing step stops the rest, as in a run. Nothing is written or sent (BR-AUT-010). 400 RULE_INVALID as when saving; 404 for a record the caller cannot see.
+         */
+        post: operations["dryRunAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
         parameters: {
             query?: never;
@@ -5729,6 +5749,42 @@ export interface components {
         };
         AutomationRuleResponse: {
             data: components["schemas"]["AutomationRule"];
+        };
+        DryRunAutomationRuleInput: {
+            name?: string;
+            /** Format: uuid */
+            recordId: string;
+            trigger: {
+                [key: string]: unknown;
+            };
+            condition?: {
+                [key: string]: unknown;
+            } | null;
+            steps: {
+                [key: string]: unknown;
+            }[];
+            ceiling: string[];
+        };
+        AutomationDryRunStep: {
+            index: number;
+            /** @enum {string} */
+            action: "create-task" | "assign-owner" | "add-tag" | "remove-tag" | "set-field" | "add-note" | "notify";
+            /** @enum {string} */
+            outcome: "WOULD_DO" | "NO_CHANGE" | "WOULD_FAIL" | "NOT_REACHED";
+            code: string | null;
+            people: string[];
+            /** Format: date-time */
+            dueAt: string | null;
+            subject: string | null;
+            text: string | null;
+        };
+        AutomationDryRun: {
+            matches: boolean;
+            recordName: string;
+            steps: components["schemas"]["AutomationDryRunStep"][];
+        };
+        AutomationDryRunResponse: {
+            data: components["schemas"]["AutomationDryRun"];
         };
         SaveAutomationRuleInput: {
             expectedVersion: number;
@@ -13465,6 +13521,79 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    dryRunAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "recordId": "5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10",
+                 *       "name": "New web lead follow-up",
+                 *       "trigger": {
+                 *         "kind": "lead.created"
+                 *       },
+                 *       "condition": {
+                 *         "op": "and",
+                 *         "children": [
+                 *           {
+                 *             "field": "source",
+                 *             "operator": "eq",
+                 *             "value": "WEBSITE"
+                 *           }
+                 *         ]
+                 *       },
+                 *       "steps": [
+                 *         {
+                 *           "action": "create-task",
+                 *           "title": "Call them back",
+                 *           "dueInDays": 1,
+                 *           "assignee": {
+                 *             "type": "owner"
+                 *           }
+                 *         }
+                 *       ],
+                 *       "ceiling": [
+                 *         "leads.read",
+                 *         "tasks.create"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["DryRunAutomationRuleInput"];
+            };
+        };
+        responses: {
+            /** @description What the rule would do. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDryRunResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

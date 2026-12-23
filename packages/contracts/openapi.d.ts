@@ -3223,6 +3223,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/automation-rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try an automation rule on a record without changing anything */
+        post: operations["dryRunAutomationRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}/versions": {
         parameters: {
             query?: never;
@@ -6582,6 +6599,42 @@ export interface components {
                 [key: string]: unknown;
             }[];
             ceiling: string[];
+        };
+        DryRunAutomationRuleInput: {
+            name?: string;
+            /** Format: uuid */
+            recordId: string;
+            trigger: {
+                [key: string]: unknown;
+            };
+            condition?: {
+                [key: string]: unknown;
+            } | null;
+            steps: {
+                [key: string]: unknown;
+            }[];
+            ceiling: string[];
+        };
+        AutomationDryRunStep: {
+            index: number;
+            /** @enum {string} */
+            action: "create-task" | "assign-owner" | "add-tag" | "remove-tag" | "set-field" | "add-note" | "notify";
+            /** @enum {string} */
+            outcome: "WOULD_DO" | "NO_CHANGE" | "WOULD_FAIL" | "NOT_REACHED";
+            code: string | null;
+            people: string[];
+            /** Format: date-time */
+            dueAt: string | null;
+            subject: string | null;
+            text: string | null;
+        };
+        AutomationDryRun: {
+            matches: boolean;
+            recordName: string;
+            steps: components["schemas"]["AutomationDryRunStep"][];
+        };
+        AutomationDryRunResponse: {
+            data: components["schemas"]["AutomationDryRun"];
         };
         SaveAutomationRuleInput: {
             expectedVersion: number;
@@ -26646,6 +26699,92 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    dryRunAutomationRule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DryRunAutomationRuleInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDryRunResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

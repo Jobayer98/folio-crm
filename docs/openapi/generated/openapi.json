@@ -10762,6 +10762,120 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/automation-rules/dry-run": {
+      "post": {
+        "tags": [
+          "automation"
+        ],
+        "operationId": "dryRunAutomationRule",
+        "summary": "Try an automation rule on a record without changing anything",
+        "description": "Workspace-scoped command for automation.manage, at most 20 a minute for a member. Takes the rule as it is on the page, saved or not. Says whether the record meets the condition and what each step would do or fail on, also when it does not match. The first failing step stops the rest, as in a run. Nothing is written or sent (BR-AUT-010). 400 RULE_INVALID as when saving; 404 for a record the caller cannot see.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DryRunAutomationRuleInput"
+              },
+              "example": {
+                "recordId": "5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10",
+                "name": "New web lead follow-up",
+                "trigger": {
+                  "kind": "lead.created"
+                },
+                "condition": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "source",
+                      "operator": "eq",
+                      "value": "WEBSITE"
+                    }
+                  ]
+                },
+                "steps": [
+                  {
+                    "action": "create-task",
+                    "title": "Call them back",
+                    "dueInDays": 1,
+                    "assignee": {
+                      "type": "owner"
+                    }
+                  }
+                ],
+                "ceiling": [
+                  "leads.read",
+                  "tasks.create"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the rule would do.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDryRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/automation-rules/{ruleId}": {
       "get": {
         "tags": [
@@ -27478,6 +27592,152 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/AutomationRule"
+          }
+        }
+      },
+      "DryRunAutomationRuleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recordId",
+          "trigger",
+          "steps",
+          "ceiling"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "condition": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "ceiling": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        }
+      },
+      "AutomationDryRunStep": {
+        "type": "object",
+        "required": [
+          "index",
+          "action",
+          "outcome",
+          "code",
+          "people",
+          "dueAt",
+          "subject",
+          "text"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create-task",
+              "assign-owner",
+              "add-tag",
+              "remove-tag",
+              "set-field",
+              "add-note",
+              "notify"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "WOULD_DO",
+              "NO_CHANGE",
+              "WOULD_FAIL",
+              "NOT_REACHED"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AutomationDryRun": {
+        "type": "object",
+        "required": [
+          "matches",
+          "recordName",
+          "steps"
+        ],
+        "properties": {
+          "matches": {
+            "type": "boolean"
+          },
+          "recordName": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomationDryRunStep"
+            },
+            "maxItems": 10
+          }
+        }
+      },
+      "AutomationDryRunResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AutomationDryRun"
           }
         }
       },

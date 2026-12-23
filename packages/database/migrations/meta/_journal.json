@@ -477,6 +477,13 @@
       "when": 1797982781337,
       "tag": "0067_automation_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797983535708,
+      "tag": "0068_automation_run_retention",
+      "breakpoints": true
     }
   ]
 }

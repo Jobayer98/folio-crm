@@ -7,7 +7,7 @@ import { createApp } from "../dist/app.js";
 import { RuleDispatcher } from "../dist/automation/dispatcher.js";
 import { RunExecutor } from "../dist/automation/executor.js";
 import { AUTOMATION_ERASURE } from "../dist/automation/participants.js";
-import { Database, ErasurePurgers, EventConsumer, EventHandlers, Participants } from "../dist/platform/public.js";
+import { Database, ErasurePurgers, EventConsumer, EventHandlers, Participants, PurgeParticipants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -510,6 +510,75 @@ test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs",
     assert.equal((await runOf(calm, none)).refusalCode, "BUDGET_EXCEEDED");
     assert.equal((await get(calm)).status, "ACTIVE", "the budget is not this rule's fault");
     await disable(calm);
+  });
+
+  await t.test("AC-AUT-010 a dry run says what each step would do, and leaves nothing behind", async () => {
+    const attempt = async (record, change = {}, options = {}) => send("POST", `${R}/dry-run`, { body: { ...draft(change), recordId: record.id }, ...options });
+    const counted = ["leads", "tasks", "activities", "notifications", "audit_logs", "outbox_events", "automation_rules", "automation_rule_versions", "automation_runs", "automation_run_steps"];
+    const state = async () => {
+      const totals = [];
+      for (const table of counted) totals.push((await admin.query(`select count(*)::int as n from ${table}`)).rows[0].n);
+      return JSON.stringify([totals, (await admin.query("select id, version, tag_ids, owner_membership_id, updated_at from leads order by id")).rows]);
+    };
+    const record = await lead({ firstName: "Dora", tagIds: [cold] });
+    await settle();
+    const before = await state();
+    const steps = [
+      { action: "create-task", title: "Call back", dueInDays: 1, assignee: { type: "owner" } },
+      { action: "remove-tag", tagId: hot },
+      { action: "add-tag", tagId: hot },
+      { action: "add-tag", tagId: hot },
+      { action: "add-note", subject: "{{rule.name}}: {{record.name}}" },
+      { action: "notify", recipients: { type: "members", members: [ownerId, raviId] }, message: "Look" },
+      { action: "assign-owner", membershipId: raviId },
+    ];
+    const result = ok(await attempt(record, { steps }));
+    assert.deepEqual([result.matches, result.recordName], [true, "Dora Lead"]);
+    assert.deepEqual(result.steps.map((step) => step.outcome), ["WOULD_DO", "NO_CHANGE", "WOULD_DO", "NO_CHANGE", "WOULD_DO", "WOULD_DO", "WOULD_DO"]);
+    assert.deepEqual(result.steps.map((step) => step.people), [["Rae Rep"], [], [], [], [], ["Olga Owner", "Ravi Rep"], ["Ravi Rep"]]);
+    assert.ok(Date.parse(result.steps[0].dueAt) > Date.now());
+    assert.equal(result.steps[4].subject, "Follow up: Dora Lead");
+    assert.equal(await state(), before, "nothing was written");
+
+    // A failing step stops the rest, also when the record does not match.
+    const failing = ok(await attempt(record, { condition: all(leaf("status", "eq", "QUALIFIED")), ceiling: ["leads.read", "leads.update"], steps: [steps[2], steps[0], steps[4]] }));
+    assert.equal(failing.matches, false);
+    assert.deepEqual(failing.steps.map((step) => [step.outcome, step.code]), [["WOULD_DO", null], ["WOULD_FAIL", "NOT_PERMITTED"], ["NOT_REACHED", null]]);
+    await admin.query("update leads set owner_membership_id = null where id = $1", [record.id]);
+    assert.equal(ok(await attempt(record, { steps: [steps[0]] })).steps[0].code, "NO_OWNER");
+
+    refused(await attempt(record, { steps: [] }), 400, "RULE_INVALID", "steps");
+    refused(await attempt(record, { trigger: { kind: "nope" } }), 400, "RULE_INVALID", "trigger.kind");
+    refused(await attempt({ id: randomUUID() }), 404, "NOT_FOUND");
+    refused(await attempt({ id: "x" }), 400, "INVALID_INPUT");
+    for (const as of [manager, rae]) refused(await attempt(record, {}, { as }), 403, "FORBIDDEN");
+    const foreign = ok(await send("POST", `${W}/leads`, { as: rival, id: other.id, body: { lastName: "Theirs", email: "theirs@example.com" } }), 201);
+    refused(await attempt(foreign), 404, "NOT_FOUND");
+    refused(await attempt(record, {}, { as: rival, id: other.id }), 404, "NOT_FOUND");
+
+    // 20 a minute for each member.
+    const path = `/api/v1/workspaces/${ws.id}/automation-rules/dry-run`;
+    await redisCommand("FLUSHALL");
+    const answers = [];
+    for (let i = 0; i < 21; i += 1) answers.push(await call("POST", `${R}/dry-run`, { path, as: owner, body: { ...draft(), recordId: record.id } }));
+    assert.deepEqual(answers.map((answer) => answer.status), [...Array(20).fill(200), 429]);
+    assert.ok(Number(answers[20].headers.get("retry-after")) > 0);
+  });
+
+  await t.test("BR-AUT-011 finished runs are removed after their time; the application deletes no others", async () => {
+    const rule = await active();
+    const [old, recent] = [await lead(), await lead()];
+    await settle();
+    const [oldRun, recentRun] = [await runOf(rule, old), await runOf(rule, recent)];
+    await admin.query("update automation_runs set finished_at = now() - interval '91 days' where id = $1", [oldRun.id]);
+    await admin.query("update automation_runs set finished_at = now() - interval '89 days' where id = $1", [recentRun.id]);
+    const remove = (context) => database.run(context, async (tx) => (await tx.execute(sql`delete from automation_runs where rule_id = ${rule.id}`)).rowCount);
+    assert.equal(await remove({ workspaceId: ws.id }), 0);
+    const purge = app.get(Participants).find(PurgeParticipants, "automation.runs");
+    assert.equal(await purge.purgeExpired(100), 1);
+    assert.equal((await admin.query("select 1 from automation_run_steps where run_id = $1", [oldRun.id])).rowCount, 0);
+    assert.equal((await runs(`?ruleId=${rule.id}`)).length, 1);
+    await disable(rule);
   });
 
   await t.test("AC-AUT-017 an erasure removes rules, versions, runs and steps of its workspace only", async () => {

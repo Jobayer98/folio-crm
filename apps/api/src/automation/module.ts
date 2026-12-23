@@ -8,6 +8,7 @@ import { SalesModule } from "../sales/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { RuleActions } from "./actions.js";
 import { AutomationCatalogueController, AutomationRulesController, AutomationRunsController } from "./controller.js";
+import { RuleDryRun } from "./dry-run.js";
 import { RuleDispatcher } from "./dispatcher.js";
 import { RunExecutor } from "./executor.js";
 import { RunHistory } from "./history.js";
@@ -21,6 +22,6 @@ import { RuleSchedules } from "./schedules.js";
 @Module({
   imports: [AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, NotificationsModule],
   controllers: [AutomationRulesController, AutomationRunsController, AutomationCatalogueController],
-  providers: [AutomationRules, RuleDispatcher, RuleSchedules, RunExecutor, RunHistory, RuleActions, RulePrincipals, RulePausing, AutomationParticipants],
+  providers: [AutomationRules, RuleDispatcher, RuleSchedules, RunExecutor, RunHistory, RuleDryRun, RuleActions, RulePrincipals, RulePausing, AutomationParticipants],
 })
 export class AutomationModule {}

@@ -87,6 +87,54 @@ automationRules:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+automationRuleDryRun:
+  post:
+    tags: [automation]
+    operationId: dryRunAutomationRule
+    summary: Try an automation rule on a record without changing anything
+    description: >-
+      Workspace-scoped command for automation.manage, at most 20 a minute for a member. Takes the rule as it is on the page,
+      saved or not. Says whether the record meets the condition and what each step would do or fail on, also when it does not
+      match. The first failing step stops the rest, as in a run. Nothing is written or sent (BR-AUT-010). 400 RULE_INVALID
+      as when saving; 404 for a record the caller cannot see.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/DryRunAutomationRuleInput"}
+          example: {recordId: 5f0c8a5e-2f0b-4d7c-9a51-0f6f6f1d2b10, name: New web lead follow-up, trigger: {kind: lead.created}, condition: {op: and, children: [{field: source, operator: eq, value: WEBSITE}]}, steps: [{action: create-task, title: Call them back, dueInDays: 1, assignee: {type: owner}}], ceiling: [leads.read, tasks.create]}
+    responses:
+      "200":
+        description: What the rule would do.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/AutomationDryRunResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
 automationRule:
   get:
     tags: [automation]

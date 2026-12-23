@@ -266,7 +266,7 @@ const audit = (tx: Transaction, caller: ActorContext, rule: RuleRow, action: str
  * the author: the permissions given are among theirs. A step may ask for more than the rule was given; it then fails
  * when it runs.
  */
-async function checked(tx: Transaction, caller: ActorContext, draft: RuleDraft): Promise<RuleContent & { ceiling: Permission[] }> {
+export async function checked(tx: Transaction, caller: ActorContext, draft: RuleDraft): Promise<RuleContent & { ceiling: Permission[] }> {
   const started = checkTrigger(draft.trigger);
   if ("problems" in started) throw ruleInvalid(started.problems);
   const { trigger, entity } = started;

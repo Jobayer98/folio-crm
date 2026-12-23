@@ -1,4 +1,4 @@
-import { automationLimits, automationPauseReasons, automationRuleStatuses, automationRunStatuses, ruleActions, ruleEntities, ruleTriggers } from "@folio/contracts/automation";
+import { dryRunOutcomes, automationLimits, automationPauseReasons, automationRuleStatuses, automationRunStatuses, ruleActions, ruleEntities, ruleTriggers } from "@folio/contracts/automation";
 import { ApiProperty } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/automation/schemas.yaml. Runtime validation is in @folio/contracts/automation.
@@ -50,6 +50,32 @@ export class SaveAutomationRuleInput {
   @ApiProperty({ ...object, nullable: true, selfRequired: false }) condition?: Record<string, unknown> | null;
   @ApiProperty(steps) steps!: Array<Record<string, unknown>>;
   @ApiProperty(ceiling) ceiling!: string[];
+}
+export class DryRunAutomationRuleInput {
+  @ApiProperty({ ...name, required: false }) name?: string;
+  @ApiProperty(uuid) recordId!: string;
+  @ApiProperty(object) trigger!: Record<string, unknown>;
+  @ApiProperty({ ...object, nullable: true, selfRequired: false }) condition?: Record<string, unknown> | null;
+  @ApiProperty(steps) steps!: Array<Record<string, unknown>>;
+  @ApiProperty(ceiling) ceiling!: string[];
+}
+export class AutomationDryRunStep {
+  @ApiProperty({ type: "integer", minimum: 0, maximum: automationLimits.steps - 1 }) index!: number;
+  @ApiProperty({ type: String, enum: ruleActions.map((action) => action.kind) }) action!: string;
+  @ApiProperty({ type: String, enum: [...dryRunOutcomes] }) outcome!: string;
+  @ApiProperty({ type: String, nullable: true }) code!: string | null;
+  @ApiProperty({ type: "array", items: { type: "string" } }) people!: string[];
+  @ApiProperty({ ...instant, nullable: true }) dueAt!: string | null;
+  @ApiProperty({ type: String, nullable: true }) subject!: string | null;
+  @ApiProperty({ type: String, nullable: true }) text!: string | null;
+}
+export class AutomationDryRun {
+  @ApiProperty({ type: Boolean }) matches!: boolean;
+  @ApiProperty({ type: String }) recordName!: string;
+  @ApiProperty({ type: [AutomationDryRunStep], maxItems: automationLimits.steps }) steps!: AutomationDryRunStep[];
+}
+export class AutomationDryRunResponse {
+  @ApiProperty({ type: AutomationDryRun }) data!: AutomationDryRun;
 }
 export class AutomationRuleVersionInput {
   @ApiProperty(version) expectedVersion!: number;

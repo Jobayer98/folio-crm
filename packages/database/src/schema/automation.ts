@@ -134,6 +134,7 @@ export const automationRuns = pgTable(
     index("automation_runs_rule").on(t.workspaceId, t.ruleId, t.createdAt.desc(), t.id.desc()),
     // A record's runs, and the cooldown.
     index("automation_runs_record").on(t.workspaceId, t.recordId, t.createdAt.desc(), t.id.desc()),
+    index("automation_runs_finished_at").on(t.finishedAt),
     index("automation_runs_open").on(t.createdAt).where(sql`${t.status} in ('QUEUED', 'RUNNING')`),
   ],
 );
@@ -186,7 +187,7 @@ export const automationRunSteps = pgTable(
       name: "automation_run_steps_run_fk",
       columns: [t.workspaceId, t.runId],
       foreignColumns: [automationRuns.workspaceId, automationRuns.id],
-    }).onDelete("restrict"),
+    }).onDelete("cascade"),
     check("automation_run_steps_index", sql`${t.stepIndex} between 0 and 9`),
     check("automation_run_steps_status", sql`${t.status} in ('SUCCEEDED', 'FAILED', 'NO_CHANGE')`),
     check("automation_run_steps_code", sql`(${t.status} = 'FAILED') = (${t.code} is not null) and char_length(${t.code}) between 1 and 64`),

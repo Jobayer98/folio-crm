@@ -1,9 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { readAutomationRunDays } from "@folio/config/env";
 import { ruleEntities, type ListAutomationRunsQuery } from "@folio/contracts/automation";
 import { automationRules, automationRuleVersions, automationRuns, automationRunSteps } from "@folio/database/schema/automation";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { Database, Participants, PurgeParticipants, apiError, notFound, type Transaction } from "../platform/public.js";
 import type { ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { RuleDispatcher } from "./dispatcher.js";
@@ -14,13 +15,32 @@ const DEFAULT_LIMIT = 20;
 const columns = { run: automationRuns, ruleName: automationRules.name, at: microseconds(automationRuns.createdAt) };
 type Row = { run: typeof automationRuns.$inferSelect; ruleName: string };
 
-/** What the rules did: every run with its record, outcome and steps. */
+/** What the rules did: every run with its record, outcome and steps, for as long as runs are kept (BR-AUT-011). */
 @Injectable()
-export class RunHistory {
+export class RunHistory implements OnModuleInit {
+  private readonly keptDays = readAutomationRunDays(process.env);
+
   constructor(
+    @Inject(Participants) private readonly participants: Participants,
     @Inject(Database) private readonly database: Database,
     @Inject(RuleDispatcher) private readonly dispatcher: RuleDispatcher,
   ) {}
+
+  onModuleInit() {
+    this.participants.register(PurgeParticipants, { name: "automation.runs", impl: { name: "automation.runs", purgeExpired: (limit) => this.purgeExpired(limit) } });
+  }
+
+  /** Runs that finished longer ago than they are kept; their steps go with them. */
+  private purgeExpired(limit: number): Promise<number> {
+    return this.database.run({ systemJob: "purge-expired" }, async (tx) => {
+      const expired = tx
+        .select({ id: automationRuns.id })
+        .from(automationRuns)
+        .where(sql`${automationRuns.finishedAt} < now() - make_interval(days => ${this.keptDays})`)
+        .limit(limit);
+      return (await tx.delete(automationRuns).where(inArray(automationRuns.id, expired))).rowCount ?? 0;
+    });
+  }
 
   /** Newest first. A record's name is there only when the reader can see the record. */
   async list(actor: ActorContext, query: ListAutomationRunsQuery) {

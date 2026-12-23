@@ -35,6 +35,14 @@ export interface StepResult {
   targetId?: string;
 }
 
+/** What a step comes down to for its record: who is meant, when it is due and what it says. */
+export interface StepPlan {
+  members: string[];
+  dueAt: string | null;
+  subject: string | null;
+  text: string | null;
+}
+
 /** The permission a step needs of its rule; notifying a colleague needs none beyond reading the record. */
 export function permissionFor(step: RuleStep, entity: RuleEntity): Permission {
   switch (step.action) {
@@ -68,14 +76,15 @@ export class RuleActions {
     const id = randomUUID();
     const record = await this.facts(tx, context);
     const target = { type: entities[context.entity].type, id: context.recordId };
+    const plan = await this.plan(tx, step, context, record);
     switch (step.action) {
       case "create-task": {
         const targetId = await this.tasks.createFor(tx, context.principal, {
           title: step.title,
-          dueAt: await dueAt(tx, context.principal.workspaceId, step.dueInDays),
+          dueAt: plan.dueAt as string,
           ...(step.priority ? { priority: step.priority } : {}),
           target,
-          assigneeMembershipId: person(step.assignee, record, context),
+          assigneeMembershipId: plan.members[0] as string,
         });
         return { id, changed: true, targetId };
       }
@@ -94,27 +103,40 @@ export class RuleActions {
       case "set-field":
         return { id, changed: await this.update(tx, context, record, fieldPatch(step.field, step.value)) };
       case "add-note": {
-        const values = { "record.name": record.name, "rule.name": context.principal.label, date: await today(tx, context.principal.workspaceId) };
-        const text = step.text === undefined ? undefined : cut(fillNote(step.text, values), 5_000);
         const targetId = await this.activities.noteFor(tx, context.principal, context.authorMembershipId, {
           target,
-          // A record without a name can leave nothing of a subject that is only its merge field.
-          subject: cut(fillNote(step.subject, values).trim(), 200) || context.principal.label,
-          ...(text ? { description: text } : {}),
+          subject: plan.subject as string,
+          ...(plan.text ? { description: plan.text } : {}),
         });
         return { id, changed: true, targetId };
       }
       case "notify": {
-        const { recipients } = step;
-        const members = recipients.type === "members" ? recipients.members : [person(recipients, record, context)];
         await this.notifications.notify(
           tx,
           { workspaceId: context.principal.workspaceId, eventId: id, actorKind: "AUTOMATION", actorId: context.principal.id },
-          { kind: "AUTOMATION_NOTICE", recipients: members, subject: { type: STEP_SUBJECT, id } },
+          { kind: "AUTOMATION_NOTICE", recipients: plan.members, subject: { type: STEP_SUBJECT, id } },
         );
         return { id, changed: true };
       }
     }
+  }
+
+  /** The step's people, day and words, filled in from the record. Refuses a step for the owner of a record without one. */
+  async plan(tx: Transaction, step: RuleStep, context: StepContext, known?: RecordFacts): Promise<StepPlan> {
+    const record = known ?? (await this.facts(tx, context));
+    const { workspaceId, label } = context.principal;
+    const plan: StepPlan = { members: [], dueAt: null, subject: null, text: null };
+    if (step.action === "create-task") return { ...plan, members: [person(step.assignee, record, context)], dueAt: await dueAt(tx, workspaceId, step.dueInDays) };
+    if (step.action === "assign-owner") return { ...plan, members: [step.membershipId] };
+    if (step.action === "notify") return { ...plan, members: step.recipients.type === "members" ? step.recipients.members : [person(step.recipients, record, context)] };
+    if (step.action !== "add-note") return plan;
+    const values = { "record.name": record.name, "rule.name": label, date: await today(tx, workspaceId) };
+    return {
+      ...plan,
+      // A record without a name can leave nothing of a subject that is only its merge field.
+      subject: cut(fillNote(step.subject, values).trim(), 200) || label,
+      text: step.text === undefined ? null : cut(fillNote(step.text, values), 5_000) || null,
+    };
   }
 
   private async facts(tx: Transaction, { entity, principal, recordId }: StepContext): Promise<RecordFacts> {
