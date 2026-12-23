@@ -5187,11 +5187,13 @@ Commands and results:
 | `billing`, `billing-lock`, `billing-rules` tests (new) | 24/24 |
 | `billing-browser` test (new) | 5/5 |
 | `tenancy-permissions`, `worker-handlers`, `erasure`, `audit` | 31/31 |
-| 32 more API suites with billing off (tenancy, automation, API keys, public API, capture, email, import and export, merge, security, events) | all pass |
+| The other 83 API suites with billing off (all but the owner's `resilience` and `zz-repro-stop`) | all pass, `deal-moves` after its fix below |
 | `audit-browser`, `automation-browser`, `api-keys-browser`, `tenancy-members-browser`, `shell-browser` | pass on the last run |
 | `foundation.test.mjs` | 4/4 |
 | `pnpm build`, `typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
 | `pnpm api:diff 485fc6d` | no breaking changes |
+
+Older fault found: `deal-moves` failed since M20-C01, which added the events deal created, stage changed and lost; the suite was not run then and still expected only deal won. The product was right. The test now names the deal-won events and also checks which events a lost deal sends.
 
 One browser failure did not repeat: `automation-browser` failed once (an option list did not open within 30 s, and later steps followed) while run beside `api-keys-browser`. It then passed alone (19/19) and beside it again (27/27). Cause unknown.
 
