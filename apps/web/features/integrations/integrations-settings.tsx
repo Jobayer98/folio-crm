@@ -14,7 +14,7 @@ import { FormsSection } from "../acquisition/public";
 import { formatInZone } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { integrationsApi, type Connection, type Provider } from "./api";
-import { HiddenPage } from "./hidden-page";
+import { HiddenPage } from "../../components/shared/hidden-page";
 import { categoryLabel, monogram, providerHint, reasonText, statusLabel } from "./labels";
 import { useConnections, useProviders } from "./queries";
 import { ReturnBanner, useStartConnect } from "./oauth-actions";

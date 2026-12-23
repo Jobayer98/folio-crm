@@ -56,9 +56,9 @@ interface NavItem {
   icon: LucideIcon;
   /**
    * Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. A page shows when the member
-   * holds its permission, or any one of a list. `also` is a second kind of record a page lists, at its own address.
+   * holds its permission, or any one of a list, and with `needsBilling` only on a server that uses billing. `also` is a second kind of record a page lists, at its own address.
    */
-  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; record?: string; also?: { href: string; record: string } }>;
+  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; needsBilling?: boolean; record?: string; also?: { href: string; record: string } }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string | readonly string[];
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
@@ -122,6 +122,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/api-keys", label: "API keys", permission: "integrations.manage" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
+          { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
         ],
       },
@@ -389,10 +390,11 @@ function useCollapsedPreference() {
 }
 
 /**
- * Authenticated shell for one workspace: sidebar, header with the given search and actions, user menu and mobile drawer.
+ * Authenticated shell for one workspace: sidebar, header with the given search and actions, user menu and mobile drawer,
+ * and the given banner above every page.
  * One signal stream serves the header and the page.
  */
-export function AppShell({ search, actions, children }: { search?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function AppShell({ search, actions, banner, children }: { search?: ReactNode; actions?: ReactNode; banner?: ReactNode; children: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const client = useQueryClient();
@@ -528,7 +530,10 @@ export function AppShell({ search, actions, children }: { search?: ReactNode; ac
                   onRetry={() => void membership.refetch()}
                 />
               ) : (
-                <div key={workspaceId}>{children}</div>
+                <div key={workspaceId}>
+                  {banner}
+                  {children}
+                </div>
               )}
             </main>
           </div>

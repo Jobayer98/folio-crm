@@ -14,7 +14,7 @@ import { LeadCaptureSection } from "../acquisition/public";
 import { formatDay, formatInZone } from "../engagement/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { integrationsApi, type ConnectionDetail as Detail } from "./api";
-import { HiddenPage } from "./hidden-page";
+import { HiddenPage } from "../../components/shared/hidden-page";
 import { abilityText, lastDayText, reasonText, statusLabel } from "./labels";
 import { DeliveriesSection } from "./deliveries";
 import { CopyField } from "../../components/shared/copy-field";

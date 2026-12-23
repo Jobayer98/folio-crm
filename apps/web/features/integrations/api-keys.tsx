@@ -13,7 +13,7 @@ import { formatDay, formatInZone } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { integrationsApi, type ApiKey } from "./api";
 import { CreateApiKeyDialog } from "./api-key-dialog";
-import { HiddenPage } from "./hidden-page";
+import { HiddenPage } from "../../components/shared/hidden-page";
 import { keyAbilityText } from "./labels";
 import { useApiKeys, useIntegrationsCommand } from "./queries";
 

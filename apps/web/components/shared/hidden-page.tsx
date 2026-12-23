@@ -1,4 +1,4 @@
-/** What a member without `integrations.read` sees at an Integrations address: the same as for any hidden page. */
+/** What a member sees at the address of a page they may not open: the same as for one that does not exist. */
 export function HiddenPage() {
   return (
     <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-10 text-center">

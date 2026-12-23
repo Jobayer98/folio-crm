@@ -10,9 +10,12 @@ import { useMembership } from "./queries";
 export function SettingsNav() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
-  const permissions = useMembership(workspaceId).data?.permissions;
+  const membership = useMembership(workspaceId).data;
+  const permissions = membership?.permissions;
   const pages = settingsPages.filter(
-    (page) => !page.permission || [page.permission].flat().some((permission) => permissions?.includes(permission)),
+    (page) =>
+      (!page.permission || [page.permission].flat().some((permission) => permissions?.includes(permission))) &&
+      (!page.needsBilling || membership?.billingEnabled),
   );
   // On a narrow screen the row scrolls; the open section's tab must not stay outside it.
   const row = useRef<HTMLElement>(null);

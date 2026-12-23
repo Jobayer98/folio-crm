@@ -70,6 +70,7 @@ export const config = {
     "/api/v1/workspaces",
     "/api/v1/workspaces/:path*",
     "/api/v1/oauth/:path*",
+    "/api/v1/billing/plans",
     "/api/v1/invitations/preview",
     "/api/v1/invitations/accept",
     "/api/v1/invitations/join",
