@@ -81,6 +81,17 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Consumer re-check | The connection is still receiving and the source still active; notices are read from the ledger under RLS, never from the event |
 | Milestone | M13 (D119, D121) |
 
+### EVT-billing.notice-due.v1
+
+| Attribute | Value |
+|---|---|
+| Producer | MOD-BIL, when a payment fails or a deadline comes near (BR-BIL-010); one event for each Owner |
+| Consumers | MOD-BIL delivery handler (email) |
+| Payload | `notice` (`TRIAL_ENDING`, `PAYMENT_FAILED`, `LOCK_SOON`), `membershipId` |
+| Idempotency | Consumer marker; the subscription remembers which deadline was announced |
+| Consumer re-check | The state still fits the notice, the workspace is active and the member is still an Owner |
+| Milestone | M24 (D195) |
+
 ## 2b. Proposed post-MVP events (D132 to D136)
 
 **Proposed (written under D128; not accepted).** Each is promoted from a candidate (§3) or added with the named consumer its specification gives (D28). Envelope as §1; payloads are IDs and minimal change facts; each consumer re-reads current state. Each gets a fixture per version when its milestone starts.

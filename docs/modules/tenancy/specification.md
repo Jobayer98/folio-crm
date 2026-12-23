@@ -154,7 +154,7 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `listMyWorkspaces` | GET `/api/v1/workspaces` | Verified user | — | 200 `{data: WorkspaceSummary[]}` with role; workspaces awaiting erasure appear only for their Owners, flagged `erasureRequested` with `erasureDueAt` (V-10, D40) | 401 |
 | `getWorkspace` | GET `/{workspaceId}` | `workspace.settings.read` | — | 200 Workspace with `currencyLocked` | 404 |
 | `updateWorkspace` | PATCH `/{workspaceId}` | `workspace.settings.update` | `{expectedVersion, name?, timezone?, currency?, defaultPhoneRegion?}` (`null` clears the region) | 200 | 400, 409 `VERSION_CONFLICT`, 409 `CURRENCY_LOCKED` |
-| `getMyMembership` | GET `/{workspaceId}/me` | Active member | — | 200 `{membershipId, role, permissions[]}` | 404 |
+| `getMyMembership` | GET `/{workspaceId}/me` | Active member | — | 200 `{membershipId, role, permissions[], billingEnabled, readOnly}` (the last two from D195) | 404 |
 | `listMemberships` | GET `/{workspaceId}/memberships` | `members.read` | `?status&cursor&limit` | 200 list, `nextCursor` | 400 |
 | `updateMembership` | PATCH `/{workspaceId}/memberships/{membershipId}` | `members.role.update` or `members.deactivate` | `{expectedVersion, role?, status?: "DEACTIVATED"}`, exactly one of role or status (D46) | 200 (an unchanged role returns 200 without a new version) | 400, 403, 404, 409 `LAST_OWNER`, 409 `VERSION_CONFLICT`, 409 `MEMBERSHIP_DEACTIVATED` (role change on a deactivated member, D46) |
 | `listInvitations` | GET `/{workspaceId}/invitations` | `invitations.manage` | `?cursor&limit` | 200 pending list | 403 |

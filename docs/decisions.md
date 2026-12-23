@@ -3274,3 +3274,22 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** A run against a real test account; prices, tax and country of registration before live mode.
 
 **Status.** Accepted.
+
+## D195 · Billing page, banners and notices as built · 2026-12-23
+
+**Context.** M24-C03 builds BR-BIL-009 and 010 (AC-BIL-012 to 014).
+
+**Choice** (agent, under D84).
+1. **"3 days before lock" counts for every reason**: a trial, a missing payment and a canceled subscription. A trial therefore gets two emails, 7 and 3 days before its end.
+2. **Once for each deadline.** The subscription stores the deadline it announced. A deadline that moves is announced again. A trial found late gets the more urgent email only; a grace period of 3 days or less gets the payment email only.
+3. **One event for each Owner**, checked again when the email is sent. Nobody is told about something that was paid meanwhile.
+4. **Banners stand above every page** for Owners and Admins; Owners also get the button.
+5. **Every member learns that the workspace is read-only.** `getMyMembership` gains `billingEnabled` and `readOnly`. Without them a Rep would meet refusals with no reason, and the app would ask for billing on servers that have none.
+6. **"Choose a plan" until a subscription runs, then "Manage payment"**: the provider's portal changes plan, seats and card, and cancels.
+7. **After paying, the page waits** for the provider's confirmation, up to 2 minutes, and offers no second payment meanwhile.
+
+**Corrected from M24-C02.** Stripe sent people back to `/workspaces/…/settings/billing`, an address without a page; it is `/w/…/settings/billing`. The web server did not pass `/api/v1/billing/plans` on to the API.
+
+**Still open.** Prices, trial and grace length, tax and country (readiness 21); a run against a real Stripe test account.
+
+**Status.** Accepted.

@@ -5285,3 +5285,34 @@ Manual test: follow [Try it in test mode](integrations/providers/stripe.md#try-i
 Not verified: a real Stripe account, its portal and its webhooks (needs the owner's test keys); the release stack running with billing on (settings checked with `docker compose config` only); Swagger UI by hand; the full suite in one run.
 
 The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+### 2026-12-23 · M24-C03, billing page, banners and notices (D195)
+
+Baseline: dd0bce9. Criteria: AC-BIL-012 to 014 (TC-BIL-004, TC-BIL-005). Migration: 0074 adds two nullable columns to `subscriptions`. Nothing is dropped.
+
+What changed:
+- API: the worker job `billing.notices` (every 15 minutes) and the email handler; `getMyMembership` returns `billingEnabled` and `readOnly`.
+- Web: Settings → Billing, the plan dialog, invoices, and the banner in the shell. `HiddenPage` moved to the shared components.
+- Architecture test: `billing/notice-mail.ts` added to the list of delivery code that may read a member's address. It runs in the worker only.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `billing-notices` (new, 7 cases, real Mailpit) and `billing-page-browser` (new, 6 cases, Chromium) | pass |
+| `billing`, `billing-rules`, `billing-provider`, `billing-lock`, `billing-browser`, `tenancy-permissions`, `worker-handlers`, `erasure-runner`, `erasure`, `onboarding`, `integrations-browser`, `integrations-oauth-browser`, `home-browser`, and all 12 `tenancy*` suites except the next row | pass |
+| `shell-browser`, `events`, `tenancy-reassign` | one case each failed beside other suites and passed when the file ran alone. All three depend on timing |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, web and API builds | pass |
+| `pnpm api:diff dd0bce9` | additions only, nothing breaking |
+
+Seen in Chromium at 390 and 1440 px: trial, trial ending, past due, canceled, read-only, the plan dialog, waiting for a payment, invoices, Admin and Rep. Paying was done with the keyboard only. Changed after looking: the dialog's plan texts were too dense and pushed the total out of sight on a phone.
+
+Found and fixed: the two faults of M24-C02 named in D195. The API tests could not show either, because they never open the web app.
+
+Tested edges: a minute before 7 and 3 days; two rounds at once; the same failure reported twice; paid between notice and email; an Owner deactivated meanwhile; a workspace waiting for erasure, and one kept after all; empty, zero, fractional and too many seats; the provider down; Back from the provider's page; a currency without cents.
+
+Security: the page hides what a role may not do and the API refuses it (AC-BIL-012). A Rep's browser asks for no billing data. Names in emails are escaped. Events hold IDs only.
+
+Not verified: a real Stripe account; the message after waiting 2 minutes for a payment; Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: follow [Try it in test mode](integrations/providers/stripe.md#try-it-in-test-mode). For a banner without Stripe, set `BILLING_ENABLED=true` and run `update subscriptions set trial_ends_at = now() + interval '6 days' where workspace_id = '<id>'`. Expected: every page says when the trial ends, and within 15 minutes each Owner gets one email.

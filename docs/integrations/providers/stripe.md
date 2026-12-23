@@ -16,7 +16,7 @@ The Owner chooses a plan in Folio and pays on Stripe's page. Changing the plan, 
 4. In the settings of the customer portal, allow: change the card, see invoices, cancel at the period's end, change plan and quantity. List the products, and set each one's highest quantity to the plan's seats.
 5. Run `stripe listen --forward-to http://127.0.0.1:3001/hooks/billing` (Stripe's command-line tool). It prints a `whsec_…` secret.
 6. In `.env`: `BILLING_ENABLED=true`, `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET=whsec_…`. Restart the API and the worker.
-7. Start a checkout (`createCheckout`; the page comes with M24-C03) and pay with Stripe's test card 4242 4242 4242 4242. Within about 20 seconds the workspace is `ACTIVE`.
+7. Open Settings → Billing, choose a plan and pay with Stripe's test card 4242 4242 4242 4242. Within about 20 seconds the workspace is `ACTIVE`.
 
 On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billing` with the events of part 2 instead of step 5.
 
