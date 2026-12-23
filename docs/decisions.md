@@ -3222,3 +3222,15 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **For the owner to confirm.** While locked, protective actions (revoking an API key, disconnecting a mailbox, deactivating a member) are refused too, as BR-BIL-004 says. Recommended: allow these.
 
 **Status.** Accepted.
+
+## D192 · Stripe; protective actions in a locked workspace · 2026-12-23
+
+**Context.** The owner answered two questions from D191.
+
+**Choice** (owner).
+1. **Protective actions work while a workspace is locked.** These are the ones that only take access away: revoke an API key, disconnect a connection or a mailbox, withdraw an invitation, end a share, deactivate a member. Changing a role is still refused, because it can give access (agent's reading).
+2. **Stripe is the payment provider** for Folio's own subscriptions.
+
+**Still open.** The country the business is registered in: Stripe opens live accounts only in the countries it supports. M24-C02 can be built and tested in Stripe's test mode without it.
+
+**Status.** Accepted.

@@ -8,7 +8,7 @@ Status: Living document. Last updated 2026-12-23.
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
 | **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
-| **Next chore** | M11-C02 (workspace erasure). M24-C02 (payment) waits for the payment provider and the country the business is registered in. The owner tests M14 to M20 meanwhile (D151). M17-C02 (files) waits for the owner's scanner decision (readiness item 24, D172). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
+| **Next chore** | M11-C02 (workspace erasure). M24-C02 (payment, Stripe, D192) can follow in test mode. The owner tests M14 to M20 meanwhile (D151). M17-C02 (files) waits for the owner's scanner decision (readiness item 24, D172). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
 | **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
 
@@ -49,7 +49,7 @@ Updated at every large step so that a new session can continue without guessing.
 | M18 | Email conversations | Built (D173 to D180) except attachments, which wait for M17-C02 |
 | M19 | API keys, public API, web forms, lead scoring | Built (D181 to D185), in review |
 | M20 | Automation and lead routing | Built (D186 to D189), in review |
-| M24 | Billing | C01 built (D191), in review; C02 and C03 wait for the payment provider |
+| M24 | Billing | C01 built (D191), in review; C02 and C03 are next to build with Stripe (D192) |
 
 ## Status rules
 

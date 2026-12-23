@@ -20,7 +20,7 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 
 1. **Hosting and email provider** (D08, D11): needed to deploy.
 2. **Legal answers** (jurisdiction, retention, erasure waiting period, W10): needed before real customers.
-3. **Pricing and payment provider**: needed for payment (M24-C02) before billing can be switched on. The plans in use are samples.
+3. **Pricing and country of registration**: needed before billing can be switched on. The provider is Stripe (D192). The plans in use are samples.
 4. **Review the designs** D129 to D149.
 
 The full list, in the order each decision blocks work, is in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).

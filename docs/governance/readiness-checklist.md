@@ -64,7 +64,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | Automation | Accepted (D135, D150) | Built in M20 (D186 to D189); the runaway numbers, a daily limit for scheduled rules (D187), run history retention (90 days now, D188) and 100 members per routing rule (D189) are `[OPEN]` | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Sales operations | Proposed (D136) | Not ready: needs the owner to accept D136; then M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | Extensions to approved modules (Tenancy, Customers, Platform, Acquisition, Integrations, Leads) | Proposed sections (D131, D132, D134) | Not ready until accepted | As above |
-| Billing | Accepted (D140, D150, D190) | M24-C01 built with sample plans (D191); M24-C02 needs the provider | plans, prices, provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| Billing | Accepted (D140, D150, D190) | M24-C01 built with sample plans (D191); M24-C02 ready with Stripe in test mode (D192) | plans, prices, country of registration; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Calendar | Proposed (D142) | Not ready: needs D142 accepted; then M26 | calendar verification notes; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Marketing | Proposed (D143) | Not ready: needs D143 accepted; then M27 | consent law (W10), email provider; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | Support | Proposed (D144) | Not ready: needs D144 accepted; then M28 | none blocking; see [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
@@ -99,7 +99,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M21 sales operations | D136 accepted; M17, M20; spike S-B (PDF engine) | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M22 release readiness | D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M23 MFA | D139 accepted; M22 (or M12, by the owner's choice) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
-| M24 billing (built right after M12, D149) | C01: built (D191); C02: provider; real charging: prices | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
+| M24 billing (built right after M12, D149) | C01: built (D191); C02: none (Stripe, D192); real charging: prices, country | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M25 WhatsApp | D141 accepted; M23; verification note | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M26 calendar | D142 accepted; M25; verification notes | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M27 marketing | D143 accepted; M26; consent law, email provider | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
@@ -134,7 +134,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 18 | Inbound payload retention for webhooks and forms (W10; recommendation 7 days) | M12-C03's payload expiry step only | [Platform §18](../modules/platform/specification.md#18-inbound-ledger-b7-req-plt-026) |
 | 19 | Accept or change the post-MVP batch D129 to D137 (D128), including the recommendations applied in its §4 | M14 to M22 | [Consistency review](../planning/post-mvp-consistency-review.md) |
 | 20 | Accept or change the expansion batch D139 to D149 (billing now right after M12) | M23 to M33 | [Consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
-| 21 | Pricing: plans, prices, limits (also on records), trial and grace; payment provider and the country the business is registered in | M24 | [Billing](../modules/billing/specification.md) |
+| 21 | Pricing: plans, prices, limits (also on records), trial and grace; the country the business is registered in (the provider is Stripe, D192) | M24 | [Billing](../modules/billing/specification.md) |
 | 22 | Spike S-A missed the lead list budget (D159): lists of about 90,000 visible leads take p95 up to about 480 ms, mostly to count and sort them, with or without custom values. Choose: accept the budget for very large lists, cap or estimate the total above a threshold, or measure on the production host first | AC-CFG-020; nothing else blocked | [D159](../decisions.md), [review log](../review-log.md) |
 | 23 | Tags per workspace: built as 500, archived ones included (D160, BR-CFG-009 `[OPEN]`). Confirm or set another limit | Nothing blocked | [D160](../decisions.md) |
 | 24 | Virus scanner for files (spike S-E, D172): a ClamAV container on the same host (recommended; free, about 1–2 GiB RAM, median 350 ms for 25 MiB), an external scanning service (cost, data leaves the host), or no attachments for now | M17-C02 and attachments in M18-C07 and M21-C03 | [D172](../decisions.md) |
