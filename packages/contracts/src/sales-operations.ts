@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Browser-safe wire validation for Sales operations (BR-SOP-001 to BR-SOP-009). The API re-validates with these same schemas;
+// Browser-safe wire validation for Sales operations (BR-SOP-001 to BR-SOP-011). The API re-validates with these same schemas;
 // database constraints back the durable invariants.
 
 const CONTROL = /[\p{Cc}\p{Cs}]/u;
@@ -243,3 +243,56 @@ export type ListDealQuotesQuery = z.infer<typeof listDealQuotesQuery>;
 export const quotePrefixMessage = "Use 1 to 10 letters, digits, dots, slashes, dashes or underscores, without spaces.";
 export const quotePrefix = z.string({ error: quotePrefixMessage }).trim().min(1, "Enter a prefix.").regex(/^[A-Za-z0-9./_-]{1,10}$/, quotePrefixMessage);
 export const updateQuoteSettingsInput = z.strictObject({ prefix: quotePrefix });
+
+// Sales targets (BR-SOP-011).
+
+export const targetMetrics = ["WON_VALUE", "WON_COUNT"] as const;
+export type TargetMetric = (typeof targetMetrics)[number];
+export const targetSubjects = ["MEMBER", "TEAM"] as const;
+export type TargetSubject = (typeof targetSubjects)[number];
+
+/** A calendar quarter such as `2026-Q4` or month such as `2026-12`, from 2000 to 2099. */
+export const targetPeriodPattern = /^20[0-9]{2}-(Q[1-4]|0[1-9]|1[0-2])$/;
+const targetPeriod = z.string({ error: "Choose a month or a quarter." }).regex(targetPeriodPattern, "Choose a month or a quarter, such as 2026-12 or 2026-Q4.");
+
+export const targetValueMessage = "Enter an amount above 0 with at most 2 decimals, such as 90000 or 1250.50.";
+export const targetCountMessage = "Enter a whole number of deals above 0, such as 12.";
+const targetAmount = z
+  .string({ error: "Enter a target." })
+  .trim()
+  .min(1, "Enter a target.")
+  .regex(unitPricePattern, targetValueMessage)
+  .refine((value) => !/^[0.]*$/.test(value), targetValueMessage);
+
+/** Why a goal does not fit what is measured; undefined when it does. */
+export function targetAmountProblem(metric: TargetMetric, value: string): string | undefined {
+  if (value.trim() === "") return "Enter a target.";
+  const parsed = targetAmount.safeParse(value);
+  if (metric === "WON_COUNT") return parsed.success && !parsed.data.includes(".") ? undefined : targetCountMessage;
+  return parsed.success ? undefined : targetValueMessage;
+}
+
+/** `listTargets` query string. Without a period: the current quarter of the workspace. */
+export const listTargetsQuery = z.strictObject({ period: targetPeriod.optional() });
+
+/** `setTarget`: a goal for one member or one team. */
+export const setTargetInput = z
+  .strictObject({
+    subjectType: z.enum(targetSubjects, { error: "Choose a member or a team." }),
+    subjectId: id("Choose a member or a team."),
+    period: targetPeriod,
+    metric: z.enum(targetMetrics, { error: "Choose what to measure." }),
+    amount: targetAmount,
+  })
+  .superRefine((input, ctx) => {
+    const problem = targetAmountProblem(input.metric, input.amount);
+    if (problem) ctx.addIssue({ code: "custom", path: ["amount"], message: problem });
+  });
+export type SetTargetInput = z.infer<typeof setTargetInput>;
+
+/** `updateTarget`: only the goal changes; whose it is and what it measures do not. */
+export const updateTargetInput = z.strictObject({ expectedVersion: version, amount: targetAmount });
+export type UpdateTargetInput = z.infer<typeof updateTargetInput>;
+
+/** `removeTarget` query string. */
+export const removeTargetQuery = archiveProductQuery;

@@ -3,7 +3,7 @@ import type { DashboardQuery, FunnelQuery, StageDurationQuery } from "@folio/con
 import { dealHistory, deals, pipelineStages, pipelines } from "@folio/database/schema/sales";
 import { and, asc, eq, gte, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import { Database, endOfDay, notFound, startOfDay, type Transaction } from "../platform/public.js";
-import { recordScope, reportScope, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
+import { recordScope, reportScope, workloadOf, workspaceSettings, type ActorContext, type RecordScope } from "../tenancy/public.js";
 
 /** Sales' part of the dashboard. Money is an exact decimal string; a figure that would divide by zero is null. */
 export interface SalesAggregates {
@@ -24,6 +24,39 @@ export interface SalesAggregates {
 const inScope = (scope: RecordScope): SQL | undefined => scope.condition(deals.ownerMembershipId);
 /** Amounts have two decimals; sums of many stay exact, because PostgreSQL adds them as decimals. */
 const money = (expression: SQL) => sql<string>`round(coalesce(${expression}, 0), 2)::text`;
+
+/**
+ * What each of these members' deals won in a period of whole days, both included, in the workspace's time zone: by who
+ * owns the deal now, archived deals left out, as on the dashboard. A member without a won deal is absent. The caller has
+ * checked whose figures the actor may see.
+ */
+export async function wonByOwner(
+  tx: Transaction,
+  workspaceId: string,
+  owners: readonly string[],
+  period: { from: string; to: string },
+): Promise<Map<string, { count: number; value: string }>> {
+  const won = new Map<string, { count: number; value: string }>();
+  if (owners.length === 0) return won;
+  const { timezone } = await workspaceSettings(tx, workspaceId);
+  const rows = await tx
+    .select({ owner: deals.ownerMembershipId, count: sql<number>`count(*)::int`, value: money(sql`sum(${deals.closingAmount})`) })
+    .from(deals)
+    .innerJoin(pipelineStages, eq(pipelineStages.id, deals.stageId))
+    .where(
+      and(
+        eq(deals.workspaceId, workspaceId),
+        workloadOf(owners, deals.ownerMembershipId),
+        isNull(deals.archivedAt),
+        eq(pipelineStages.category, "WON"),
+        gte(deals.closedAt, startOfDay(period.from, timezone)),
+        lt(deals.closedAt, endOfDay(period.to, timezone)),
+      ),
+    )
+    .groupBy(deals.ownerMembershipId);
+  for (const { owner, count, value } of rows) if (owner) won.set(owner, { count, value });
+  return won;
+}
 
 /**
  * Aggregates over the deals the actor can see now (BR-ANL-009 to BR-ANL-011). Archived deals count in none. Won and lost

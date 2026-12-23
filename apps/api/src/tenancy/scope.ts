@@ -297,3 +297,28 @@ export async function departmentMembers(tx: Transaction, workspaceId: string, de
     .where(and(eq(teamMembers.workspaceId, workspaceId), inArray(departments.id, [...departmentIds])));
   return rows.map((row) => row.membershipId).sort();
 }
+
+/**
+ * The teams an actor leads through `permission` (BR-TEN-038): every team for an Owner or Admin (`all`), for a Manager
+ * those where they hold the team-manager flag, none for everyone else. Read in the caller's unit of work.
+ */
+export async function ledTeams(tx: Transaction, actor: ActorContext, permission: Permission): Promise<{ all: boolean; ids: ReadonlySet<string> }> {
+  if (!can(actor, permission)) return { all: false, ids: new Set() };
+  if (actor.role === "OWNER" || actor.role === "ADMIN") return { all: true, ids: new Set() };
+  if (actor.role !== "MANAGER") return { all: false, ids: new Set() };
+  const rows = await tx
+    .select({ teamId: teamMembers.teamId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, actor.workspaceId), eq(teamMembers.membershipId, actor.membershipId), eq(teamMembers.isManager, true)));
+  return { all: false, ids: new Set(rows.map((row) => row.teamId)) };
+}
+
+/** Whether the workspace has this team. If so, it cannot be deleted before the caller's transaction ends. */
+export async function teamExists(tx: Transaction, workspaceId: string, teamId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: teams.id })
+    .from(teams)
+    .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, teamId)))
+    .for("key share");
+  return Boolean(row);
+}

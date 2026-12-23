@@ -43,7 +43,7 @@ export {
   type ActorContext,
 } from "./pipeline.js";
 // The scope classes are types only here: no other context can construct one (BR-TEN-038).
-export { memberScope, membersOfTeam, recordScope, reportScope, teamNames, teamsOf, workloadOf, type MemberScope, type RecordScope } from "./scope.js";
+export { ledTeams, memberScope, membersOfTeam, recordScope, reportScope, teamExists, teamNames, teamsOf, workloadOf, type MemberScope, type RecordScope } from "./scope.js";
 export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";
 export { ShareParticipants, recordShareEnded, type ShareParticipant, type ShareableRecord } from "./shares.js";
 export { WorkspaceCreatedParticipants, type WorkspaceCreatedParticipant } from "./workspaces.js";

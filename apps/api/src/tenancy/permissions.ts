@@ -102,6 +102,8 @@ const matrix = {
   "billing.manage": ["OWNER"],
   // Sales operations (BR-SOP-013); not delegable. Every member reads the catalog.
   "products.manage": OWNER_ADMIN,
+  // BR-SOP-011: a Manager only for the teams they manage and their members (enforced by the operation).
+  "targets.manage": NOT_REP,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

@@ -60,6 +60,8 @@ export { SalesQueries } from "./queries.js";
 export { DealListResponse } from "./types.js";
 /** Dashboard figures and the funnel over visible deals. */
 export { SalesReports, type SalesAggregates } from "./reports.js";
+/** `wonByOwner`: Sales operations measures targets by it. */
+export { wonByOwner } from "./reports.js";
 export {
   dealAssignedEvent,
   dealCreatedEvent,

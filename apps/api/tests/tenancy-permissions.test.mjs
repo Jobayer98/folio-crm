@@ -81,6 +81,7 @@ const expected = {
   "billing.read": ownerAdmin,
   "billing.manage": ["OWNER"],
   "products.manage": ownerAdmin,
+  "targets.manage": notRep,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the

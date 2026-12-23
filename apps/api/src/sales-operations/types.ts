@@ -1,4 +1,4 @@
-import { quoteStatuses, type QuoteStatus } from "@folio/contracts/sales-operations";
+import { quoteStatuses, targetMetrics, targetSubjects, type QuoteStatus, type TargetMetric, type TargetSubject } from "@folio/contracts/sales-operations";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 // Swagger mirrors of docs/openapi/modules/sales-operations/schemas.yaml for the migration bridge (pnpm api:check).
@@ -175,4 +175,44 @@ export class QuoteSettingsResponse {
 }
 export class UpdateQuoteSettingsInput {
   @ApiProperty(prefix) prefix!: string;
+}
+
+const period = { type: String, pattern: "^20[0-9]{2}-(Q[1-4]|0[1-9]|1[0-2])$" } as const;
+const metric = { type: String, enum: targetMetrics } as const;
+const subjectType = { type: String, enum: targetSubjects } as const;
+
+export class SalesTarget {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(subjectType) subjectType!: TargetSubject;
+  @ApiProperty(uuid) subjectId!: string;
+  @ApiProperty({ type: String }) subjectName!: string;
+  @ApiProperty(period) period!: string;
+  @ApiProperty(metric) metric!: TargetMetric;
+  @ApiProperty({ type: String }) amount!: string;
+  @ApiProperty({ type: String }) attained!: string;
+  @ApiProperty({ type: Boolean }) manageable!: boolean;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+}
+export class SalesTargetResponse {
+  @ApiProperty({ type: SalesTarget }) data!: SalesTarget;
+}
+export class SalesTargetPeriod {
+  @ApiProperty(period) period!: string;
+  @ApiProperty(day) from!: string;
+  @ApiProperty(day) to!: string;
+  @ApiProperty({ type: [SalesTarget] }) targets!: SalesTarget[];
+}
+export class SalesTargetPeriodResponse {
+  @ApiProperty({ type: SalesTargetPeriod }) data!: SalesTargetPeriod;
+}
+export class SetTargetInput {
+  @ApiProperty(subjectType) subjectType!: TargetSubject;
+  @ApiProperty(uuid) subjectId!: string;
+  @ApiProperty(period) period!: string;
+  @ApiProperty(metric) metric!: TargetMetric;
+  @ApiProperty(priceIn) amount!: string;
+}
+export class UpdateTargetInput {
+  @ApiProperty(version) expectedVersion!: number;
+  @ApiProperty(priceIn) amount!: string;
 }

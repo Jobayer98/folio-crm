@@ -4508,6 +4508,54 @@ export interface paths {
         patch: operations["updateQuoteSettings"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the sales targets of a month or quarter and what was won
+         * @description Workspace-scoped read for deals.read. Returns the caller's own targets; a Manager also gets those of the teams they manage and of their members, an Owner or Admin all. Without period: the current quarter in the workspace's time zone. attained is computed from the deals won in the period, by their closing amount and present owner; archived deals do not count. Not paged: one period has at most two targets for each member and team.
+         */
+        get: operations["listTargets"];
+        put?: never;
+        /**
+         * Set a sales target for a member or a team
+         * @description Workspace-scoped command for targets.manage. An Owner or Admin sets anyone's; a Manager only for the teams they manage and their members (403 otherwise). A second target for the same subject, period and metric returns 409 TARGET_EXISTS. A member must be active (400 INACTIVE_MEMBER). Audited as target.set. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["setTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/targets/{targetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a sales target
+         * @description Workspace-scoped command for targets.manage, within the reach of setTarget. A stale expectedVersion gets 409 VERSION_CONFLICT. Deals are not touched. Audited as target.removed. Requires the configured Origin and CSRF proof.
+         */
+        delete: operations["removeTarget"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a sales target
+         * @description Workspace-scoped command for targets.manage, within the reach of setTarget. Changes the goal only. Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT. A target the caller cannot see is 404. Audited as target.set. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateTarget"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6221,7 +6269,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -6272,7 +6320,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES";
             count: number;
         };
         CompanyMergePreview: {
@@ -8624,6 +8672,69 @@ export interface components {
         RenderedTemplateResponse: {
             data: components["schemas"]["RenderedTemplate"];
         };
+        SalesTarget: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            subjectType: "MEMBER" | "TEAM";
+            /**
+             * Format: uuid
+             * @description The membership or the team.
+             */
+            subjectId: string;
+            subjectName: string;
+            period: string;
+            /** @enum {string} */
+            metric: "WON_VALUE" | "WON_COUNT";
+            /** @description The goal: money with 2 decimals for WON_VALUE, a whole number of deals for WON_COUNT. */
+            amount: string;
+            /** @description What was won so far, written like amount. Computed when read, by who owns the deals and who is in the team now. */
+            attained: string;
+            /** @description Whether the caller may change or remove it. */
+            manageable: boolean;
+            version: number;
+        };
+        SalesTargetPeriod: {
+            period: string;
+            /**
+             * Format: date
+             * @description The first day.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day.
+             */
+            to: string;
+            /** @description Members by name, then teams by name. */
+            targets: components["schemas"]["SalesTarget"][];
+        };
+        SalesTargetPeriodResponse: {
+            data: components["schemas"]["SalesTargetPeriod"];
+        };
+        SetTargetInput: {
+            /** @enum {string} */
+            subjectType: "MEMBER" | "TEAM";
+            /**
+             * Format: uuid
+             * @description An active member or a team.
+             */
+            subjectId: string;
+            /** @description A quarter such as 2026-Q4 or a month such as 2026-12. */
+            period: string;
+            /** @enum {string} */
+            metric: "WON_VALUE" | "WON_COUNT";
+            /** @description Above 0; a whole number for WON_COUNT. */
+            amount: string;
+        };
+        SalesTargetResponse: {
+            data: components["schemas"]["SalesTarget"];
+        };
+        UpdateTargetInput: {
+            expectedVersion: number;
+            /** @description Above 0; a whole number for WON_COUNT. */
+            amount: string;
+        };
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -8851,7 +8962,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED or REVISION_EXISTS. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS or TARGET_EXISTS. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -9043,6 +9154,7 @@ export interface components {
         TemplateId: string;
         ProductId: string;
         QuoteId: string;
+        TargetId: string;
     };
     requestBodies: never;
     headers: {
@@ -20754,6 +20866,177 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuoteSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listTargets: {
+        parameters: {
+            query?: {
+                /** @description A quarter such as 2026-Q4 or a month such as 2026-12. */
+                period?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The period and its targets. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetPeriodResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setTarget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "subjectType": "MEMBER",
+                 *       "subjectId": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                 *       "period": "2026-Q4",
+                 *       "metric": "WON_VALUE",
+                 *       "amount": "120000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetTargetInput"];
+            };
+        };
+        responses: {
+            /** @description The new target, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    removeTarget: {
+        parameters: {
+            query: {
+                expectedVersion: number;
+            };
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                targetId: components["parameters"]["TargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateTarget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                targetId: components["parameters"]["TargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "amount": "130000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateTargetInput"];
+            };
+        };
+        responses: {
+            /** @description The target after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesTargetResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

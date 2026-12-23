@@ -60,7 +60,7 @@ tags:
     description: "Billing: the workspace's plan, usage and invoices, and the way to the payment provider."
   -
     name: "sales-operations"
-    description: "Sales operations: the products and services a workspace sells, and its quotes for deals."
+    description: "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
 security: []
 paths:
   "/api/v1/health/live":
@@ -489,6 +489,10 @@ paths:
     $ref: "./modules/sales-operations/paths.yaml#/quoteDecline"
   "/api/v1/workspaces/{workspaceId}/settings/quotes":
     $ref: "./modules/sales-operations/paths.yaml#/quoteSettings"
+  "/api/v1/workspaces/{workspaceId}/targets":
+    $ref: "./modules/sales-operations/paths.yaml#/targets"
+  "/api/v1/workspaces/{workspaceId}/targets/{targetId}":
+    $ref: "./modules/sales-operations/paths.yaml#/target"
 components:
   schemas:
     Product:
