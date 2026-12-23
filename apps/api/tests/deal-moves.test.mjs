@@ -83,8 +83,9 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
   const entries = async (dealId) => (await admin.query("select * from deal_history where deal_id = $1 order by sequence", [dealId])).rows;
   const audit = async (entityId) =>
     (await admin.query("select action, changes, actor_membership_id, request_id from audit_logs where entity_id = $1 order by occurred_at, id", [entityId])).rows;
-  const events = async (dealId) =>
-    (await admin.query("select * from outbox_events where type <> 'sales.deal-assigned' and payload->>'dealId' = $1 order by occurred_at, id", [dealId])).rows;
+  const allEvents = async (dealId) => (await admin.query("select * from outbox_events where payload->>'dealId' = $1 order by occurred_at, id", [dealId])).rows;
+  /** The deal-won events. */
+  const events = async (dealId) => (await allEvents(dealId)).filter((event) => event.type === "sales.deal-won");
   const pipelineVersion = async (id) => (await admin.query("select version from pipelines where id = $1", [id])).rows[0].version;
   const ok = (res, status = 200) => assert.equal(res.status, status, JSON.stringify(res.body));
   const refused = (res, status, code) => assert.deepEqual([res.status, res.body?.error?.code], [status, code], JSON.stringify(res.body));
@@ -93,7 +94,7 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
     deal: await row(dealId),
     history: (await entries(dealId)).length,
     audit: (await audit(dealId)).length,
-    events: (await events(dealId)).length,
+    events: (await allEvents(dealId)).length,
   });
 
   await t.test("AC-SAL-048 one deal's history: CREATED, AMOUNT_CHANGED, STAGE_CHANGED, WON, REOPENED with snapshots", async () => {
@@ -177,6 +178,7 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
     assert.deepEqual(lostAudit.changes.lostReason, { changed: true }, "BR-AUD-003: the reason's text is never audited");
     assert.ok(!JSON.stringify(lostAudit.changes).includes("😀"));
     assert.equal((await events(d.id)).length, 0, "a Lost close emits no deal-won event");
+    assert.deepEqual((await allEvents(d.id)).map((event) => event.type).sort(), ["sales.deal-assigned", "sales.deal-created", "sales.deal-lost", "sales.deal-stage-changed"]);
     const read = await history(owner, d.id);
     assert.equal(read.body.data[1].lostReason, `${"😀".repeat(498)}\nz`);
   });
@@ -450,13 +452,10 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
     await admin.query("create trigger fail_history before insert on deal_history for each row execute function fail_history()");
     // A deferred trigger fails the transaction at commit, after every write including the outbox row (AC-SAL-031).
     await admin.query(`create function fail_at_commit() returns trigger language plpgsql as $$
-      begin if new.type <> 'sales.deal-assigned' and exists (select 1 from deals where id = (new.payload->>'dealId')::uuid and amount = 778) then raise exception 'commit refused'; end if; return null; end $$`);
+      begin if new.type not in ('sales.deal-assigned', 'sales.deal-created') and exists (select 1 from deals where id = (new.payload->>'dealId')::uuid and amount = 778) then raise exception 'commit refused'; end if; return null; end $$`);
     await admin.query(`create constraint trigger fail_at_commit after insert on outbox_events deferrable initially deferred
       for each row execute function fail_at_commit()`);
     try {
-      // A new deal announces its owner; only the move, close and reopen writes are under test.
-      const producerEvents = "select count(*) from outbox_events where type <> 'sales.deal-assigned'";
-      const events0 = await count(producerEvents);
       const a = await deal(owner, {}, failing);
       const before = await snapshot(a.id);
       const moved = await move(owner, a.id, { expectedVersion: 1, targetStageId: stage("Negotiation", failing) });
@@ -476,10 +475,12 @@ test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) =>
       // The commit-time failure: the close, its history, audit and outbox row all disappear together.
       const b = await deal(owner, { amount: "778" }, failing);
       const bBefore = await snapshot(b.id);
+      const producerEvents = "select count(*) from outbox_events";
+      const eventsBefore = await count(producerEvents);
       const late = await move(owner, b.id, { expectedVersion: 1, targetStageId: stage("Won", failing) });
       assert.ok(late.status >= 500, `got ${late.status}`);
       assert.deepEqual(await snapshot(b.id), bBefore);
-      assert.equal(await count(producerEvents), events0, "no outbox row survives a rolled-back producer");
+      assert.equal(await count(producerEvents), eventsBefore, "no outbox row survives a rolled-back producer");
     } finally {
       await admin.query("drop trigger fail_at_commit on outbox_events");
       await admin.query("drop function fail_at_commit()");
