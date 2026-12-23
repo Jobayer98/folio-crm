@@ -3388,3 +3388,36 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** The exact send limits of Gmail and Microsoft are to be checked with real accounts (provider notes).
 
 **Status.** Accepted.
+
+## D201 · Quote PDFs and share links as built, spike S-B · 2026-12-23
+
+**Context.** M21-C03 builds BR-SOP-007 and BR-SOP-008 of [Sales operations](modules/sales-operations/specification.md). Spike S-B had to choose the PDF engine first.
+
+**Spike S-B.** Production image, 1 CPU, no network, start of the process included.
+
+| Engine | 50 lines, median / worst | 200 lines, median / worst | Memory | Added to image | Text |
+|---|---|---|---|---|---|
+| **Typst** 0.7.0 (Apache-2.0) | 200 / 316 ms | 311 / 334 ms | 93 to 110 MiB | 50 MB | Right in every script tried |
+| pdfkit 0.21.0 | 911 / 1,263 ms | 1,143 / 1,333 ms | 75 to 77 MiB | Small | Arabic in the wrong order |
+| Chromium | 1,792 / 2,716 ms | 2,217 / 2,402 ms | About 401 MiB | 1.2 GB | Right |
+
+As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds): 50 lines 256 / 264 ms and 92 MiB; 200 lines 390 / 511 ms and 106 MiB; Chinese and Japanese 311 / 336 ms and 133 MiB.
+
+**Choice** (agent, under D84).
+1. **Typst**, a new production dependency. Each PDF gets its own process, one at a time, 30 seconds at most, with no credentials.
+2. **Failures are retried** without an end, at most hourly. The quote page says when a PDF is late.
+3. **Fonts are in the repository** (Noto and IBM Plex, OFL). Chinese and Japanese fonts are only in the server image. A character without a font prints as a box.
+4. **PDFs are not scanned**, because Folio makes them. The copy added to an email is, like any upload.
+5. **Links** are made for sent, accepted and declined quotes. A draft must be marked sent first. At most 5 work at once.
+6. **Default and latest expiry** are the valid-until date plus 30 days.
+7. **An existing link keeps opening** after its quote expired or was replaced, and the page says so.
+8. **The address is shown once** and only its hash is kept. Caddy leaves it out of its logs.
+9. **A workspace locked for billing or waiting for erasure** answers its links with the same 404 as unknown ones.
+10. **The PDF is frozen** when the quote is sent. The shared page shows current names.
+11. **Email:** the composer offers the PDFs of the record's sent and accepted quotes. "Email…" on a quote starts one to its contact with the PDF attached.
+12. **Without a file store** (staging) there are no PDFs, and links still work.
+13. **Page:** A4, with English date and number formats.
+
+**Still open.** The 30 days after valid-until (item 6), to be confirmed by the owner. Letter-size pages for US customers.
+
+**Status.** Accepted.

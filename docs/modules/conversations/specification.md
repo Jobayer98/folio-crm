@@ -134,7 +134,7 @@ YAML in `docs/openapi/modules/communication.yaml` at chore time.
 | `retryMessage` | POST `/{workspaceId}/messages/{id}/retry` | Author or Owner/Admin | 409 `MESSAGE_NOT_FAILED` unless `FAILED`, or when it bounced |
 | `getMessageBody` | GET `/{workspaceId}/messages/{id}/body` | Scope | Sanitized HTML for the sandboxed frame, CSP headers; `images=show` loads remote images; 404 without HTML (D179) |
 | `uploadEmailAttachment` | POST `/{workspaceId}/email-attachments` (multipart, one file) | `conversations.reply` | 201; checked as Files checks. No idempotency key: a repeat adds another file, which goes after 24 hours (D200) |
-| `copyFileToAttachment` | POST `…/email-attachments/from-file` | `conversations.reply` and sight of the file | `{fileId}`; 201; 409 `FILE_NOT_CLEAN` |
+| `copyFileToAttachment` | POST `…/email-attachments/from-file` | `conversations.reply` and sight of the file | `{fileId}`, a file of a record or a quote PDF; 201; 409 `FILE_NOT_CLEAN` |
 | `getEmailAttachment` | GET `…/email-attachments/{attachmentId}` | Scope; before sending, only who added it | Status, and `fileId` once it can be downloaded with Files' `downloadFile` |
 | `deleteEmailAttachment` | DELETE `…/email-attachments/{attachmentId}` | Before sending, who added it; then Owner, Admin | 204 |
 | `retryEmailAttachment` | POST `…/email-attachments/{attachmentId}/retry` | `conversations.reply` and scope | 202; 409 `ATTACHMENT_NOT_FAILED` |

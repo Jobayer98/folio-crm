@@ -89,7 +89,7 @@ The owner accepts or changes each one. A change goes back to the owning document
 | Automation run history retention | 90 days | Retention job only |
 | Quote numbering and tax (jurisdiction) | none | Real customers in regulated markets |
 | W10: jurisdiction, retention, erasure waiting period | none | M11, real customers |
-| Spikes S-A, S-B, S-E from the [architecture](../architecture/post-mvp-architecture.md) | to run | The chores that cite them |
+| Spikes S-A, S-B (passed, D201), S-E from the [architecture](../architecture/post-mvp-architecture.md) | to run | The chores that cite them |
 | Independent review of CAP-042 | to schedule | M16 last chore |
 
 ## 6. Owner decisions requested

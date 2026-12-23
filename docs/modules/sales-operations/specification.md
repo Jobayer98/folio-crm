@@ -1,6 +1,6 @@
 # MOD-SOP Sales operations: specification
 
-Status: Proposed 2026-12-21 (D136, session S10, written under D128). Accepted 2026-12-21 (D150). Built 2026-12-23: M21-C01 (D196), M21-C02 (D197), M21-C04 (D198).
+Status: Proposed 2026-12-21 (D136, session S10, written under D128). Accepted 2026-12-21 (D150). Built 2026-12-23: M21-C01 (D196), M21-C02 (D197), M21-C03 (D201), M21-C04 (D198).
 Purpose: let a small business quote from its own price list against a deal, send a clean PDF or a view-only link, record the customer's answer, and track sales targets, with money that never drifts and quotes that never change after they are sent.
 Depends on: [post-MVP architecture §9.2](../../architecture/post-mvp-architecture.md#92-mod-sop-sales-operations-cap-090-091-094-in-w4), [Sales](../sales/specification.md), [Customers](../customers/specification.md), [Files](../files/specification.md), [Analytics](../analytics/specification.md), [Platform §14, §17](../platform/specification.md#17-public-endpoint-guard-b6-req-plt-025), decisions D03, D128.
 Authoritative for (once accepted): `REQ-SOP-*`, `BR-SOP-*`, the money and rounding rule for quotes, quote states, MOD-SOP tables and operations. Not for: deals and their amounts (Sales), files (Files), tax and legal numbering (`[OPEN]`, jurisdiction).
@@ -57,8 +57,8 @@ Quotes do not calculate tax in this release, because tax depends on the country 
 | BR-SOP-004 | **States.** `DRAFT → SENT` (member marks sent, or sends it by email or shares it); `SENT → ACCEPTED`, `DECLINED` (recorded by a member, with optional note), `EXPIRED` (automatically after valid-until, in the workspace time zone); `SENT → SUPERSEDED` when a revision is sent. Revising a `SENT` quote creates a `DRAFT` copy with `version + 1` and the same number; a number has at most one `DRAFT` and one `SENT` version. The sent version stays open for an answer until the draft is sent; once it is accepted, the draft can no longer be sent (409 `QUOTE_ALREADY_ACCEPTED`). Sending needs at least one line (409 `QUOTE_EMPTY`). Quotes of an archived deal cannot be changed or answered (D197). `ACCEPTED`, `DECLINED`, `EXPIRED`, `SUPERSEDED` are final |
 | BR-SOP-005 | **Validity.** Valid-until is required, today or later at sending; default 30 days from creation (proposed). Contact optional, from the deal's contacts. An expired quote cannot be revised; the member creates a new one |
 | BR-SOP-006 | **Number.** `<prefix><year>-<sequence>` per workspace, prefix set in settings (default `Q-`; 1–10 of `A-Z a-z 0-9 . / _ -`), sequence padded to 4 digits and starting at 1 each year, incremented in the creating unit of work under a row lock; numbers are unique but may have gaps. Legal numbering requirements are `[OPEN]` (jurisdiction) |
-| BR-SOP-007 | **PDF.** Rendered in the worker when a quote is sent, from a fixed template filled with escaped values (no customer HTML), stored through Files as `GENERATED` with parent `QUOTE`. The rendering engine is chosen by spike S-B (memory on the target host). A sent quote's PDF never changes |
-| BR-SOP-008 | **Share links.** Only for `SENT`, `ACCEPTED` or `DECLINED` quotes. A 256-bit random token stored as a hash, shown once in the URL `/q/{token}`; expiry at most the valid-until date plus 30 days (proposed); revocable; at most 5 active per quote; view count and last viewed time recorded; served through B6 with no cookies, `noindex`, `no-store`, and only the quote, its company and contact names and its PDF |
+| BR-SOP-007 | **PDF.** Rendered in the worker when a quote is sent, from a fixed template filled with escaped values (no customer HTML), stored through Files as `GENERATED` with parent `QUOTE`. Typst renders it, chosen by spike S-B (D201): a process of its own, one at a time, without credentials, at most 30 seconds. A failed attempt is repeated, at most hourly. A sent quote's PDF never changes; a draft has none |
+| BR-SOP-008 | **Share links.** Only for `SENT`, `ACCEPTED` or `DECLINED` quotes. A 256-bit random token stored as a hash, shown once in the URL `/q/{token}`; expiry at most the valid-until date plus 30 days (`[OPEN]`), which is also the default; revocable; at most 5 active per quote; view count and last viewed time recorded; served through B6 with no cookies, `noindex`, `no-store`, and only the quote, the workspace, company and contact names and its PDF. A link stays open when its quote expires or is replaced, and the page says so. The links of a workspace that is locked for billing or waits for erasure answer like unknown ones. Downloading the PDF is not a view |
 | BR-SOP-009 | **Acceptance** is recorded by a member who can edit the deal (D136, architecture §13 question 12). Option "Set the deal amount to this total" updates the deal through Sales' command in the same unit of work, with the option refused on a closed deal. The note is at most 500 characters. The deal's stage, won or lost status is never changed by a quote |
 | BR-SOP-010 | Customer acceptance, signatures or comments through the link are not offered (a new trust boundary, D136) |
 | BR-SOP-011 | **Targets.** Subject: a member or a team; period: a calendar month or quarter in the workspace time zone; metric: `WON_VALUE` (closing amounts) or `WON_COUNT`; amount > 0, below 10^13, a whole number for `WON_COUNT`. One target per subject, period and metric; only the amount can change. Attainment = deals won in the period (by won date) owned by the member or by the team's members at view time, without archived deals, as on the dashboard (D05: current state). Set by Owners and Admins for anyone, Managers for the teams they manage and those teams' members; a Manager who manages no team sets none. A new target needs an active member. Deleting a team removes its targets (D198) |
@@ -74,7 +74,7 @@ All tables: `workspace_id`, composite tenant keys, RLS, migrations that only add
 | Table | Key columns and rules |
 |---|---|
 | `products` | `id`, `sku`, `name`, `description`, `unit`, `unit_price`, `active`, `archived_at`, `created_at`, `updated_at`, `version`; unique `(workspace_id, lower(sku))`; the application role cannot delete rows |
-| `quotes` | `id`, `deal_id` (composite FK), `contact_id` (nullable, composite FK), `number`, `version`, `status`, `valid_until` (date), `subtotal`, `note`, `sent_at`, `decided_at`, `decided_by_membership_id`, `decision_note`, `created_by_membership_id`, `created_at`, `updated_at`, `row_version`; unique `(workspace_id, number, version)`; partial unique one `DRAFT` and one `SENT` per number; a trigger refuses changes to a sent quote. `pdf_file_id` (FIL, nullable) comes with M21-C03 |
+| `quotes` | `id`, `deal_id` (composite FK), `contact_id` (nullable, composite FK), `number`, `version`, `status`, `valid_until` (date), `subtotal`, `note`, `sent_at`, `decided_at`, `decided_by_membership_id`, `decision_note`, `created_by_membership_id`, `created_at`, `updated_at`, `row_version`; unique `(workspace_id, number, version)`; partial unique one `DRAFT` and one `SENT` per number; a trigger refuses changes to a sent quote. `pdf_file_id` (FIL, nullable), `pdf_due_at` and `pdf_attempts`: the PDF, or when it is tried next |
 | `quote_lines` | `id`, `quote_id`, `position`, `product_id` (nullable), `sku`, `name`, `description`, `unit`, `quantity`, `unit_price`, `discount_percent`, `line_total`; a trigger refuses changes unless the quote is a `DRAFT` |
 | `quote_share_links` | `id`, `quote_id`, `token_hash`, `expires_at`, `revoked_at`, `view_count`, `last_viewed_at`, `created_by_membership_id`, `created_at`; lookup by hash through a context-keyed policy (B6) |
 | `quote_number_sequences` | PK `(workspace_id, year)`, `next_value`, `prefix` |
@@ -92,13 +92,14 @@ YAML in `docs/openapi/modules/sales-operations/`, added chore by chore.
 | `createProduct`, `updateProduct`, `archiveProduct`, `restoreProduct` | `/{workspaceId}/products…` | `products.manage` | 409 `SKU_EXISTS`, `VERSION_CONFLICT`, `ALREADY_ARCHIVED`, `NOT_ARCHIVED` |
 | `listDealQuotes` | GET `/{workspaceId}/deals/{dealId}/quotes` | Deal read | |
 | `createQuote` | POST `/{workspaceId}/deals/{dealId}/quotes` | Deal edit | `{contactId?, validUntil?, lines?}`; `Idempotency-Key` |
-| `getQuote` | GET `/{workspaceId}/quotes/{quoteId}` | Deal read | Lines, totals, versions; links from M21-C03 |
+| `getQuote` | GET `/{workspaceId}/quotes/{quoteId}` | Deal read | Lines, totals, versions, PDF status, links (never their addresses) |
 | `updateQuote`, `setQuoteLines` | PATCH, PUT `…/{quoteId}` and `/lines` | Deal edit, `DRAFT` only | `expectedVersion`; 409 `QUOTE_NOT_DRAFT` |
-| `sendQuote` | POST `…/{quoteId}/send` | Deal edit | Marks `SENT`; 409 `QUOTE_EMPTY`, `QUOTE_ALREADY_ACCEPTED`. Queues the PDF from M21-C03 |
+| `sendQuote` | POST `…/{quoteId}/send` | Deal edit | Marks `SENT`; 409 `QUOTE_EMPTY`, `QUOTE_ALREADY_ACCEPTED`. Queues the PDF |
 | `reviseQuote` | POST `…/{quoteId}/revise` | Deal edit | New `DRAFT` version; `SENT` only |
 | `acceptQuote`, `declineQuote` | POST `…/accept`, `/decline` | Deal edit | `{note?}`; `updateDealAmount?` when accepting; 409 `QUOTE_NOT_SENT`, `QUOTE_EXPIRED` |
-| `createQuoteLink`, `revokeQuoteLink` | POST, DELETE `…/{quoteId}/links…` | Deal edit | URL with the token shown once |
-| `viewSharedQuote`, `downloadSharedQuotePdf` | GET `/public/quotes/{token}`, `/pdf` | None (B6) | Same 404 for unknown, expired, revoked |
+| `createQuoteLink`, `revokeQuoteLink` | POST, DELETE `…/{quoteId}/links…` | Deal edit | `{expiresOn?}`; address shown once, so a repeat makes another link. 409 `QUOTE_NOT_SHAREABLE`, `QUOTE_EXPIRED`, `LINK_LIMIT`, `LINK_PERIOD_OVER`. A link can be stopped on an archived deal too |
+| `listQuoteDocuments` | GET `/{workspaceId}/quote-documents` | Deal read | PDFs of sent and accepted quotes, for the email composer |
+| `viewSharedQuote`, `downloadSharedQuotePdf` | GET `/public/quotes/{token}`, `/pdf` | None (B6) | Same 404 for unknown, expired, revoked; `no-store` on refusals too |
 | `listTargets` | GET `/{workspaceId}/targets` | `deals.read`; rows per BR-SOP-012 | `period?` (`2026-Q4` or `2026-12`; default: the current quarter); target, attainment and `manageable` per row |
 | `setTarget`, `updateTarget`, `removeTarget` | POST, PATCH, DELETE `/{workspaceId}/targets…` | `targets.manage` | 403 outside the caller's teams; 409 `TARGET_EXISTS`, `VERSION_CONFLICT`; 400 `INACTIVE_MEMBER` |
 | `getQuoteSettings`, `updateQuoteSettings` | `/{workspaceId}/settings/quotes` | Read: any member; write: Owner, Admin | Prefix |
@@ -125,9 +126,9 @@ YAML in `docs/openapi/modules/sales-operations/`, added chore by chore.
 |---|---|---|---|---|---|
 | TM-155 | I | A share link exposes other quotes, the deal or the workspace | Token per quote, hash stored, only the quote's own fields, identical 404s, expiry, revoke, B6 limits | AC-SOP-010 | Low |
 | TM-156 | T | A sent quote is changed after the customer saw it | Immutability in the domain and a database check on lines of non-draft quotes; revisions are new versions | AC-SOP-005 | Low |
-| TM-157 | T | Values injected into the PDF template run or mislead | Fixed template, escaped values, no customer HTML, rendering without network access | AC-SOP-008 | Low |
+| TM-157 | T | Values injected into the PDF template run or mislead | Fixed template; values passed as data, never as template source; the process gets no credentials and the template loads nothing from outside | AC-SOP-008 | Low |
 | TM-158 | T | Money totals drift or differ between screen and PDF | Exact decimals, one rounding rule in one domain service used by both | AC-SOP-003 | Low |
-| TM-159 | D | PDF rendering exhausts the small host | Worker queue with concurrency 1, size cap on lines, spike S-B sizing | AC-SOP-008 | Medium until S-B |
+| TM-159 | D | PDF rendering exhausts the small host | One PDF at a time in its own process, 30-second limit, at most 200 lines, worker limited to 448 MiB; measured by S-B (D201) | AC-SOP-008 | Low |
 
 ## J. UI and UX
 
@@ -142,14 +143,14 @@ Mockups: [products.html](../../../design/mockups/products.html) (catalog), [quot
 | Shared quote | `/q/{token}` | The quote as a clean document with Download PDF; no Folio navigation |
 | Targets | `/w/{workspaceId}/targets`, sidebar under Sales | Quarter or month, with steps to the ones before and after; members and teams with target, amount won and a progress bar (percent and what is missing as text outside the bar); set, change and remove a target |
 
-States per ui-ux §10. A sent quote says that it can't be changed and offers Revise. Expired, replaced and answered quotes say so above the lines. Download PDF, Email and Share link come with M21-C03.
+States per ui-ux §10. A sent quote says that it can't be changed and offers Revise. Expired, replaced and answered quotes say so above the lines. "PDF and links" on the quote page holds Download PDF, Email and Share link. An address is shown once, right after it is made.
 
 ## K. Non-functional
 
 | Item | Target (proposed) |
 |---|---|
 | Totals of a 200-line quote | Under 10 ms, identical on screen and PDF |
-| PDF of a 50-line quote | p95 under 10 s from send (sized by spike S-B) |
+| PDF of a 50-line quote | p95 under 10 s from send. Rendering alone: 264 ms at worst in spike S-B (D201) |
 | Shared quote page | p95 under 300 ms |
 
 ## L. Tests
@@ -162,7 +163,7 @@ States per ui-ux §10. A sent quote says that it can't be changed and offers Rev
 | TC-SOP-004 | Integration | PDF rendering through Files, share links (hash, expiry, revoke, identical 404s, headers, limits) |
 | TC-SOP-005 | Integration | Targets: subjects, periods, metrics, permissions, attainment from deals |
 | TC-SOP-006 | Browser | Products, quote editor in each state, shared page, targets; 390 and 1440 px; keyboard |
-| TC-SOP-007 | Performance | Spike S-B: PDF engine memory and latency on the target host, kept as a repeatable script |
+| TC-SOP-007 | Performance | Spike S-B: PDF engine memory and latency on the target host, kept as a repeatable script: `scripts/spike-pdf.mjs` |
 
 ## D. Acceptance criteria
 
@@ -179,7 +180,7 @@ States per ui-ux §10. A sent quote says that it can't be changed and offers Rev
 
 ## N. Readiness
 
-**M21-C01, C02 and C04 are built** (D196, D197, D198). M21-C03 needs spike S-B.
+**M21-C01 to C04 are built** (D196, D197, D198, D201).
 
 `[OPEN]`: tax and legal numbering (jurisdiction, W10); default validity (proposed 30 days) and link expiry margin (proposed 30 days) to confirm; whether a draft quote can be deleted (today it stays, D197).
 

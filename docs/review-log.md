@@ -5481,3 +5481,39 @@ Security: a file is seen by whoever sees its conversation, else 404. Its address
 Not verified: real Gmail and Microsoft accounts, and so their largest email; Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: set up files as for M17-C02 and connect a test mailbox. Send it an email with a PDF from a known contact's address and open Inbox. Expected: the file shows "Fetching…", "Checking…", then downloads. Reply with "Attach files" and a PDF. Expected: Send waits until it is checked, and the reply arrives with the file.
+
+### 2026-12-23 · M21-C03, quote PDFs and share links, with spike S-B (D201)
+
+Baseline: a486699. Criteria: AC-SOP-008 to 010 (TC-SOP-004, 006, 007). M21 is complete with it. Migration: 0080 adds `quote_share_links` with row-level security and three columns on `quotes`. No table or column is dropped.
+
+What changed:
+- Spike S-B: Typst chosen over pdfkit and Chromium; figures in D201, repeatable with `scripts/spike-pdf.mjs`.
+- API and worker: the PDF of a sent quote, share links, the public page and its PDF, and quote PDFs for emails. Answers of public endpoints carry `no-store` on refusals too.
+- Web: "PDF and links" on the quote page, the shared page `/q/{token}`, quote PDFs in the email composer.
+- Infrastructure: fonts in the server image, 448 MiB for the worker, no link addresses in Caddy's logs.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `quote-documents`, `quote-documents-browser` (new) | pass |
+| Related suites in batches: quotes, files, email attachments and composer, platform, forms, public API, permissions, tenancy, merge, purge, erasure, billing lock, worker, audit | pass |
+| `security` | **1 fails**, see below |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, `audit --audit-level high`, web and API builds | pass |
+| `pnpm api:diff a486699` | no breaking change |
+| Server image, read-only and without network | renders all S-B cases |
+| Both Caddyfiles: validated; one real run | link addresses are not in the log |
+
+**Failing before this chore:** `security.test.mjs`, "every table with a workspace enforces row security". `erasure_ledger` (migration 0071, M11-C02) has no row-level security. The API's database role has no rights on that table, so no data is exposed. The test was not changed; the fix is a small migration of its own.
+
+Existing expectations changed, for the owner to check: the database test expects one more table and one more migration.
+
+Seen in Chromium at 1440 and 390 px: PDF and links in each state, both dialogs, the shared page (open, expired, unknown address), the composer. Changed after looking: a squeezed item column and rows split over two pages in the PDF; where "Stop link…" sits on a phone.
+
+Tested edges: nine links asked for at once; a link asked for while another is being made; a link stopped after its request was let in; the last day in time zones far apart; typed text that looks like template code; an endless layout, a crash and wrong output of the engine; full storage; a server without a file store; another workspace; a workspace waiting for erasure. Six deliberate breaks of the built code: four were caught at once, and two showed missing tests, which were added and now catch them.
+
+Security: whoever has the address sees that quote and its PDF, nothing else. The address has 256 random bits and only its hash is stored. The PDF process has no credentials.
+
+Not verified: the target host itself (S-B ran on this computer with the host's limits); a real mailbox; other browsers; a screen reader; Swagger UI by hand; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: set up files as for M17-C02, run `pnpm db:migrate`, build and start the API, web app and worker. Open a quote with a line and mark it as sent. Expected: "The PDF is being made", then Download PDF. Choose Share link, create it and open the address in a private window. Expected: the quote without Folio's navigation, with Download PDF; the quote page then counts one view. Choose "Stop link…" and reload the private window. Expected: the page says the link does not work.

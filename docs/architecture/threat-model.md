@@ -341,7 +341,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-156 | T | A sent quote is changed after the customer saw it | Immutability in the domain and a database check on lines of non-draft quotes; revisions are new versions | AC-SOP-005 | Low |
 | TM-157 | T | Values injected into the PDF template run or mislead | Fixed template, escaped values, no customer HTML, rendering without network access | AC-SOP-008 | Low |
 | TM-158 | T | Money totals drift or differ between screen and PDF | Exact decimals, one rounding rule in one domain service used by both | AC-SOP-003 | Low |
-| TM-159 | D | PDF rendering exhausts the small host | Worker queue with concurrency 1, size cap on lines, spike S-B sizing | AC-SOP-008 | Medium until S-B |
+| TM-159 | D | PDF rendering exhausts the small host | One PDF at a time in its own process, 30-second limit, at most 200 lines, worker limited to 448 MiB; measured by S-B (D201) | AC-SOP-008 | Low |
 
 ## 3q. Threats to multi-factor authentication
 

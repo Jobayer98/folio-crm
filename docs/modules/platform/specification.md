@@ -314,7 +314,7 @@ Pipeline, in order:
 
 1. **Address limit**, before any body is read. Fail closed (503 if Redis is down).
 2. **Body.** Streamed with a hard cap: past `maxBodyBytes`, 413 `PAYLOAD_TOO_LARGE` and the connection is closed. The raw bytes are kept for signature checks, and the global JSON parser is disabled on these routes. Content type must be on the endpoint's list.
-3. **Target.** Public IDs are 128-bit random values in base64url, separate from internal IDs and rotatable by the owner module. Lookup runs in a transaction that sets only `app.public_target_hash` (SHA-256 of the ID), which owner tables use in a context-keyed policy (as D31 does for invitations). Unknown, inactive and failed-signature targets all get **404 `NOT_FOUND`** with the same body (BR-PLT-011).
+3. **Target.** Public IDs are 128-bit random values in base64url, separate from internal IDs and rotatable by the owner module. Lookup runs in a transaction that sets only `app.public_target_hash` (SHA-256 of the ID), which owner tables use in a context-keyed policy (as D31 does for invitations). Unknown, inactive and failed-signature targets all get **404 `NOT_FOUND`** with the same body (BR-PLT-011). Every answer, refusals included, carries `Cache-Control: no-store`. The address of a shared quote is a secret, not a public ID: 256 bits, only its hash is stored, and Caddy leaves it out of its logs (D201).
 4. **Target limit**, keyed by target.
 5. **Verification** by the owner module's verifier (constant-time comparison, replay window), then the handler, which writes to the ledger (B7).
 
