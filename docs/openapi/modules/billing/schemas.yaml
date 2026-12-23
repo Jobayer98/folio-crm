@@ -1,0 +1,100 @@
+BillingPlan:
+  type: object
+  required: [code, name, interval, priceMinor, currency, isDefault, sample, available, entitlements]
+  properties:
+    code: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
+    name: {type: string}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    priceMinor:
+      type: integer
+      minimum: 0
+      description: For one seat and one interval, in the currency's smallest unit.
+    currency: {type: string, pattern: "^[A-Z]{3}$"}
+    isDefault: {type: boolean}
+    sample:
+      type: boolean
+      description: An example, not an offer.
+    available:
+      type: boolean
+      description: Whether checkout can sell it now.
+    entitlements:
+      type: object
+      additionalProperties: {type: integer, minimum: 0}
+      description: What the plan includes, by entitlement key. A key that is missing is not included.
+BillingPlanListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/BillingPlan"}}
+BillingSeats:
+  type: object
+  required: [used, limit]
+  properties:
+    used:
+      type: integer
+      minimum: 0
+      description: Active members.
+    limit: {type: integer, minimum: 0}
+BillingMeter:
+  type: object
+  required: [key, used, limit]
+  properties:
+    key: {type: string, enum: [campaign_emails_month, whatsapp_conversations_month, ai_credits_month]}
+    used: {type: integer, minimum: 0}
+    limit: {type: integer, minimum: 0}
+Billing:
+  type: object
+  required: [plan, state, seats, meters, trialEndsAt, periodEndsAt, graceEndsAt, hasPaymentAccount]
+  properties:
+    plan: {$ref: "#/BillingPlan"}
+    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED]}
+    seats: {$ref: "#/BillingSeats"}
+    meters: {type: array, items: {$ref: "#/BillingMeter"}}
+    trialEndsAt: {type: string, format: date-time, nullable: true}
+    periodEndsAt: {type: string, format: date-time, nullable: true}
+    graceEndsAt: {type: string, format: date-time, nullable: true}
+    hasPaymentAccount:
+      type: boolean
+      description: Whether the portal can be opened.
+BillingResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Billing"}
+CreateCheckoutInput:
+  type: object
+  additionalProperties: false
+  required: [planCode, seats]
+  properties:
+    planCode: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
+    seats: {type: integer, minimum: 1, maximum: 100000}
+BillingRedirect:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      format: uri
+      description: A page of the payment provider, valid for a short time.
+BillingRedirectResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/BillingRedirect"}
+BillingInvoice:
+  type: object
+  required: [number, issuedAt, totalMinor, currency, status, pdfUrl]
+  properties:
+    number: {type: string, nullable: true}
+    issuedAt: {type: string, format: date-time}
+    totalMinor:
+      type: integer
+      description: In the currency's smallest unit. Negative for a credit.
+    currency: {type: string, pattern: "^[A-Z]{3}$"}
+    status: {type: string, enum: [OPEN, PAID, UNCOLLECTIBLE, VOID]}
+    pdfUrl: {type: string, format: uri, nullable: true}
+BillingInvoiceListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/BillingInvoice"}}

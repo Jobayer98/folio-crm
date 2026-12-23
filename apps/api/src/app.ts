@@ -86,6 +86,7 @@ export function openapi(app: INestApplication) {
     .addTag("communication", "Conversations: mailboxes connected to the workspace and the inboxes they feed.")
     .addTag("notifications", "Notifications: the caller's in-app notifications and which kinds they receive.")
     .addTag("automation", "Automation: rules that act on records when something happens, and what their runs did.")
+    .addTag("billing", "Billing: the workspace's plan, usage and invoices, and the way to the payment provider.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -115,7 +116,7 @@ export function openapi(app: INestApplication) {
     "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
     "ConnectionVersionInput", "SaveScoringModelInput", "TestScoringModelInput", "ScoringRuleInput", "ScoringBand",
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
-    "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput",
+    "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

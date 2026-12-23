@@ -21,6 +21,7 @@
     "./analytics": "./dist/analytics.js",
     "./reports": "./dist/reports.js",
     "./automation": "./dist/automation.js",
+    "./billing": "./dist/billing.js",
     "./routing": "./dist/routing.js",
     "./scoring": "./dist/scoring.js",
     "./data-transfer": "./dist/data-transfer.js",

@@ -13,6 +13,7 @@ import { append } from "../audit/public.js";
 import { IdentityDirectory, InvitedAccounts } from "../auth/public.js";
 import { Database, Entitlements, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
 import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
+import { activeMemberCount } from "./directory.js";
 import { requestInvitationMail } from "./invitation-mail.js";
 import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
@@ -361,7 +362,7 @@ export class Invitations {
 
   /** BR-BIL-005: 402 when every seat is taken. A seat is an active membership; an open invitation takes none. */
   private async freeSeat(tx: Transaction, workspaceId: string) {
-    await this.entitlements.check(tx, workspaceId, "seats", () => tx.$count(memberships, and(eq(memberships.workspaceId, workspaceId), eq(memberships.status, "ACTIVE"))));
+    await this.entitlements.check(tx, workspaceId, "seats", () => activeMemberCount(tx, workspaceId));
   }
 
   private async limitIssue(actor: ActorContext, res: Response) {

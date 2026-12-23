@@ -1,7 +1,16 @@
 import { Module } from "@nestjs/common";
+import { AuthModule } from "../auth/module.js";
 import { TenancyModule } from "../tenancy/module.js";
+import { BillingController, BillingPlansController, BillingWebhookController } from "./controller.js";
+import { Payments } from "./payments.js";
+import { BillingProvider } from "./provider.js";
+import { Stripe } from "./stripe.js";
 import { Subscriptions } from "./subscriptions.js";
 
 /** Billing: which plan a workspace has, whether it is paid, and what it allows. Others ask through Platform. */
-@Module({ imports: [TenancyModule], providers: [Subscriptions] })
+@Module({
+  imports: [AuthModule, TenancyModule],
+  controllers: [BillingController, BillingPlansController, BillingWebhookController],
+  providers: [Subscriptions, Payments, { provide: BillingProvider, useClass: Stripe }],
+})
 export class BillingModule {}

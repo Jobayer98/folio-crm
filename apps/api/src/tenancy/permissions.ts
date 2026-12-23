@@ -97,6 +97,9 @@ const matrix = {
   "automation.read": NOT_REP,
   "automation.manage": OWNER_ADMIN,
   "routing.manage": OWNER_ADMIN,
+  // Billing (BR-BIL-009); neither is delegable
+  "billing.read": OWNER_ADMIN,
+  "billing.manage": ["OWNER"],
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;

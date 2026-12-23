@@ -21,5 +21,29 @@ const transitions: Record<SubscriptionChange["type"], Partial<Record<Subscriptio
 /** The state after the change, or null when the change does not apply to the state. */
 export const nextState = (state: SubscriptionState, change: SubscriptionChange["type"]): SubscriptionState | null => transitions[change][state] ?? null;
 
+/** The subscription as the payment provider has it now. */
+export type ProviderStanding =
+  | { standing: "PAID"; periodEndsAt: Date; cancelsAt: Date | null }
+  /** The latest payment failed; the provider still tries. */
+  | { standing: "UNPAID"; periodEndsAt: Date; cancelsAt: Date | null }
+  | { standing: "ENDED"; endedAt: Date };
+
+/**
+ * What has to happen to a subscription in `state` so that it matches the provider's (BR-BIL-007). It depends on what is
+ * true now and not on what was reported, so reports may be lost, repeated or late. A state whose time is over counts as
+ * LOCKED.
+ */
+export function changesTo(state: SubscriptionState, found: ProviderStanding): SubscriptionChange[] {
+  if (found.standing === "ENDED") {
+    return state === "ACTIVE" || state === "CANCELING" ? [{ type: "CANCELED", periodEndsAt: found.endedAt }, { type: "TIME_OVER" }] : [];
+  }
+  const paid: SubscriptionChange = { type: "PAID", periodEndsAt: found.periodEndsAt };
+  const undone: SubscriptionChange[] = state === "CANCELING" && !found.cancelsAt ? [{ type: "CANCELLATION_UNDONE" }] : [];
+  // A provider that failed to collect a later payment has collected the first one.
+  if (found.standing === "UNPAID") return [...(state === "TRIALING" ? [paid] : undone), { type: "PAYMENT_FAILED" }];
+  if (!found.cancelsAt) return [...undone, paid];
+  return [...(state === "CANCELING" ? [] : [paid]), { type: "CANCELED", periodEndsAt: found.cancelsAt }];
+}
+
 /** The calendar month in UTC that a use counts in (BR-BIL-006). */
 export const meterPeriod = (at: Date): string => at.toISOString().slice(0, 7);

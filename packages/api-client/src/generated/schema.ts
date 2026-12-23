@@ -2392,6 +2392,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the plans on offer
+         * @description Any signed-in account. A plan marked sample is an example and never charged. available says whether checkout can sell it now. 409 BILLING_OFF when this server does not use billing.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the workspace's plan, state, seats and usage
+         * @description Workspace-scoped read for billing.read (Owner and Admin). state is LOCKED from the moment the trial, the grace period or the last paid period is over. Meters count the current calendar month in UTC. 409 BILLING_OFF when this server does not use billing.
+         */
+        get: operations["getBilling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start paying for a plan; returns the payment provider's page
+         * @description Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. The page belongs to the payment provider: card data never reaches Folio. Nothing changes until the provider reports the payment. A new checkout closes an unfinished earlier one. More seats than the plan allows is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409 SUBSCRIPTION_EXISTS when the provider already has a subscription to change in the portal, 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the payment provider's page for plan, seats, card and cancellation
+         * @description Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. 409 NO_SUBSCRIPTION before the first checkout, 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer. No request body. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createPortalSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest invoices for Folio, newest first
+         * @description Workspace-scoped read for billing.read (Owner and Admin), read from the payment provider. Empty before the first checkout. Drafts are left out. 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer.
+         */
+        get: operations["listBillingInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/api-keys": {
         parameters: {
             query?: never;
@@ -4168,6 +4268,85 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BillingPlan: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            /** @description For one seat and one interval, in the currency's smallest unit. */
+            priceMinor: number;
+            currency: string;
+            isDefault: boolean;
+            /** @description An example, not an offer. */
+            sample: boolean;
+            /** @description Whether checkout can sell it now. */
+            available: boolean;
+            /** @description What the plan includes, by entitlement key. A key that is missing is not included. */
+            entitlements: {
+                [key: string]: number;
+            };
+        };
+        BillingPlanListResponse: {
+            data: components["schemas"]["BillingPlan"][];
+        };
+        BillingSeats: {
+            /** @description Active members. */
+            used: number;
+            limit: number;
+        };
+        BillingMeter: {
+            /** @enum {string} */
+            key: "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month";
+            used: number;
+            limit: number;
+        };
+        Billing: {
+            plan: components["schemas"]["BillingPlan"];
+            /** @enum {string} */
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
+            seats: components["schemas"]["BillingSeats"];
+            meters: components["schemas"]["BillingMeter"][];
+            /** Format: date-time */
+            trialEndsAt: string | null;
+            /** Format: date-time */
+            periodEndsAt: string | null;
+            /** Format: date-time */
+            graceEndsAt: string | null;
+            /** @description Whether the portal can be opened. */
+            hasPaymentAccount: boolean;
+        };
+        BillingResponse: {
+            data: components["schemas"]["Billing"];
+        };
+        CreateCheckoutInput: {
+            planCode: string;
+            seats: number;
+        };
+        BillingRedirect: {
+            /**
+             * Format: uri
+             * @description A page of the payment provider, valid for a short time.
+             */
+            url: string;
+        };
+        BillingRedirectResponse: {
+            data: components["schemas"]["BillingRedirect"];
+        };
+        BillingInvoice: {
+            number: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            /** @description In the currency's smallest unit. Negative for a credit. */
+            totalMinor: number;
+            currency: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "UNCOLLECTIBLE" | "VOID";
+            /** Format: uri */
+            pdfUrl: string | null;
+        };
+        BillingInvoiceListResponse: {
+            data: components["schemas"]["BillingInvoice"][];
+        };
         ErrorDetail: {
             code: string;
             message: string;
@@ -15105,6 +15284,177 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans, cheapest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlanListResponse"];
+                };
+            };
+            401: components["responses"]["ApiUnauthorized"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscription as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createCheckout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "planCode": "growth",
+                 *       "seats": 5
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateCheckoutInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the Owner. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRedirectResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createPortalSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the Owner. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingRedirectResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBillingInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 24 invoices; older ones are in the provider's portal. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

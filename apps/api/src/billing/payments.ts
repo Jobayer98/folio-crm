@@ -1,0 +1,316 @@
+import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
+import { readBillingSettings, readInboundPayloadDays } from "@folio/config/env";
+import type { CreateCheckoutInput } from "@folio/contracts/billing";
+import { billingEvents, billingPlans, subscriptions } from "@folio/database/schema/billing";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { webOrigin } from "../auth/public.js";
+import {
+  Database,
+  ErasurePurgers,
+  InboundLedger,
+  InboundSources,
+  Jobs,
+  Participants,
+  apiError,
+  failureCode,
+  log,
+  notFound,
+  type InboundDelivery,
+  type Transaction,
+} from "../platform/public.js";
+import { activeMemberCount, can, resolveActor, type ActorContext, type Permission } from "../tenancy/public.js";
+import { BillingProvider, BillingProviderRefused, BillingProviderUnavailable, type ProviderNews } from "./provider.js";
+import { Subscriptions, type Plan, type ProviderSubscription } from "./subscriptions.js";
+import type { BillingInvoiceListResponse, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
+
+export const BILLING_WEBHOOK_SOURCE = "hook.billing";
+/** How many invoices a page shows; the provider's portal has the rest. */
+const INVOICES = 24;
+const BATCH = 100;
+const meterKeys = ["campaign_emails_month", "whatsapp_conversations_month", "ai_credits_month"] as const;
+
+const off = () => apiError(409, "BILLING_OFF", "This server does not use billing.");
+const forbidden = () => apiError(403, "FORBIDDEN", "You do not have permission to do this.");
+const notAvailable = () => apiError(409, "PLAN_NOT_AVAILABLE", "This plan can't be bought right now. Choose another plan.");
+const unreachable = () => apiError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "The payment provider can't be reached. Try again in a minute.");
+
+/** Turns the provider's failures into the API's; anything else passes. */
+async function asked<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof BillingProviderRefused) log.error("The payment provider refused a request.", { errorCode: error.code });
+    if (error instanceof BillingProviderRefused || error instanceof BillingProviderUnavailable) throw unreachable();
+    throw error;
+  }
+}
+
+/**
+ * Everything between a workspace and the payment provider: the way to its pages, its reports, and what they change.
+ * A report only says that something changed. The provider is then asked what is true now (BR-BIL-007).
+ */
+@Injectable()
+export class Payments implements OnModuleInit, OnApplicationBootstrap {
+  private readonly enabled = readBillingSettings(process.env).enabled;
+
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(Jobs) private readonly jobs: Jobs,
+    @Inject(Participants) private readonly participants: Participants,
+    @Inject(InboundLedger) private readonly ledger: InboundLedger,
+    @Inject(Subscriptions) private readonly subscriptions: Subscriptions,
+    @Inject(BillingProvider) private readonly provider: BillingProvider,
+  ) {}
+
+  onModuleInit() {
+    // An erasure removes what was stored while billing was on, also after it is off.
+    this.participants.register(ErasurePurgers, {
+      name: "billing.workspace",
+      impl: {
+        name: "billing.workspace",
+        prepare: (workspaceId) => this.stopCharging(workspaceId),
+        purge: (tx, workspaceId, limit) => this.subscriptions.erase(tx, workspaceId, limit),
+      },
+    });
+    this.participants.register(InboundSources, {
+      name: BILLING_WEBHOOK_SOURCE,
+      impl: { source: BILLING_WEBHOOK_SOURCE, retentionDays: readInboundPayloadDays(process.env), process: (tx, delivery) => this.note(tx, delivery) },
+    });
+    if (!this.enabled || !this.provider.ready) return;
+    this.jobs.every({ name: "billing.provider-news", everySeconds: 15, run: () => this.applyNews() });
+    this.jobs.every({ name: "billing.provider-check", everySeconds: 3600, run: () => this.checkOverdue() });
+  }
+
+  /** Nobody may be locked out without a way to pay, and nobody charged for a sample. */
+  async onApplicationBootstrap() {
+    if (!this.enabled) return;
+    if (!this.provider.ready && process.env.NODE_ENV === "production") {
+      throw new Error("Billing is on without the payment provider's keys: set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.");
+    }
+    if (!this.provider.live) return;
+    const [sample] = await this.database.db.select({ code: billingPlans.code }).from(billingPlans).where(and(eq(billingPlans.sample, true), eq(billingPlans.active, true)));
+    if (sample) throw new Error("The payment provider's key is live, but the plans are samples. Set BILLING_PLANS_FILE and run `pnpm billing:plans`.");
+  }
+
+  async overview(actor: ActorContext): Promise<BillingResponse> {
+    this.assertOn();
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      await this.authorize(tx, actor, "billing.read");
+      const { subscription, state, plan, seats, used } = await this.subscriptions.current(tx, actor.workspaceId);
+      return {
+        data: {
+          plan: this.shown(plan),
+          state,
+          seats: { used: await activeMemberCount(tx, actor.workspaceId), limit: seats },
+          meters: meterKeys.map((key) => ({ key, used: used.get(key) ?? 0, limit: plan.entitlements[key] ?? 0 })).filter((meter) => meter.used > 0 || meter.limit > 0),
+          trialEndsAt: subscription.trialEndsAt?.toISOString() ?? null,
+          periodEndsAt: subscription.periodEndsAt?.toISOString() ?? null,
+          graceEndsAt: subscription.graceEndsAt?.toISOString() ?? null,
+          hasPaymentAccount: this.provider.ready && subscription.providerSubscriptionId !== null,
+        },
+      };
+    });
+  }
+
+  async plans(): Promise<BillingPlanListResponse> {
+    this.assertOn();
+    const plans = await this.database.run({}, (tx) => this.subscriptions.offered(tx));
+    return { data: plans.map((plan) => this.shown(plan)) };
+  }
+
+  /** Where the Owner pays for a plan. Nothing changes here until the provider reports the payment. */
+  async checkout(actor: ActorContext, input: CreateCheckoutInput): Promise<BillingRedirectResponse> {
+    this.assertOn();
+    const { workspaceId } = actor;
+    const { priceId, known } = await this.database.run({ workspaceId }, async (tx) => {
+      await this.authorize(tx, actor, "billing.manage");
+      const plan = (await this.subscriptions.offered(tx)).find(({ code }) => code === input.planCode);
+      if (!plan?.providerPriceId || !this.sells(plan)) throw notAvailable();
+      const most = plan.entitlements.seats ?? 1;
+      if (input.seats > most) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This plan has at most ${most} seats.` });
+      return { priceId: plan.providerPriceId, known: (await this.subscriptions.current(tx, workspaceId)).subscription.providerCustomerId };
+    });
+    const customerId = known && (await asked(this.provider.knowsCustomer(workspaceId, known))) ? known : await this.newPayer(actor, known);
+    await asked(this.provider.closeCheckouts(workspaceId, customerId));
+    // Asked after the open checkouts are closed, so that whatever was paid until then is found and not sold twice.
+    const existing = await asked(this.provider.subscription(workspaceId, customerId));
+    if (existing && existing.standing !== "ENDED") {
+      await asked(this.ask(workspaceId));
+      throw apiError(409, "SUBSCRIPTION_EXISTS", "This workspace already has a subscription. Change it under Manage payment.");
+    }
+    const backUrl = billingPage(workspaceId);
+    const url = await asked(this.provider.startCheckout({ workspaceId, customerId, priceId, seats: input.seats, doneUrl: `${backUrl}?checkout=done`, backUrl }));
+    return { data: { url } };
+  }
+
+  async portal(actor: ActorContext): Promise<BillingRedirectResponse> {
+    this.assertOn();
+    const { providerCustomerId, providerSubscriptionId } = await this.stored(actor, "billing.manage");
+    if (!providerCustomerId || !providerSubscriptionId) throw apiError(409, "NO_SUBSCRIPTION", "Choose a plan first.");
+    return { data: { url: await asked(this.provider.openPortal(actor.workspaceId, providerCustomerId, billingPage(actor.workspaceId))) } };
+  }
+
+  async invoices(actor: ActorContext): Promise<BillingInvoiceListResponse> {
+    this.assertOn();
+    const { providerCustomerId } = await this.stored(actor, "billing.read");
+    const invoices = providerCustomerId ? await asked(this.provider.invoices(actor.workspaceId, providerCustomerId, INVOICES)) : [];
+    return { data: invoices.map((invoice) => ({ ...invoice, issuedAt: invoice.issuedAt.toISOString() })) };
+  }
+
+  /** 404 where no provider reports, as for any unknown address. */
+  assertReceives() {
+    if (!this.enabled || !this.provider.ready) throw notFound();
+  }
+
+  /** The news in a webhook request, or null when nothing proves who sent it. */
+  read(raw: Buffer, signature: string | undefined): ProviderNews | null {
+    return this.provider.read(raw, signature);
+  }
+
+  /** Stores the news before the provider hears back: which event and for whom, not the names and addresses in it. */
+  async receive(news: ProviderNews): Promise<void> {
+    const { customerId } = news;
+    if (!customerId) return;
+    const [payer] = await this.database.run({ systemJob: "billing" }, (tx) =>
+      tx.select({ workspaceId: subscriptions.workspaceId }).from(subscriptions).where(eq(subscriptions.providerCustomerId, customerId)),
+    );
+    const stored = await this.ledger.receive({
+      workspaceId: payer?.workspaceId ?? null,
+      source: BILLING_WEBHOOK_SOURCE,
+      targetId: null,
+      externalId: news.id,
+      body: Buffer.from(JSON.stringify({ type: news.type })),
+    });
+    // Another server on the same account, or a workspace that was erased.
+    if (!payer && stored.deliveryId) await this.ledger.rejectUnresolved(stored.deliveryId, "CUSTOMER_NOT_FOUND");
+  }
+
+  /** From the ledger to the workspace's list of news, where the next round finds it. */
+  private async note(tx: Transaction, delivery: InboundDelivery) {
+    const { type = "unknown" } = JSON.parse(delivery.payload?.toString("utf8") ?? "{}") as { type?: string };
+    await tx.insert(billingEvents).values({ providerEventId: delivery.externalId, workspaceId: delivery.workspaceId, type }).onConflictDoNothing();
+    return undefined;
+  }
+
+  /** Asks the provider about every workspace with news. What cannot be answered now is asked again by the next round. */
+  async applyNews(): Promise<void> {
+    await this.askAbout((tx, after) =>
+      tx
+        .selectDistinct({ id: billingEvents.workspaceId })
+        .from(billingEvents)
+        .where(and(isNull(billingEvents.appliedAt), after === null ? undefined : gt(billingEvents.workspaceId, after)))
+        .orderBy(asc(billingEvents.workspaceId))
+        .limit(BATCH),
+    );
+  }
+
+  /** Subscriptions whose last news may be lost: a period that ended without a word, or a payment that is overdue. */
+  async checkOverdue(): Promise<void> {
+    const silent = and(eq(subscriptions.state, "ACTIVE"), sql`${subscriptions.periodEndsAt} < statement_timestamp() - interval '1 hour'`);
+    await this.askAbout((tx, after) =>
+      tx
+        .select({ id: subscriptions.workspaceId })
+        .from(subscriptions)
+        .where(and(isNotNull(subscriptions.providerCustomerId), or(silent, eq(subscriptions.state, "PAST_DUE")), after === null ? undefined : gt(subscriptions.workspaceId, after)))
+        .orderBy(asc(subscriptions.workspaceId))
+        .limit(BATCH),
+    );
+  }
+
+  private async askAbout(find: (tx: Transaction, after: string | null) => PromiseLike<Array<{ id: string }>>): Promise<void> {
+    let after: string | null = null;
+    for (;;) {
+      const from = after;
+      const page: Array<{ id: string }> = await this.database.run({ systemJob: "billing" }, async (tx) => find(tx, from));
+      for (const { id } of page) {
+        try {
+          await this.ask(id);
+        } catch (error) {
+          log.error("A subscription could not be read from the payment provider.", {
+            workspaceId: id,
+            errorCode: error instanceof BillingProviderRefused ? error.code : error instanceof BillingProviderUnavailable ? "PROVIDER_UNAVAILABLE" : failureCode(error),
+          });
+          // A provider that does not answer will not answer for the others either.
+          if (error instanceof BillingProviderUnavailable) return;
+        }
+      }
+      const last = page.at(-1);
+      if (page.length < BATCH || !last) return;
+      after = last.id;
+    }
+  }
+
+  /** Asks the provider for the workspace's subscription and applies the answer, unless something changed meanwhile. */
+  async ask(workspaceId: string): Promise<boolean> {
+    const { subscription, news } = await this.database.run({ workspaceId }, async (tx) => ({
+      subscription: (await this.subscriptions.current(tx, workspaceId)).subscription,
+      news: await tx.select({ id: billingEvents.providerEventId }).from(billingEvents).where(isNull(billingEvents.appliedAt)),
+    }));
+    const { providerCustomerId, providerSubscriptionId, version } = subscription;
+    let found: ProviderSubscription | null = null;
+    if (providerCustomerId) {
+      found = await this.provider.subscription(workspaceId, providerCustomerId);
+      // Known here and unknown there, as after a deletion by hand: it has ended.
+      if (!found && providerSubscriptionId) found = { id: providerSubscriptionId, priceId: "", seats: 1, standing: "ENDED", endedAt: new Date() };
+    }
+    return this.database.run({ workspaceId }, async (tx) => {
+      if (found && !(await this.subscriptions.follow(tx, workspaceId, found, version))) return false;
+      // Only the news from before the question: later news may be about something the answer did not know.
+      const ids = news.map(({ id }) => id);
+      if (ids.length > 0) await tx.update(billingEvents).set({ appliedAt: sql`statement_timestamp()` }).where(inArray(billingEvents.providerEventId, ids));
+      return true;
+    });
+  }
+
+  /** The workspace is about to be erased, and nobody will be left to cancel. */
+  private async stopCharging(workspaceId: string): Promise<void> {
+    const [row] = await this.database.run({ workspaceId }, (tx) =>
+      tx.select({ customerId: subscriptions.providerCustomerId }).from(subscriptions).where(eq(subscriptions.workspaceId, workspaceId)),
+    );
+    if (!row?.customerId) return;
+    try {
+      await this.provider.forgetCustomer(workspaceId, row.customerId);
+    } catch (error) {
+      log.error(`An erased workspace may still be charged. Delete customer ${row.customerId} at the payment provider.`, { workspaceId, errorCode: failureCode(error) });
+    }
+  }
+
+  private async newPayer(actor: ActorContext, replacing: string | null): Promise<string> {
+    const { workspaceId } = actor;
+    const customerId = await asked(this.provider.createCustomer(workspaceId, replacing));
+    return this.database.run({ workspaceId }, async (tx) => {
+      await this.authorize(tx, actor, "billing.manage");
+      return this.subscriptions.payer(tx, workspaceId, customerId, replacing);
+    });
+  }
+
+  private stored(actor: ActorContext, permission: Permission) {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      await this.authorize(tx, actor, permission);
+      return (await this.subscriptions.current(tx, actor.workspaceId)).subscription;
+    });
+  }
+
+  /** Re-reads the caller inside the unit of work: a role taken away since the request began stops it. */
+  private async authorize(tx: Transaction, actor: ActorContext, permission: Permission) {
+    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    if (caller.membershipId !== actor.membershipId) throw notFound();
+    if (!can(caller, permission)) throw forbidden();
+  }
+
+  private assertOn() {
+    if (!this.enabled) throw off();
+  }
+
+  /** BR-BIL-001: a sample can be bought in the provider's test mode only. */
+  private sells(plan: Plan) {
+    return this.provider.ready && plan.active && plan.providerPriceId !== null && !(plan.sample && this.provider.live);
+  }
+
+  private shown(plan: Plan): BillingPlan {
+    const { code, name, interval, priceMinor, currency, isDefault, sample, entitlements } = plan;
+    return { code, name, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements };
+  }
+}
+
+const billingPage = (workspaceId: string) => `${webOrigin()}/workspaces/${workspaceId}/settings/billing`;

@@ -1,12 +1,11 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
-import { billingPlans, subscriptions, usageMeters, type SubscriptionState } from "@folio/database/schema/billing";
+import { billingEvents, billingPlans, subscriptions, usageMeters, type SubscriptionState } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import {
   Database,
   EntitlementProviders,
-  ErasurePurgers,
   Jobs,
   Participants,
   failureCode,
@@ -18,10 +17,12 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { WorkspaceCreatedParticipants, activeWorkspaceIds } from "../tenancy/public.js";
-import { meterPeriod, nextState, type SubscriptionChange } from "./states.js";
+import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
-type Plan = typeof billingPlans.$inferSelect;
-type Subscription = typeof subscriptions.$inferSelect;
+export type Plan = typeof billingPlans.$inferSelect;
+/** What the payment provider says a workspace has: which subscription, for which price and how many seats. */
+export type ProviderSubscription = { id: string; priceId: string; seats: number } & ProviderStanding;
+export type Subscription = typeof subscriptions.$inferSelect;
 
 const ENTITY = "subscription";
 const BATCH = 500;
@@ -50,11 +51,6 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   ) {}
 
   onModuleInit() {
-    // An erasure removes what was stored while billing was on, also after it is off.
-    this.participants.register(ErasurePurgers, {
-      name: "billing.workspace",
-      impl: { name: "billing.workspace", purge: (tx, workspaceId, limit) => this.erase(tx, workspaceId, limit) },
-    });
     if (!this.settings.enabled) return;
     this.participants.register(EntitlementProviders, { name: "billing.subscriptions", impl: this });
     this.participants.register(WorkspaceCreatedParticipants, { name: "billing.trial", impl: { created: (tx, workspaceId) => this.startTrial(tx, workspaceId) } });
@@ -134,7 +130,8 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     const next = nextState(isOver && change.type !== "TIME_OVER" ? "LOCKED" : subscription.state, change.type);
     const paid = change.type === "PAID" ? { periodEndsAt: change.periodEndsAt } : {};
     if (next === null) {
-      if (change.type === "PAID") await this.store(tx, subscription, paid);
+      const moves = change.type === "PAID" || (change.type === "CANCELED" && subscription.state === "CANCELING" && !isOver);
+      if (moves && change.periodEndsAt.getTime() !== subscription.periodEndsAt?.getTime()) await this.store(tx, subscription, { periodEndsAt: change.periodEndsAt });
       return subscription.state;
     }
     await this.store(tx, subscription, {
@@ -149,16 +146,53 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   }
 
   /**
+   * Brings the subscription to what the provider says (BR-BIL-007). `version` is the one read before the provider was
+   * asked: if something else changed it meanwhile, the answer may be old, so nothing happens and false comes back.
+   */
+  async follow(tx: Transaction, workspaceId: string, found: ProviderSubscription, version: number): Promise<boolean> {
+    const { subscription, isOver } = await this.lock(tx, workspaceId);
+    if (subscription.version !== version) return false;
+    if (found.standing !== "ENDED") {
+      if (found.id !== subscription.providerSubscriptionId) await this.store(tx, subscription, { providerSubscriptionId: found.id });
+      const [plan] = await tx.select().from(billingPlans).where(eq(billingPlans.providerPriceId, found.priceId));
+      if (plan) await this.choose(tx, workspaceId, { planCode: plan.code, seats: Math.min(found.seats, plan.entitlements.seats ?? 1) }, false);
+      else log.error("The provider charges a price that no plan has; the workspace keeps its plan.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
+    }
+    for (const change of changesTo(isOver ? "LOCKED" : subscription.state, found)) await this.change(tx, workspaceId, change);
+    return true;
+  }
+
+  /** The subscription and its plan for a page to show; a workspace that has none yet starts its trial. */
+  async current(tx: Transaction, workspaceId: string) {
+    const { subscription, isOver } = await this.lock(tx, workspaceId);
+    const used = await tx.select().from(usageMeters).where(and(eq(usageMeters.workspaceId, workspaceId), eq(usageMeters.period, meterPeriod(new Date()))));
+    const state: SubscriptionState = isOver ? "LOCKED" : subscription.state;
+    return { subscription, state, plan: await this.plan(tx, subscription.planCode), seats: await this.limitOf(tx, subscription, "seats"), used: new Map(used.map((meter) => [meter.key, meter.used])) };
+  }
+
+  offered(tx: Transaction): Promise<Plan[]> {
+    return tx.select().from(billingPlans).where(eq(billingPlans.active, true)).orderBy(asc(billingPlans.priceMinor), asc(billingPlans.code));
+  }
+
+  /** Remembers who pays instead of `replacing`, unless another request was first. Returns the payer that counts. */
+  async payer(tx: Transaction, workspaceId: string, customerId: string, replacing: string | null): Promise<string> {
+    const { subscription } = await this.lock(tx, workspaceId);
+    if (subscription.providerCustomerId && subscription.providerCustomerId !== replacing) return subscription.providerCustomerId;
+    await this.store(tx, subscription, { providerCustomerId: customerId, providerSubscriptionId: null });
+    return customerId;
+  }
+
+  /**
    * Another plan or number of seats. What the workspace has beyond the new limits stays and works (BR-BIL-011): limits
    * are read only when something is added.
    */
-  async choose(tx: Transaction, workspaceId: string, choice: { planCode: string; seats?: number }): Promise<void> {
+  async choose(tx: Transaction, workspaceId: string, choice: { planCode: string; seats?: number }, onlyOffered = true): Promise<void> {
     const { subscription } = await this.lock(tx, workspaceId);
     const old = await this.plan(tx, subscription.planCode);
     const plan = await this.plan(tx, choice.planCode);
     const most = plan.entitlements.seats ?? 1;
     const seats = choice.seats ?? most;
-    if (!plan.active && plan.code !== old.code) throw new Error(`Plan ${plan.code} is not offered.`);
+    if (onlyOffered && !plan.active && plan.code !== old.code) throw new Error(`Plan ${plan.code} is not offered.`);
     if (!Number.isSafeInteger(seats) || seats < 1 || seats > most) throw new Error(`Plan ${plan.code} has 1 to ${most} seats.`);
     if (plan.code !== old.code) {
       const earlier = await this.earlierPlan(tx, subscription);
@@ -257,10 +291,13 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     return this.plan(tx, previousPlanCode);
   }
 
-  private async erase(tx: Transaction, workspaceId: string, limit: number): Promise<number> {
-    const some = tx.select({ row: sql`ctid` }).from(usageMeters).where(eq(usageMeters.workspaceId, workspaceId)).limit(limit);
-    const meters = (await tx.delete(usageMeters).where(sql`ctid in ${some}`)).rowCount ?? 0;
-    if (meters > 0) return meters;
+  /** Deletes up to `limit` of the workspace's rows. */
+  async erase(tx: Transaction, workspaceId: string, limit: number): Promise<number> {
+    for (const table of [usageMeters, billingEvents]) {
+      const some = tx.select({ row: sql`ctid` }).from(table).where(eq(table.workspaceId, workspaceId)).limit(limit);
+      const removed = (await tx.delete(table).where(sql`ctid in ${some}`)).rowCount ?? 0;
+      if (removed > 0) return removed;
+    }
     return (await tx.delete(subscriptions).where(eq(subscriptions.workspaceId, workspaceId))).rowCount ?? 0;
   }
 }

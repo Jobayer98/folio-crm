@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { readBillingSettings } from "@folio/config/env";
+import { readBillingSettings, readStripeSettings } from "@folio/config/env";
 import { readPlanFile } from "@folio/database/billing-plans";
-import { meterPeriod, nextState } from "../dist/billing/states.js";
+import { changesTo, meterPeriod, nextState } from "../dist/billing/states.js";
 
 const file = () => JSON.parse(readFileSync(new URL("../../../packages/database/billing-plans.sample.json", import.meta.url), "utf8"));
 
@@ -52,6 +52,11 @@ test("AC-BIL-002 a plan file holds known entitlements only, and one default", ()
   refused((f) => { f.plans[0].currency = "usd"; }, /three-letter/);
   refused((f) => { f.plans[0].priceMinor = 9.99; }, /minor units/);
   refused((f) => { delete f.sample; }, /"sample"/);
+  for (const bad of ["", "prod_1", "price_", "price_a-b", 5]) refused((f) => { f.plans[0].providerPriceId = bad; }, /"providerPriceId"/);
+  refused((f) => { f.plans[0].providerPriceId = f.plans[1].providerPriceId = "price_same"; }, /same "providerPriceId"/);
+  const priced = file();
+  priced.plans[0].providerPriceId = "price_1AbC";
+  assert.deepEqual(readPlanFile(priced).map((plan) => plan.providerPriceId), ["price_1AbC", null, null]);
   for (const nothing of [null, [], "x", { sample: true }]) assert.throws(() => readPlanFile(nothing), /plan file needs/);
 });
 
@@ -60,5 +65,48 @@ test("billing is off unless it is switched on, with bounded lengths", () => {
   assert.deepEqual(readBillingSettings({ BILLING_ENABLED: "true", BILLING_TRIAL_DAYS: "1", BILLING_GRACE_DAYS: "365" }), { enabled: true, trialDays: 1, graceDays: 365 });
   for (const [key, value] of [["BILLING_ENABLED", "yes"], ["BILLING_ENABLED", ""], ["BILLING_TRIAL_DAYS", "0"], ["BILLING_TRIAL_DAYS", "366"], ["BILLING_GRACE_DAYS", "1.5"]]) {
     assert.throws(() => readBillingSettings({ [key]: value }), new RegExp(key), `${key}=${value}`);
+  }
+});
+
+test("AC-BIL-006 whatever the state, the changes end in what the provider says", () => {
+  const [periodEndsAt, cancelsAt, endedAt] = [new Date(3e12), new Date(2.9e12), new Date(1e12)];
+  const standings = {
+    paid: { standing: "PAID", periodEndsAt, cancelsAt: null },
+    ending: { standing: "PAID", periodEndsAt, cancelsAt },
+    unpaid: { standing: "UNPAID", periodEndsAt, cancelsAt: null },
+    ended: { standing: "ENDED", endedAt },
+  };
+  // A trial nobody paid and a lock stay as they are when a subscription ended or was not paid.
+  const expected = {
+    TRIALING: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "TRIALING" },
+    ACTIVE: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "LOCKED" },
+    PAST_DUE: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "PAST_DUE" },
+    CANCELING: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "LOCKED" },
+    LOCKED: { paid: "ACTIVE", ending: "CANCELING", unpaid: "LOCKED", ended: "LOCKED" },
+  };
+  for (const [state, results] of Object.entries(expected)) {
+    for (const [name, result] of Object.entries(results)) {
+      const settle = (from) => changesTo(from, standings[name]).reduce((at, change) => nextState(at, change.type) ?? at, from);
+      assert.equal(settle(state), result, `${state} ${name}`);
+      assert.equal(settle(result), result, `${state} ${name}, asked twice`);
+    }
+  }
+});
+
+test("Stripe's keys come together, and a live one only in production", () => {
+  const good = { STRIPE_SECRET_KEY: "sk_test_12345678", STRIPE_WEBHOOK_SECRET: "whsec_12345678" };
+  assert.equal(readStripeSettings({}), null);
+  assert.equal(readStripeSettings({ STRIPE_SECRET_KEY: "", STRIPE_WEBHOOK_SECRET: "", STRIPE_PORTAL_CONFIGURATION: "" }), null, "as the release stack passes them");
+  assert.deepEqual(readStripeSettings(good), { secretKey: "sk_test_12345678", webhookSecret: "whsec_12345678", portalConfiguration: null, live: false });
+  assert.equal(readStripeSettings({ ...good, STRIPE_SECRET_KEY: "rk_live_12345678", NODE_ENV: "production" }).live, true);
+  for (const [change, message] of [
+    [{ STRIPE_SECRET_KEY: "" }, /STRIPE_SECRET_KEY/],
+    [{ STRIPE_SECRET_KEY: "pk_test_12345678" }, /STRIPE_SECRET_KEY/],
+    [{ STRIPE_WEBHOOK_SECRET: "" }, /STRIPE_WEBHOOK_SECRET/],
+    [{ STRIPE_PORTAL_CONFIGURATION: "x" }, /STRIPE_PORTAL_CONFIGURATION/],
+    [{ STRIPE_SECRET_KEY: "sk_live_12345678" }, /live key/],
+    [{ STRIPE_SECRET_KEY: "sk_live_12345678", NODE_ENV: "test" }, /live key/],
+  ]) {
+    assert.throws(() => readStripeSettings({ ...good, ...change }), (error) => message.test(error.message) && !/12345678/.test(error.message));
   }
 });

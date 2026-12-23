@@ -130,6 +130,8 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
       ["integrations.read", "See integrations"],
       ["integrations.manage", "Manage integrations"],
       ["audit.read", "Read the audit log"],
+      ["billing.read", "See the plan and invoices"],
+      ["billing.manage", "Change the plan and payment"],
       ["workspace.erase", "Erase the workspace"],
     ],
   },

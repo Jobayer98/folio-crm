@@ -3,6 +3,7 @@ export { lockCurrency } from "./currency.js";
 export { DeliveryAddresses } from "./delivery.js";
 export {
   MemberDirectory,
+  activeMemberCount,
   activeMembershipIds,
   activeWorkspaceIds,
   assertActiveMember, membersWithPermission,

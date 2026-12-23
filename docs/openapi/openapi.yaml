@@ -55,6 +55,9 @@ tags:
   -
     name: "automation"
     description: "Automation: rules that act on records when something happens, and what their runs did."
+  -
+    name: "billing"
+    description: "Billing: the workspace's plan, usage and invoices, and the way to the payment provider."
 security: []
 paths:
   "/api/v1/health/live":
@@ -281,6 +284,16 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/leadSources"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
+  "/api/v1/billing/plans":
+    $ref: "./modules/billing/paths.yaml#/plans"
+  "/api/v1/workspaces/{workspaceId}/billing":
+    $ref: "./modules/billing/paths.yaml#/billing"
+  "/api/v1/workspaces/{workspaceId}/billing/checkout":
+    $ref: "./modules/billing/paths.yaml#/checkout"
+  "/api/v1/workspaces/{workspaceId}/billing/portal":
+    $ref: "./modules/billing/paths.yaml#/portal"
+  "/api/v1/workspaces/{workspaceId}/billing/invoices":
+    $ref: "./modules/billing/paths.yaml#/invoices"
   "/api/v1/workspaces/{workspaceId}/api-keys":
     $ref: "./modules/integrations/paths.yaml#/apiKeys"
   "/api/v1/workspaces/{workspaceId}/api-keys/{apiKeyId}/revoke":
@@ -453,6 +466,28 @@ paths:
     $ref: "./modules/communication/paths.yaml#/messageTemplateRender"
 components:
   schemas:
+    BillingPlan:
+      $ref: "./modules/billing/schemas.yaml#/BillingPlan"
+    BillingPlanListResponse:
+      $ref: "./modules/billing/schemas.yaml#/BillingPlanListResponse"
+    BillingSeats:
+      $ref: "./modules/billing/schemas.yaml#/BillingSeats"
+    BillingMeter:
+      $ref: "./modules/billing/schemas.yaml#/BillingMeter"
+    Billing:
+      $ref: "./modules/billing/schemas.yaml#/Billing"
+    BillingResponse:
+      $ref: "./modules/billing/schemas.yaml#/BillingResponse"
+    CreateCheckoutInput:
+      $ref: "./modules/billing/schemas.yaml#/CreateCheckoutInput"
+    BillingRedirect:
+      $ref: "./modules/billing/schemas.yaml#/BillingRedirect"
+    BillingRedirectResponse:
+      $ref: "./modules/billing/schemas.yaml#/BillingRedirectResponse"
+    BillingInvoice:
+      $ref: "./modules/billing/schemas.yaml#/BillingInvoice"
+    BillingInvoiceListResponse:
+      $ref: "./modules/billing/schemas.yaml#/BillingInvoiceListResponse"
     ErrorDetail:
       $ref: "./shared/schemas.yaml#/ErrorDetail"
     HealthError:

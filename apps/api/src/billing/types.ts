@@ -1,0 +1,70 @@
+import { ApiProperty } from "@nestjs/swagger";
+import type { SubscriptionState } from "@folio/database/schema/billing";
+
+const instant = { type: String, format: "date-time", nullable: true } as const;
+const count = { type: "integer", minimum: 0 } as const;
+const code = { type: String, pattern: "^[a-z][a-z0-9-]{0,39}$" } as const;
+const currency = { type: String, pattern: "^[A-Z]{3}$" } as const;
+
+export class BillingPlan {
+  @ApiProperty(code) code!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, enum: ["MONTH", "YEAR"] }) interval!: "MONTH" | "YEAR";
+  @ApiProperty({ ...count, description: "For one seat and one interval, in the currency's smallest unit." }) priceMinor!: number;
+  @ApiProperty(currency) currency!: string;
+  @ApiProperty({ type: Boolean }) isDefault!: boolean;
+  @ApiProperty({ type: Boolean, description: "An example, not an offer." }) sample!: boolean;
+  @ApiProperty({ type: Boolean, description: "Whether checkout can sell it now." }) available!: boolean;
+  @ApiProperty({
+    type: "object",
+    additionalProperties: { type: "integer", minimum: 0 },
+    description: "What the plan includes, by entitlement key. A key that is missing is not included.",
+  })
+  entitlements!: Partial<Record<string, number>>;
+}
+export class BillingPlanListResponse {
+  @ApiProperty({ type: [BillingPlan] }) data!: BillingPlan[];
+}
+export class BillingSeats {
+  @ApiProperty({ ...count, description: "Active members." }) used!: number;
+  @ApiProperty(count) limit!: number;
+}
+export class BillingMeter {
+  @ApiProperty({ type: String, enum: ["campaign_emails_month", "whatsapp_conversations_month", "ai_credits_month"] }) key!: string;
+  @ApiProperty(count) used!: number;
+  @ApiProperty(count) limit!: number;
+}
+export class Billing {
+  @ApiProperty({ type: BillingPlan }) plan!: BillingPlan;
+  @ApiProperty({ type: String, enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] }) state!: SubscriptionState;
+  @ApiProperty({ type: BillingSeats }) seats!: BillingSeats;
+  @ApiProperty({ type: [BillingMeter] }) meters!: BillingMeter[];
+  @ApiProperty(instant) trialEndsAt!: string | null;
+  @ApiProperty(instant) periodEndsAt!: string | null;
+  @ApiProperty(instant) graceEndsAt!: string | null;
+  @ApiProperty({ type: Boolean, description: "Whether the portal can be opened." }) hasPaymentAccount!: boolean;
+}
+export class BillingResponse {
+  @ApiProperty({ type: Billing }) data!: Billing;
+}
+export class CreateCheckoutInput {
+  @ApiProperty(code) planCode!: string;
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 100000 }) seats!: number;
+}
+export class BillingRedirect {
+  @ApiProperty({ type: String, format: "uri", description: "A page of the payment provider, valid for a short time." }) url!: string;
+}
+export class BillingRedirectResponse {
+  @ApiProperty({ type: BillingRedirect }) data!: BillingRedirect;
+}
+export class BillingInvoice {
+  @ApiProperty({ type: String, nullable: true }) number!: string | null;
+  @ApiProperty({ type: String, format: "date-time" }) issuedAt!: string;
+  @ApiProperty({ type: "integer", description: "In the currency's smallest unit. Negative for a credit." }) totalMinor!: number;
+  @ApiProperty(currency) currency!: string;
+  @ApiProperty({ type: String, enum: ["OPEN", "PAID", "UNCOLLECTIBLE", "VOID"] }) status!: string;
+  @ApiProperty({ type: String, format: "uri", nullable: true }) pdfUrl!: string | null;
+}
+export class BillingInvoiceListResponse {
+  @ApiProperty({ type: [BillingInvoice] }) data!: BillingInvoice[];
+}

@@ -53,6 +53,11 @@ export async function activeMembershipIds(tx: Transaction, workspaceId: string, 
   return new Set(rows.map((row) => row.id));
 }
 
+/** How many active members the workspace has: the seats in use. */
+export function activeMemberCount(tx: Transaction, workspaceId: string): Promise<number> {
+  return tx.$count(memberships, and(eq(memberships.workspaceId, workspaceId), eq(memberships.status, "ACTIVE")));
+}
+
 export async function isActiveMember(tx: Transaction, actor: Pick<ActorContext, "workspaceId">, membershipId: string): Promise<boolean> {
   const [row] = await tx
     .select({ id: memberships.id })
