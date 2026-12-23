@@ -344,6 +344,7 @@ test("member addresses for delivery stay out of request handling", () => {
   // A new user of these is a decision: it must be delivery code that only the worker runs.
   assert.deepEqual(users, [
     "apps/api/src/auth/directory.ts",
+    "apps/api/src/billing/notice-mail.ts",
     "apps/api/src/engagement/reminder-delivery.ts",
     "apps/api/src/tenancy/delivery.ts",
     "apps/api/src/tenancy/erasure-mail.ts",

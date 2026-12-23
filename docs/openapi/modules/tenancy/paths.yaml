@@ -249,7 +249,7 @@ myMembership:
     tags: [tenancy]
     operationId: getMyMembership
     summary: Read the caller's membership and permissions
-    description: Workspace-scoped read for any Active member. Returns the membership ID, role and the role's permissions from the role matrix. Hidden workspaces and Deactivated memberships return 404. Reject query parameters.
+    description: Workspace-scoped read for any Active member. Returns the membership ID, role and the role's permissions from the role matrix, and whether the workspace is read-only until it is paid. Hidden workspaces and Deactivated memberships return 404. Reject query parameters.
     security:
       - accessCookie: []
     parameters:
@@ -264,7 +264,7 @@ myMembership:
           application/json:
             schema: {$ref: "./schemas.yaml#/MyMembershipResponse"}
             example:
-              data: {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", role: OWNER, permissions: [workspace.settings.read, workspace.settings.update]}
+              data: {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", role: OWNER, permissions: [workspace.settings.read, workspace.settings.update], billingEnabled: true, readOnly: false}
       "400":
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":

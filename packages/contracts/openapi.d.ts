@@ -3650,6 +3650,8 @@ export interface components {
             membershipId: string;
             role: components["schemas"]["WorkspaceRole"];
             permissions: string[];
+            billingEnabled: boolean;
+            readOnly: boolean;
         };
         MyMembershipResponse: {
             data: components["schemas"]["MyMembership"];

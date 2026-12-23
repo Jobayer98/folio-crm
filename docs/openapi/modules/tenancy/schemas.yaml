@@ -92,7 +92,7 @@ WorkspaceListResponse:
       items: {$ref: "./schemas.yaml#/WorkspaceSummary"}
 MyMembership:
   type: object
-  required: [membershipId, role, permissions]
+  required: [membershipId, role, permissions, billingEnabled, readOnly]
   properties:
     membershipId: {type: string, format: uuid}
     role:
@@ -100,6 +100,12 @@ MyMembership:
     permissions:
       type: array
       items: {type: string}
+    billingEnabled:
+      type: boolean
+      description: Whether this server uses billing. When false, the billing operations answer 409 BILLING_OFF.
+    readOnly:
+      type: boolean
+      description: Whether changes are refused with 402 WORKSPACE_LOCKED until the workspace is paid.
 MyMembershipResponse:
   type: object
   required: [data]

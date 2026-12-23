@@ -305,7 +305,7 @@ export interface paths {
         };
         /**
          * Read the caller's membership and permissions
-         * @description Workspace-scoped read for any Active member. Returns the membership ID, role and the role's permissions from the role matrix. Hidden workspaces and Deactivated memberships return 404. Reject query parameters.
+         * @description Workspace-scoped read for any Active member. Returns the membership ID, role and the role's permissions from the role matrix, and whether the workspace is read-only until it is paid. Hidden workspaces and Deactivated memberships return 404. Reject query parameters.
          */
         get: operations["getMyMembership"];
         put?: never;
@@ -4530,6 +4530,10 @@ export interface components {
             membershipId: string;
             role: components["schemas"]["WorkspaceRole"];
             permissions: string[];
+            /** @description Whether this server uses billing. When false, the billing operations answer 409 BILLING_OFF. */
+            billingEnabled: boolean;
+            /** @description Whether changes are refused with 402 WORKSPACE_LOCKED until the workspace is paid. */
+            readOnly: boolean;
         };
         MyMembershipResponse: {
             data: components["schemas"]["MyMembership"];
@@ -9243,7 +9247,9 @@ export interface operations {
                      *         "permissions": [
                      *           "workspace.settings.read",
                      *           "workspace.settings.update"
-                     *         ]
+                     *         ],
+                     *         "billingEnabled": true,
+                     *         "readOnly": false
                      *       }
                      *     }
                      */

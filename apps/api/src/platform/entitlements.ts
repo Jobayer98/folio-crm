@@ -39,6 +39,11 @@ export class Entitlements {
     return this.participants.list(EntitlementProviders)[0]?.impl;
   }
 
+  /** Whether plans apply on this server at all. */
+  get applies(): boolean {
+    return this.provider !== undefined;
+  }
+
   /** The plan's number, 0 when the plan does not include it, or null when no plan applies. */
   async limit(tx: Transaction, workspaceId: string, key: EntitlementKey): Promise<number | null> {
     return (await this.provider?.limit(tx, workspaceId, key)) ?? null;

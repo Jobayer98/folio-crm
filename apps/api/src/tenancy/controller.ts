@@ -157,9 +157,11 @@ export class TenancyController {
   @ApiOkResponse({ type: MyMembershipResponse })
   @ApiForbiddenResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
-  me(@Req() req: Request) {
+  async me(@Req() req: Request): Promise<MyMembershipResponse> {
     noQuery(req);
-    return this.workspaces.myMembership(actorOf(req));
+    const actor = actorOf(req);
+    const { applies } = this.entitlements;
+    return { data: { ...this.workspaces.myMembership(actor), billingEnabled: applies, readOnly: applies && (await this.entitlements.isLocked(actor.workspaceId)) } };
   }
 
   @Get(":workspaceId/memberships")

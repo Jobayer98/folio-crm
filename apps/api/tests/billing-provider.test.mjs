@@ -109,8 +109,8 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
       "line_items[0][price]": "price_growth",
       "line_items[0][quantity]": "4",
       "subscription_data[metadata][workspace_id]": id,
-      success_url: `${origin}/workspaces/${id}/settings/billing?checkout=done`,
-      cancel_url: `${origin}/workspaces/${id}/settings/billing`,
+      success_url: `${origin}/w/${id}/settings/billing?checkout=done`,
+      cancel_url: `${origin}/w/${id}/settings/billing`,
     });
     const after = await of(id);
     assert.deepEqual([after.state, after.seats, after.plan_code], ["TRIALING", before?.seats ?? 10, "growth"], "nothing changes before the payment");
@@ -363,7 +363,7 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
     assert.equal((await of(fresh)).state, "ACTIVE");
     assert.equal([...stripe.sessions.values()].filter((each) => each.customer === customer && each.status === "open").length, 0);
     assert.match(ok(await portal(id)).url, new RegExp(customer));
-    assert.deepEqual(Object.fromEntries(new URLSearchParams(stripe.http.requests.at(-1).body)), { customer, return_url: `${origin}/workspaces/${id}/settings/billing`, configuration: "bpc_folio" });
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(stripe.http.requests.at(-1).body)), { customer, return_url: `${origin}/w/${id}/settings/billing`, configuration: "bpc_folio" });
   });
 
   await t.test("invoices come from Stripe, newest first, without drafts", async () => {

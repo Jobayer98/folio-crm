@@ -1,8 +1,9 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
 import { billingEvents, billingPlans, subscriptions, usageMeters, type SubscriptionState } from "@folio/database/schema/billing";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { webOrigin } from "../auth/public.js";
 import {
   Database,
   EntitlementProviders,
@@ -16,7 +17,8 @@ import {
   type MeteredEntitlement,
   type Transaction,
 } from "../platform/public.js";
-import { WorkspaceCreatedParticipants, activeWorkspaceIds } from "../tenancy/public.js";
+import { WorkspaceCreatedParticipants, activeWorkspaceIds, workspaceSettings } from "../tenancy/public.js";
+import { LOCK_NOTICE_DAYS, TRIAL_NOTICE_DAYS, tellOwners } from "./notices.js";
 import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
 export type Plan = typeof billingPlans.$inferSelect;
@@ -31,10 +33,20 @@ const HISTORY_GRACE_DAYS = 30;
 const now = sql`statement_timestamp()`;
 const inDays = (days: number) => sql`statement_timestamp() + make_interval(days => ${days})`;
 
-/** The trial, the grace period or the last paid period has ended, whether or not the job has recorded it yet. */
-const over = sql<boolean>`coalesce(case ${subscriptions.state}
+/** When the trial, the grace period or the last paid period ends, and with it the use; null while nothing ends. */
+const locksAt = sql<Date | null>`case ${subscriptions.state}
   when 'TRIALING' then ${subscriptions.trialEndsAt} when 'PAST_DUE' then ${subscriptions.graceEndsAt} when 'CANCELING' then ${subscriptions.periodEndsAt}
-end <= statement_timestamp(), false)`;
+end`.mapWith(subscriptions.trialEndsAt);
+/** That moment has passed, whether or not the job has recorded it yet. */
+const over = sql<boolean>`coalesce(${locksAt} <= statement_timestamp(), false)`;
+const within = (moment: typeof locksAt | typeof subscriptions.trialEndsAt, days: number) =>
+  sql`${moment} > statement_timestamp() and ${moment} <= ${inDays(days)}`;
+/** Deadlines near enough to announce that Owners were not told about (BR-BIL-010). */
+const trialNotice = sql<boolean>`coalesce(${subscriptions.state} = 'TRIALING' and ${within(subscriptions.trialEndsAt, TRIAL_NOTICE_DAYS)} and ${subscriptions.trialNoticedFor} is distinct from ${subscriptions.trialEndsAt}, false)`;
+const lockNotice = sql<boolean>`coalesce(${within(locksAt, LOCK_NOTICE_DAYS)} and ${subscriptions.lockNoticedFor} is distinct from ${locksAt}, false)`;
+
+/** Settings → Billing, where the payment provider's pages and the emails lead. */
+export const billingPage = (workspaceId: string) => `${webOrigin()}/w/${workspaceId}/settings/billing`;
 
 /**
  * Each workspace's subscription (BR-BIL-003), and what it allows. While billing is switched off it says nothing, so
@@ -55,6 +67,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     this.participants.register(EntitlementProviders, { name: "billing.subscriptions", impl: this });
     this.participants.register(WorkspaceCreatedParticipants, { name: "billing.trial", impl: { created: (tx, workspaceId) => this.startTrial(tx, workspaceId) } });
     this.jobs.every({ name: "billing.time-over", everySeconds: 300, run: () => this.closeOverdue() });
+    this.jobs.every({ name: "billing.notices", everySeconds: 900, run: () => this.announce() });
     this.jobs.every({ name: "billing.missing-trials", everySeconds: 900, run: () => this.startMissingTrials() });
   }
 
@@ -93,18 +106,41 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   }
 
   /** Records the trials, grace periods and canceled periods that are over. The lock itself does not wait for it. */
-  async closeOverdue(): Promise<void> {
+  closeOverdue(): Promise<void> {
+    return this.forEach(over, (tx, id) => this.change(tx, id, { type: "TIME_OVER" }));
+  }
+
+  /** Tells Owners about the deadlines that come near, each one once (BR-BIL-010). */
+  announce(): Promise<void> {
+    return this.forEach(sql`(${trialNotice} or ${lockNotice})`, async (tx, id) => {
+      const mine = eq(subscriptions.workspaceId, id);
+      const [due] = await tx.select({ trial: trialNotice, lock: lockNotice }).from(subscriptions).where(mine).for("update");
+      if (!due || (!due.trial && !due.lock)) return;
+      // Nobody can open a workspace that waits for erasure. If the request is withdrawn, a later round tells them.
+      if ((await workspaceSettings(tx, id)).status !== "ACTIVE") return;
+      // A trial found this late gets the more urgent notice only.
+      await tellOwners(tx, id, due.lock ? "LOCK_SOON" : "TRIAL_ENDING");
+      // Copied inside the database: a date that passes through here loses its microseconds and would never match.
+      await tx
+        .update(subscriptions)
+        .set({ ...(due.trial ? { trialNoticedFor: sql`${subscriptions.trialEndsAt}` } : {}), ...(due.lock ? { lockNoticedFor: locksAt } : {}) })
+        .where(mine);
+    });
+  }
+
+  /** Does `work` for every subscription that `which` selects, each in its own workspace and unit of work. */
+  private async forEach(which: SQL, work: (tx: Transaction, workspaceId: string) => Promise<unknown>): Promise<void> {
     let after: string | null = null;
     for (;;) {
       const page: Array<{ id: string }> = await this.database.run({ systemJob: "billing" }, (tx) =>
         tx
           .select({ id: subscriptions.workspaceId })
           .from(subscriptions)
-          .where(and(over, after === null ? undefined : sql`${subscriptions.workspaceId} > ${after}::uuid`))
+          .where(and(which, after === null ? undefined : sql`${subscriptions.workspaceId} > ${after}::uuid`))
           .orderBy(asc(subscriptions.workspaceId))
           .limit(BATCH),
       );
-      for (const { id } of page) await this.attempt(id, (tx) => this.change(tx, id, { type: "TIME_OVER" }));
+      for (const { id } of page) await this.attempt(id, (tx) => work(tx, id));
       const last = page.at(-1);
       if (page.length < BATCH || !last) return;
       after = last.id;
@@ -140,7 +176,10 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
       trialEndsAt: subscription.trialEndsAt,
       graceEndsAt: next === "PAST_DUE" ? inDays(this.settings.graceDays) : null,
       ...(change.type === "CANCELED" ? { periodEndsAt: change.periodEndsAt } : {}),
+      // A short grace period is announced by the notice about the payment itself.
+      ...(next === "PAST_DUE" && this.settings.graceDays <= LOCK_NOTICE_DAYS ? { lockNoticedFor: inDays(this.settings.graceDays) } : {}),
     });
+    if (next === "PAST_DUE") await tellOwners(tx, workspaceId, "PAYMENT_FAILED");
     await audit(tx, workspaceId, change.type === "CANCELED" ? "billing.canceled" : "billing.state-changed", { state: { old: subscription.state, new: next } });
     return next;
   }
@@ -168,6 +207,12 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     const used = await tx.select().from(usageMeters).where(and(eq(usageMeters.workspaceId, workspaceId), eq(usageMeters.period, meterPeriod(new Date()))));
     const state: SubscriptionState = isOver ? "LOCKED" : subscription.state;
     return { subscription, state, plan: await this.plan(tx, subscription.planCode), seats: await this.limitOf(tx, subscription, "seats"), used: new Map(used.map((meter) => [meter.key, meter.used])) };
+  }
+
+  /** The state now and when the use ends, without starting anything; null for a workspace that has no subscription. */
+  async standing(tx: Transaction, workspaceId: string): Promise<{ state: SubscriptionState; locksAt: Date | null } | null> {
+    const [row] = await tx.select({ state: subscriptions.state, locksAt, isOver: over }).from(subscriptions).where(eq(subscriptions.workspaceId, workspaceId));
+    return row ? { state: row.isOver ? "LOCKED" : row.state, locksAt: row.isOver ? null : row.locksAt } : null;
   }
 
   offered(tx: Transaction): Promise<Plan[]> {

@@ -36783,12 +36783,20 @@
             "items": {
               "type": "string"
             }
+          },
+          "billingEnabled": {
+            "type": "boolean"
+          },
+          "readOnly": {
+            "type": "boolean"
           }
         },
         "required": [
           "membershipId",
           "role",
-          "permissions"
+          "permissions",
+          "billingEnabled",
+          "readOnly"
         ]
       },
       "MyMembershipResponse": {

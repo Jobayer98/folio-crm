@@ -3,7 +3,6 @@ import { readBillingSettings, readInboundPayloadDays } from "@folio/config/env";
 import type { CreateCheckoutInput } from "@folio/contracts/billing";
 import { billingEvents, billingPlans, subscriptions } from "@folio/database/schema/billing";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { webOrigin } from "../auth/public.js";
 import {
   Database,
   ErasurePurgers,
@@ -20,7 +19,7 @@ import {
 } from "../platform/public.js";
 import { activeMemberCount, can, resolveActor, type ActorContext, type Permission } from "../tenancy/public.js";
 import { BillingProvider, BillingProviderRefused, BillingProviderUnavailable, type ProviderNews } from "./provider.js";
-import { Subscriptions, type Plan, type ProviderSubscription } from "./subscriptions.js";
+import { Subscriptions, billingPage, type Plan, type ProviderSubscription } from "./subscriptions.js";
 import type { BillingInvoiceListResponse, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
 
 export const BILLING_WEBHOOK_SOURCE = "hook.billing";
@@ -312,5 +311,3 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     return { code, name, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements };
   }
 }
-
-const billingPage = (workspaceId: string) => `${webOrigin()}/workspaces/${workspaceId}/settings/billing`;

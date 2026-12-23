@@ -21,8 +21,8 @@ export const refused = (res, code, details) => {
 };
 
 /** The API with billing switched on, the sample plans and a fake mailbox. `beforePlans` runs while there are no plans. */
-export async function startBilling(t, database, { beforePlans } = {}) {
-  const stack = await startStack(t, database);
+export async function startBilling(t, database, { beforePlans, mail = false } = {}) {
+  const stack = await startStack(t, database, { mail });
   const { admin } = stack;
   process.env.BILLING_ENABLED = "true";
   t.after(() => delete process.env.BILLING_ENABLED);

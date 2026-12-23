@@ -223,6 +223,6 @@ export class Workspaces {
   }
 
   myMembership(actor: ActorContext) {
-    return { data: { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor) } };
+    return { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor) };
   }
 }

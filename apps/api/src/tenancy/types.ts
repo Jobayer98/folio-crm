@@ -70,6 +70,8 @@ export class MyMembership {
   @ApiProperty({ type: String, format: "uuid" }) membershipId!: string;
   @ApiProperty(role) role!: WorkspaceRole;
   @ApiProperty({ type: [String] }) permissions!: string[];
+  @ApiProperty({ type: Boolean }) billingEnabled!: boolean;
+  @ApiProperty({ type: Boolean }) readOnly!: boolean;
 }
 export class MyMembershipResponse {
   @ApiProperty({ type: MyMembership }) data!: MyMembership;
