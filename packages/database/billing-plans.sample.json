@@ -1,0 +1,30 @@
+{
+  "sample": true,
+  "plans": [
+    {
+      "code": "starter",
+      "name": "Starter (sample)",
+      "interval": "MONTH",
+      "priceMinor": 0,
+      "currency": "USD",
+      "entitlements": { "seats": 3, "automation_rules": 5, "automation_runs_hour": 200, "automation_history_days": 30, "api_keys": 2 }
+    },
+    {
+      "code": "growth",
+      "name": "Growth (sample)",
+      "interval": "MONTH",
+      "priceMinor": 0,
+      "currency": "USD",
+      "default": true,
+      "entitlements": { "seats": 10, "automation_rules": 25, "automation_runs_hour": 1000, "automation_history_days": 90, "api_keys": 10 }
+    },
+    {
+      "code": "business",
+      "name": "Business (sample)",
+      "interval": "MONTH",
+      "priceMinor": 0,
+      "currency": "USD",
+      "entitlements": { "seats": 50, "automation_rules": 100, "automation_runs_hour": 5000, "automation_history_days": 365, "api_keys": 20 }
+    }
+  ]
+}

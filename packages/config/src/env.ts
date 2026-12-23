@@ -241,6 +241,15 @@ export function readAutomationLimits(env: Environment) {
     ruleRunsPerHour: integer(env, "AUTOMATION_RULE_RUNS_PER_HOUR", 100_000, 300),
   };
 }
+/**
+ * Billing (`[OPEN]` until the owner confirms the lengths). While it is off no workspace has a subscription, nothing is
+ * limited by a plan and nothing locks. The API and the worker must agree.
+ */
+export function readBillingSettings(env: Environment) {
+  const enabled = env.BILLING_ENABLED ?? "false";
+  if (enabled !== "true" && enabled !== "false") throw new Error("BILLING_ENABLED must be true or false");
+  return { enabled: enabled === "true", trialDays: integer(env, "BILLING_TRIAL_DAYS", 365, 14), graceDays: integer(env, "BILLING_GRACE_DAYS", 365, 14) };
+}
 export function readCustomRolesMax(env: Environment) {
   return integer(env, "CUSTOM_ROLES_MAX", 200, 20);
 }

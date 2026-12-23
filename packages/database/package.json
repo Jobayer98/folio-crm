@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/pool.js",
+    "./billing-plans": "./dist/billing-plans.js",
     "./schema": "./dist/schema/auth.js",
     "./schema/automation": "./dist/schema/automation.js",
     "./schema/acquisition": "./dist/schema/acquisition.js",
@@ -11,6 +12,7 @@
     "./schema/data-transfer": "./dist/schema/data-transfer.js",
     "./schema/audit": "./dist/schema/audit.js",
     "./schema/auth": "./dist/schema/auth.js",
+    "./schema/billing": "./dist/schema/billing.js",
     "./schema/communication": "./dist/schema/communication.js",
     "./schema/customers": "./dist/schema/customers.js",
     "./schema/engagement": "./dist/schema/engagement.js",
@@ -27,6 +29,7 @@
     "generate": "drizzle-kit generate",
     "migrate": "node --env-file-if-exists=../../.env --env-file-if-exists=../../.env.infra dist/migrate.js",
     "seed": "node --env-file-if-exists=../../.env dist/seed.js",
+    "seed:plans": "node --env-file-if-exists=../../.env --env-file-if-exists=../../.env.infra dist/seed-plans.js",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

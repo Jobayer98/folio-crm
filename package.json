@@ -11,6 +11,7 @@
     "typecheck": "turbo run typecheck",
     "db:generate": "pnpm --filter @folio/database generate",
     "db:migrate": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database migrate",
+    "billing:plans": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed:plans",
     "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed",
     "lint": "biome lint . --error-on-warnings",
     "architecture:check": "node --test tests/architecture.test.mjs",
