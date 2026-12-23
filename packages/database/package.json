@@ -21,6 +21,7 @@
     "./schema/notifications": "./dist/schema/notifications.js",
     "./schema/platform": "./dist/schema/platform.js",
     "./schema/sales": "./dist/schema/sales.js",
+    "./schema/sales-operations": "./dist/schema/sales-operations.js",
     "./schema/tenancy": "./dist/schema/tenancy.js"
   },
   "scripts": {
