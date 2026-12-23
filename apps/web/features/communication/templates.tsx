@@ -2,6 +2,7 @@
 import { createTemplateInput, mergeFields } from "@folio/contracts/communication";
 import { Ellipsis, Plus } from "lucide-react";
 import { type RefObject, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
@@ -158,12 +159,11 @@ function TemplateDialog({
     const area = text.current;
     const [start, end] = area ? [area.selectionStart, area.selectionEnd] : [body.length, body.length];
     const token = `{{${field}}}`;
-    setBody(`${body.slice(0, start)}${token}${body.slice(end)}`);
+    // The cursor goes back at once: a key pressed meanwhile would press the field's button again.
+    flushSync(() => setBody(`${body.slice(0, start)}${token}${body.slice(end)}`));
     clear("body");
-    window.setTimeout(() => {
-      area?.focus();
-      area?.setSelectionRange(start + token.length, start + token.length);
-    });
+    area?.focus();
+    area?.setSelectionRange(start + token.length, start + token.length);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
