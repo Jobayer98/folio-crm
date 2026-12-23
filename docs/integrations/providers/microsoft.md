@@ -18,7 +18,7 @@ There is no paid yearly assessment as with Gmail. **The owner should become a ve
 | Capability | `mailbox` |
 | Verified on | 2026-12-22 |
 | Reviewer | Claude (M18-C06), for the owner's review |
-| Official sources | Graph: [list messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages), [message](https://learn.microsoft.com/en-us/graph/api/resources/message), [delta query](https://learn.microsoft.com/en-us/graph/delta-query-messages), [sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail), [MIME](https://learn.microsoft.com/en-us/graph/outlook-send-mime-message), [immutable IDs](https://learn.microsoft.com/en-us/graph/outlook-immutable-id), [webhooks](https://learn.microsoft.com/en-us/graph/change-notifications-delivery-webhooks), [subscription](https://learn.microsoft.com/en-us/graph/api/resources/subscription), [limits](https://learn.microsoft.com/en-us/graph/throttling-limits), [permissions](https://learn.microsoft.com/en-us/graph/permissions-reference). Identity: [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [refresh tokens](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens), [publisher verification](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview) |
+| Official sources | Graph: [list messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages), [message](https://learn.microsoft.com/en-us/graph/api/resources/message), [delta query](https://learn.microsoft.com/en-us/graph/delta-query-messages), [sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail), [MIME](https://learn.microsoft.com/en-us/graph/outlook-send-mime-message), [attachments](https://learn.microsoft.com/en-us/graph/api/message-list-attachments), [one attachment](https://learn.microsoft.com/en-us/graph/api/attachment-get), [large attachments](https://learn.microsoft.com/en-us/graph/outlook-large-attachments), [immutable IDs](https://learn.microsoft.com/en-us/graph/outlook-immutable-id), [webhooks](https://learn.microsoft.com/en-us/graph/change-notifications-delivery-webhooks), [subscription](https://learn.microsoft.com/en-us/graph/api/resources/subscription), [limits](https://learn.microsoft.com/en-us/graph/throttling-limits), [permissions](https://learn.microsoft.com/en-us/graph/permissions-reference). Identity: [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [refresh tokens](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens), [publisher verification](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview) |
 
 | Section | What the official pages say |
 |---|---|
@@ -29,7 +29,7 @@ There is no paid yearly assessment as with Gmail. **The owner should become a ve
 | Sending | `POST /me/sendMail` takes a base64 MIME message as `text/plain` and answers `202` with no body and no ID. Creating a draft first gives an ID, but needs `Mail.ReadWrite` |
 | Delivery | A subscription on `/me/messages` lasts under 7 days. Creating it makes Microsoft `POST` a `validationToken` to the address, which must be returned as plain text within 10 seconds. Notices carry `clientState`, the value Folio set (at most 128 characters), and the message's path, not its content. An answer other than `2xx` within 3 seconds is retried for up to 4 hours |
 | Limits | 10,000 requests per app and mailbox in 10 minutes, four at once. Over it: `429` with `Retry-After` |
-| Data | Body as HTML or text, structured addresses, headers |
+| Data | Body as HTML or text, structured addresses, headers. `hasAttachments` says a message has files; they are listed and read separately (checked 2026-12-23). Large files are sent with an upload session on a draft, which needs `Mail.ReadWrite` |
 
 **Open issues** (to check with a real test account before release):
 
@@ -37,6 +37,7 @@ There is no paid yearly assessment as with Gmail. **The owner should become a ve
 2. How soon a sent message can be found in Sent Items. A retry within that time could send twice.
 3. Whether `internetMessageHeaders` is returned when listing, not only for a single message. Without it, replies are threaded by `conversationId`.
 4. The form of the notice's `resource` for personal accounts.
+5. The largest MIME message `sendMail` takes. The pages read do not state it. Folio allows 2 MiB of files.
 
 **Expiry.** Re-verify before any adapter change and by 2027-12-22 at the latest.
 
@@ -53,5 +54,6 @@ There is no paid yearly assessment as with Gmail. **The owner should become a ve
 - **Least permission.** `Mail.Send` without `Mail.ReadWrite`: Folio can never change or delete a member's mail. The price is that a sent message's ID must be looked up by Message-ID; when it is not there yet, the next sync adds it.
 - **Pace.** 300 requests per mailbox per minute, one at a time.
 - **Too large.** A page over 10 MiB is read again without bodies.
+- **Files.** Asked for only when `hasAttachments` is set and the email is kept. A link to a cloud file has no content and shows as not available.
 - **Push.** Every notice's `clientState` is compared with the server's secret in constant time. A notice only asks for a sync. The daily reconciliation renews the subscription.
 - **Errors.** `401` and `403` mean the grant is refused, `429` slows down, `5xx` may pass, `400` and `413` on send mean the email was refused.

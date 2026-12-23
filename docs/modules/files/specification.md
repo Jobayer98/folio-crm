@@ -97,6 +97,7 @@ YAML in `docs/openapi/modules/files/`. A file's view carries what the caller `ca
 | Offered (`public.ts`) | Used by | Purpose |
 |---|---|---|
 | `FileIntake.store(file, body)`, then `register(uow, stored, actor)`, or `discard(stored)` | COM (attachments), SOP (quote PDFs) | Same checks and scan as uploads. `store` runs outside the unit of work, `register` inside |
+| `FileIntake.open(workspaceId, fileId)`, `release(uow, workspaceId, ids, actor?)` | COM | Read a clean file to send it; give up files of a message (D200) |
 | `FileParents` (B2 kind `file-parent`) | COM, SOP | Who sees and edits a `MESSAGE` or `QUOTE` |
 | `statusOf(uow, workspaceId, ids)` | COM, SOP | Show an attachment only when `CLEAN` |
 

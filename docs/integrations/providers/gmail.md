@@ -18,7 +18,7 @@ A member signs in at Google and lets Folio read their mail and send as them. Fol
 | Capability | `mailbox` |
 | Verified on | 2026-12-22 |
 | Reviewer | Claude (M18-C05), for the owner's review |
-| Official sources | Gmail API: [scopes](https://developers.google.com/workspace/gmail/api/auth/scopes), [sync](https://developers.google.com/workspace/gmail/api/guides/sync), [push](https://developers.google.com/workspace/gmail/api/guides/push), [sending](https://developers.google.com/workspace/gmail/api/guides/sending), [threads](https://developers.google.com/workspace/gmail/api/guides/threads), [errors](https://developers.google.com/workspace/gmail/api/guides/handle-errors), [quota](https://developers.google.com/workspace/gmail/api/reference/quota), [REST reference](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages). OAuth: [web server apps](https://developers.google.com/identity/protocols/oauth2/web-server), [overview](https://developers.google.com/identity/protocols/oauth2), [restricted scopes](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [user data policy](https://developers.google.com/terms/api-services-user-data-policy), [discovery document](https://accounts.google.com/.well-known/openid-configuration). Pub/Sub: [push](https://docs.cloud.google.com/pubsub/docs/push), [authentication](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions) |
+| Official sources | Gmail API: [scopes](https://developers.google.com/workspace/gmail/api/auth/scopes), [sync](https://developers.google.com/workspace/gmail/api/guides/sync), [push](https://developers.google.com/workspace/gmail/api/guides/push), [sending](https://developers.google.com/workspace/gmail/api/guides/sending), [threads](https://developers.google.com/workspace/gmail/api/guides/threads), [attachments](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages.attachments/get), [uploads](https://developers.google.com/workspace/gmail/api/guides/uploads), [errors](https://developers.google.com/workspace/gmail/api/guides/handle-errors), [quota](https://developers.google.com/workspace/gmail/api/reference/quota), [REST reference](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages). OAuth: [web server apps](https://developers.google.com/identity/protocols/oauth2/web-server), [overview](https://developers.google.com/identity/protocols/oauth2), [restricted scopes](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [user data policy](https://developers.google.com/terms/api-services-user-data-policy), [discovery document](https://accounts.google.com/.well-known/openid-configuration). Pub/Sub: [push](https://docs.cloud.google.com/pubsub/docs/push), [authentication](https://docs.cloud.google.com/pubsub/docs/authenticate-push-subscriptions) |
 
 | Section | What the official pages say |
 |---|---|
@@ -29,13 +29,14 @@ A member signs in at Google and lets Folio read their mail and send as them. Fol
 | Sending | `messages.send` with `raw`: an RFC 2822 message in base64url. To join a thread: its `threadId`, matching `In-Reply-To` and `References`, and the same subject. No idempotency key exists. `messages.list` finds a message with `q=rfc822msgid:<id>` |
 | Delivery | Push goes through the customer's Cloud Pub/Sub topic: `users.watch` starts it, lasts at most 7 days, and Google recommends renewing it daily; `users.stop` ends it. The notice holds `emailAddress` and `historyId`, not the message. Pub/Sub signs each push with a JWT (`RS256`, issuer `https://accounts.google.com`, keys at `www.googleapis.com/oauth2/v3/certs`); the receiver checks the signature, the service account's email and the audience. Tokens may be an hour old. Any answer but `102`, `200`, `201`, `202` or `204` is retried. Notices can be late or dropped, so polling must continue |
 | Limits | 6,000 quota units per user per minute, 1,200,000 per project per minute. `messages.get` full costs 60, `messages.send` 100, `messages.list` 5, `history.list` 2. Over the limit: `403` with a rate reason, or `429`. Daily sending limits per user also answer `429`. From 2027-04-01 projects above the Standard Tier need the paid Scaled Tier |
-| Data | Headers, text and HTML parts. Attachments are named with an ID and fetched separately |
+| Data | Headers, text and HTML parts. Attachments are named with an ID and fetched separately (checked 2026-12-23). The pages do not say how long that ID lasts |
 
 **Open issues** (to check with a real test account before release):
 
 1. Whether Gmail keeps the `Message-ID` Folio sets. If it replaces it, a retry after an unclear failure could send twice, because the lookup would find nothing.
 2. How long the app review and the security assessment take, and what they cost.
 3. Whether `messages.get` converts text parts to UTF-8. The adapter tries UTF-8 first, then the declared charset.
+4. The largest email Gmail sends through the API. The pages read do not state it. Folio allows 18 MiB of files, about 25 MB once encoded.
 
 **Expiry.** Re-verify before any adapter change and by 2027-12-22 at the latest.
 
@@ -53,5 +54,6 @@ A member signs in at Google and lets Folio read their mail and send as them. Fol
 - **Pace.** 90 requests per mailbox per minute keep reading under the user quota. Reaching it pauses the sync for a minute; it is not an error.
 - **Too large.** A message over 5 MiB as JSON is kept with its headers and no text.
 - **Sending.** Plain text, UTF-8. When an earlier attempt may have arrived, the Message-ID is looked up first.
+- **Files.** A received file is known by its part number, and the message is read again to fetch it, because the attachment ID is not said to last. Emails with files are sent through the upload address.
 - **Push.** The JWT's signature, issuer, audience, service account and expiry are all checked. Google's keys are kept for an hour. A notice only asks for a sync.
 - **Errors.** `401`, and `403` without a rate reason, mean the grant is refused. `429`, `5xx` and rate `403` may pass. `400` on send means Gmail refused that email.

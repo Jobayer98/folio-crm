@@ -3368,3 +3368,23 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** The two limits. Staging has 1 GiB of memory, too little for ClamAV.
 
 **Status.** Accepted.
+
+## D200 · Email attachments as built · 2026-12-23
+
+**Context.** M18-C07 builds the rest of [Conversations](modules/conversations/specification.md): BR-COM-015 and the attachment part of AC-COM-022, on top of Files (D199).
+
+**Choice** (agent, under D84).
+1. **An email owns its files.** Each attachment has its own file with the parent `MESSAGE`. A file chosen from a record is copied, so the email keeps what was sent. Copies count as storage.
+2. **`attachmentIds` replaces the planned `fileIds`.** A file is first added to the draft (upload or copy), checked, and then named in the send.
+3. **Only clean files are sent.** Until the check ends, the composer says so and holds the email back.
+4. **Limits:** 20 files per email. All files of one email together: 18 MiB through Gmail, 2 MiB through Microsoft 365. A larger Microsoft limit needs `Mail.ReadWrite`, which would let Folio change a member's mail. A received email shows its first 50 files.
+5. **Received files** are fetched by a job, 5 attempts over about 75 minutes. A paused mailbox or a slow provider costs no attempt. After that a member may ask again.
+6. **What Folio does not keep stays listed with the reason:** type, size, full storage, malware, not available.
+7. **Private mail:** nothing about the files of an email that is not kept is asked for or stored.
+8. **Deleting:** Owners and Admins may delete a file from an email. Its name stays, and the mailbox keeps its copy.
+9. **Files of an email never sent** go after 24 hours.
+10. **Files to choose from** are those of the conversation's linked records, or of the record (deals too) whose page is open.
+
+**Still open.** The exact send limits of Gmail and Microsoft are to be checked with real accounts (provider notes).
+
+**Status.** Accepted.

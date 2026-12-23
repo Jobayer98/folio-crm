@@ -5450,3 +5450,34 @@ Security: rights are read again inside each change, and a file of a record out o
 Not verified: Swagger UI by hand; a screen reader; the full suite in one run; the release stack on a real server; ClamAV's peak memory while it reloads signatures (about 955 MiB in normal use, limit 1.5 GiB); uploads over a slow line. A request may take 5 minutes, so 25 MiB needs about 0.7 Mbit/s. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
 
 Manual test: set `BLOB_DIR`, `CLAMAV_HOST` and `CLAMAV_PORT` in `.env` as in `.env.example`, start the services with `--profile files`, run `pnpm db:migrate`, build and start the API, web app and worker. Open a deal you may edit, choose Files and attach a PDF. Expected: "Checking…", then "Ready", and its name downloads it. Attach a ZIP. Expected: refused with a reason. Rename the PDF to end in `.txt`. Expected: refused.
+
+### 2026-12-23 · M18-C07, email attachments (D200)
+
+Baseline: 7b57dfc. Criteria: AC-COM-022, attachment part (TC-COM-009). With it the chore is complete. Migration: 0079 adds `message_attachments` with row-level security. No table or column is dropped.
+
+What changed:
+- API: five operations for files of an email, `attachmentIds` when sending, `attachments` on messages, a job that fetches received files, and files in the Gmail and Microsoft 365 adapters.
+- Web: attach from the computer or from Folio in replies and new emails; files in the thread with download, fetch again and delete. The upload rows of the Files tab are shared with it.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `communication-attachments`, `communication-attachments-browser` (new) | 22/22, 8/8 |
+| All `communication-*`, `files*`, `erasure*`, `audit*`, `customers-merge*`, `billing-lock`, `observability`, `tenancy-permissions`, `worker-handlers` together | 286/286 |
+| Database tests, workspace tests | 6/6, 15/15 |
+| `pnpm typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check`, `audit --audit-level high`, web and API builds | pass |
+| `pnpm api:diff 7b57dfc` | no breaking change |
+
+The first run of the related suites hung: seven database stacks started at once beside a type check, and several timed out while starting. Two files at a time, all pass.
+
+Existing expectations changed, for the owner to check: the database test expects one more table and one more migration. The mailbox contract asks each adapter for more; nothing was removed from it.
+
+Seen in Chromium: every status in the thread and the composer, the choice from Folio and the delete dialog at 1440 px; a new email, the choice and the thread at 390 px. Changed after looking: the status moved under the file name, because it squeezed long names on a phone; a blocked file no longer offers Delete, since nothing of it is left.
+
+Tested edges: wrong type, hidden type, empty, too large alone and together, malware, a file gone from the mailbox, a provider that is down, full storage, a paused mailbox; sending while a file uploads, is checked or is blocked; one refused copy among several; another member's draft; another workspace; private mail. Six deliberate breaks of the built code were each caught by a test.
+
+Security: a file is seen by whoever sees its conversation, else 404. Its address is given only once it is clean. Drafts belong to their author. Nothing is asked about the files of mail that is not kept.
+
+Not verified: real Gmail and Microsoft accounts, and so their largest email; Swagger UI by hand; a screen reader; the full suite in one run. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test: set up files as for M17-C02 and connect a test mailbox. Send it an email with a PDF from a known contact's address and open Inbox. Expected: the file shows "Fetching…", "Checking…", then downloads. Reply with "Attach files" and a PDF. Expected: Send waits until it is checked, and the reply arrives with the file.
