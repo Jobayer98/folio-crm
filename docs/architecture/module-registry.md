@@ -111,7 +111,7 @@ Mechanism: **Pipeline** = request pipeline step; **Call** = synchronous in-proce
 | 19 | ANL → CUS, LEA, SAL | Filters, search, report aggregates | `query`, `search`, `reportAggregates`, `funnel`, `stageDurations`, `conversionCohort` (D36) | Call | Snapshot per query | 503 |
 | 20 | ENG, ANL, SAL, CUS → TEN | Workspace time zone, currency and phone region | `workspaceSettings` (V-05) | Call | Read committed | 503 |
 | 21 | Delivery handlers → TEN | Assignee email for reminders | `deliveryAddress` (V-06) | Call | Read committed | Reminder retried |
-| 22 | TEN, CUS, LEA, SAL, ENG, AUD → PLT | Register purgers and the erasure-completion callback | Purger port (Platform §10) | Registration at start-up | — | Erasure fails closed |
+| 22 | All modules with tenant tables → PLT | Register purgers; Tenancy also registers the target (which workspaces are due, start, completion) | Purger port (Platform §10) | Registration at start-up | — | Erasure fails closed |
 
 Rows 6, 7 and 9 are the only cross-module writes in one transaction. Any new one needs a decision record (D14).
 

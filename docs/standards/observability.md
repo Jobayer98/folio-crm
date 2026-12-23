@@ -42,6 +42,7 @@ Every metric also has the label `service` (`api` or `worker`). The API serves th
 | `queue_waiting`, `queue_oldest_waiting_seconds` | gauge | `queue` | Worker health |
 | `handler_failures_total` | counter | `handler` | Events that need replay |
 | `reminder_send_lag_seconds` | histogram | — | Reminders on time (Engagement target: 2 minutes) |
+| `workspace_erasure_failures_total` | counter | — | Erasures that used up their attempts (Platform §10) |
 | `email_send_failures_total` | counter | `purpose` | Provider problems |
 | `backup_last_success_timestamp_seconds` | gauge | — | RPO 24 hours. Written by the backup job (M10) |
 | `ready` | gauge | — | 1 while the process, PostgreSQL and Redis answer; for the worker also the relay |
@@ -80,7 +81,7 @@ Rules are evaluated every minute. They are in `infrastructure/monitoring/alerts.
 | Disk | Above 80 % used | Warn; above 90 % Page |
 | Certificate | TLS certificate expires within 14 days | Warn |
 | Auth abuse | Authentication failures 10× the 7-day hourly average, and more than 20 in 10 minutes | Warn |
-| Erasure stuck | An erasure run failed its last attempt (Platform §10). The rule comes with the runner (M11) | Page |
+| Erasure stuck | An erasure run failed its last attempt (Platform §10): `workspace_erasure_failures_total` rises | Page |
 
 Every alert links to a runbook entry in the [deployment document](../architecture/deployment.md#10-runbooks).
 

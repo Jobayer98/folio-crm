@@ -115,3 +115,4 @@ docs/         Requirements, architecture, module specifications, decisions
 - **PostgreSQL `28P01` (bad password):** passwords are set when the volume is created. After changing one in `.env`, update the matching role (`folio_migrator` for migrations, `folio_app` for the app) or recreate the volume.
 - **`pnpm db:migrate` reports a missing relay role:** your database volume predates the relay role. Add `RELAY_DB_PASSWORD` to `.env`, restart the services, then run once:
   `docker compose --env-file .env --env-file .env.infra exec postgres sh -c 'psql -U postgres -d $POSTGRES_DB -f /docker-entrypoint-initdb.d/20-relay-role.sql'`
+- **`pnpm db:migrate` says the role `folio_erasure` is missing:** the same, with `ERASURE_DB_PASSWORD` and `30-erasure-role.sql`.

@@ -1,6 +1,6 @@
 # MOD-PLT Platform reliability: specification
 
-Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 approved 2026-12-04 (D37). Section 10 is an outline, specified in full before the pre-customer erasure chore. Sections 12–19 (post-MVP building blocks B1–B8) added 2026-12-20 by session S1 (D116, accepted by the owner in D117).
+Status: Sections 1–6 approved 2026-12-04 (D32); sections 7–9 approved 2026-12-04 (D35); section 11 added by TA-3 (D36). Section 10 approved 2026-12-04 (D37). Section 10 built 2026-12-23 (D193). Sections 12–19 (post-MVP building blocks B1–B8) added 2026-12-20 by session S1 (D116, accepted by the owner in D117).
 Purpose: the technical services every module relies on: database access and transactions, tenant context, request identity, idempotency and rate limiting, then later outbox, jobs, email delivery and workspace erasure.
 Depends on: [module index](../README.md), [architecture](../../architecture.md) (tenant isolation, background jobs, operations), [event catalog](../../architecture/event-catalog.md), [security](../../security.md), decisions D01, D07, D22, D23, D25–D27, D29.
 Authoritative for: `REQ-PLT-*`, `BR-PLT-*`, the unit-of-work, tenant-context, idempotency and rate-limit contracts, and the erasure purge order. Acceptance criteria: [acceptance-criteria.md](acceptance-criteria.md).
@@ -110,7 +110,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 |---|---|---|
 | `folio_migrator` | Owns all tables; runs migrations | Existing |
 | `folio_app` | API and worker runtime | Existing. No ownership, no `BYPASSRLS`, INSERT and SELECT only on `audit_logs` |
-| `folio_erasure` | Erasure runner | Pre-customer chore; DELETE on tenant tables, used only by the runner |
+| `folio_erasure` | Erasure runner | SELECT and DELETE on tables with a workspace, only for the one whose ledger entry is open (§10). Created by `infrastructure/postgres/erasure-role.sql` |
 
 ## 7. Outbox, relay and processed events (REQ-PLT-010, M05–M07)
 
@@ -171,21 +171,25 @@ Audit entries, business records and history are never purged except by workspace
 
 Implements D25 and W10 ([WF-17](../../workflows/workspace-lifecycle.md#wf-17--workspace-suspension-and-erasure)). Tenancy owns the request and cancellation; Platform owns the run.
 
+Built in M11-C02 (D193).
+
 **Ledger.** Table `erasure_ledger` (Platform-owned, not tenant data, no RLS; readable and writable only by `folio_erasure` and the migration role): `workspace_id` (PK, no foreign key), `requested_by_user_id`, `requested_at`, `started_at`, `completed_at`, `current_step`, `attempts`, `last_error_code`. It holds no names or customer data.
 
-**External ledger copy.** Each completed entry (workspace ID and times only) is also appended to an append-only file in the backup storage location, outside the database. Reason: a ledger restored from an old database backup would lack later erasures, which would then come back. The restore procedure uses the external copy (*settled by this specification, D37*; depends on the backup location chosen with D08).
+**External ledger copy.** Each completed entry (workspace ID and times only) is also added to the file `ERASURE_LEDGER_FILE`, one JSON line each, on a volume of its own outside the database. `backup.sh` copies it next to the dumps and never deletes it. Reason: a ledger restored from an old backup would lack later erasures, which would then come back. The restore uses this file (D37).
 
 **Run.**
 
-1. When Tenancy accepts a request, Platform schedules job `erasure:<workspaceId>` at `erasure_due_at`. A daily reconciliation also finds due workspaces without a job.
+1. When Tenancy accepts a request, Platform schedules the job `platform.erase-workspace` (ID `erasure-<workspaceId>`) at `erasure_due_at`. An hourly check also finds due and unfinished workspaces without a job.
 2. **Start.** In one transaction locking the workspace row: confirm the status is still `ERASURE_REQUESTED` and the due time has passed, set `erasure_started_at` (TA-4), and insert the ledger row. From this point cancellation is refused. If the status is `ACTIVE`, the request was cancelled and the job ends.
-3. **Purge.** Run each registered purger, as role `folio_erasure` with `app.workspace_id` set, in foreign-key order: Analytics (none) → Engagement → Leads → Sales → Customers → Audit → Platform workspace rows (outbox, processed markers, failures, idempotency keys) → Tenancy (team members, teams, invitations, memberships, workspace). Each purger deletes in batches of 1,000 rows per transaction until none remain, so it can be repeated safely. `current_step` records progress; a restart resumes there. Purgers register as `erasure-purger` participants: `prepare(workspaceId)` once outside any transaction (external revocation; its failure never stops the erasure), then `purge(tx, workspaceId, limit)` until it returns 0 (D153).
-4. **Verify.** Count rows with the workspace ID in every tenant table; any non-zero count fails the run.
-5. **Complete.** Set `completed_at`, append the external ledger copy, and call the completion callbacks registered by modules. Tenancy's callback emails the requesting user through Identity; Platform imports no module (D27; V-07, D40). User-scoped idempotency rows that mention the workspace expire within 24 hours (§9; V-13).
+3. **Purge.** Run each registered `erasure-purger` as role `folio_erasure` with `app.workspace_id` set. Order: each purger names what must be gone before it (`after`, §13); the workspace's own purger runs last (`last`). A purger deletes at most 1,000 rows per transaction, cascades included, until none remain, so it can be repeated safely. `current_step` records progress; a restart resumes there. `prepare(workspaceId)` runs once first, outside any transaction (external revocation; its failure never stops the erasure) (D153). Stored files go after the rows.
+4. **Verify.** Look in every table of the catalog that has a `workspace_id`, and in the file store. Anything left fails the run with `ROWS_REMAIN`, and the next attempt starts from the beginning.
+5. **Complete.** Add the entry to the file, then set `completed_at` and tell Tenancy, which emails the requesting user through Identity; Platform imports no module (D27; V-07, D40). User-scoped idempotency rows that mention the workspace expire within 24 hours (§9; V-13).
 
-**Failures.** A failing step retries with backoff (as §7) and raises an operator alert after the last attempt. The workspace stays inaccessible meanwhile. Queued jobs for the workspace (reminders, events) find no rows and end without effect.
+**Failures.** A failing step retries with backoff (as §7). After the fifth attempt it raises the operator alert `ErasureFailing`, and the hourly check tries again. The workspace stays inaccessible meanwhile. Queued jobs for the workspace (reminders, events) find no rows and end without effect.
 
-**Restore.** After any database restore, before traffic is allowed: run `erasure:reapply`, which reads the external ledger copy and runs the full purge for every listed workspace that exists in the restored database. Deployment documentation makes this a mandatory restore step.
+**Rights.** `folio_erasure` reads and deletes only rows of the workspace named in the transaction, and only while that workspace's ledger entry is open. It cannot change or add tenant rows. **Every new table with a `workspace_id` needs the `<table>_erasure` policy, the grant and a purger**; a database test and TC-PLT-012 fail without them.
+
+**Restore.** After any database restore, before traffic is allowed: run `node apps/worker/dist/reapply-erasures.js`. It erases again every workspace listed in the file, and exits with 1 when the file is not set, cannot be read or an erasure fails; then nothing may be started. `infrastructure/release/restore.sh` does this.
 
 **Backups.** Erased data remains in encrypted backups until they age out (30 days). Customer-facing terms must say so (D25).
 

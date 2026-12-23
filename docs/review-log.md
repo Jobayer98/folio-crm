@@ -5212,3 +5212,41 @@ Manual test: run `pnpm db:migrate`, then `pnpm billing:plans`, set `BILLING_ENAB
 Known gaps: no billing page, banner or email yet (M24-C03); nobody can pay yet (M24-C02); in tall dialogs on a phone, any server refusal can appear below the visible part (older, all dialogs).
 
 Not verified: the switch in the release stack, which does not pass these settings yet; Firefox and Safari; a screen reader; the full suite in one run; Swagger UI by hand.
+
+### 2026-12-23 · M11-C02, workspace erasure (D193)
+
+Baseline: 99dd177. Criteria: AC-PLT-027 to 034 (TC-PLT-012). Migrations: 0071 adds `erasure_ledger` and the rights of the role `folio_erasure`; 0072 adds three indexes. Nothing is dropped.
+
+What changed:
+- Platform: the runner, the ledger, the file outside the database, the check for due erasures, the metric.
+- Each module: a purger for its own tables. Tenancy: which workspaces are due, and the workspace itself last.
+- Worker: the command `reapply-erasures.js` for restores.
+- Infrastructure: role script, settings and a volume for the file in the release and staging stacks; backup and restore; the alert `ErasureFailing`.
+
+Commands and results:
+| Command | Result |
+|---|---|
+| `erasure-runner` test (new) | all pass, also on the final build |
+| `erasure`, `erasure-browser`, `customers-merge`, `customers-merge-browser`, `purge` and 38 other API suites | pass, except the next row |
+| `data-transfer-commit` | 5 cases timed out on database locks beside 19 other suites; alone 13/13. The same happened in M20-C04 |
+| Workspace and database tests | 21/21 |
+| `pnpm build`, `typecheck`, `lint`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff 99dd177` | no change |
+| `promtool test rules` | pass |
+| Release stack rehearsal under another project name | pass: backup from 33 migrations, release to 73, erasure, restore, lost list, damaged list |
+
+Found and fixed during review: the role could not start a run (`updated_at`); it could add events for the open workspace; the API would not have started in production for want of a setting only the worker has; erasure slowed with the square of the workspace; `restore.sh` kept tables unknown to an older backup; `backup.sh` did not work from Git Bash.
+
+AC-PLT-034 measured: 200,075 rows in 22 to 60 s, at most 1,000 rows per transaction; another workspace's p95 52 to 69 ms meanwhile.
+
+Tested edges: not due yet; cancelled; cancel after the start; the runner killed; rows written behind the run; a damaged file; a lost job; two checks at once; running twice; restoring twice. The test fills every table with a workspace from the catalog, with every foreign key set.
+
+Security: the application role can neither read the ledger nor delete history; the erasure role sees nothing without an open entry, cannot change tenant rows and cannot read accounts. The file holds IDs and times only.
+
+Not applicable: Swagger and permission tests, as no API operation changed.
+
+Manual test: set `ERASURE_DB_PASSWORD`, run `erasure-role.sql` ([README](../README.md#troubleshooting)), `pnpm db:migrate`, start the worker. Request an erasure in the workspace settings, then in the database run `update workspaces set erasure_due_at = now() where id = '<id>'` and restart the worker. Expected: within a minute the workspace is gone, `erasure_ledger` has one complete entry, and the requester gets the email.
+
+Not verified: the staging rehearsal script and `deploy.sh` after their change (syntax only); backups encrypted with age; the full suite in one run.
+
+The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.

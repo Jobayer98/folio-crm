@@ -19,7 +19,7 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 ## What waits on you
 
 1. **Hosting and email provider** (D08, D11): needed to deploy.
-2. **Legal answers** (jurisdiction, retention, erasure waiting period, W10): needed before real customers.
+2. **Legal answers** (jurisdiction, retention, erasure waiting period, W10): needed before real customers. Erasure itself is built (D193) and waits 30 days until you choose.
 3. **Pricing and country of registration**: needed before billing can be switched on. The provider is Stripe (D192). The plans in use are samples.
 4. **Review the designs** D129 to D149.
 

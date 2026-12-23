@@ -48,7 +48,7 @@ All configuration comes from environment variables validated at start-up by `pac
 |---|---|---|
 | `APP_DB_PASSWORD`, `MIGRATION_PASSWORD` | API and worker; migration job | Existing |
 | `RELAY_DB_PASSWORD` | Worker relay | Role `folio_relay`, created by `infrastructure/postgres/relay-role.sql` (D86) |
-| Erasure role password | Erasure runner | New role (Platform §10) |
+| `ERASURE_DB_PASSWORD` | Worker | Role `folio_erasure`, created by `infrastructure/postgres/erasure-role.sql` (Platform §10) |
 | `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | Worker | `127.0.0.1` and `3002` by default; `/health/live`, `/health/ready` and `/metrics`. Never published |
 | `METRICS_HOST`, `METRICS_PORT` | API | `127.0.0.1` and `9464` by default; `/metrics` on a port of its own. Never published |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | API, worker | Optional. The trace collector's address; without it no trace is recorded |
@@ -61,6 +61,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `API_RATE_LIMIT_PER_MINUTE` | API | Optional. Requests per user per minute; 300 when not set (D95) |
 | `PUBLIC_API_RATE_LIMIT_PER_MINUTE` | API | Optional. Public API requests per API key per minute; 600 when not set. One address may make twice that (D182) |
 | `ERASURE_WAITING_DAYS` | API | Optional. Days between an erasure request and the start of erasure, 1–365; 30 when not set. `[OPEN]` until the owner sets the waiting period (W10, D150) |
+| `ERASURE_LEDGER_FILE` | Worker | Absolute path of the list of erased workspaces, on a volume outside the database. Required in production |
 | `INBOUND_PAYLOAD_DAYS` | API, worker | Optional. Days an inbound delivery's raw body is kept, 1–30; 7 when not set. `[OPEN]` until the owner sets inbound retention (W10) |
 | `EXPORT_MAX_ROWS`, `EXPORT_PER_HOUR`, `EXPORT_RETENTION_DAYS` | API, worker | Optional. Rows one export may hold (100,000), exports one member may start per hour (10), days a stored export is kept (7). `[OPEN]` until the owner sets them (Data transfer BR-DAT-012, D164) |
 | `MERGE_UNDO_HOURS` | API | Optional. Hours a contact or company merge can be undone, 1–720; 24 when not set. `[OPEN]` until the owner sets the undo window (Customers BR-CUS-026, D166) |
@@ -115,7 +116,7 @@ Secrets live in a root-only environment file on the server (mode 600), never in 
 | Files (from M12-C06) | `BLOB_DIR` is backed up with the database dump. The secret keys (`SECRET_KEYS`) are kept apart from the backup location (D115) |
 | Targets | RPO 24 hours, RTO 2 hours (requirements) |
 
-**Restore procedure.** (1) Provision or clean the server; (2) restore the latest good dump with the migration role; (3) run pending migrations if restoring onto newer code; (4) **run `erasure:reapply` from the external ledger copy (mandatory, D25)**; (5) start the worker so reconciliation re-queues pending events; (6) start API and web; (7) smoke tests; (8) record timings against the RTO. A restore drill runs before launch and then monthly (*proposed, accepted with D39*), with results in the review log.
+**Restore procedure.** (1) Provision or clean the server; (2) restore the latest good dump with the migration role; (3) run pending migrations if restoring onto newer code; (4) **run `reapply-erasures.js` with the external ledger copy (mandatory, D25); `restore.sh` does it**; (5) start the worker so reconciliation re-queues pending events; (6) start API and web; (7) smoke tests; (8) record timings against the RTO. A restore drill runs before launch and then monthly (*proposed, accepted with D39*), with results in the review log.
 
 ## 7. Monitoring and logs
 
@@ -132,6 +133,8 @@ Detect (alert or report) → contain (block the abusing account or address, or t
 ## 10. Runbooks
 
 Written and rehearsed in M10, one per alert in the [observability standard](../standards/observability.md#6-alerts), plus: deploy, rollback, restore (with erasure re-application), rotate a secret, replay failed events (operator CLI), run or resume a workspace erasure, revoke all sessions of a user, disk full, certificate renewal failure.
+
+**ErasureFailing.** The workspace stays shut and nothing is lost. See `current_step` and `last_error_code` in `erasure_ledger`, and the worker's log for the workspace ID. `ROWS_REMAIN`: the log names the tables; one of them has no purger. Fix the cause; the hourly check goes on by itself, or restart the worker to run it now.
 
 ## 11. Blocked items
 

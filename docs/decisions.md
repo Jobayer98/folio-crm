@@ -3234,3 +3234,23 @@ Applied: Integrations (`grant_id`, `provider_subscription_id`, batch split for e
 **Still open.** The country the business is registered in: Stripe opens live accounts only in the countries it supports. M24-C02 can be built and tested in Stripe's test mode without it.
 
 **Status.** Accepted.
+
+## D193 · Workspace erasure as built · 2026-12-23
+
+**Context.** M11-C02 builds Platform §10. The specification left some of this open.
+
+**Choice** (agent, under D84).
+1. **Rights follow the ledger.** The new role `folio_erasure` can read and delete only the workspace named in the transaction, and only while its ledger entry is open. A new table with a workspace needs the same policy and grant; a test fails without them.
+2. **The order is not a list.** Each purger names what must go before it; the workspace itself is marked to go last.
+3. **One job per workspace, and an hourly check** instead of a daily one, so a lost job costs an hour.
+4. **The check at the end reads the database catalog**, so a table that nobody thought of is found, not missed.
+5. **The file is written before the ledger is closed.** A stop in between repeats only that.
+6. **A stop for a release uses up no attempt.**
+7. **A restore replaces the whole schema.** `pg_restore --clean` leaves tables that an older backup does not know, and the next migration would then find them in its way. `restore.sh` now removes everything first, in the same transaction.
+8. **Three new indexes** (merged contacts, merged companies, converted deals). Without them, the time to erase grew with the square of the workspace: 200,000 rows took 249 s, now 22 to 60 s depending on what else the machine does.
+
+**Needed on existing databases.** Set `ERASURE_DB_PASSWORD` and run `erasure-role.sql` once before migrating ([README](../README.md#troubleshooting), [release](../infrastructure/release/README.md#releasing-a-new-version)).
+
+**Still open.** The waiting period (W10; 30 days until decided) and an off-site place for backups (D08).
+
+**Status.** Accepted.
