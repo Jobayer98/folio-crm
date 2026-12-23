@@ -554,6 +554,13 @@
       "when": 1798027311945,
       "tag": "0078_files",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798032851685,
+      "tag": "0079_message_attachments",
+      "breakpoints": true
     }
   ]
 }

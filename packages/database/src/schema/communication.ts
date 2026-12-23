@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, foreignKey, index, integer, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { companies, contacts } from "./customers.js";
+import { files } from "./files.js";
 import { integrationConnections } from "./integrations.js";
 import { leads } from "./leads.js";
 import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
@@ -374,6 +375,66 @@ export const messages = pgTable(
     index("messages_in_reply_to").on(t.workspaceId, t.channelAccountId, t.inReplyTo).where(sql`${t.inReplyTo} is not null`),
     index("messages_conversation").on(t.workspaceId, t.conversationId, t.sentAt),
     index("messages_unsent").on(t.workspaceId, t.createdAt).where(sql`${t.status} in ('QUEUED', 'SENDING')`),
+  ],
+);
+
+/** Where a received attachment's content is. An uploaded one starts STORED; what its file's scan says is the file's. */
+export const attachmentStates = ["WAITING", "STORED", "REFUSED", "TOO_LARGE", "NO_ROOM", "FAILED"] as const;
+export type AttachmentState = (typeof attachmentStates)[number];
+
+/**
+ * A file of an email (BR-COM-015). A received one is a placeholder until a job has fetched its content; one a member
+ * adds while writing has no message until the email is sent. The file goes on its own, and the name stays.
+ */
+export const messageAttachments = pgTable(
+  "message_attachments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    messageId: uuid("message_id"),
+    fileId: uuid("file_id"),
+    position: smallint("position").notNull().default(0),
+    name: text("name").notNull(),
+    size: bigint("size", { mode: "number" }).notNull(),
+    /** What the mailbox's provider calls it, for a received one. */
+    externalId: text("external_id"),
+    state: text("state").$type<AttachmentState>().notNull(),
+    attempts: smallint("attempts").notNull().default(0),
+    nextAttemptAt: instant("next_attempt_at"),
+    createdByMembershipId: uuid("created_by_membership_id"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("message_attachments_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "message_attachments_message_fk",
+      columns: [t.workspaceId, t.messageId],
+      foreignColumns: [messages.workspaceId, messages.id],
+    }).onDelete("cascade"),
+    // The migration narrows this to `SET NULL (file_id)`.
+    foreignKey({
+      name: "message_attachments_file_fk",
+      columns: [t.workspaceId, t.fileId],
+      foreignColumns: [files.workspaceId, files.id],
+    }).onDelete("set null"),
+    foreignKey({
+      name: "message_attachments_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("message_attachments_name", sql`char_length(${t.name}) between 1 and 200 and ${t.name} !~ '[[:cntrl:]]'`),
+    check("message_attachments_size", sql`${t.size} >= 0`),
+    check("message_attachments_external_id", sql`char_length(${t.externalId}) between 1 and 1024`),
+    check("message_attachments_state", sql`${t.state} in ('WAITING', 'STORED', 'REFUSED', 'TOO_LARGE', 'NO_ROOM', 'FAILED')`),
+    check("message_attachments_file", sql`${t.fileId} is null or ${t.state} = 'STORED'`),
+    check("message_attachments_waiting", sql`(${t.state} = 'WAITING') = (${t.nextAttemptAt} is not null) and (${t.state} <> 'WAITING' or ${t.externalId} is not null)`),
+    check("message_attachments_attempts", sql`${t.attempts} between 0 and 5`),
+    // Either a member added it, or it came with a message.
+    check("message_attachments_source", sql`(${t.externalId} is null) = (${t.createdByMembershipId} is not null) and (${t.messageId} is not null or ${t.createdByMembershipId} is not null)`),
+    index("message_attachments_message").on(t.workspaceId, t.messageId, t.position),
+    index("message_attachments_of_file").on(t.workspaceId, t.fileId).where(sql`${t.fileId} is not null`),
+    index("message_attachments_due").on(t.nextAttemptAt).where(sql`${t.state} = 'WAITING'`),
+    index("message_attachments_drafts").on(t.createdAt).where(sql`${t.messageId} is null`),
   ],
 );
 
