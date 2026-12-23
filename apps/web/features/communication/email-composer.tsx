@@ -12,7 +12,7 @@ import { Textarea } from "../../components/ui/textarea";
 import type { FileSource } from "../files/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "../tenancy/public";
 import { type ConversationDetail, communicationApi, type LinkedRecordType, type QueuedEmail, type SendingAccount } from "./api";
-import { AttachFiles, useEmailFiles } from "./email-files";
+import { AttachFiles, type StartingFile, useEmailFiles } from "./email-files";
 import { useConversationCommand, useSendingAccounts, useTemplates } from "./queries";
 
 type LinkedRecord = { recordType: LinkedRecordType; recordId: string };
@@ -53,6 +53,8 @@ function EmailForm({
   records,
   record,
   sources,
+  attach,
+  subject: firstSubject = "",
   onSent,
   cancel,
   onDirty,
@@ -68,6 +70,9 @@ function EmailForm({
   record?: LinkedRecord | undefined;
   /** Records whose files can be attached. */
   sources: readonly FileSource[];
+  /** A stored file the email starts with. */
+  attach?: StartingFile | undefined;
+  subject?: string | undefined;
   onSent: (sent: QueuedEmail) => void;
   cancel?: ReactNode;
   onDirty?: (dirty: boolean) => void;
@@ -77,7 +82,7 @@ function EmailForm({
   const [to, setTo] = useState(firstTo);
   const [cc, setCc] = useState("");
   const [showCc, setShowCc] = useState(false);
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(firstSubject);
   const [body, setBody] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [missing, setMissing] = useState<string[]>([]);
@@ -85,7 +90,7 @@ function EmailForm({
   const keyFor = useEmailKey();
   const [tried, setTried] = useState(false);
   const templates = useTemplates(workspaceId, true);
-  const files = useEmailFiles(workspaceId, accounts.find((account) => account.id === fromAccountId)?.maxAttachmentBytes ?? 0);
+  const files = useEmailFiles(workspaceId, accounts.find((account) => account.id === fromAccountId)?.maxAttachmentBytes ?? 0, attach);
   const send = useConversationCommand(workspaceId, ({ input, key }: { input: Parameters<typeof communicationApi.startEmail>[1]; key: string }) => {
     if (!conversationId) return communicationApi.startEmail(workspaceId, input, key);
     const { subject: _continued, recordType: _type, recordId: _id, ...reply } = input;
@@ -337,6 +342,8 @@ export function NewEmailDialog({
   to = "",
   record,
   sources = [],
+  attach,
+  subject,
   onClose,
   onSent,
 }: {
@@ -345,6 +352,9 @@ export function NewEmailDialog({
   to?: string;
   record?: LinkedRecord;
   sources?: readonly FileSource[];
+  /** A stored file the email starts with, such as a quote's PDF. */
+  attach?: StartingFile;
+  subject?: string;
   onClose: () => void;
   onSent: (sent: QueuedEmail) => void;
 }) {
@@ -359,6 +369,8 @@ export function NewEmailDialog({
           to={to}
           record={record}
           sources={sources}
+          attach={attach}
+          subject={subject}
           records={record ? { [mergeKey[record.recordType]]: record.recordId } : {}}
           onDirty={setDirty}
           onSent={onSent}

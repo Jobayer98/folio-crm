@@ -1,7 +1,7 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiFailure, useSession, useSignal } from "../tenancy/public";
-import { type ConversationDetail, type ConversationFilter, communicationApi, type EmailAttachment } from "./api";
+import { type ConversationDetail, type ConversationFilter, communicationApi, type EmailAttachment, type QuoteDocument, type QuoteDocumentsOf } from "./api";
 
 /** How often what is being checked for malware is read again: the end of a check sends no signal. */
 const CHECKING_MS = 3000;
@@ -140,6 +140,31 @@ export function useConversationCommand<I, O>(workspaceId: string, run: (input: I
 
 const isDetail = (value: unknown): value is ConversationDetail =>
   typeof value === "object" && value !== null && "canWork" in value && "messages" in value;
+
+/** The quote PDFs an email about these records can carry, each once. */
+export function useQuoteDocuments(workspaceId: string, records: readonly QuoteDocumentsOf[], enabled: boolean) {
+  const { identity } = useSession();
+  return useQueries({
+    queries: records.map((record) => ({
+      queryKey: [...key(identity.id, workspaceId), "quote-documents", record.by, record.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => communicationApi.quoteDocuments(workspaceId, record, signal),
+      enabled,
+      // A quote may have been sent a moment ago on another page.
+      staleTime: 0,
+    })),
+    combine: allDocuments,
+  });
+}
+const allDocuments = (results: Array<{ data: QuoteDocument[] | undefined; error: unknown; refetch: () => unknown }>) => {
+  const failed = results.filter((result) => !result.data && result.error);
+  return {
+    data: results.every((result) => result.data) ? [...new Map(results.flatMap((result) => result.data ?? []).map((document) => [document.fileId, document])).values()] : undefined,
+    error: failed[0]?.error ?? null,
+    refetch: () => {
+      for (const result of failed) result.refetch();
+    },
+  };
+};
 
 /** The mailboxes this member may send from. */
 export function useSendingAccounts(workspaceId: string, enabled: boolean) {

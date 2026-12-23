@@ -126,11 +126,12 @@ export function useContactPage(workspaceId: string, filters: ContactFilters, vie
   });
 }
 
-export function useContact(workspaceId: string, contactId: string) {
+export function useContact(workspaceId: string, contactId: string, enabled = true) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.contact(identity.id, workspaceId, contactId),
     queryFn: ({ signal }) => contactsApi.get(workspaceId, contactId, signal),
+    enabled,
   });
 }
 

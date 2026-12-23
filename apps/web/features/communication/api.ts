@@ -8,6 +8,7 @@ export type ConversationDetail = Schema["ConversationDetail"];
 export type ConversationMessage = Schema["ConversationMessage"];
 export type ConversationCounts = Schema["ConversationCounts"];
 export type EmailAttachment = Schema["EmailAttachment"];
+export type QuoteDocument = Schema["QuoteDocument"];
 export type SendingAccount = Schema["SendingAccount"];
 export type QueuedEmail = Schema["QueuedEmail"];
 export type MessageTemplate = Schema["MessageTemplate"];
@@ -24,6 +25,12 @@ export interface ConversationFilter {
   q?: string | undefined;
   recordType?: LinkedRecordType | "DEAL" | undefined;
   recordId?: string | undefined;
+}
+
+/** A record whose deals may have quotes. */
+export interface QuoteDocumentsOf {
+  by: "dealId" | "contactId" | "companyId";
+  id: string;
 }
 
 const at = (workspaceId: string, rest: string) => `/api/v1/workspaces/${workspaceId}${rest}`;
@@ -95,6 +102,9 @@ export const communicationApi = {
   },
   copyToAttachment: (workspaceId: string, fileId: string) =>
     request<Schema["EmailAttachmentResponse"]>(at(workspaceId, "/email-attachments/from-file"), { method: "POST", body: { fileId } }).then((r) => r.data),
+  /** The PDFs of sent and accepted quotes on the deals of one record. */
+  quoteDocuments: (workspaceId: string, record: QuoteDocumentsOf, signal?: AbortSignal) =>
+    request<Schema["QuoteDocumentListResponse"]>(at(workspaceId, `/quote-documents?${new URLSearchParams({ [record.by]: record.id })}`), { signal }).then((r) => r.data),
   attachment: (workspaceId: string, attachmentId: string, signal?: AbortSignal) =>
     request<Schema["EmailAttachmentResponse"]>(at(workspaceId, `/email-attachments/${attachmentId}`), { signal }).then((r) => r.data),
   deleteAttachment: (workspaceId: string, attachmentId: string) => request<void>(at(workspaceId, `/email-attachments/${attachmentId}`), { method: "DELETE" }),

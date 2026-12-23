@@ -120,6 +120,8 @@ export const actionLabel: Record<string, string> = {
   "product.created": "Added a product",
   "product.restored": "Restored a product",
   "product.updated": "Changed a product",
+  "quote-link.created": "Shared a quote with a link",
+  "quote-link.revoked": "Stopped a link to a quote",
   "quote.accepted": "Recorded that a customer accepted a quote",
   "quote.created": "Created a quote",
   "quote.declined": "Recorded that a customer declined a quote",

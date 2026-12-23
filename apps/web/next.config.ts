@@ -12,9 +12,18 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
+// The address of a shared quote is what opens it: no other site hears of it and no search engine keeps it.
+const sharedQuoteHeaders = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
 const config: NextConfig = {
   poweredByHeader: false,
-  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
+  headers: async () => [
+    { source: "/:path*", headers: securityHeaders },
+    { source: "/q/:path*", headers: sharedQuoteHeaders },
+  ],
   // Workspace pages are shells whose data the browser fetches, so a recently shown one can be reused at once; the
   // data keeps its own freshness rules. Without this every revisit waits for the server behind a skeleton.
   // An upload to the API passes through `proxy.ts`, which otherwise cuts a body at 10 MB. Room for the largest file the

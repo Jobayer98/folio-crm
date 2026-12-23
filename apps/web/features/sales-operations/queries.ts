@@ -51,11 +51,20 @@ export function useDealQuotes(workspaceId: string, dealId: string) {
   });
 }
 
+/** How often a sent quote is read again until its PDF is there: a few seconds while that is normal, then rarely. */
+const PDF_SOON_MS = 2500;
+const PDF_LATE_MS = 30_000;
+const pdfWait = (quote: Quote | undefined) => {
+  if (quote?.pdf?.status !== "PREPARING" && quote?.pdf?.status !== "DELAYED") return false;
+  return quote.pdf.status === "PREPARING" && Date.now() - Date.parse(quote.sentAt ?? "") < 60_000 ? PDF_SOON_MS : PDF_LATE_MS;
+};
+
 export function useQuote(workspaceId: string, quoteId: string) {
   const { identity } = useSession();
   return useQuery({
     queryKey: [...quotesKey(identity.id, workspaceId), "one", quoteId],
     queryFn: ({ signal }) => quotesApi.get(workspaceId, quoteId, signal),
+    refetchInterval: ({ state }) => pdfWait(state.data),
   });
 }
 
@@ -71,6 +80,18 @@ export function useQuoteCommand<I>(workspaceId: string, run: (input: I) => Promi
     mutationFn: run,
     onSuccess: (saved) => client.setQueryData([...quotesKey(identity.id, workspaceId), "one", saved.id], saved),
     onSettled: () => Promise.all([client.invalidateQueries({ queryKey: quotesKey(identity.id, workspaceId) }), refreshDeals()]),
+  });
+}
+
+/** Making and stopping links. Quotes are read again after the answer; the caller does not wait for it. */
+export function useQuoteLinkCommand<O>(workspaceId: string, run: () => Promise<O>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: quotesKey(identity.id, workspaceId) });
+    },
   });
 }
 

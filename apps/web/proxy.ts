@@ -50,7 +50,7 @@ async function page(request: NextRequest) {
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (!pathname.startsWith("/api/") && !pathname.startsWith("/public/forms/")) return page(request);
+  if (!pathname.startsWith("/api/") && !/^\/public\/(forms|quotes)\//.test(pathname)) return page(request);
   return NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()));
 }
 

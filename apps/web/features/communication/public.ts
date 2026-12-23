@@ -6,3 +6,6 @@ export { Inbox, InboxSkeleton } from "./inbox";
 export { RecordEmails } from "./record-emails";
 // The shared inboxes, for settings elsewhere that name one.
 export { useInboxes } from "./queries";
+// For a page that starts an email of its own, such as a quote with its PDF.
+export { NewEmailDialog } from "./email-composer";
+export { useSendingAccounts } from "./queries";

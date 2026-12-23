@@ -5,6 +5,7 @@ export type ProductPage = Schema["ProductListResponse"];
 export type CreateProductBody = Schema["CreateProductInput"];
 export type UpdateProductBody = Schema["UpdateProductInput"];
 export type Quote = Schema["Quote"];
+export type QuoteLink = Schema["QuoteLink"];
 export type QuoteSummary = Schema["QuoteSummary"];
 export type QuoteLine = Schema["QuoteLine"];
 export type QuoteLineBody = Schema["QuoteLineInput"];
@@ -66,6 +67,11 @@ export const quotesApi = {
     one(quote(workspaceId, id), "PATCH", { expectedVersion: rowVersion, ...changes }),
   setLines: (workspaceId: string, { id, rowVersion }: Quote, lines: QuoteLineBody[]) => one(`${quote(workspaceId, id)}/lines`, "PUT", { expectedVersion: rowVersion, lines }),
   send: (workspaceId: string, { id, rowVersion }: Quote) => one(`${quote(workspaceId, id)}/send`, "POST", { expectedVersion: rowVersion }),
+  createLink: (workspaceId: string, quoteId: string, expiresOn: string) =>
+    request<Schema["CreatedQuoteLinkResponse"]>(`${quote(workspaceId, quoteId)}/links`, { method: "POST", body: { expiresOn } }).then((r) => r.data),
+  stopLink: (workspaceId: string, quoteId: string, linkId: string) => request<void>(`${quote(workspaceId, quoteId)}/links/${linkId}`, { method: "DELETE" }),
+  /** Where the browser fetches the PDF from; the server always sends it as a download. */
+  pdfHref: (workspaceId: string, fileId: string) => `/api/v1/workspaces/${workspaceId}/files/${fileId}/content`,
   revise: (workspaceId: string, { id, rowVersion }: Quote) => one(`${quote(workspaceId, id)}/revise`, "POST", { expectedVersion: rowVersion }),
   accept: (workspaceId: string, { id, rowVersion }: Quote, answer: Omit<Schema["AcceptQuoteInput"], "expectedVersion">) =>
     one(`${quote(workspaceId, id)}/accept`, "POST", { expectedVersion: rowVersion, ...answer }),

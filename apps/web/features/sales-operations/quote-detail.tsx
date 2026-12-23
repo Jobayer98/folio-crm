@@ -23,6 +23,7 @@ import { useQuote, useQuoteCommand } from "./queries";
 import { QuoteAnswerDialog, QuoteDetailsDialog, RemoveLineDialog, SendQuoteDialog } from "./quote-dialogs";
 import { calendarDay, plainNumber, quantityText, quoteFailure, quoteStatus } from "./quote-labels";
 import { QuoteLineDialog } from "./quote-line-dialog";
+import { QuoteSharing } from "./quote-sharing";
 
 type Open = { quote: Quote } & ({ kind: "details" | "send" | "answer" | "add" } | { kind: "edit" | "remove"; line: QuoteLine });
 
@@ -176,6 +177,16 @@ export function QuoteDetail() {
 
       {problem && <ErrorState tone={problem.tone} message={problem.message.replace(" Close this window to see the latest version.", " The latest version is shown.")} requestId={problem.requestId} />}
       <StateNotice workspaceId={workspaceId} quote={data} zone={timezone} overdue={overdue} canEdit={canEdit} />
+
+      <QuoteSharing
+        workspaceId={workspaceId}
+        quote={data}
+        zone={timezone}
+        overdue={overdue}
+        canEdit={membership.data.permissions.includes("deals.update")}
+        canEmail={membership.data.permissions.includes("conversations.reply")}
+        onDone={setToast}
+      />
 
       <section aria-labelledby="quote-lines" className="min-w-0 rounded-surface border border-border-subtle bg-surface">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-3">

@@ -151,7 +151,7 @@ export function SendQuoteDialog({ workspaceId, quote, currency, onClose, onDone,
       >
         {failure && <ErrorState tone={failure.tone} message={failure.message} requestId={failure.requestId} />}
         <p className="m-0 text-sm text-ink">
-          A sent quote can't be changed. To change something later, you make a new version.
+          A sent quote can't be changed. To change something later, you make a new version. Once it is marked, you can download its PDF, email it or share a link.
           {replaced && ` This version replaces version ${replaced.version}, which is with the customer now.`}
         </p>
         <DialogFooter>

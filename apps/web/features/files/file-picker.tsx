@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { TextSkeleton, times } from "../../components/shared/skeletons";
@@ -17,12 +17,36 @@ export interface FileSource extends RecordRef {
   label: string;
 }
 
+/** A file that can be chosen: one of a record's, or one that another feature lists. */
+export type PickedFile = Pick<StoredFile, "id" | "name" | "size">;
+
+/** Files that another feature lists, such as the PDFs of a deal's quotes. `detail` says what a file belongs to. */
+export interface FileGroup {
+  label: string;
+  files: ReadonlyArray<PickedFile & { detail?: string }> | undefined;
+  error: unknown;
+  onRetry: () => void;
+}
+
 /**
  * Chooses among the clean files of some records. `onChoose` takes them one after another and the dialog stays until all
  * are taken: when one is refused, it says which, and only those not taken yet stay chosen.
  */
-export function FilePicker({ workspaceId, sources, onChoose, onClose }: { workspaceId: string; sources: readonly FileSource[]; onChoose: (file: StoredFile) => Promise<void>; onClose: () => void }) {
-  const [chosen, setChosen] = useState<StoredFile[]>([]);
+export function FilePicker({
+  workspaceId,
+  sources,
+  groups = [],
+  onChoose,
+  onClose,
+}: {
+  workspaceId: string;
+  sources: readonly FileSource[];
+  groups?: readonly FileGroup[];
+  onChoose: (file: PickedFile) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<PickedFile[]>([]);
+  const toggle = (file: PickedFile, on: boolean) => setChosen((all) => (on ? [...all, file] : all.filter((one) => one.id !== file.id)));
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ message: string; requestId?: string | undefined; tone: "warning" | "danger" } | null>(null);
   const attach = async () => {
@@ -53,8 +77,11 @@ export function FilePicker({ workspaceId, sources, onChoose, onClose }: { worksp
               source={source}
               chosen={chosen}
               disabled={pending}
-              onToggle={(file, on) => setChosen((all) => (on ? [...all, file] : all.filter((one) => one.id !== file.id)))}
+              onToggle={toggle}
             />
+          ))}
+          {groups.map((group) => (
+            <Group key={group.label} label={group.label} files={group.files} error={group.error} onRetry={group.onRetry} chosen={chosen} disabled={pending} onToggle={toggle} />
           ))}
         </div>
         <DialogFooter>
@@ -70,30 +97,64 @@ export function FilePicker({ workspaceId, sources, onChoose, onClose }: { worksp
   );
 }
 
-function SourceFiles({ workspaceId, source, chosen, disabled, onToggle }: { workspaceId: string; source: FileSource; chosen: readonly StoredFile[]; disabled: boolean; onToggle: (file: StoredFile, on: boolean) => void }) {
-  const id = useId();
+interface Choice {
+  chosen: readonly PickedFile[];
+  disabled: boolean;
+  onToggle: (file: PickedFile, on: boolean) => void;
+}
+
+function SourceFiles({ workspaceId, source, ...choice }: { workspaceId: string; source: FileSource } & Choice) {
   const files = useRecordFiles(workspaceId, source);
-  const rows = files.data?.pages.flatMap((page) => page.data) ?? [];
+  return (
+    <Group
+      label={source.label}
+      files={files.data?.pages.flatMap((page) => page.data)}
+      error={failureScope(files) === "load" ? files.error : null}
+      onRetry={() => void files.refetch()}
+      {...choice}
+    >
+      {files.hasNextPage && (
+        <div>
+          <Button size="sm" disabled={choice.disabled} pending={files.isFetchingNextPage} pendingLabel="Loading…" onClick={() => void files.fetchNextPage()}>
+            Show more
+          </Button>
+        </div>
+      )}
+    </Group>
+  );
+}
+
+function Group({
+  label,
+  files,
+  error,
+  onRetry,
+  chosen,
+  disabled,
+  onToggle,
+  children,
+}: Omit<FileGroup, "files"> & Choice & { files: ReadonlyArray<PickedFile & { detail?: string; scanStatus?: StoredFile["scanStatus"] }> | undefined; children?: ReactNode }) {
+  const id = useId();
   return (
     <section aria-labelledby={id} className="grid min-w-0 gap-2">
       <h3 id={id} className="m-0 text-meta font-medium text-ink-muted [overflow-wrap:anywhere]">
-        {source.label}
+        {label}
       </h3>
-      {failureScope(files) === "load" ? (
-        <ErrorState message={failureMessage(files.error)} requestId={failureReference(files.error)} onRetry={() => void files.refetch()} />
-      ) : !files.data ? (
+      {error ? (
+        <ErrorState message={failureMessage(error)} requestId={failureReference(error)} onRetry={onRetry} />
+      ) : !files ? (
         <div aria-busy="true" className="grid gap-3">
-          <LoadingStatus label={`Loading files of ${source.label}`} />
+          <LoadingStatus label={`Loading files of ${label}`} />
           {times(2).map((row) => (
             <TextSkeleton key={row} className="w-2/3" />
           ))}
         </div>
-      ) : rows.length === 0 ? (
+      ) : files.length === 0 ? (
         <p className="m-0 text-sm text-ink-muted">No files here yet.</p>
       ) : (
         <ul className="m-0 grid list-none gap-1 p-0">
-          {rows.map((file) => {
-            const ready = file.scanStatus === "CLEAN";
+          {files.map((file) => {
+            const status = file.scanStatus && file.scanStatus !== "CLEAN" ? fileStatus[file.scanStatus] : null;
             return (
               <li key={file.id}>
                 <label htmlFor={`${id}-${file.id}`} className="flex cursor-pointer items-start gap-3 rounded-control px-2 py-2 text-sm hover:bg-surface-subtle has-disabled:cursor-default has-disabled:hover:bg-transparent">
@@ -101,29 +162,24 @@ function SourceFiles({ workspaceId, source, chosen, disabled, onToggle }: { work
                     id={`${id}-${file.id}`}
                     className="mt-0.5"
                     checked={chosen.some((one) => one.id === file.id)}
-                    disabled={disabled || !ready}
+                    disabled={disabled || status !== null}
                     onCheckedChange={(on) => onToggle(file, on === true)}
                   />
                   <span className="grid min-w-0 flex-1 gap-0.5">
                     <span className="font-medium text-ink [overflow-wrap:anywhere]">{file.name}</span>
                     <span className="text-meta text-ink-muted">
+                      {file.detail && `${file.detail}, `}
                       {fileKind(file.name)}, {fileSize(file.size)}
                     </span>
                   </span>
-                  {!ready && <Badge tone={fileStatus[file.scanStatus].tone}>{fileStatus[file.scanStatus].label}</Badge>}
+                  {status && <Badge tone={status.tone}>{status.label}</Badge>}
                 </label>
               </li>
             );
           })}
         </ul>
       )}
-      {files.hasNextPage && (
-        <div>
-          <Button size="sm" disabled={disabled} pending={files.isFetchingNextPage} pendingLabel="Loading…" onClick={() => void files.fetchNextPage()}>
-            Show more
-          </Button>
-        </div>
-      )}
+      {children}
     </section>
   );
 }

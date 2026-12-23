@@ -6,26 +6,52 @@ import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState } from "../../components/shared/error-state";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { FileInput, FilePicker, type FileSource, UploadRow, fileFailure, fileKind, fileSize, useSafeDrops, useUploads } from "../files/public";
+import { Spinner } from "../../components/ui/spinner";
+import { FileInput, FilePicker, type FileSource, type PickedFile, UploadRow, fileFailure, fileKind, fileSize, useSafeDrops, useUploads } from "../files/public";
+import { useMembership } from "../tenancy/public";
 import { communicationApi, type EmailAttachment } from "./api";
 import { attachmentFailure, attachmentNote, attachmentStatus } from "./labels";
-import { useConversationCommand, useDrafts } from "./queries";
+import { useConversationCommand, useDrafts, useQuoteDocuments } from "./queries";
 
 const isPicture = (name: string) => /image/.test(fileKind(name));
 
 /**
  * The files of an email that is being written. `problem` is why it can't be sent with them yet, null when it can: they
- * are uploaded, checked and within what the chosen mailbox sends.
+ * are uploaded, checked and within what the chosen mailbox sends. `first` is a stored file the email starts with.
  */
-export function useEmailFiles(workspaceId: string, maxBytes: number) {
+export function useEmailFiles(workspaceId: string, maxBytes: number, first?: StartingFile) {
   const [added, setAdded] = useState<EmailAttachment[]>([]);
   const drafts = useDrafts(workspaceId, added);
   const send = useCallback((file: File, _key: string, signal: AbortSignal, onProgress: (sent: number, total: number) => void) => communicationApi.uploadAttachment(workspaceId, file, signal, onProgress), [workspaceId]);
   const add = useCallback(async (draft: EmailAttachment) => setAdded((all) => [...all, draft]), []);
   const uploading = useUploads({ send, maxBytes, onAttached: add });
+  const [start, setStart] = useState<{ file: StartingFile; error: unknown } | null>(first ? { file: first, error: null } : null);
+  const begin = useCallback(
+    async (file: StartingFile) => {
+      setStart({ file, error: null });
+      try {
+        await add(await communicationApi.copyToAttachment(workspaceId, file.id));
+        setStart(null);
+      } catch (error) {
+        setStart({ file, error });
+      }
+    },
+    [add, workspaceId],
+  );
+  // Once per email, also when React mounts the form twice in development.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!first || begun.current) return;
+    begun.current = true;
+    void begin(first);
+  }, [first, begin]);
   const bytes = drafts.reduce((sum, draft) => sum + draft.size, 0);
   const count = drafts.length + uploading.uploads.filter((upload) => upload.state !== "failed").length;
-  const problem = uploading.uploads.some((upload) => upload.state === "failed")
+  const problem = start
+    ? start.error
+      ? `${start.file.name} was not attached. Try it again or go on without it.`
+      : `Wait until ${start.file.name} is attached.`
+    : uploading.uploads.some((upload) => upload.state === "failed")
     ? "A file was not attached. Try it again or dismiss it."
     : uploading.uploads.length > 0
       ? "Wait until every file is uploaded."
@@ -45,6 +71,10 @@ export function useEmailFiles(workspaceId: string, maxBytes: number) {
     bytes,
     maxBytes,
     uploading,
+    /** The file the email starts with, until it is attached. */
+    start,
+    retryStart: () => start && void begin(start.file),
+    skipStart: () => setStart(null),
     problem,
     /** Copies a file of a record into the email. */
     copy: async (fileId: string) => void (await add(await communicationApi.copyToAttachment(workspaceId, fileId))),
@@ -58,13 +88,20 @@ export function useEmailFiles(workspaceId: string, maxBytes: number) {
   };
 }
 type EmailFiles = ReturnType<typeof useEmailFiles>;
+export type StartingFile = Pick<PickedFile, "id" | "name">;
+
+const quotesBy = { deals: "dealId", contacts: "contactId", companies: "companyId", leads: null } as const;
 
 /** Attaching files to an email that is being written, from the computer or from the records it is about. */
 export function AttachFiles({ id, workspaceId, files, sources, disabled, error, onChange }: { id: string; workspaceId: string; files: EmailFiles; sources: readonly FileSource[]; disabled: boolean; error?: string | undefined; onChange: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = useState(false);
-  const { drafts, uploading, bytes, maxBytes } = files;
+  const { drafts, uploading, start, bytes, maxBytes } = files;
+  const membership = useMembership(workspaceId);
+  const quoted = sources.flatMap(({ type, id: recordId }) => (quotesBy[type] ? [{ by: quotesBy[type], id: recordId }] : []));
+  const readsQuotes = quoted.length > 0 && Boolean(membership.data?.permissions.includes("deals.read"));
+  const quotes = useQuoteDocuments(workspaceId, quoted, picking && readsQuotes);
   const add = (chosen: File[]) => {
     if (chosen.length === 0) return;
     onChange();
@@ -73,7 +110,7 @@ export function AttachFiles({ id, workspaceId, files, sources, disabled, error, 
   useSafeDrops();
   const news = useDraftNews(drafts);
   // Without a scanner no mailbox takes files, and there is nothing to explain to someone writing an email.
-  if (maxBytes === 0 && drafts.length === 0 && uploading.uploads.length === 0) return null;
+  if (maxBytes === 0 && drafts.length === 0 && uploading.uploads.length === 0 && !start) return null;
   return (
     <fieldset
       className="m-0 grid min-w-0 gap-2 border-0 p-0"
@@ -83,6 +120,25 @@ export function AttachFiles({ id, workspaceId, files, sources, disabled, error, 
       }}
     >
       <legend className="sr-only">Attachments</legend>
+      {start && !start.error && (
+        <p role="status" className="m-0 flex items-center gap-3 rounded-control border border-border-subtle bg-surface-subtle px-3 py-2 text-sm text-ink-muted">
+          <Spinner className="size-4 shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">Attaching {start.file.name}…</span>
+        </p>
+      )}
+      {start && Boolean(start.error) && (
+        <StartFailure
+          file={start.file}
+          error={start.error}
+          disabled={disabled}
+          onRetry={files.retryStart}
+          onSkip={() => {
+            files.skipStart();
+            onChange();
+            button.current?.focus();
+          }}
+        />
+      )}
       {drafts.length > 0 && (
         <ul aria-label="Attached files" className="m-0 grid list-none gap-2 p-0">
           {drafts.map((draft) => {
@@ -163,6 +219,8 @@ export function AttachFiles({ id, workspaceId, files, sources, disabled, error, 
         <FilePicker
           workspaceId={workspaceId}
           sources={sources}
+          // Most records have no quote, so the group shows only when there is something in it to say.
+          groups={readsQuotes && (quotes.error || quotes.data?.length) ? [{ label: "Quotes", files: quotes.data?.map((quote) => ({ id: quote.fileId, name: quote.name, size: quote.size, detail: quote.dealTitle })), error: quotes.error, onRetry: quotes.refetch }] : []}
           onClose={() => setPicking(false)}
           onChoose={async (file) => {
             await files.copy(file.id);
@@ -171,6 +229,26 @@ export function AttachFiles({ id, workspaceId, files, sources, disabled, error, 
         />
       )}
     </fieldset>
+  );
+}
+
+/** The email's first file was refused: try again, or write the email without it. */
+function StartFailure({ file, error, disabled, onRetry, onSkip }: { file: StartingFile; error: unknown; disabled: boolean; onRetry: () => void; onSkip: () => void }) {
+  const failure = fileFailure(error);
+  return (
+    <div className="grid gap-2">
+      <ErrorState tone={failure.tone} message={`${file.name} was not attached. ${failure.message}`} requestId={failure.requestId} />
+      <div className="flex flex-wrap gap-2">
+        {failure.retryable && (
+          <Button size="sm" disabled={disabled} onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" disabled={disabled} onClick={onSkip}>
+          Go on without it
+        </Button>
+      </div>
+    </div>
   );
 }
 
