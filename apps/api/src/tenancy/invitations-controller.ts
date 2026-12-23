@@ -64,7 +64,7 @@ export class InvitationsController {
   @ApiOperation({ operationId: "createInvitation", summary: "Invite an email address to the workspace" })
   @ApiBody({ type: CreateInvitationInput })
   @ApiCreatedResponse({ type: InvitationResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     noQuery(req);
     const input = createInvitationInput.safeParse(req.body);
@@ -80,7 +80,7 @@ export class InvitationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "resendInvitation", summary: "Send a pending invitation again" })
   @ApiAcceptedResponse({ type: InvitationResponse })
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async resend(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const id = pathId(req, "invitationId", "invitation");
     noQuery(req);
@@ -96,7 +96,7 @@ export class InvitationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "revokeInvitation", summary: "Revoke a pending invitation" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async revoke(@Req() req: Request) {
     const id = pathId(req, "invitationId", "invitation");
     noQuery(req);
@@ -135,7 +135,7 @@ export class InvitationAcceptanceController {
   @ApiOperation({ operationId: "joinInvitation", summary: "Create an account for the invited address and join" })
   @ApiBody({ type: JoinInvitationInput })
   @ApiOkResponse({ type: InvitationAcceptanceResponse })
-  @errors(400, 403, 409, 413, 429, 503)
+  @errors(400, 402, 403, 409, 413, 429, 503)
   async join(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     this.auth.assertBrowserCommand(req);
     noQuery(req);
@@ -150,7 +150,7 @@ export class InvitationAcceptanceController {
   @ApiOperation({ operationId: "acceptInvitation", summary: "Join the workspace through an invitation" })
   @ApiBody({ type: InvitationTokenInput })
   @ApiOkResponse({ type: InvitationAcceptanceResponse })
-  @errors(400, 401, 403, 413, 429, 503)
+  @errors(400, 401, 402, 403, 413, 429, 503)
   async accept(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { userId, token } = await this.caller(req);
     return this.invitations.accept(res, userId, token);

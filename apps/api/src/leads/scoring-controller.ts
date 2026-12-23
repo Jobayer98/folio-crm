@@ -3,7 +3,7 @@ import { ApiAcceptedResponse, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOpe
 import { listScoringVersionsQuery, saveScoringModelInput, testScoringModelInput } from "@folio/contracts/scoring";
 import type { Request } from "express";
 import { apiError, commandOperation, errors, invalid, noBody, noQuery, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { LeadScoring } from "./scoring.js";
 import { LeadScoreResponse, SaveScoringModelInput, ScoringModelResponse, ScoringModelStateResponse, ScoringModelVersionListResponse, TestScoringModelInput } from "./scoring-types.js";
 
@@ -54,7 +54,7 @@ export class ScoringController {
   @ApiOperation({ operationId: "saveScoringModel", summary: "Save the lead scoring rules as a new version" })
   @ApiBody({ type: SaveScoringModelInput })
   @ApiCreatedResponse({ type: ScoringModelResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async save(@Req() req: Request): Promise<ScoringModelResponse> {
     noQuery(req);
     const input = saveScoringModelInput.safeParse(req.body);
@@ -71,7 +71,7 @@ export class ScoringController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "activateScoringModel", summary: "Score leads with a saved version" })
   @ApiAcceptedResponse({ type: ScoringModelResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async activate(@Req() req: Request): Promise<ScoringModelResponse> {
     noQuery(req);
     noBody(req);
@@ -79,6 +79,7 @@ export class ScoringController {
   }
 
   @Post("test")
+  @WorksWhenLocked()
   @HttpCode(200)
   @RequirePermission("scoring.manage")
   @commandOperation()

@@ -3,7 +3,7 @@ import { entityOf, type EventTriggerKind, type RuleEntity, type RuleTrigger } fr
 import { readAutomationLimits } from "@folio/config/env";
 import { automationRules, automationRuleVersions, automationRuns } from "@folio/database/schema/automation";
 import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
-import { Database, EventHandlers, JobQueues, Jobs, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, EventHandlers, JobQueues, Jobs, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
 import { isAdministrator, memberActor } from "../tenancy/public.js";
 import { RulePausing } from "./pausing.js";
 import { eventTriggers, triggerMatches, type EventTrigger } from "./triggers.js";
@@ -34,6 +34,7 @@ export class RuleDispatcher implements OnModuleInit {
     @Inject(Jobs) private readonly jobs: Jobs,
     @Inject(JobQueues) private readonly queues: JobQueues,
     @Inject(RulePausing) private readonly pausing: RulePausing,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   onModuleInit() {
@@ -130,7 +131,8 @@ export class RuleDispatcher implements OnModuleInit {
       .where(and(inWorkspace, isNotNull(automationRuns.eventId), ne(automationRuns.status, "REFUSED"), sql`${automationRuns.createdAt} > statement_timestamp() - interval '1 hour'`));
     // The rule's own share comes first, so that a rule that floods the workspace is the one that pauses.
     if ((used?.rule ?? 0) >= this.limits.ruleRunsPerHour) return "RATE_EXCEEDED";
-    return (used?.workspace ?? 0) >= this.limits.workspaceRunsPerHour ? "BUDGET_EXCEEDED" : null;
+    const allowed = (await this.entitlements.limit(tx, workspaceId, "automation_runs_hour")) ?? this.limits.workspaceRunsPerHour;
+    return (used?.workspace ?? 0) >= allowed ? "BUDGET_EXCEEDED" : null;
   }
 
   /** Queues the run's job once this unit of work is committed. A run whose job is lost is found by `recover`. */
@@ -148,16 +150,32 @@ export class RuleDispatcher implements OnModuleInit {
     return this.queues.restore({ name: RUN_JOB, jobId: `automation-run-${runId}`, runAt: new Date(), data: { workspaceId, runId } });
   }
 
-  /** Queues runs that are still open after a minute and have no job. Runs of a schedule are done without one. */
+  /**
+   * Queues runs that are still open after a minute and have no job. Runs of a schedule are done without one, and those
+   * of a locked workspace wait; they are passed over so that they don't take the others' places.
+   */
   async recover(): Promise<void> {
-    const open = await this.database.run({ systemJob: "automation-runs" }, (tx) =>
-      tx
-        .select({ id: automationRuns.id, workspaceId: automationRuns.workspaceId })
-        .from(automationRuns)
-        .where(and(isNotNull(automationRuns.eventId), inArray(automationRuns.status, ["QUEUED", "RUNNING"]), sql`${automationRuns.createdAt} < now() - interval '1 minute'`))
-        .orderBy(asc(automationRuns.createdAt))
-        .limit(RECOVERY_BATCH),
-    );
-    for (const run of open) await this.queue(run.workspaceId, run.id);
+    const locked = new Set<string>();
+    for (;;) {
+      const open = await this.database.run({ systemJob: "automation-runs" }, (tx) =>
+        tx
+          .select({ id: automationRuns.id, workspaceId: automationRuns.workspaceId })
+          .from(automationRuns)
+          .where(
+            and(
+              isNotNull(automationRuns.eventId),
+              inArray(automationRuns.status, ["QUEUED", "RUNNING"]),
+              sql`${automationRuns.createdAt} < now() - interval '1 minute'`,
+              locked.size > 0 ? notInArray(automationRuns.workspaceId, [...locked]) : undefined,
+            ),
+          )
+          .orderBy(asc(automationRuns.createdAt))
+          .limit(RECOVERY_BATCH),
+      );
+      const waiting = await this.entitlements.lockedAmong(open.map((run) => run.workspaceId));
+      for (const run of open) if (!waiting.has(run.workspaceId)) await this.queue(run.workspaceId, run.id);
+      if (waiting.size === 0 || open.length < RECOVERY_BATCH) return;
+      for (const workspaceId of waiting) locked.add(workspaceId);
+    }
   }
 }

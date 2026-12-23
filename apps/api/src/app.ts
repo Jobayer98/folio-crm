@@ -7,6 +7,7 @@ import { readTrustedProxies } from "@folio/config/env";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { HealthModule } from "./health/module.js";
 import { AuthModule } from "./auth/module.js";
+import { BillingModule } from "./billing/module.js";
 import { CommunicationModule } from "./communication/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { TenancyModule } from "./tenancy/module.js";
@@ -26,7 +27,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, observeRequests } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule],
 })
 export class ApiModule {}
 

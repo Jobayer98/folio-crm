@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { scheduleOf, type ScheduleTrigger } from "@folio/contracts/automation";
 import { automationRules, automationRuleVersions, automationRuns, automationScheduleMarks } from "@folio/database/schema/automation";
-import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, notInArray, sql, type SQL } from "drizzle-orm";
 import { recordsWithTaskDue } from "../engagement/public.js";
-import { ConditionInvalid, Database, Jobs, MAX_CONDITION_BATCH, conditionSelect, failureCode, log, type ConditionTarget, type QueryField, type Transaction } from "../platform/public.js";
+import { ConditionInvalid, Database, Entitlements, Jobs, MAX_CONDITION_BATCH, conditionSelect, failureCode, log, type ConditionTarget, type QueryField, type Transaction } from "../platform/public.js";
 import { isAdministrator, memberActor, workspaceSettings } from "../tenancy/public.js";
 import { entities } from "./entities.js";
 import { RunExecutor } from "./executor.js";
@@ -25,7 +25,8 @@ type Mark = Pick<typeof marks.$inferSelect, "workspaceId" | "ruleId">;
  * runs for the same day. The runs are done here, one after another and in turns between workspaces, and not by the job
  * queue: a rule over many records must not hold up the runs that events start.
  *
- * A rule that came due while no worker was there still runs for the latest day it missed, and only for that one.
+ * A rule that came due while no worker was there, or while its workspace was locked, still runs for the latest day it
+ * missed, and only for that one.
  */
 @Injectable()
 export class RuleSchedules implements OnModuleInit {
@@ -34,6 +35,7 @@ export class RuleSchedules implements OnModuleInit {
     @Inject(Jobs) private readonly jobs: Jobs,
     @Inject(RunExecutor) private readonly executor: RunExecutor,
     @Inject(RulePausing) private readonly pausing: RulePausing,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   onModuleInit() {
@@ -47,15 +49,28 @@ export class RuleSchedules implements OnModuleInit {
 
   /** Adds the runs of every rule that is due. One that breaks off is left for the next round. */
   private async collect(): Promise<void> {
-    const due = await this.database.run({ systemJob: "automation-runs" }, (tx) =>
-      tx.select({ workspaceId: marks.workspaceId, ruleId: marks.ruleId }).from(marks).where(sql`${marks.nextAt} <= statement_timestamp()`).orderBy(asc(marks.nextAt)).limit(MARKS),
-    );
-    for (const mark of due) {
-      try {
-        while (await this.page(mark));
-      } catch (error) {
-        log.warn("A scheduled automation rule was not read.", { workspaceId: mark.workspaceId, errorCode: failureCode(error) });
+    const locked = new Set<string>();
+    for (;;) {
+      const due = await this.database.run({ systemJob: "automation-runs" }, (tx) =>
+        tx
+          .select({ workspaceId: marks.workspaceId, ruleId: marks.ruleId })
+          .from(marks)
+          .where(and(sql`${marks.nextAt} <= statement_timestamp()`, locked.size > 0 ? notInArray(marks.workspaceId, [...locked]) : undefined))
+          .orderBy(asc(marks.nextAt))
+          .limit(MARKS),
+      );
+      const waiting = await this.entitlements.lockedAmong(due.map((mark) => mark.workspaceId));
+      for (const mark of due) {
+        if (waiting.has(mark.workspaceId)) continue;
+        try {
+          while (await this.page(mark));
+        } catch (error) {
+          log.warn("A scheduled automation rule was not read.", { workspaceId: mark.workspaceId, errorCode: failureCode(error) });
+        }
       }
+      // A full batch with locked workspaces in it may hide rules that are due behind them.
+      if (waiting.size === 0 || due.length < MARKS) return;
+      for (const workspaceId of waiting) locked.add(workspaceId);
     }
   }
 
@@ -122,19 +137,22 @@ export class RuleSchedules implements OnModuleInit {
   /** Does open runs of schedules until none is left or the time is up. A run that breaks off waits for the next round. */
   private async perform(until: number): Promise<void> {
     const tried = new Set<string>();
+    const locked = new Set<string>();
     while (Date.now() < until) {
       const open = await this.database.run({ systemJob: "automation-runs" }, async (tx) => {
         const { rows } = await tx.execute<{ id: string; workspace_id: string }>(sql`
           select id, workspace_id from (
             select id, workspace_id, created_at, row_number() over (partition by workspace_id order by created_at, id) as turn
             from ${automationRuns} where status in ('QUEUED', 'RUNNING') and schedule_period is not null
-              and not (id = any(${`{${[...tried].join(",")}}`}::uuid[]))
+              and not (id = any(${`{${[...tried].join(",")}}`}::uuid[])) and not (workspace_id = any(${`{${[...locked].join(",")}}`}::uuid[]))
           ) waiting where turn <= ${TURN} order by created_at, id limit ${MARKS}`);
         return rows;
       });
       if (open.length === 0) return;
+      for (const workspaceId of await this.entitlements.lockedAmong(open.map((run) => run.workspace_id))) locked.add(workspaceId);
       for (const run of open) {
         if (Date.now() >= until) return;
+        if (locked.has(run.workspace_id)) continue;
         try {
           await this.executor.execute(run.workspace_id, run.id);
         } catch (error) {

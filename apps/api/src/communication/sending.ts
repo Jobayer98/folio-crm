@@ -11,12 +11,12 @@ import {
   messages,
 } from "@folio/database/schema/communication";
 import { HttpException, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, asc, desc, eq, exists, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertVisible as assertCustomersVisible, findActiveContactIdsByEmail } from "../customers/public.js";
 import { AccessTokens, ConnectionHealth, GrantRefused, ProviderUnavailable, connectionStates } from "../integrations/public.js";
 import { assertVisible as assertLeadsVisible, findActiveLeadIdsByEmail } from "../leads/public.js";
-import { Database, JobQueues, Jobs, Participants, apiError, failureCode, idempotent, log, notFound, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, JobQueues, Jobs, Participants, apiError, failureCode, idempotent, log, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, memberActor, type ActorContext } from "../tenancy/public.js";
 import { MailboxAdapters, SendRefused, type OutboundMail } from "./adapters.js";
 import { recordAssignment } from "./assignment.js";
@@ -27,6 +27,7 @@ import type { QueuedEmail, SendingAccount } from "./types.js";
 
 const SEND_JOB = "communication.mail-send";
 const SWEEP = "communication.mail-send-sweep";
+const SWEEP_BATCH = 500;
 /** An attempt older than this died with its worker; a provider call ends long before. */
 const ATTEMPT_MINUTES = 5;
 const SUBJECT_CHARS = 500;
@@ -90,6 +91,7 @@ export class Sending implements OnModuleInit {
     @Inject(ConnectionHealth) private readonly health: ConnectionHealth,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   onModuleInit() {
@@ -251,20 +253,30 @@ export class Sending implements OnModuleInit {
 
   /** Asks again for messages whose job was lost, or whose attempt died with its worker. */
   async sweep() {
-    const waiting = await this.database.run({ systemJob: "mail-send" }, (tx) =>
-      tx
-        .select({ workspaceId: messages.workspaceId, messageId: messages.id })
-        .from(messages)
-        .where(
-          or(
-            and(eq(messages.status, "QUEUED"), sql`${messages.createdAt} < statement_timestamp() - interval '1 minute'`),
-            and(eq(messages.status, "SENDING"), stale),
-          ),
-        )
-        .orderBy(asc(messages.createdAt))
-        .limit(500),
-    );
-    for (const message of waiting) await this.request(message);
+    const locked = new Set<string>();
+    for (;;) {
+      const waiting = await this.database.run({ systemJob: "mail-send" }, (tx) =>
+        tx
+          .select({ workspaceId: messages.workspaceId, messageId: messages.id })
+          .from(messages)
+          .where(
+            and(
+              or(
+                and(eq(messages.status, "QUEUED"), sql`${messages.createdAt} < statement_timestamp() - interval '1 minute'`),
+                and(eq(messages.status, "SENDING"), stale),
+              ),
+              locked.size > 0 ? notInArray(messages.workspaceId, [...locked]) : undefined,
+            ),
+          )
+          .orderBy(asc(messages.createdAt))
+          .limit(SWEEP_BATCH),
+      );
+      const held = await this.entitlements.lockedAmong(waiting.map((message) => message.workspaceId));
+      for (const message of waiting) if (!held.has(message.workspaceId)) await this.request(message);
+      // A full batch with locked workspaces in it may hide other messages behind them.
+      if (held.size === 0 || waiting.length < SWEEP_BATCH) return;
+      for (const workspaceId of held) locked.add(workspaceId);
+    }
   }
 
   /** One attempt to send one message. Everything is checked again as it is now: who may send can have changed. */
@@ -298,6 +310,8 @@ export class Sending implements OnModuleInit {
   /** Takes the message for one attempt, or records why it can't be sent. Undefined when there is nothing to do. */
   private claim(workspaceId: string, messageId: string) {
     return this.database.run({ workspaceId }, async (tx) => {
+      // The message waits, unchanged, until the workspace is paid for; the sweep then asks again.
+      if (await this.entitlements.isLocked(workspaceId)) return undefined;
       const where = and(eq(messages.workspaceId, workspaceId), eq(messages.id, messageId));
       const [row] = await tx.select({ message: messages, abandoned: sql<boolean>`coalesce(${stale}, false)` }).from(messages).where(where).for("update");
       if (!row) return undefined;

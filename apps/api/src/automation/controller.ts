@@ -16,7 +16,7 @@ import {
 import { routingProblems, saveRoutingRulesInput, testRoutingInput } from "@folio/contracts/routing";
 import type { Request, Response } from "express";
 import { RateLimiter, commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf, can, delegablePermissions } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf, can, delegablePermissions } from "../tenancy/public.js";
 import { RuleDryRun } from "./dry-run.js";
 import { RunHistory } from "./history.js";
 import { RoutingRules, routingInvalid } from "./routing.js";
@@ -91,7 +91,7 @@ export class AutomationRulesController {
   @ApiOperation({ operationId: "createAutomationRule", summary: "Create an automation rule as a draft" })
   @ApiBody({ type: CreateAutomationRuleInput })
   @ApiCreatedResponse({ type: AutomationRuleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request): Promise<AutomationRuleResponse> {
     noQuery(req);
     const input = createAutomationRuleInput.safeParse(req.body);
@@ -102,6 +102,7 @@ export class AutomationRulesController {
 
   /** Changes nothing; at most 20 a minute for a member, because each one does the work of a run. */
   @Post("dry-run")
+  @WorksWhenLocked()
   @HttpCode(200)
   @RequirePermission("automation.manage")
   @commandOperation()
@@ -128,7 +129,7 @@ export class AutomationRulesController {
   @ApiOperation({ operationId: "saveAutomationRuleVersion", summary: "Save an automation rule as a new version" })
   @ApiBody({ type: SaveAutomationRuleInput })
   @ApiCreatedResponse({ type: AutomationRuleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async save(@Req() req: Request): Promise<AutomationRuleResponse> {
     noQuery(req);
     const input = saveAutomationRuleInput.safeParse(req.body);
@@ -146,7 +147,7 @@ export class AutomationRulesController {
   @ApiOperation({ operationId: "activateAutomationRule", summary: "Activate an automation rule" })
   @ApiBody({ type: AutomationRuleVersionInput })
   @ApiOkResponse({ type: AutomationRuleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async activate(@Req() req: Request): Promise<AutomationRuleResponse> {
     return { data: await this.rules.activate(actorOf(req), ruleIdOf(req), expectedVersionOf(req)) };
   }
@@ -160,7 +161,7 @@ export class AutomationRulesController {
   @ApiOperation({ operationId: "pauseAutomationRule", summary: "Pause an automation rule" })
   @ApiBody({ type: AutomationRuleVersionInput })
   @ApiOkResponse({ type: AutomationRuleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async pause(@Req() req: Request): Promise<AutomationRuleResponse> {
     return { data: await this.rules.pause(actorOf(req), ruleIdOf(req), expectedVersionOf(req)) };
   }
@@ -174,7 +175,7 @@ export class AutomationRulesController {
   @ApiOperation({ operationId: "disableAutomationRule", summary: "Disable an automation rule for good" })
   @ApiBody({ type: AutomationRuleVersionInput })
   @ApiOkResponse({ type: AutomationRuleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async disable(@Req() req: Request): Promise<AutomationRuleResponse> {
     return { data: await this.rules.disable(actorOf(req), ruleIdOf(req), expectedVersionOf(req)) };
   }
@@ -225,7 +226,7 @@ export class AutomationRunsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "retryAutomationRun", summary: "Continue a failed automation run" })
   @ApiAcceptedResponse({ type: AutomationRunResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async retry(@Req() req: Request): Promise<AutomationRunResponse> {
     noQuery(req);
     noBody(req);
@@ -280,7 +281,7 @@ export class RoutingRulesController {
   @ApiOperation({ operationId: "saveRoutingRules", summary: "Replace the lead routing rules" })
   @ApiBody({ type: SaveRoutingRulesInput })
   @ApiOkResponse({ type: RoutingRulesResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async replace(@Req() req: Request): Promise<RoutingRulesResponse> {
     noQuery(req);
     const input = saveRoutingRulesInput.safeParse(req.body);
@@ -289,6 +290,7 @@ export class RoutingRulesController {
   }
 
   @Post("test")
+  @WorksWhenLocked()
   @HttpCode(200)
   @RequirePermission("routing.manage")
   @commandOperation()

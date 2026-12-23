@@ -46,7 +46,7 @@ export class RolesController {
   @ApiOperation({ operationId: "createRole", summary: "Create a custom role" })
   @ApiBody({ type: CreateRoleInput })
   @ApiCreatedResponse({ type: RoleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createRoleInput.safeParse(req.body);
@@ -63,7 +63,7 @@ export class RolesController {
   @ApiOperation({ operationId: "updateRole", summary: "Rename a custom role or replace its grants" })
   @ApiBody({ type: UpdateRoleInput })
   @ApiOkResponse({ type: RoleResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const roleId = pathId(req, "roleId", "role");
     noQuery(req);
@@ -80,7 +80,7 @@ export class RolesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "deleteRole", summary: "Delete a custom role no active member holds" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async delete(@Req() req: Request) {
     const roleId = pathId(req, "roleId", "role");
     noQuery(req);

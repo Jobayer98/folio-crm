@@ -46,7 +46,7 @@ export class SharesController {
   @ApiOperation({ operationId: "shareRecord", summary: "Share a record with a member or a team" })
   @ApiBody({ type: ShareRecordInput })
   @ApiCreatedResponse({ type: RecordShareResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   share(@Req() req: Request) {
     const entity = pathEntity(req);
     const recordId = pathId(req, "recordId", "record");
@@ -66,7 +66,7 @@ export class SharesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "revokeRecordShare", summary: "End a share" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async revoke(@Req() req: Request) {
     const entity = pathEntity(req);
     const recordId = pathId(req, "recordId", "record");

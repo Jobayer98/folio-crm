@@ -12,6 +12,15 @@ export { outbox, type ActorKind, type EventActor, type OutboxEvent } from "./out
 export { assignRequestId, currentRequestId, describeRequest, errorReference, runAs } from "./request-context.js";
 export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent } from "./events.js";
 export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./consumer.js";
+export {
+  EntitlementProviders,
+  Entitlements,
+  workspaceLocked,
+  type CountedEntitlement,
+  type EntitlementKey,
+  type EntitlementProvider,
+  type MeteredEntitlement,
+} from "./entitlements.js";
 export { failureCode } from "./failure.js";
 export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
 export { ErasurePurgers, Purges, PurgeParticipants, type ErasurePurger, type Purge } from "./purges.js";

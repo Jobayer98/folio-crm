@@ -5,7 +5,7 @@ import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { MergeEntity } from "@folio/database/schema/customers";
 import type { Request, Response } from "express";
 import { apiError, commandOperation, errors, idempotencyKeyRequired, invalid, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { Merges } from "./merges.js";
 import { CompanyMergePreviewResponse, ContactMergePreviewResponse, MergeJobResponse, MergeRecordsInput, PreviewMergeInput } from "./types.js";
 
@@ -36,6 +36,7 @@ export class ContactMergeController {
   constructor(@Inject(Merges) private readonly merges: Merges) {}
 
   @Post("preview")
+  @WorksWhenLocked()
   @HttpCode(200)
   @RequirePermission("contacts.merge")
   @commandOperation()
@@ -56,7 +57,7 @@ export class ContactMergeController {
   @ApiOperation({ operationId: "mergeContacts", summary: "Merge one contact into another" })
   @ApiBody({ type: MergeRecordsInput })
   @ApiAcceptedResponse({ type: MergeJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async merge(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<MergeJobResponse> {
     return startMerge(this.merges, "CONTACT", req, res);
   }
@@ -69,6 +70,7 @@ export class CompanyMergeController {
   constructor(@Inject(Merges) private readonly merges: Merges) {}
 
   @Post("preview")
+  @WorksWhenLocked()
   @HttpCode(200)
   @RequirePermission("companies.merge")
   @commandOperation()
@@ -89,7 +91,7 @@ export class CompanyMergeController {
   @ApiOperation({ operationId: "mergeCompanies", summary: "Merge one company into another" })
   @ApiBody({ type: MergeRecordsInput })
   @ApiAcceptedResponse({ type: MergeJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async merge(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<MergeJobResponse> {
     return startMerge(this.merges, "COMPANY", req, res);
   }
@@ -122,7 +124,7 @@ export class MergesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "undoMerge", summary: "Undo a merge while nothing involved has changed" })
   @ApiOkResponse({ type: MergeJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async undo(@Req() req: Request): Promise<MergeJobResponse> {
     noQuery(req);
     return { data: await this.merges.undo(actorOf(req), pathId(req, "jobId", "merge")) };

@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable, type OnModuleInit } from "@nestjs/co
 import type { RuleStep } from "@folio/contracts/automation";
 import { automationRules, automationRuleVersions, automationRuns, automationRunSteps, type RunStatus } from "@folio/database/schema/automation";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { ConditionInvalid, Database, Jobs, WorkRefused, conditionMatches, failureCode, type Transaction } from "../platform/public.js";
+import { ConditionInvalid, Database, Entitlements, Jobs, WorkRefused, conditionMatches, failureCode, type Transaction } from "../platform/public.js";
 import { RuleActions, permissionFor } from "./actions.js";
 import { RUN_JOB } from "./dispatcher.js";
 import { entities } from "./entities.js";
@@ -30,6 +30,7 @@ export class RunExecutor implements OnModuleInit {
     @Inject(RulePrincipals) private readonly principals: RulePrincipals,
     @Inject(RuleActions) private readonly actions: RuleActions,
     @Inject(RulePausing) private readonly pausing: RulePausing,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   onModuleInit() {
@@ -43,6 +44,7 @@ export class RunExecutor implements OnModuleInit {
     });
   }
 
+  /** In a locked workspace the run stops before its next step and stays open until it is taken up again. */
   async execute(workspaceId: string, runId: string): Promise<void> {
     if (!(await this.open(workspaceId, runId))) return;
     if (!(await this.begin(workspaceId, runId))) return;
@@ -52,6 +54,7 @@ export class RunExecutor implements OnModuleInit {
   /** Counts the attempt in a unit of work of its own, so that a run which keeps breaking off ends. */
   private open(workspaceId: string, runId: string): Promise<boolean> {
     return this.database.run({ workspaceId }, async (tx) => {
+      if (await this.entitlements.isLocked(workspaceId)) return false;
       const run = await lock(tx, workspaceId, runId);
       if (!run || (run.status !== "QUEUED" && run.status !== "RUNNING")) return false;
       if (run.attempts >= MAX_ATTEMPTS) {
@@ -128,6 +131,11 @@ export class RunExecutor implements OnModuleInit {
   private async step(tx: Transaction, workspaceId: string, runId: string): Promise<boolean> {
     const run = await lock(tx, workspaceId, runId);
     if (run?.status !== "RUNNING") return false;
+    if (await this.entitlements.isLocked(workspaceId)) {
+      // Waiting for a payment is not a failed attempt.
+      await set(tx, run, { attempts: 0 });
+      return false;
+    }
     const { steps, index, author } = await this.position(tx, run);
     const step = steps[index];
     if (!step) return this.end(tx, run, "SUCCEEDED");

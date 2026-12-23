@@ -12,6 +12,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import type { Request, Response } from "express";
 import { Database, type Transaction } from "./database.js";
+import { Entitlements } from "./entitlements.js";
 import { apiError } from "./errors.js";
 import { Participants, defineKind } from "./participants.js";
 import { RateLimiter } from "./rate-limit.js";
@@ -89,6 +90,7 @@ export class PublicEndpointGuard implements CanActivate {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(Database) private readonly database: Database,
     @Inject(Participants) private readonly participants: Participants,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -124,6 +126,8 @@ export class PublicEndpointGuard implements CanActivate {
     if (!target?.active) throw hidden();
     await this.limiter.limit(res, { name: "public-target", key: `public:${options.name}:target:${target.id}`, max: options.perTarget ?? 600, ...limit });
     if (!(await handler.verify(target, req, req.rawBody))) throw hidden();
+    // BR-BIL-004: a locked workspace takes nothing in, and does not tell strangers why.
+    if (target.workspaceId && (await this.entitlements.isLocked(target.workspaceId))) throw hidden();
     req.publicTarget = target;
     return true;
   }

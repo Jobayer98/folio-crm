@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { API_KEY_RESOLVER } from "../integrations/public.js";
-import { Database, apiError, idempotent } from "../platform/public.js";
+import { Database, Entitlements, apiError, idempotent } from "../platform/public.js";
 import { PrincipalResolvers, principalCan, type DelegatedPrincipal, type Permission } from "../tenancy/public.js";
 
 function assertAllowed(principal: DelegatedPrincipal, permissions: readonly Permission[]) {
@@ -18,6 +18,7 @@ export class KeyCommands {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(PrincipalResolvers) private readonly resolvers: PrincipalResolvers,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   async read<T>(principal: DelegatedPrincipal, permission: Permission, work: (current: DelegatedPrincipal) => Promise<T>): Promise<T> {
@@ -41,6 +42,7 @@ export class KeyCommands {
     return this.database.run({ workspaceId: principal.workspaceId }, async (tx) => {
       const current = await this.resolvers.reconfirm(tx, principal, API_KEY_RESOLVER, permissions[0]);
       assertAllowed(current, permissions);
+      await this.entitlements.assertUnlocked(current.workspaceId);
       const result = await idempotent(
         tx,
         { scope: { kind: "API_KEY", id: current.id, workspaceId: current.workspaceId }, operation: request.operation, key: request.key, input: request.input },

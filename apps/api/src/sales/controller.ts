@@ -86,7 +86,7 @@ export class PipelinesController {
   @ApiOperation({ operationId: "createPipeline", summary: "Create a pipeline with its stages" })
   @ApiBody({ type: CreatePipelineInput })
   @ApiCreatedResponse({ type: PipelineResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createPipelineInput.safeParse(req.body);
@@ -103,7 +103,7 @@ export class PipelinesController {
   @ApiOperation({ operationId: "updatePipeline", summary: "Rename a pipeline" })
   @ApiBody({ type: UpdatePipelineInput })
   @ApiOkResponse({ type: PipelineResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     noQuery(req);
@@ -122,7 +122,7 @@ export class PipelinesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archivePipeline", summary: "Archive a pipeline" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async archive(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     const query = archivePipelineQuery.safeParse(req.query);
@@ -140,7 +140,7 @@ export class PipelinesController {
   @ApiOperation({ operationId: "restorePipeline", summary: "Restore an archived pipeline" })
   @ApiBody({ type: RestorePipelineInput })
   @ApiOkResponse({ type: PipelineResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   restore(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     noQuery(req);
@@ -157,7 +157,7 @@ export class PipelinesController {
   @ApiOperation({ operationId: "createStage", summary: "Add a stage to a pipeline" })
   @ApiBody({ type: CreateStageInput })
   @ApiCreatedResponse({ type: PipelineResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   createStage(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     noQuery(req);
@@ -176,7 +176,7 @@ export class PipelinesController {
   @ApiOperation({ operationId: "updateStage", summary: "Rename, re-weight or move a stage" })
   @ApiBody({ type: UpdateStageInput })
   @ApiOkResponse({ type: PipelineResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   updateStage(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     const stageId = pathId(req, "stageId", "stage");
@@ -197,7 +197,7 @@ export class PipelinesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archiveStage", summary: "Archive a stage" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async archiveStage(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     const stageId = pathId(req, "stageId", "stage");
@@ -217,7 +217,7 @@ export class PipelinesController {
   @ApiOperation({ operationId: "restoreStage", summary: "Restore an archived stage" })
   @ApiBody({ type: RestoreStageInput })
   @ApiOkResponse({ type: PipelineResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   restoreStage(@Req() req: Request) {
     const pipelineId = pathId(req, "pipelineId", "pipeline");
     const stageId = pathId(req, "stageId", "stage");

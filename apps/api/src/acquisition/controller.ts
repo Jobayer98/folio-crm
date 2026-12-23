@@ -22,7 +22,7 @@ import {
   readOperation,
   uuidParam,
 } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { CaptureSources } from "./sources.js";
 import { Submissions } from "./submissions.js";
 import {
@@ -90,7 +90,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "createCaptureSource", summary: "Create a lead capture source for a webhook connection" })
   @ApiBody({ type: CreateCaptureSourceInput })
   @ApiCreatedResponse({ type: CaptureSourceResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<CaptureSourceResponse> {
     noQuery(req);
     const key = req.get("idempotency-key");
@@ -123,7 +123,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "updateCaptureSource", summary: "Change a source's name, lead source or default owner" })
   @ApiBody({ type: UpdateCaptureSourceInput })
   @ApiOkResponse({ type: CaptureSourceResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request): Promise<CaptureSourceResponse> {
     const sourceId = pathId(req, "sourceId", "source");
     noQuery(req);
@@ -140,7 +140,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "saveCaptureMapping", summary: "Save the next mapping version; it is current at once" })
   @ApiBody({ type: SaveCaptureMappingInput })
   @ApiCreatedResponse({ type: SavedMappingResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   saveMapping(@Req() req: Request): Promise<SavedMappingResponse> {
     const sourceId = pathId(req, "sourceId", "source");
     noQuery(req);
@@ -150,6 +150,7 @@ export class CaptureSourcesController {
   }
 
   @Post(":sourceId/mappings/test")
+  @WorksWhenLocked()
   @RequirePermission("integrations.manage")
   @HttpCode(200)
   @commandOperation()
@@ -176,7 +177,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "activateCaptureSource", summary: "Start creating leads from this source" })
   @ApiBody({ type: CaptureSourceVersionInput })
   @ApiOkResponse({ type: CaptureSourceResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   activate(@Req() req: Request) {
     return this.move(req, "activate");
   }
@@ -190,7 +191,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "pauseCaptureSource", summary: "Stop creating leads for now; deliveries are rejected" })
   @ApiBody({ type: CaptureSourceVersionInput })
   @ApiOkResponse({ type: CaptureSourceResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   pause(@Req() req: Request) {
     return this.move(req, "pause");
   }
@@ -204,7 +205,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "archiveCaptureSource", summary: "Archive the source for good" })
   @ApiBody({ type: CaptureSourceVersionInput })
   @ApiOkResponse({ type: CaptureSourceResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   archive(@Req() req: Request) {
     return this.move(req, "archive");
   }

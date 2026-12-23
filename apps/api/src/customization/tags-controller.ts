@@ -36,7 +36,7 @@ export class TagsController {
   @ApiOperation({ operationId: "createTag", summary: "Create a tag" })
   @ApiBody({ type: CreateTagInput })
   @ApiCreatedResponse({ type: TagResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request): Promise<TagResponse> {
     noQuery(req);
     const input = createTagInput.safeParse(req.body);
@@ -52,7 +52,7 @@ export class TagsController {
   @ApiOperation({ operationId: "updateTag", summary: "Rename or recolour a tag" })
   @ApiBody({ type: UpdateTagInput })
   @ApiOkResponse({ type: TagResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async update(@Req() req: Request): Promise<TagResponse> {
     noQuery(req);
     const tagId = pathId(req, "tagId", "tag");
@@ -70,7 +70,7 @@ export class TagsController {
   @ApiOperation({ operationId: "archiveTag", summary: "Archive a tag: records keep it, pickers no longer offer it" })
   @ApiBody({ type: OptionVersionInput })
   @ApiOkResponse({ type: TagResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async archive(@Req() req: Request): Promise<TagResponse> {
     noQuery(req);
     const tagId = pathId(req, "tagId", "tag");

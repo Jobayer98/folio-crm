@@ -4,7 +4,7 @@ import { apiKeyLifetimes, apiKeyPermissions, type CreateApiKeyInput, type ListAp
 import { apiKeys as keys } from "@folio/database/schema/integrations";
 import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { Database, apiError, idempotent, notFound, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, apiError, idempotent, notFound, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
   PrincipalResolvers,
@@ -21,7 +21,7 @@ import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import type { ApiKey, ApiKeyListResponse, ApiKeyResponse } from "./types.js";
 
 export const API_KEY_RESOLVER = "integrations.api-key";
-/** BR-INT-015. */
+/** BR-INT-015, while no plan says otherwise. */
 export const MAX_ACTIVE_KEYS = 20;
 const MAX_LIFETIME_DAYS = 365;
 
@@ -75,6 +75,7 @@ export class ApiKeys implements OnModuleInit {
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(PrincipalResolvers) private readonly resolvers: PrincipalResolvers,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   onModuleInit() {
@@ -133,8 +134,9 @@ export class ApiKeys implements OnModuleInit {
         }
         // Counting and adding happen one at a time per workspace, or two requests could both take the last place.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`integrations:api-keys:${caller.workspaceId}`}, 0))`);
-        const active = await tx.$count(keys, and(eq(keys.workspaceId, caller.workspaceId), usable()));
-        if (active >= MAX_ACTIVE_KEYS) {
+        const active = () => tx.$count(keys, and(eq(keys.workspaceId, caller.workspaceId), usable()));
+        const planned = await this.entitlements.check(tx, caller.workspaceId, "api_keys", active);
+        if (!planned && (await active()) >= MAX_ACTIVE_KEYS) {
           throw apiError(409, "KEY_LIMIT", `A workspace can have ${MAX_ACTIVE_KEYS} active keys. Revoke one you no longer use.`);
         }
         const id = randomUUID();

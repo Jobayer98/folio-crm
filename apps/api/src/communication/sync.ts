@@ -15,6 +15,7 @@ import {
 } from "../integrations/public.js";
 import {
   Database,
+  Entitlements,
   EventHandlers,
   InboundLedger,
   InboundSources,
@@ -68,6 +69,7 @@ export class MailboxSync implements OnModuleInit {
     @Inject(ConnectionHealth) private readonly health: ConnectionHealth,
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
     @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   onModuleInit() {
@@ -151,7 +153,7 @@ export class MailboxSync implements OnModuleInit {
         .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, address: accounts.address, status: accounts.status, connectionId: accounts.connectionId })
         .from(accounts)
         .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId)));
-      if (account?.status !== "ACTIVE") return undefined;
+      if (account?.status !== "ACTIVE" || (await this.entitlements.isLocked(workspaceId))) return undefined;
       const connection = (await connectionStates(tx, workspaceId, [account.connectionId])).get(account.connectionId);
       const [state] = await tx
         .select({ cursor: syncStates.cursor, nextReconcileAt: syncStates.nextReconcileAt })
@@ -159,7 +161,8 @@ export class MailboxSync implements OnModuleInit {
         .where(and(eq(syncStates.workspaceId, workspaceId), eq(syncStates.channelAccountId, accountId)));
       return { account, connection, state };
     });
-    // A paused, disconnected or failing-for-good mailbox is not read; resuming or reauthorizing asks again.
+    // A paused, disconnected or failing-for-good mailbox is not read; resuming or reauthorizing asks again. Nor is one of
+    // a locked workspace; the poll asks again, and the sync goes on from its cursor.
     if (!loaded?.connection || (loaded.connection.status !== "ACTIVE" && loaded.connection.status !== "ERROR")) return;
     const { account, connection, state } = loaded;
     const adapter = this.participants.find(MailboxAdapters, connection.provider);
@@ -176,6 +179,7 @@ export class MailboxSync implements OnModuleInit {
       if (starting) await this.subscribe(connection.provider, token, account.address);
       let more = true;
       for (let page = 0; more && page < PAGES; page++) {
+        if (await this.entitlements.isLocked(workspaceId)) return;
         const changes = await adapter.inbound.changes(token, { address: account.address }, cursor, since);
         if (changes.cursor === "" || Buffer.byteLength(changes.cursor) > CURSOR_BYTES) return this.stopped(workspaceId, accountId, "CURSOR_INVALID");
         await this.take(account, changes.messages);

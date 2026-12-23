@@ -5,12 +5,17 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, asc, count, eq, or, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
-import { Database, RateLimiter, apiError, idempotent, notFound, type IdempotentResult } from "../platform/public.js";
+import { Database, Participants, RateLimiter, apiError, defineKind, idempotent, notFound, type IdempotentResult, type Transaction } from "../platform/public.js";
 import { can, permissionsOf } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
 /** BR-TEN-022: a user may hold an Active Owner membership in at most this many workspaces. */
 export const OWNED_WORKSPACE_CAP = 10;
+/** What another module adds to a new workspace, in the unit of work that creates it. */
+export interface WorkspaceCreatedParticipant {
+  created(tx: Transaction, workspaceId: string): Promise<void>;
+}
+export const WorkspaceCreatedParticipants = defineKind<WorkspaceCreatedParticipant>("workspace-created", { owner: "tenancy" });
 /** Initial creation limit, to be tuned from observed traffic. */
 const CREATION_LIMIT = { max: 5, windowSeconds: 3600 };
 
@@ -67,6 +72,7 @@ export class Workspaces {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
+    @Inject(Participants) private readonly participants: Participants,
   ) {}
 
   /**
@@ -123,6 +129,7 @@ export class Workspaces {
             },
           },
         );
+        for (const { impl } of this.participants.list(WorkspaceCreatedParticipants)) await impl.created(tx, workspaceId);
         return { status: 201, body: { data: view(row) } };
       }),
     );

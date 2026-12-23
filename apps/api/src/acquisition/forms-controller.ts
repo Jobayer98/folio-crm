@@ -60,7 +60,7 @@ export class CaptureFormsController {
   @ApiOperation({ operationId: "createCaptureForm", summary: "Create a web form with a first version" })
   @ApiBody({ type: CreateCaptureFormInput })
   @ApiCreatedResponse({ type: CaptureFormResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<CaptureFormResponse> {
     noQuery(req);
     const key = req.get("idempotency-key");
@@ -93,7 +93,7 @@ export class CaptureFormsController {
   @ApiOperation({ operationId: "saveCaptureFormVersion", summary: "Save the next version of a form; visitors see it at once" })
   @ApiBody({ type: SaveCaptureFormInput })
   @ApiCreatedResponse({ type: CaptureFormResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   save(@Req() req: Request): Promise<CaptureFormResponse> {
     const sourceId = pathId(req, "sourceId", "form");
     noQuery(req);
@@ -112,7 +112,7 @@ export class CaptureFormsController {
   @ApiOperation({ operationId: "rotateCaptureFormAddress", summary: "Give the form a new public address; the old one stops at once" })
   @ApiBody({ type: CaptureSourceVersionInput })
   @ApiOkResponse({ type: CaptureFormResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   rotate(@Req() req: Request): Promise<CaptureFormResponse> {
     const sourceId = pathId(req, "sourceId", "form");
     noQuery(req);

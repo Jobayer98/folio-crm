@@ -32,7 +32,7 @@ export class DepartmentsController {
   @ApiOperation({ operationId: "createDepartment", summary: "Create a department" })
   @ApiBody({ type: CreateDepartmentInput })
   @ApiCreatedResponse({ type: DepartmentResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request) {
     noQuery(req);
     const input = createDepartmentInput.safeParse(req.body);
@@ -49,7 +49,7 @@ export class DepartmentsController {
   @ApiOperation({ operationId: "updateDepartment", summary: "Rename a department, set its head or its teams" })
   @ApiBody({ type: UpdateDepartmentInput })
   @ApiOkResponse({ type: DepartmentResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const departmentId = pathId(req, "departmentId", "department");
     noQuery(req);
@@ -66,7 +66,7 @@ export class DepartmentsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "deleteDepartment", summary: "Delete a department without teams" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async delete(@Req() req: Request) {
     const departmentId = pathId(req, "departmentId", "department");
     noQuery(req);

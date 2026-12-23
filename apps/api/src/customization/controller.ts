@@ -45,7 +45,7 @@ export class OptionSetsController {
   @ApiOperation({ operationId: "addOption", summary: "Add an option at the end of a pick list" })
   @ApiBody({ type: AddOptionInput })
   @ApiCreatedResponse({ type: OptionSetResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async add(@Req() req: Request): Promise<OptionSetResponse> {
     noQuery(req);
     const input = addOptionInput.safeParse(req.body);
@@ -61,7 +61,7 @@ export class OptionSetsController {
   @ApiOperation({ operationId: "reorderOptions", summary: "Put a pick list's active options in a new order" })
   @ApiBody({ type: ReorderOptionsInput })
   @ApiOkResponse({ type: OptionSetResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async reorder(@Req() req: Request): Promise<OptionSetResponse> {
     noQuery(req);
     const input = reorderOptionsInput.safeParse(req.body);
@@ -78,7 +78,7 @@ export class OptionSetsController {
   @ApiOperation({ operationId: "updateOption", summary: "Rename an option; its key never changes" })
   @ApiBody({ type: UpdateOptionInput })
   @ApiOkResponse({ type: OptionSetResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async update(@Req() req: Request): Promise<OptionSetResponse> {
     noQuery(req);
     const setId = pathId(req, "setId", "option set");
@@ -98,7 +98,7 @@ export class OptionSetsController {
   @ApiOperation({ operationId: "archiveOption", summary: "Archive an option: hidden from new choices, kept on records" })
   @ApiBody({ type: OptionVersionInput })
   @ApiOkResponse({ type: OptionSetResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async archive(@Req() req: Request): Promise<OptionSetResponse> {
     return { data: await this.move(req, "archive") };
   }
@@ -113,7 +113,7 @@ export class OptionSetsController {
   @ApiOperation({ operationId: "restoreOption", summary: "Restore an archived option" })
   @ApiBody({ type: OptionVersionInput })
   @ApiOkResponse({ type: OptionSetResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async restore(@Req() req: Request): Promise<OptionSetResponse> {
     return { data: await this.move(req, "restore") };
   }

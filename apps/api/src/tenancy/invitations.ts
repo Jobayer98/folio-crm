@@ -11,7 +11,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
 import { IdentityDirectory, InvitedAccounts } from "../auth/public.js";
-import { Database, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
 import { after, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { requestInvitationMail } from "./invitation-mail.js";
 import { can } from "./permissions.js";
@@ -93,6 +93,7 @@ export class Invitations {
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
     @Inject(InvitedAccounts) private readonly accounts: InvitedAccounts,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   /** Pending invitations, including expired ones that can still be resent. */
@@ -151,6 +152,7 @@ export class Invitations {
           );
         if (active) throw apiError(409, "ALREADY_MEMBER", "This person is already a member of the workspace.");
       }
+      await this.freeSeat(tx, actor.workspaceId);
       // Atomic under concurrent invites of the same address: the partial unique index arbitrates (BR-TEN-013).
       const [row] = (await tx
         .insert(invitations)
@@ -299,6 +301,7 @@ export class Invitations {
 
   /** The membership, the consumed invitation and the audit entry, in the transaction that holds the invitation. */
   private async enrol(tx: Transaction, workspaceId: string, row: InvitationRow, userId: string): Promise<string> {
+    await this.entitlements.assertUnlocked(workspaceId);
     const [existing] = await tx
       .select({ id: memberships.id, status: memberships.status, version: memberships.version })
       .from(memberships)
@@ -306,6 +309,7 @@ export class Invitations {
       .for("update");
     // An Active member cannot hold a usable invitation (BR-TEN-015 at issue time); refuse rather than change roles.
     if (existing?.status === "ACTIVE") throw invalidLink();
+    await this.freeSeat(tx, workspaceId);
     let id: string;
     let cleared: string[] = [];
     if (existing) {
@@ -353,6 +357,11 @@ export class Invitations {
       },
     );
     return id;
+  }
+
+  /** BR-BIL-005: 402 when every seat is taken. A seat is an active membership; an open invitation takes none. */
+  private async freeSeat(tx: Transaction, workspaceId: string) {
+    await this.entitlements.check(tx, workspaceId, "seats", () => tx.$count(memberships, and(eq(memberships.workspaceId, workspaceId), eq(memberships.status, "ACTIVE"))));
   }
 
   private async limitIssue(actor: ActorContext, res: Response) {

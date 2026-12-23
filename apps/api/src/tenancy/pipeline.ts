@@ -13,7 +13,7 @@ import { customRoleGrants, workspaceMemberships as memberships, workspaces } fro
 import { and, eq } from "drizzle-orm";
 import type { Request } from "express";
 import { RequestAuthentication } from "../auth/public.js";
-import { Database, apiError, describeRequest, notFound, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, apiError, describeRequest, notFound, workspaceLocked, type Transaction } from "../platform/public.js";
 import { can, type Grants, type Permission } from "./permissions.js";
 
 /** The resolved caller of a workspace request. Never taken from the client. */
@@ -43,6 +43,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERMISSION = "folio:permission";
 const COMMAND_QUERY = "folio:command-query";
 const MULTIPART = "folio:multipart";
+const WORKS_WHEN_LOCKED = "folio:works-when-locked";
 const SAFE = new Set(["GET", "HEAD"]);
 
 /**
@@ -88,8 +89,8 @@ export function actorOf(req: Request): ActorContext {
 
 /**
  * Request pipeline for workspace routes: a well-formed workspace ID (400), Origin and CSRF on unsafe methods (403),
- * authentication (401), an active membership (404), then the role permission (403). Runs before the controller, so a
- * refused request never reaches it. Membership is re-read on every request, never cached.
+ * authentication (401), an active membership (404), the role permission (403), then, for a change, a workspace that is
+ * not locked for payment (402). Runs before the controller, so a refused request never reaches it. Membership is re-read on every request, never cached.
  */
 @Injectable()
 export class WorkspacePipeline implements CanActivate {
@@ -97,6 +98,7 @@ export class WorkspacePipeline implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
     @Inject(Database) private readonly database: Database,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -114,11 +116,16 @@ export class WorkspacePipeline implements CanActivate {
     }
     const { userId } = await this.auth.authenticate(req);
     const id = workspaceId.toLowerCase();
-    const actor = await this.database.run({ workspaceId: id }, (tx) => resolveActor(tx, userId, id));
+    const changes = !SAFE.has(req.method) && !worksWhenLocked(context.getHandler());
+    const { actor, locked } = await this.database.run({ workspaceId: id }, async (tx) => ({
+      actor: await resolveActor(tx, userId, id),
+      locked: changes && (await this.entitlements.isLocked(id)),
+    }));
     describeRequest({ workspaceId: actor.workspaceId, membershipId: actor.membershipId });
     if (!allowed.some((permission) => can(actor, permission))) {
       throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
     }
+    if (locked) throw workspaceLocked();
     req.actor = actor;
     return true;
   }
@@ -146,6 +153,19 @@ export function AcceptsCommandQuery(...names: [string, ...string[]]) {
  */
 export function AcceptsMultipart() {
   return SetMetadata(MULTIPART, true);
+}
+
+/**
+ * Lets an unsafe workspace route run while the workspace is locked for payment (BR-BIL-004): one that only reads, makes
+ * an export, pays, or erases the workspace. Every other command is refused.
+ */
+export function WorksWhenLocked() {
+  return SetMetadata(WORKS_WHEN_LOCKED, true);
+}
+
+/** Whether the route runs while the workspace is locked. */
+export function worksWhenLocked(handler: object): boolean {
+  return Reflect.getMetadata(WORKS_WHEN_LOCKED, handler) === true;
 }
 
 /** The query parameters a command route accepts, for the route check. */

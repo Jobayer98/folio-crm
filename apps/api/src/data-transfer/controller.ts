@@ -15,7 +15,7 @@ import { createExportInput, importVersionInput, listExportsQuery, listImportRows
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { apiError, commandOperation, errors, failureCode, idempotencyKeyRequired, invalid, log, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { AcceptsMultipart, RequirePermission, actorOf } from "../tenancy/public.js";
+import { AcceptsMultipart, RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { Exports } from "./exports.js";
 import { Imports } from "./imports.js";
 import {
@@ -50,7 +50,7 @@ export class ImportsController {
   @ApiConsumes("multipart/form-data")
   @ApiBody({ type: CreateImportForm })
   @ApiCreatedResponse({ type: ImportJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<ImportJobResponse> {
     noQuery(req);
     const key = req.get("idempotency-key");
@@ -99,7 +99,7 @@ export class ImportsController {
   @ApiOperation({ operationId: "saveImportMapping", summary: "Map the file's columns to fields" })
   @ApiBody({ type: SaveImportMappingInput })
   @ApiOkResponse({ type: ImportJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async saveMapping(@Req() req: Request): Promise<ImportJobResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "import");
@@ -117,7 +117,7 @@ export class ImportsController {
   @ApiOperation({ operationId: "cancelImport", summary: "Cancel an import that is not validating or committing" })
   @ApiBody({ type: ImportVersionInput })
   @ApiOkResponse({ type: ImportJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async cancel(@Req() req: Request): Promise<ImportJobResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "import");
@@ -135,7 +135,7 @@ export class ImportsController {
   @ApiOperation({ operationId: "validateImport", summary: "Check every row without creating anything" })
   @ApiBody({ type: ImportVersionInput })
   @ApiAcceptedResponse({ type: ImportJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async validate(@Req() req: Request): Promise<ImportJobResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "import");
@@ -153,7 +153,7 @@ export class ImportsController {
   @ApiOperation({ operationId: "commitImport", summary: "Create the ready rows, or resume a failed import" })
   @ApiBody({ type: ImportVersionInput })
   @ApiAcceptedResponse({ type: ImportJobResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async commit(@Req() req: Request): Promise<ImportJobResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "import");
@@ -212,6 +212,7 @@ export class ExportsController {
   constructor(@Inject(Exports) private readonly exports: Exports) {}
 
   @Post()
+  @WorksWhenLocked()
   @RequirePermission("data.export")
   @HttpCode(200)
   @commandOperation()

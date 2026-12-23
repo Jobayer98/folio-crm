@@ -52,7 +52,7 @@ export class CustomFieldsController {
   @ApiOperation({ operationId: "createCustomField", summary: "Create a custom field at the end of a record type's form" })
   @ApiBody({ type: CreateCustomFieldInput })
   @ApiCreatedResponse({ type: CustomFieldResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<CustomFieldResponse> {
     noQuery(req);
     const key = req.get("idempotency-key");
@@ -72,7 +72,7 @@ export class CustomFieldsController {
   @ApiOperation({ operationId: "reorderCustomFields", summary: "Put a record type's active custom fields in a new order" })
   @ApiBody({ type: ReorderCustomFieldsInput })
   @ApiOkResponse({ type: CustomFieldListResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async reorder(@Req() req: Request): Promise<CustomFieldListResponse> {
     noQuery(req);
     const input = reorderCustomFieldsInput.safeParse(req.body);
@@ -88,7 +88,7 @@ export class CustomFieldsController {
   @ApiOperation({ operationId: "updateCustomField", summary: "Change a custom field's label, help text or required flag" })
   @ApiBody({ type: UpdateCustomFieldInput })
   @ApiOkResponse({ type: CustomFieldResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async update(@Req() req: Request): Promise<CustomFieldResponse> {
     noQuery(req);
     const fieldId = pathId(req, "fieldId", "field");
@@ -115,7 +115,7 @@ export class CustomFieldsController {
   @ApiOperation({ operationId: "archiveCustomField", summary: "Archive a custom field: values kept, read-only" })
   @ApiBody({ type: OptionVersionInput })
   @ApiOkResponse({ type: CustomFieldResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async archive(@Req() req: Request): Promise<CustomFieldResponse> {
     return { data: await this.move(req, "archive") };
   }
@@ -129,7 +129,7 @@ export class CustomFieldsController {
   @ApiOperation({ operationId: "restoreCustomField", summary: "Restore an archived custom field" })
   @ApiBody({ type: OptionVersionInput })
   @ApiOkResponse({ type: CustomFieldResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async restore(@Req() req: Request): Promise<CustomFieldResponse> {
     return { data: await this.move(req, "restore") };
   }

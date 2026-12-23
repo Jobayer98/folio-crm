@@ -4,7 +4,7 @@ import { createTemplateInput, renderTemplateInput, sendNewEmailInput, sendReplyI
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request } from "express";
 import { apiError, commandOperation, errors, idempotencyKeyRequired, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { Sending } from "./sending.js";
 import { MessageTemplates } from "./templates.js";
 import {
@@ -55,7 +55,7 @@ export class SendingController {
   @ApiOperation({ operationId: "sendNewEmail", summary: "Send an email that starts a conversation" })
   @ApiBody({ type: SendNewEmailInput })
   @ApiAcceptedResponse({ type: QueuedEmailResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   start(@Req() req: Request): Promise<QueuedEmailResponse> {
     noQuery(req);
     const key = keyOf(req);
@@ -74,7 +74,7 @@ export class SendingController {
   @ApiOperation({ operationId: "sendReply", summary: "Send an email in a conversation" })
   @ApiBody({ type: SendReplyInput })
   @ApiAcceptedResponse({ type: QueuedEmailResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   reply(@Req() req: Request): Promise<QueuedEmailResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);
@@ -92,7 +92,7 @@ export class SendingController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "retryMessage", summary: "Send a failed email again" })
   @ApiAcceptedResponse({ type: QueuedEmailResponse })
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   retry(@Req() req: Request): Promise<QueuedEmailResponse> {
     const messageId = pathId(req, "messageId", "message");
     noQuery(req);
@@ -126,7 +126,7 @@ export class TemplatesController {
   @ApiOperation({ operationId: "createTemplate", summary: "Create an email template" })
   @ApiBody({ type: CreateTemplateInput })
   @ApiCreatedResponse({ type: MessageTemplateResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   create(@Req() req: Request): Promise<MessageTemplateResponse> {
     noQuery(req);
     const input = createTemplateInput.safeParse(req.body);
@@ -142,7 +142,7 @@ export class TemplatesController {
   @ApiOperation({ operationId: "updateTemplate", summary: "Change an email template" })
   @ApiBody({ type: UpdateTemplateInput })
   @ApiOkResponse({ type: MessageTemplateResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request): Promise<MessageTemplateResponse> {
     const templateId = pathId(req, "templateId", "template");
     noQuery(req);
@@ -159,7 +159,7 @@ export class TemplatesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "deleteTemplate", summary: "Delete an email template" })
   @ApiNoContentResponse({ description: "Deleted." })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async delete(@Req() req: Request): Promise<void> {
     const templateId = pathId(req, "templateId", "template");
     noQuery(req);
@@ -168,6 +168,7 @@ export class TemplatesController {
   }
 
   @Post(":templateId/render")
+  @WorksWhenLocked()
   @HttpCode(200)
   @RequirePermission("conversations.reply")
   @commandOperation()

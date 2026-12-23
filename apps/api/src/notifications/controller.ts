@@ -47,7 +47,7 @@ export class NotificationsController {
   @ApiOperation({ operationId: "markNotificationsRead", summary: "Mark some or all of the caller's notifications as read" })
   @ApiBody({ type: MarkNotificationsReadInput })
   @ApiOkResponse({ type: UnreadCountResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async markRead(@Req() req: Request): Promise<UnreadCountResponse> {
     noQuery(req);
     const input = markNotificationsReadInput.safeParse(req.body);
@@ -74,7 +74,7 @@ export class NotificationsController {
   @ApiOperation({ operationId: "updateNotificationPreferences", summary: "Turn notification kinds on or off for the caller" })
   @ApiBody({ type: UpdateNotificationPreferencesInput })
   @ApiOkResponse({ type: NotificationPreferencesResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async updatePreferences(@Req() req: Request): Promise<NotificationPreferencesResponse> {
     noQuery(req);
     const input = updateNotificationPreferencesInput.safeParse(req.body);

@@ -96,7 +96,7 @@ export class IntegrationsController {
   @ApiOperation({ operationId: "startOAuthConnection", summary: "Start connecting a provider; returns where to send the member" })
   @ApiBody({ type: StartOAuthInput })
   @ApiOkResponse({ type: OAuthStartResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async startOAuth(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<OAuthStartResponse> {
     noQuery(req);
     const input = startOAuthInput.safeParse(req.body);
@@ -113,7 +113,7 @@ export class IntegrationsController {
   @ApiOperation({ operationId: "reauthorizeConnection", summary: "Start approving a connection's access again" })
   @ApiBody({ type: ConnectionVersionInput })
   @ApiOkResponse({ type: OAuthStartResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async reauthorize(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<OAuthStartResponse> {
     const connectionId = pathId(req, "connectionId", "connection");
     noQuery(req);
@@ -133,7 +133,7 @@ export class IntegrationsController {
   @ApiOperation({ operationId: "disconnectConnection", summary: "Disconnect: intake stops now, tokens are revoked and removed" })
   @ApiBody({ type: ConnectionVersionInput })
   @ApiOkResponse({ type: IntegrationConnectionResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   disconnect(@Req() req: Request): Promise<IntegrationConnectionResponse> {
     const connectionId = pathId(req, "connectionId", "connection");
     noQuery(req);
@@ -197,7 +197,7 @@ export class IntegrationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "replayDelivery", summary: "Process a failed delivery once more" })
   @ApiAcceptedResponse({ type: IntegrationDeliveryResponse })
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   replay(@Req() req: Request): Promise<IntegrationDeliveryResponse> {
     const connectionId = pathId(req, "connectionId", "connection");
     const deliveryId = pathId(req, "deliveryId", "delivery");
@@ -225,7 +225,7 @@ export class IntegrationsController {
   @ApiOperation({ operationId: "createWebhookConnection", summary: "Create a custom webhook and its signing secret" })
   @ApiBody({ type: CreateWebhookInput })
   @ApiCreatedResponse({ type: WebhookCreatedResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async createWebhook(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<WebhookCreatedResponse> {
     noQuery(req);
     const key = req.get("idempotency-key");
@@ -246,7 +246,7 @@ export class IntegrationsController {
   @ApiOperation({ operationId: "updateIntegrationConnection", summary: "Rename a connection" })
   @ApiBody({ type: UpdateConnectionInput })
   @ApiOkResponse({ type: IntegrationConnectionResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   rename(@Req() req: Request): Promise<IntegrationConnectionResponse> {
     const connectionId = pathId(req, "connectionId", "connection");
     noQuery(req);
@@ -264,7 +264,7 @@ export class IntegrationsController {
   @ApiOperation({ operationId: "rotateWebhookSecret", summary: "Issue a new signing secret; the previous one works for 24 hours" })
   @ApiBody({ type: RotateSecretInput })
   @ApiOkResponse({ type: RotatedSecretResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   rotate(@Req() req: Request): Promise<RotatedSecretResponse> {
     const connectionId = pathId(req, "connectionId", "connection");
     noQuery(req);
@@ -303,7 +303,7 @@ export class ApiKeysController {
   @ApiOperation({ operationId: "createApiKey", summary: "Create an API key; its secret is shown once" })
   @ApiBody({ type: CreateApiKeyInput })
   @ApiCreatedResponse({ type: ApiKeyCreatedResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<ApiKeyCreatedResponse> {
     noQuery(req);
     const key = req.get("idempotency-key");
@@ -324,7 +324,7 @@ export class ApiKeysController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "revokeApiKey", summary: "Revoke an API key; it stops at once" })
   @ApiOkResponse({ type: ApiKeyResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   revoke(@Req() req: Request): Promise<ApiKeyResponse> {
     const id = pathId(req, "apiKeyId", "API key");
     noQuery(req);

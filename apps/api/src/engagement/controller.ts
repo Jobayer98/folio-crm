@@ -70,7 +70,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "logActivity", summary: "Log an activity" })
   @ApiBody({ type: LogActivityInput })
   @ApiCreatedResponse({ type: ActivityResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   log(@Req() req: Request) {
     noQuery(req);
     const input = logActivityInput.safeParse(req.body);
@@ -87,7 +87,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "updateActivity", summary: "Edit an activity" })
   @ApiBody({ type: UpdateActivityInput })
   @ApiOkResponse({ type: ActivityResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request) {
     const activityId = pathId(req, "activityId", "activity");
     noQuery(req);
@@ -106,7 +106,7 @@ export class EngagementController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "archiveActivity", summary: "Archive an activity" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async archive(@Req() req: Request) {
     const activityId = pathId(req, "activityId", "activity");
     const query = archiveActivityQuery.safeParse(req.query);
@@ -145,7 +145,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "createTask", summary: "Create a task" })
   @ApiBody({ type: CreateTaskInput })
   @ApiCreatedResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   createTask(@Req() req: Request) {
     noQuery(req);
     const input = createTaskInput.safeParse(req.body);
@@ -176,7 +176,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "updateTask", summary: "Edit or reassign a task" })
   @ApiBody({ type: UpdateTaskInput })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   updateTask(@Req() req: Request) {
     const taskId = pathId(req, "taskId", "task");
     noQuery(req);
@@ -194,7 +194,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "completeTask", summary: "Complete a task" })
   @ApiBody({ type: TaskTransitionInput })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   completeTask(@Req() req: Request) {
     return this.transition(req, "complete");
   }
@@ -208,7 +208,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "cancelTask", summary: "Cancel a task" })
   @ApiBody({ type: TaskTransitionInput })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   cancelTask(@Req() req: Request) {
     return this.transition(req, "cancel");
   }
@@ -222,7 +222,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "reopenTask", summary: "Reopen a task" })
   @ApiBody({ type: TaskTransitionInput })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   reopenTask(@Req() req: Request) {
     return this.transition(req, "reopen");
   }
@@ -235,7 +235,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "addReminder", summary: "Add a reminder to a task" })
   @ApiBody({ type: ReminderInput })
   @ApiCreatedResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   addReminder(@Req() req: Request) {
     const taskId = pathId(req, "taskId", "task");
     noQuery(req);
@@ -254,7 +254,7 @@ export class EngagementController {
   @ApiOperation({ operationId: "rescheduleReminder", summary: "Move a reminder to another time" })
   @ApiBody({ type: ReminderInput })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   rescheduleReminder(@Req() req: Request) {
     const taskId = pathId(req, "taskId", "task");
     const reminderId = pathId(req, "reminderId", "reminder");
@@ -275,7 +275,7 @@ export class EngagementController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "cancelReminder", summary: "Cancel a reminder" })
   @ApiOkResponse({ type: TaskResponse })
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   cancelReminder(@Req() req: Request) {
     const taskId = pathId(req, "taskId", "task");
     const reminderId = pathId(req, "reminderId", "reminder");

@@ -46,7 +46,7 @@ export class SavedViewsController {
   @ApiOperation({ operationId: "createSavedView", summary: "Save a list's filter, columns and sort as a view" })
   @ApiBody({ type: CreateSavedViewInput })
   @ApiCreatedResponse({ type: SavedViewResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request): Promise<SavedViewResponse> {
     noQuery(req);
     const input = createSavedViewInput.safeParse(req.body);
@@ -62,7 +62,7 @@ export class SavedViewsController {
   @ApiOperation({ operationId: "updateSavedView", summary: "Rename, change or share a saved view" })
   @ApiBody({ type: UpdateSavedViewInput })
   @ApiOkResponse({ type: SavedViewResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async update(@Req() req: Request): Promise<SavedViewResponse> {
     noQuery(req);
     const viewId = pathId(req, "viewId", "view");
@@ -81,7 +81,7 @@ export class SavedViewsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "deleteSavedView", summary: "Delete a saved view" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async delete(@Req() req: Request) {
     const viewId = pathId(req, "viewId", "view");
     const query = deleteSavedViewQuery.safeParse(req.query);
@@ -99,7 +99,7 @@ export class SavedViewsController {
   @ApiOperation({ operationId: "setDefaultView", summary: "Choose the view a list opens with, or the built-in list" })
   @ApiBody({ type: SetDefaultViewInput })
   @ApiOkResponse({ type: DefaultViewResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async setDefault(@Req() req: Request): Promise<DefaultViewResponse> {
     noQuery(req);
     const input = setDefaultViewInput.safeParse(req.body);

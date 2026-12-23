@@ -96,7 +96,7 @@ export class ChannelAccountsController {
   @ApiOperation({ operationId: "startMailboxConnection", summary: "Start connecting your own mailbox, or a shared one as an Owner or Admin" })
   @ApiBody({ type: StartMailboxConnectionInput })
   @ApiOkResponse({ type: MailboxConnectionStartResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async start(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<MailboxConnectionStartResponse> {
     noQuery(req);
     const input = startMailboxConnectionInput.safeParse(req.body);
@@ -127,7 +127,7 @@ export class ChannelAccountsController {
   @ApiOperation({ operationId: "pauseChannelAccount", summary: "Pause a mailbox: no sync or sending until resumed" })
   @ApiBody({ type: ChannelVersionInput })
   @ApiOkResponse({ type: ChannelAccountResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   pause(@Req() req: Request): Promise<ChannelAccountResponse> {
     const { accountId, expectedVersion } = this.versioned(req);
     return this.accounts.pause(actorOf(req), accountId, expectedVersion);
@@ -142,7 +142,7 @@ export class ChannelAccountsController {
   @ApiOperation({ operationId: "resumeChannelAccount", summary: "Resume a paused mailbox" })
   @ApiBody({ type: ChannelVersionInput })
   @ApiOkResponse({ type: ChannelAccountResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   resume(@Req() req: Request): Promise<ChannelAccountResponse> {
     const { accountId, expectedVersion } = this.versioned(req);
     return this.accounts.resume(actorOf(req), accountId, expectedVersion);
@@ -157,7 +157,7 @@ export class ChannelAccountsController {
   @ApiOperation({ operationId: "disconnectChannelAccount", summary: "Disconnect a mailbox: sync and sending stop now, access is revoked" })
   @ApiBody({ type: ChannelVersionInput })
   @ApiOkResponse({ type: ChannelAccountResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   disconnect(@Req() req: Request): Promise<ChannelAccountResponse> {
     const { accountId, expectedVersion } = this.versioned(req);
     return this.accounts.disconnect(actorOf(req), accountId, expectedVersion);
@@ -197,7 +197,7 @@ export class InboxesController {
   @ApiOperation({ operationId: "createInbox", summary: "Create an inbox" })
   @ApiBody({ type: CreateInboxInput })
   @ApiCreatedResponse({ type: InboxResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   create(@Req() req: Request): Promise<InboxResponse> {
     noQuery(req);
     const input = createInboxInput.safeParse(req.body);
@@ -213,7 +213,7 @@ export class InboxesController {
   @ApiOperation({ operationId: "updateInbox", summary: "Rename an inbox, or change its team or default assignment" })
   @ApiBody({ type: UpdateInboxInput })
   @ApiOkResponse({ type: InboxResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   update(@Req() req: Request): Promise<InboxResponse> {
     const inboxId = pathId(req, "inboxId", "inbox");
     noQuery(req);
@@ -230,7 +230,7 @@ export class InboxesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "deleteInbox", summary: "Delete an inbox; its mailboxes stay connected" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async delete(@Req() req: Request): Promise<void> {
     const inboxId = pathId(req, "inboxId", "inbox");
     noQuery(req);
@@ -246,7 +246,7 @@ export class InboxesController {
   @ApiOperation({ operationId: "setInboxMembers", summary: "Replace an inbox's members" })
   @ApiBody({ type: SetInboxMembersInput })
   @ApiOkResponse({ type: InboxResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   setMembers(@Req() req: Request): Promise<InboxResponse> {
     const inboxId = pathId(req, "inboxId", "inbox");
     noQuery(req);
@@ -263,7 +263,7 @@ export class InboxesController {
   @ApiOperation({ operationId: "setInboxChannels", summary: "Replace the mailboxes that feed an inbox" })
   @ApiBody({ type: SetInboxChannelsInput })
   @ApiOkResponse({ type: InboxResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   setChannels(@Req() req: Request): Promise<InboxResponse> {
     const inboxId = pathId(req, "inboxId", "inbox");
     noQuery(req);
@@ -291,7 +291,7 @@ export class ConversationLinksController {
   @ApiBody({ type: LinkConversationInput })
   @ApiCreatedResponse({ type: ConversationLinkResponse })
   @ApiOkResponse({ type: ConversationLinkResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async link(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<ConversationLinkResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);
@@ -311,7 +311,7 @@ export class ConversationLinksController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "unlinkConversation", summary: "Remove a link; the conversation stays" })
   @ApiNoContentResponse()
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async unlink(@Req() req: Request): Promise<void> {
     const conversationId = pathId(req, "conversationId", "conversation");
     const linkId = pathId(req, "linkId", "link");
@@ -412,7 +412,7 @@ export class ConversationsController {
   @ApiOperation({ operationId: "assignConversation", summary: "Assign a conversation to a member of its inbox, or to nobody" })
   @ApiBody({ type: AssignConversationInput })
   @ApiOkResponse({ type: ConversationResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   assign(@Req() req: Request): Promise<ConversationResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);
@@ -430,7 +430,7 @@ export class ConversationsController {
   @ApiOperation({ operationId: "setConversationStatus", summary: "Mark a conversation open, pending or closed" })
   @ApiBody({ type: SetConversationStatusInput })
   @ApiOkResponse({ type: ConversationResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   setStatus(@Req() req: Request): Promise<ConversationResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);
@@ -447,7 +447,7 @@ export class ConversationsController {
   @ApiOperation({ operationId: "addConversationNote", summary: "Add an internal note, which is never sent" })
   @ApiBody({ type: AddConversationNoteInput })
   @ApiCreatedResponse({ type: ConversationMessageResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   addNote(@Req() req: Request): Promise<ConversationMessageResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);
@@ -464,7 +464,7 @@ export class ConversationsController {
   @ApiOperation({ operationId: "createLeadFromConversation", summary: "Create a lead from a conversation and link it" })
   @ApiBody({ type: CreateLeadInput })
   @ApiCreatedResponse({ type: ConversationLeadResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   createLead(@Req() req: Request): Promise<ConversationLeadResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);

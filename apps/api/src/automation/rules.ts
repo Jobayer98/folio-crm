@@ -16,7 +16,7 @@ import { automationRules, automationRuleVersions, automationRuns } from "@folio/
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertOption, assertTags, customFieldSet, writeCustomValues } from "../customization/public.js";
-import { Database, WorkRefused, apiError, describeFields, failureCode, notFound, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, WorkRefused, apiError, describeFields, failureCode, notFound, type Transaction } from "../platform/public.js";
 import {
   MemberDirectory,
   activeMembershipIds,
@@ -61,6 +61,7 @@ export class AutomationRules {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
+    @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
   /** Rules by name; disabled ones only when asked for. */
@@ -128,7 +129,10 @@ export class AutomationRules {
     return this.get(actor, ruleId);
   }
 
-  /** Starts a rule after checking it again: a field, an option or its author may be gone since it was saved. */
+  /**
+   * Starts a rule after checking it again: a field, an option or its author may be gone since it was saved. 402 when the
+   * plan has no room for another active rule.
+   */
   async activate(actor: ActorContext, ruleId: string, expectedVersion: number) {
     await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await author(tx, actor);
@@ -144,6 +148,9 @@ export class AutomationRules {
         throw apiError(409, "AUTHOR_INACTIVE", "This rule's author is no longer an Owner or Admin. Save the rule to take it over, then activate it.");
       }
       const { trigger } = await checked(tx, owner, version);
+      await this.entitlements.check(tx, rule.workspaceId, "automation_rules", () =>
+        tx.$count(automationRules, and(eq(automationRules.workspaceId, rule.workspaceId), eq(automationRules.status, "ACTIVE"))),
+      );
       await setSchedule(tx, rule.workspaceId, rule.id, rule.currentVersion, trigger);
       await update(tx, rule, { status: "ACTIVE", pauseReason: null });
       await audit(tx, caller, rule, "automation-rule.activated", { name: rule.name, version: rule.currentVersion });

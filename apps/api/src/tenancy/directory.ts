@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { WorkspaceRole } from "@folio/contracts/tenancy";
 import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { IdentityDirectory } from "../auth/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { can, type Permission } from "./permissions.js";
@@ -32,6 +32,17 @@ export interface WorkspaceSettings {
  * deactivated before the caller's transaction commits. Used where a caller reports its own error (Leads conversion:
  * OWNER_INACTIVE, BR-LEA-017).
  */
+/** The next active workspaces by ID, for a system job that may see them all. */
+export async function activeWorkspaceIds(tx: Transaction, after: string | null, limit: number): Promise<string[]> {
+  const rows = await tx
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(and(eq(workspaces.status, "ACTIVE"), after === null ? undefined : gt(workspaces.id, after)))
+    .orderBy(asc(workspaces.id))
+    .limit(limit);
+  return rows.map(({ id }) => id);
+}
+
 /** Which of `ids` are active memberships of the workspace. */
 export async function activeMembershipIds(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();

@@ -45,8 +45,8 @@ import {
 } from "./types.js";
 import { Erasure } from "./erasure.js";
 import { Memberships } from "./memberships.js";
-import { RequirePermission, actorOf } from "./pipeline.js";
-import { invalid, noQuery } from "../platform/public.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "./pipeline.js";
+import { errors, invalid, noQuery } from "../platform/public.js";
 import { Workspaces } from "./workspaces.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -139,6 +139,7 @@ export class TenancyController {
   @ApiOperation({ operationId: "updateWorkspace", summary: "Change workspace settings" })
   @ApiBody({ type: UpdateWorkspaceInput })
   @ApiOkResponse({ type: WorkspaceResponse })
+  @errors(402)
   @ApiForbiddenResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
   async update(@Req() req: Request) {
@@ -187,6 +188,7 @@ export class TenancyController {
   @ApiOperation({ operationId: "updateMembership", summary: "Change a member's role or deactivate them" })
   @ApiBody({ type: UpdateMembershipInput })
   @ApiOkResponse({ type: MemberResponse })
+  @errors(402)
   @ApiNotFoundResponse({ type: ApiError })
   async updateMember(@Req() req: Request) {
     const membershipId = req.params.membershipId;
@@ -199,6 +201,7 @@ export class TenancyController {
   }
 
   @Post(":workspaceId/erasure")
+  @WorksWhenLocked()
   @RequirePermission("workspace.erase")
   @HttpCode(202)
   @command()

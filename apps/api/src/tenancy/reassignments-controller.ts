@@ -3,7 +3,7 @@ import { ApiAcceptedResponse, ApiBody, ApiOkResponse, ApiOperation, ApiQuery, Ap
 import { createReassignmentInput, listReassignmentsQuery, previewReassignmentInput, reassignmentVersionInput } from "@folio/contracts/tenancy";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "./pipeline.js";
+import { RequirePermission, WorksWhenLocked, actorOf } from "./pipeline.js";
 import { Reassignments } from "./reassignments.js";
 import {
   CreateReassignmentInput,
@@ -24,6 +24,7 @@ export class ReassignmentsController {
   constructor(@Inject(Reassignments) private readonly reassignments: Reassignments) {}
 
   @Post("preview")
+  @WorksWhenLocked()
   @RequirePermission("members.reassign")
   @HttpCode(200)
   @commandOperation()
@@ -47,7 +48,7 @@ export class ReassignmentsController {
   @ApiOperation({ operationId: "createReassignment", summary: "Move a member's records and open tasks to another member" })
   @ApiBody({ type: CreateReassignmentInput })
   @ApiAcceptedResponse({ type: ReassignmentResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async create(@Req() req: Request): Promise<ReassignmentResponse> {
     noQuery(req);
     const input = createReassignmentInput.safeParse(req.body);
@@ -92,7 +93,7 @@ export class ReassignmentsController {
   @ApiOperation({ operationId: "cancelReassignment", summary: "Stop a reassignment after the batch in progress" })
   @ApiBody({ type: ReassignmentVersionInput })
   @ApiOkResponse({ type: ReassignmentResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async cancel(@Req() req: Request): Promise<ReassignmentResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "reassignment");
@@ -110,7 +111,7 @@ export class ReassignmentsController {
   @ApiOperation({ operationId: "resumeReassignment", summary: "Continue a reassignment that stopped, from where it stopped" })
   @ApiBody({ type: ReassignmentVersionInput })
   @ApiAcceptedResponse({ type: ReassignmentResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async resume(@Req() req: Request): Promise<ReassignmentResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "reassignment");
