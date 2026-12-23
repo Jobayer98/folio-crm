@@ -175,7 +175,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-65 | E | An integration or rule acts beyond what its creator could do | Ceiling ⊆ delegable ∩ creator's permissions; recheck in every unit of work; member-only functions unreachable by type | AC-PLT-035, AC-PLT-036 | Low; depends on the delegable list |
+| TM-65 | E | An integration or rule acts beyond what its creator could do | Ceiling ⊆ delegable ∩ creator's permissions; recheck in every unit of work; member-only functions unreachable by type; an import and the undo of a merge ask again at each step | AC-PLT-035, AC-PLT-036 | Low; an API key outlives its creator's role (D202, owner decision) |
 | TM-66 | R | Changes by integrations are indistinguishable from people's | Actor kind, ID and label on every audit entry and event | AC-PLT-037 | Low |
 | TM-67 | S | A principal is forged through a header, body or job payload | Principals only from verified credentials or rows read under RLS (BR-PLT-005) | AC-PLT-035 | Low |
 | TM-68 | I | SSRF to internal services or the cloud metadata endpoint | Code-declared hosts; address checks on every answer; pinned connection; no redirects; proxies ignored | AC-PLT-041, AC-PLT-042 | Low |
@@ -183,13 +183,17 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-70 | I | A database copy or backup reveals provider tokens | Envelope encryption; key only in the environment; binding in associated data | AC-PLT-044, AC-PLT-045 | Medium: environment and database together still reveal secrets (D115, accepted) |
 | TM-71 | T | A sealed secret is moved to another workspace or record to be opened there | Associated data binds workspace, purpose, record and key version | AC-PLT-045 | Low |
 | TM-72 | I | Public endpoints reveal which workspaces or targets exist | Random public IDs; identical 404 for unknown, inactive and bad-signature targets | AC-PLT-047 | Low |
-| TM-73 | D | Floods or oversized bodies on public endpoints | Address limit before reading; streamed body cap; target limit; Caddy ceiling; fail closed | AC-PLT-046 | Medium until real traffic is measured |
-| TM-74 | T | A forged or replayed webhook creates data | Owner verifier with constant-time comparison and replay window; ledger uniqueness | AC-PLT-048, AC-PLT-049 | Low |
+| TM-73 | D | Floods or oversized bodies on public endpoints | Address limit before reading; streamed body cap; target limit; Caddy ceiling; fail closed; a deadline and a cap per address on unfinished bodies; Caddy passes no page request with a body | AC-PLT-046 | Medium until real traffic is measured |
+| TM-74 | T | A forged or replayed webhook creates data | Owner verifier with constant-time comparison and replay window; ledger uniqueness | AC-PLT-048, AC-PLT-049 | Low; a copied custom-webhook request under another delivery ID counts again for 5 minutes (D202) |
 | TM-75 | I | An unresolved ledger row is read across tenants | Context-keyed policy on one delivery ID; no bypass role | AC-PLT-050 | Low |
 | TM-76 | T | A blob path escapes its workspace prefix | Platform-built keys only; resolved-path check; no symlinks | AC-PLT-039 | Low |
 | TM-77 | I | Erasure leaves files behind | Prefix purge participant; verification counts files too | AC-PLT-040 | Low |
 | TM-78 | E | A late registration or a missing participant skips a module's data | Registry frozen after start-up; `expect` fails start-up | AC-PLT-038 | Low |
 | TM-79 | I | A stored condition leaks records after a permission change | Mandatory scope from the principal at evaluation time; revalidation | AC-PLT-051 | Low |
+| TM-200 | D | Requests that never finish their body fill the memory before anybody is signed in | 15 seconds for a body (408); at most 30 unfinished per address (429); uploads are streamed after sign-in | `body-guard.test.mjs` | Medium: many addresses at once still can |
+| TM-201 | D | The web server reads public pages under one address, so one visitor uses up everybody's limit | It passes the visitor's address on; the API believes it only from the addresses of Caddy and the web server | `quote-documents-browser.test.mjs` | Low |
+| TM-202 | D | One connection's delivery ID hides another's | Uniqueness per workspace, source and target | `integrations-webhook.test.mjs` | Low |
+| TM-203 | I | A workspace that waits for its erasure goes on reading and sending mail | One hold, asked by mail, rules, imports and intake before each step | `communication-inbound`, `communication-sending`, `inbound`, `data-transfer-commit` tests | Low |
 
 ## 3g. Threats to integrations
 
@@ -248,7 +252,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-107 | I | Export used to take records or fields the member cannot see | Compiled list query with mandatory conditions; columns from visible descriptors; permission; audit | AC-DAT-012 | Low |
 | TM-108 | I | A stored export is reached by someone else | No bearer link; creator-only authorized download; expiry; Blob keys built by Platform | AC-DAT-015 | Low |
 | TM-109 | D | A crafted CSV exhausts memory or CPU | Streaming parser with size, row, column and cell limits before staging; one job per workspace at a time | AC-DAT-001 | Low |
-| TM-110 | E | An import assigns records to members outside the importer's scope or creates records the importer could not | Runs as the importing member through owners' commands; owner column checked per row | AC-DAT-006 | Low |
+| TM-110 | E | An import assigns records to members outside the importer's scope or creates records the importer could not | Runs as the importing member through owners' commands; owner column checked per row; the right to import and to create the records is asked for at every step and batch | AC-DAT-006 | Low; the dry run tells that a hidden record exists (BR-DAT-007, D202, owner decision) |
 | TM-111 | I | Staged personal data kept indefinitely | Cells purged 7 days after the job ends; file bytes never stored | AC-DAT-011 | Low; retention `[OPEN]` (W10) |
 | TM-112 | T | Another workspace's job, row or export is read or committed | Composite keys, RLS, creator checks | AC-DAT-002 | Low |
 
@@ -275,7 +279,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-121 | T | Malware uploaded and downloaded by colleagues | Mandatory scan; download only when `CLEAN`; infected bytes deleted | AC-FIL-004 | Medium: scanners miss new malware |
+| TM-121 | T | Malware uploaded and downloaded by colleagues | Mandatory scan; download only when `CLEAN`; infected bytes deleted; a file the scanner did not read to its end is not `CLEAN` | AC-FIL-004 | Medium: scanners miss new malware; ClamAV reads the first 100 MB of a packed part and does not say so |
 | TM-122 | T | A file runs script in Folio's origin (HTML, SVG, sniffed content) | Allowlist without HTML or SVG; attachment disposition; `nosniff`; never inline | AC-FIL-006 | Low |
 | TM-123 | I | A file of a record the member cannot see is downloaded by ID | Parent visibility rechecked on every download; 404 for invisible and missing alike | AC-FIL-005 | Low |
 | TM-124 | D | Uploads exhaust disk | Per-file cap on the stream, workspace quota under a lock, file count per parent | AC-FIL-002 | Low |
@@ -291,13 +295,13 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-130 | I | A member's private mail is stored in the shared CRM | Matched-only on personal accounts; unmatched discarded before any write; ledger row only for its retention | AC-COM-004 | Low |
-| TM-131 | I | A conversation is seen by a member outside its inbox and links | One conversation scope in every list, count, search, timeline and signal | AC-COM-008, AC-COM-009 | Low |
+| TM-130 | I | A member's private mail is stored in the shared CRM | Matched-only on personal accounts; unmatched discarded before any write; ledger row only for its retention | AC-COM-004 | **High until decided (D202)**: a colleague's record with the sender's address makes private mail kept |
+| TM-131 | I | A conversation is seen by a member outside its inbox and links | One conversation scope in every list, count, search, timeline and signal | AC-COM-008, AC-COM-009 | **High until decided (D202)**: creating a record with someone's address links its owner to that conversation |
 | TM-132 | T | Script in an email body runs in Folio | Allowlist sanitization on write, sandboxed frame without scripts, CSP, remote images blocked | AC-COM-018 | Low |
 | TM-133 | I | Remote images or links track readers | Images blocked until allowed per message; no tracking of our own sends | AC-COM-018 | Low |
 | TM-134 | T | An internal note is sent to a customer | Separate command with no send path; the send job refuses `INTERNAL` | AC-COM-013 | Low |
 | TM-135 | E | A member sends as a shared address or another member's mailbox they may not use | From-account checked against inbox membership or personal ownership at queue and send time | AC-COM-011 | Low |
-| TM-136 | S | Forged mailbox notifications inject messages | Provider verifier on intake; messages always fetched from the provider by the adapter, never taken from the notification | AC-COM-005 | Low |
+| TM-136 | S | Forged mailbox notifications inject messages | Provider verifier on intake; messages always fetched from the provider by the adapter, never taken from the notification; a quoted name is never read as the sender; mail from outside in the mailbox's own name is not "sent" | AC-COM-005 | Low; anyone can still forge a sender that their mail provider lets through |
 | TM-137 | T | Template merge fields inject content or read other records | Closed list, values escaped, resolved only from records the sender can see | AC-COM-014 | Low |
 | TM-138 | D | A huge mailbox or message floods storage or the queue | History window, body cap, per-provider queues and breakers | AC-COM-019 | Medium until the limits are measured |
 
@@ -325,7 +329,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
 | TM-149 | E | A rule does more than its author could | Ceiling ⊆ delegable ∩ author's permissions, fixed per version, checked per step; pause on author change | AC-AUT-008 | Low |
-| TM-150 | D | Rules trigger each other in a loop or fire on every update | Depth limit, cooldown, budget, auto-pause, notification | AC-AUT-009 | Low |
+| TM-150 | D | Rules trigger each other in a loop or fire on every update | Depth limit, cooldown, budget, auto-pause, notification; a schedule takes a record once a day whatever its version; workspaces take turns | AC-AUT-009 | Low |
 | TM-151 | T | A rule configuration runs code or queries | Closed triggers and actions; parameter schemas; conditions through the one compiler | AC-AUT-001 | Low |
 | TM-152 | R | Nobody can tell which rule changed a record | Audit by owners with actor kind `AUTOMATION`, rule ID and run ID; run history | AC-AUT-011 | Low |
 | TM-153 | I | A dry run reveals records the caller cannot see | Dry run only on records visible to the caller | AC-AUT-010 | Low |

@@ -3421,3 +3421,39 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Still open.** The 30 days after valid-until (item 6), to be confirmed by the owner. Letter-size pages for US customers.
 
 **Status.** Accepted.
+
+## D202 · Security review of the post-MVP boundaries, and what it changed · 2026-12-24
+
+**Context.** M22-C01. Four fresh reviewers read the code of every boundary added since the MVP ([threat model](architecture/threat-model.md) §3f to §3p and §3r) without changing it. Each finding was checked in the code before a fix. No path from one workspace to another was found.
+
+**Confirmed by the owner.** A quote's link stops at most 30 days after the quote's valid-until date (D201, item 6).
+
+**Fixed** (agent, under D84). Each has a test.
+
+| Finding | Severity | Now |
+|---|---|---|
+| Page requests with large bodies fill the web server's memory | High | Caddy passes only GET and HEAD without a body to it |
+| Bodies that never end fill the API's memory before sign-in | Medium | 15 seconds per body, 30 unfinished per address |
+| One visitor uses up the limit of all forms and quote pages | Medium | Limits count the visitor, not the web server |
+| Forged requests use up a provider's shared limit | Medium | Only verified requests count |
+| Tasks could be changed by members who may only view the record | Medium | Edit rights on the record, else 403 |
+| Imports ignored the right to create the records, and its loss | Medium | Asked at every step and batch |
+| A quoted name could pass as a known sender | Medium | Only the real address counts |
+| Files beyond the scanner's limits passed as clean | Medium | They count as not scanned |
+| Saving a scheduled rule again repeated its day; one workspace could hold up the others | Medium | Once per record and day; workspaces take turns |
+| A workspace waiting for erasure went on syncing, sending and running rules | Medium | Background work waits, and continues if the erasure is called off |
+| Checkout for fewer seats than active members | Medium | 400 |
+| One connection's delivery ID hid another's | Low | Unique per connection (migration 0082) |
+| Undo of a merge, and changes to a shared view, after losing the right | Low | 403 |
+| Outlook mail forged in the mailbox's own name counted as sent | Low | Counts as received |
+
+**Not fixed: needs the owner** ([readiness](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) items 27 to 30). Conversations that open through a matching address (**High**), API keys of people who left, what a dry run reveals, seats reduced at Stripe.
+
+**Accepted for now, in the order to pick up.**
+1. ClamAV reads only the first 100 MB of one packed part and does not report it.
+2. If Stripe is down while a workspace is erased, its subscription may go on. The log tells the operator.
+3. A second import of a workspace that waits more than 5 seconds for the first fails as `INTERRUPTED` and must be resumed by hand.
+4. The delivery ID of a custom webhook is not signed: whoever copies a request can send it again under another ID for 5 minutes. Dropping equal requests was built and taken out, because it also lost real submissions with equal content in the same second. The fix is a second signature version that covers the ID.
+5. Hardening: IPv6 limits per /64, a limit on `GET /hooks/p/…`, relative links in emails, a warning on failed sender authentication, start-up failure of a production worker without a file store.
+
+**Status.** Accepted, except the four owner decisions.

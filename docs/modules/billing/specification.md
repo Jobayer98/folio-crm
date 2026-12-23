@@ -82,7 +82,7 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 |---|---|---|---|
 | `getBilling` | GET `/{workspaceId}/billing` | `billing.read` | Plan, state, seats used of limit, meters, dates |
 | `listPlans` | GET `/billing/plans` | Signed in | Active plans |
-| `createCheckout` | POST `/{workspaceId}/billing/checkout` | `billing.manage` | `{planCode, seats}` → provider URL |
+| `createCheckout` | POST `/{workspaceId}/billing/checkout` | `billing.manage` | `{planCode, seats}` → provider URL. 400 for more seats than the plan has, or fewer than there are active members |
 | `createPortalSession` | POST `/{workspaceId}/billing/portal` | `billing.manage` | Provider URL |
 | `listBillingInvoices` | GET `/{workspaceId}/billing/invoices` | `billing.read` | Provider invoices (number, date, amount, status, PDF link) |
 | `receiveBillingWebhook` | POST `/hooks/billing` (outside the API contract, like every webhook) | Provider signature | 200 after the ledger write |

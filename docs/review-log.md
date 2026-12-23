@@ -5535,3 +5535,41 @@ Fix: migration `0081_erasure_ledger_rls.sql` (made with `pnpm db:generate --cust
 Not verified: the full suite. The API build under test held uncommitted work by the owner and by the M22-C01 session.
 
 Manual test: run `pnpm db:migrate`. Expected: `select relrowsecurity from pg_class where relname = 'erasure_ledger'` returns true, and an erasure still runs to the end (TC-PLT-012).
+
+### 2026-12-24 · M22-C01, security review of the post-MVP boundaries (D202)
+
+Baseline: 0848022, and c048b76 for the erasure ledger. Scope: threat model §3f to §3p and §3r. Four read-only reviewers read the code of each boundary; every finding was checked in the code before a fix. No path from one workspace to another was found. 14 findings fixed (list in D202), four wait for the owner (readiness items 27 to 30; 27 is High). Migration: 0082 makes delivery IDs unique per connection; no table, column or row is dropped.
+
+| Command | Result |
+|---|---|
+| Full suite (API, browser, workspace), two at a time | 1625 of 1664 pass, 1 skipped, **38 fail**: see below |
+| Every failing suite again, alone, after the corrections | pass |
+| Database tests | 6/6 |
+| `pnpm lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `pnpm api:diff 0848022` | no breaking change |
+| `pnpm audit` | none high or critical, 5 moderate |
+| Eleven deliberate breaks of the built code | all caught |
+| Both Caddyfiles in a real Caddy | page requests other than GET and HEAD, or with a body, are refused; a forged `X-Forwarded-For` is replaced; no quote address in the log |
+
+**The 38 failures.** The full suite was not run again after these corrections.
+
+| Suite | Cause | Now |
+|---|---|---|
+| `integrations-health`, `acquisition-processing` | This chore: a check against copied webhook requests also dropped real deliveries with equal content in the same second | Check removed; the small risk is recorded in D202 |
+| `billing-page-browser` | This chore: fewer seats than active members is now refused | Test expectation changed, see below |
+| `communication-composer-browser` | Older bug: after a field button in the template dialog, fast typing pressed the button again | Fixed in `templates.tsx` |
+| `deal-moves-browser` | Older: the test counted events that came with M20 | The test now names each event |
+| `reports-browser` | The test got a port that Chromium blocks | Passes alone, unchanged |
+| `automation-browser`, one case of `public-api` (connection reset) | Only in the full run; cause not established | Pass alone, unchanged |
+| `data-transfer-commit` | Under load a second import waits more than 5 seconds and fails (D202, accepted for now, item 3) | Passes alone, **not fixed** |
+
+Existing expectations changed, for the owner to check: checkout with 1 seat for 4 members, and with 2 for 3 members, is refused; the deal test lists the six events; the database test expects one more migration.
+
+Seen in Chromium at 390 px: the message for too few seats.
+
+Not verified: a release stack rebuilt and started; the release compose file with real values; real mailboxes, Stripe and other providers; an attack on a running host. The builds under test contained the owner's uncommitted changes to `platform/queues.ts` and `platform/runtime.ts`.
+
+Manual test:
+1. Run `pnpm db:migrate`, build and start. Share a lead with a Rep for viewing only and open its task as that Rep. Expected: changing the task is refused.
+2. As Owner of a workspace with 3 members, choose a plan with 2 seats. Expected: "This workspace has 3 active members."
+3. In My mailbox, make a new template, click `contact.firstName` and type at once. Expected: the text follows the field, which stands there once.

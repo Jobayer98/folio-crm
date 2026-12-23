@@ -97,7 +97,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M19 capture and API | D134 accepted; M13, M18 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M20 automation | D135 accepted; M19 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M21 sales operations | C01 to C04 built (D196 to D198, D201), in review | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
-| M22 release readiness | D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M22 release readiness | C01 in review (D202); D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M23 MFA | D139 accepted; M22 (or M12, by the owner's choice) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M24 billing (built right after M12, D149) | Built (D191, D194, D195); a trial run: Stripe test keys; real charging: prices, tax, country | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M25 WhatsApp | D141 accepted; M23; verification note | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
@@ -140,3 +140,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 24 | Files (D199). **Scanner decided 2026-12-23:** ClamAV on the same host. Still to confirm: 25 MiB for one file and 5 GiB for one workspace; the release server now needs about 4 GiB of memory | Nothing blocked | [D199](../decisions.md) |
 | 25 | Google app for Gmail (D177): register the app, then pass Google's review and its yearly third-party security assessment for reading mail. Until then only test users can connect, for 7 days at a time | Customers connecting Gmail; no chore | [Gmail note](../integrations/providers/gmail.md) |
 | 26 | Microsoft app for Outlook mail (D178): register the app and become a verified publisher. Without it, members of many organizations cannot approve Folio themselves | Customers connecting Microsoft 365; no chore | [Microsoft note](../integrations/providers/microsoft.md) |
+| 27 | **Private mail and conversations (D202, High).** A record created with someone's email address opens that person's conversation to the record's owner, and makes a colleague's private mail from that address be kept. Recommended: a personal mailbox matches only records its owner can see, and a new record gets an existing conversation as a suggestion, not a link | Customers connecting mailboxes; M22-C03 | [D202](../decisions.md) |
+| 28 | API keys of a member who left or is no longer Admin keep working (D181). Recommended: keep them, and list them for the Owner when that member is deactivated or demoted | M22-C03 | [D202](../decisions.md) |
+| 29 | An import's dry run says "already in Folio" also for leads and companies the importer cannot see (BR-DAT-007). Recommended: keep, as it prevents duplicates and names nothing | Nothing blocked | [D202](../decisions.md) |
+| 30 | Seats reduced on Stripe's page below the number of active members. Recommended: the workspace keeps working and nobody can be added until seats fit | Nothing blocked | [D202](../decisions.md) |

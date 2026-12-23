@@ -54,7 +54,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | API, worker | Optional. The trace collector's address; without it no trace is recorded |
 | `REDIS_PASSWORD` | API, worker | Existing |
 | `WEB_ORIGIN` | API (CSRF and Origin checks), worker (links in emails) | Existing; HTTPS in production |
-| `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. Staging: Caddy's fixed address `172.30.0.10` |
+| `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. The fixed addresses of Caddy and the web server. Staging `172.30.0.10,172.30.0.11`; release `172.29.10.10,172.29.10.11` |
 | `API_HOST` | API | `127.0.0.1` locally; `0.0.0.0` in the container behind Caddy |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `SMOKE_NAME` | Operator command (D48) | Smoke-test account on staging, created once over SSH |
 | `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
