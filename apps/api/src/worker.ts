@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { readWorkerEnv } from "@folio/config/env";
+import { readErasureLedgerFile, readWorkerEnv } from "@folio/config/env";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AcquisitionModule } from "./acquisition/module.js";
@@ -15,7 +15,7 @@ import { IntegrationsModule } from "./integrations/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { NotificationsModule } from "./notifications/module.js";
 import { PlatformModule } from "./platform/module.js";
-import { WorkerRuntime, frameworkLog, nameMetrics, nameService, startTracing, type RuntimeOptions } from "./platform/public.js";
+import { WorkerRuntime, WorkspaceErasure, frameworkLog, nameMetrics, nameService, readErasureRecords, startTracing, type RuntimeOptions } from "./platform/public.js";
 import { SalesModule } from "./sales/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 
@@ -76,4 +76,24 @@ export async function startWorker(options: RuntimeOptions = {}) {
       await stopTracing();
     },
   };
+}
+
+/**
+ * After a restored database backup and before anything takes requests: erases again every workspace that the file
+ * outside the database lists. Repeating it changes nothing. Returns how many are listed; throws when one could not be
+ * erased or the file cannot be read, and then the restored system must not start.
+ */
+export async function reapplyErasures(): Promise<number> {
+  readWorkerEnv(process.env);
+  const file = readErasureLedgerFile(process.env);
+  if (!file) throw new Error("ERASURE_LEDGER_FILE must be set.");
+  nameService("worker");
+  const records = await readErasureRecords(file);
+  const app = await NestFactory.createApplicationContext(WorkerModule, { logger: frameworkLog });
+  try {
+    for (const record of records) await app.get(WorkspaceErasure).reapply(record);
+  } finally {
+    await app.close();
+  }
+  return records.length;
 }

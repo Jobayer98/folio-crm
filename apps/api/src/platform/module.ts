@@ -1,5 +1,6 @@
 import { Global, Module } from "@nestjs/common";
 import { Entitlements } from "./entitlements.js";
+import { ErasureDatabase, WorkspaceErasure } from "./erasure.js";
 import { EventConsumer } from "./consumer.js";
 import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
@@ -21,7 +22,7 @@ import { WorkerRuntime } from "./runtime.js";
 import { SignalHub, Signals } from "./signals.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, Purges, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, Purges, ErasureDatabase, WorkspaceErasure, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub,
 ];
 
 /**

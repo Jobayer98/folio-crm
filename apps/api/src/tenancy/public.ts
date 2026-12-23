@@ -1,6 +1,5 @@
 // Tenancy's public interface. Other contexts import only from here.
 export { lockCurrency } from "./currency.js";
-export { requestErasureCompletionMail } from "./erasure.js";
 export { DeliveryAddresses } from "./delivery.js";
 export {
   MemberDirectory,

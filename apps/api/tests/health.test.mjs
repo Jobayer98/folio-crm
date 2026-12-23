@@ -12,7 +12,7 @@ const docker = promisify(execFile);
 test("public health probes follow dependency failure and recovery", async () => {
   const credentials = {
     PGDATABASE: "folio_probe_test", POSTGRES_PASSWORD: randomUUID(),
-    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(), REDIS_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(), REDIS_PASSWORD: randomUUID(),
   };
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")

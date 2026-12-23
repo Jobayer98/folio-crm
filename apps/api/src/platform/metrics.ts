@@ -19,6 +19,7 @@ export const queryDuration = new Histogram({ ...options, name: "folio_db_query_d
 export const limitRejections = new Counter({ ...options, name: "folio_rate_limit_rejections_total", help: "Requests refused by a rate limit", labelNames: ["limit"] });
 export const authFailures = new Counter({ ...options, name: "folio_auth_failures_total", help: "Refused sign-in, verification, reset and session commands", labelNames: ["reason"] });
 export const handlerFailures = new Counter({ ...options, name: "folio_handler_failures_total", help: "Events a handler gave up on; each needs a replay", labelNames: ["handler"] });
+export const erasureFailures = new Counter({ ...options, name: "folio_workspace_erasure_failures_total", help: "Runs of a workspace's erasure that failed after its first attempts were used up" });
 export const reminderLag = new Histogram({ ...options, name: "folio_reminder_send_lag_seconds", help: "From the time a reminder was set for to its sending", buckets: [5, 15, 30, 60, 120, 300, 600, 1800, 3600, 14400] });
 export const mailFailures = new Counter({ ...options, name: "folio_email_send_failures_total", help: "Emails the provider did not take, per attempt", labelNames: ["purpose"] });
 

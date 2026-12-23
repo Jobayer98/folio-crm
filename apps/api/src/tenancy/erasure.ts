@@ -5,8 +5,8 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, eq, sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { append } from "../audit/public.js";
-import { IdentityDirectory, RequestAuthentication, requestWorkspaceErasedMail } from "../auth/public.js";
-import { Database, RateLimiter, apiError, notFound, outbox, type Transaction } from "../platform/public.js";
+import { IdentityDirectory, RequestAuthentication } from "../auth/public.js";
+import { Database, RateLimiter, WorkspaceErasure, apiError, notFound, outbox } from "../platform/public.js";
 import { erasureRequested } from "./erasure-mail.js";
 import { can } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
@@ -30,6 +30,7 @@ export class Erasure {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
     @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
+    @Inject(WorkspaceErasure) private readonly runner: WorkspaceErasure,
   ) {}
 
   /**
@@ -70,6 +71,8 @@ export class Erasure {
         { action: "workspace.erasure-requested", entityType: "workspace", entityId: actor.workspaceId, changes: { erasureDueAt } },
       );
       await outbox.add(tx, { ...erasureRequested, payload: { workspaceId: actor.workspaceId }, actorMembershipId: caller.membershipId });
+      const dueAt = row.erasureDueAt;
+      this.database.afterCommit(() => this.runner.schedule(actor.workspaceId, dueAt));
       return { data: { erasureDueAt } };
     });
   }
@@ -116,10 +119,3 @@ export class Erasure {
     });
   }
 }
-
-/**
- * Tenancy's erasure-completion callback for Platform's runner: in the runner's transaction, asks Identity to tell the
- * requester their workspace is gone.
- */
-export const requestErasureCompletionMail = (tx: Transaction, requesterUserId: string) =>
-  requestWorkspaceErasedMail(tx, requesterUserId);

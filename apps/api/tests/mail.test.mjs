@@ -41,7 +41,7 @@ test("TC-PLT-009 mail settings: production takes a provider with a login and enc
 test("AC-PLT-024 the worker refuses to start in production with the local mail catcher", () => {
   const env = {
     ...process.env, NODE_ENV: "production", WEB_ORIGIN: "https://crm.example.test", PGHOST: "127.0.0.1", PGPORT: "1", PGDATABASE: "x",
-    APP_DB_PASSWORD: "x", RELAY_DB_PASSWORD: "x", REDIS_HOST: "127.0.0.1", REDIS_PORT: "1", REDIS_PASSWORD: "x", WORKER_HEALTH_PORT: "0", SECRET_KEYS: `1:${Buffer.alloc(32, 7).toString("base64")}`, SECRET_KEY_CURRENT: "1",
+    APP_DB_PASSWORD: "x", RELAY_DB_PASSWORD: "x", ERASURE_DB_PASSWORD: "x", ERASURE_LEDGER_FILE: "/data/erasures/erasures.jsonl", REDIS_HOST: "127.0.0.1", REDIS_PORT: "1", REDIS_PASSWORD: "x", WORKER_HEALTH_PORT: "0", SECRET_KEYS: `1:${Buffer.alloc(32, 7).toString("base64")}`, SECRET_KEY_CURRENT: "1",
   };
   const start = (extra) => spawnSync(process.execPath, ["dist/main.js"], { cwd: `${root}/apps/worker`, env: { ...env, ...extra }, timeout: 15_000, encoding: "utf8" });
   for (const extra of [{}, { MAIL_TRANSPORT: "mailpit" }]) {

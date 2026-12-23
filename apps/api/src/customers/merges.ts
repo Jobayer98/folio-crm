@@ -7,7 +7,6 @@ import { append } from "../audit/public.js";
 import { customFieldSet } from "../customization/public.js";
 import {
   Database,
-  ErasurePurgers,
   JobQueues,
   Jobs,
   Participants,
@@ -82,19 +81,6 @@ export class Merges implements OnModuleInit {
     this.participants.register(PurgeParticipants, {
       name: "customers.merge-undo",
       impl: { name: "customers.merge-undo", purgeExpired: (limit) => this.purgeUndoData(limit) },
-    });
-    this.participants.register(ErasurePurgers, {
-      name: "customers.merges",
-      impl: {
-        name: "customers.merges",
-        purge: async (tx, workspaceId, limit) => {
-          // Moves go with their job (cascade); the count is the jobs'.
-          const deleted = await tx.execute(
-            sql`delete from ${mergeJobs} where id = any(array(select id from ${mergeJobs} where workspace_id = ${workspaceId} limit ${limit}))`,
-          );
-          return deleted.rowCount ?? 0;
-        },
-      },
     });
   }
 

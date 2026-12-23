@@ -3,8 +3,7 @@ import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { startWorker } from "../dist/worker.js";
 import { hashPassword } from "../dist/auth/password.js";
-import { Database } from "../dist/platform/database.js";
-import { requestErasureCompletionMail } from "../dist/tenancy/public.js";
+import { WorkspaceErasure } from "../dist/platform/public.js";
 import { client, origin, startStack } from "./stack.mjs";
 
 const T = {
@@ -186,9 +185,10 @@ test("Workspace erasure request and cancel against PostgreSQL, Redis and Mailpit
     assert.equal((await mail.messages(other.email)).length, 0);
   });
 
-  await t.test("erasure-completion callback emails the requester", async () => {
-    const database = app.get(Database);
-    await database.run({}, (tx) => requestErasureCompletionMail(tx, owner.id));
+  await t.test("the end of the erasure is emailed to the requester", async () => {
+    await admin.query("update workspaces set erasure_started_at = null, erasure_due_at = now() where id = $1", [ws.id]);
+    await app.get(WorkspaceErasure).erase(ws.id);
+    assert.equal(await state(ws.id), undefined);
     const message = await waitForMail(owner.email, "Your Folio CRM workspace was erased");
     assert.match(message.Text, /has been erased/);
   });

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { SalesErasure } from "./erasure.js";
 import { AuthModule } from "../auth/module.js";
 import { CustomizationModule } from "../customization/module.js";
 import { TenancyModule } from "../tenancy/module.js";
@@ -20,7 +21,7 @@ import { DealSubjects } from "./subjects.js";
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [PipelinesController, DealsController],
-  providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews, DealExport, DealReassign, DealShares, DealSubjects, SalesMerge],
+  providers: [Pipelines, Deals, SalesQueries, SalesReports, DealTagUsage, DealListViews, DealExport, DealReassign, DealShares, DealSubjects, SalesMerge, SalesErasure],
   exports: [SalesQueries, SalesReports, Deals],
 })
 export class SalesModule {}

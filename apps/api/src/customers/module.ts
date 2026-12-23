@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { CustomersErasure } from "./erasure.js";
 import { AuthModule } from "../auth/module.js";
 import { CustomizationModule } from "../customization/module.js";
 import { TenancyModule } from "../tenancy/module.js";
@@ -21,7 +22,7 @@ import { Merges } from "./merges.js";
   imports: [AuthModule, CustomizationModule, TenancyModule],
   // The merge routes come first, so `/contacts/merge` is never read as a contact ID.
   controllers: [ContactMergeController, CompanyMergeController, MergesController, CompaniesController, ContactsController],
-  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign, CustomerShares, Merges, CustomerMergeParticipants],
+  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign, CustomerShares, Merges, CustomerMergeParticipants, CustomersErasure],
   exports: [CustomerQueries, Companies, Contacts],
 })
 export class CustomersModule {}

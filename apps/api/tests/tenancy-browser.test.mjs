@@ -31,7 +31,7 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
     PGDATABASE: "folio_tenancy_ui_test",
     POSTGRES_PASSWORD: randomUUID(),
     MIGRATION_PASSWORD: randomUUID(),
-    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(),
+    APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
   const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")

@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { EngagementErasure } from "./erasure.js";
 import { AuthModule } from "../auth/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { Activities } from "./activities.js";
@@ -15,6 +16,6 @@ import { TaskSubjects } from "./subjects.js";
   imports: [AuthModule, TenancyModule],
   controllers: [EngagementController],
   exports: [Activities, Tasks],
-  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign, TaskSubjects, EngagementMerge],
+  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign, TaskSubjects, EngagementMerge, EngagementErasure],
 })
 export class EngagementModule {}

@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { createApp } from "../dist/app.js";
 import { Merges } from "../dist/customers/merges.js";
-import { ErasurePurgers, Participants, PurgeParticipants } from "../dist/platform/public.js";
+import { Participants, PurgeParticipants, WorkspaceErasure } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -368,11 +367,11 @@ test("TC-CUS-009 merge contacts and companies", async (t) => {
     } finally {
       await appRole.query("rollback");
     }
-    const purger = participants.find(ErasurePurgers, "customers.merges");
-    const db = drizzle(admin);
-    let removed;
-    do removed = await db.transaction((tx) => purger.purge(tx, ws.id, 2));
-    while (removed > 0);
+    // A survivor of one merge and a loser of the next: records go before the ones they were merged into.
+    assert.ok((await count("select count(*) from contacts where workspace_id = $1 and merged_into_id is not null", [ws.id])) > 0);
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() where id = $1", [ws.id]);
+    await app.get(WorkspaceErasure).erase(ws.id);
+    assert.equal(await count("select count(*) from contacts where workspace_id = $1", [ws.id]), 0);
     assert.equal(await count("select count(*) from merge_jobs where workspace_id = $1", [ws.id]), 0);
     assert.equal(await count("select count(*) from merge_moves where workspace_id = $1", [ws.id]), 0);
   });

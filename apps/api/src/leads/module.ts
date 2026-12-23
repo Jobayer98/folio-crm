@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { LeadsErasure } from "./erasure.js";
 import { AuthModule } from "../auth/module.js";
 import { CustomizationModule } from "../customization/module.js";
 import { TenancyModule } from "../tenancy/module.js";
@@ -22,7 +23,7 @@ import { LeadSubjects } from "./subjects.js";
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   controllers: [LeadsController, ScoringController],
-  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge, LeadScoring, LeadRouting],
+  providers: [Leads, LeadQueries, LeadReports, LeadTagUsage, LeadListViews, LeadImport, LeadExport, LeadReassign, LeadShares, LeadSubjects, LeadMerge, LeadScoring, LeadRouting, LeadsErasure],
   exports: [LeadQueries, LeadReports, LeadRouting, Leads],
 })
 export class LeadsModule {}
