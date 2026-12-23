@@ -42,6 +42,8 @@ export const billingPlans = pgTable(
     sample: boolean("sample").notNull(),
     /** Offered to choose. A plan no longer offered goes on for the workspaces that have it. */
     active: boolean("active").notNull().default(true),
+    /** The payment provider's price for it; without one it cannot be bought. */
+    providerPriceId: text("provider_price_id"),
     updatedAt: instant("updated_at").defaultNow().notNull(),
   },
   (t) => [
@@ -51,6 +53,8 @@ export const billingPlans = pgTable(
     check("billing_plans_price", sql`${t.priceMinor} >= 0 and ${t.currency} ~ '^[A-Z]{3}$'`),
     check("billing_plans_entitlements", sql`jsonb_typeof(${t.entitlements}) = 'object'`),
     check("billing_plans_default", sql`${t.active} or not ${t.isDefault}`),
+    check("billing_plans_provider_price", sql`${t.providerPriceId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    uniqueIndex("billing_plans_provider_price_key").on(t.providerPriceId),
     uniqueIndex("billing_plans_one_default").on(t.isDefault).where(sql`${t.isDefault}`),
   ],
 );
@@ -74,6 +78,9 @@ export const subscriptions = pgTable(
     // The plan whose longer run history still applies for a while after a change (BR-BIL-011).
     previousPlanCode: text("previous_plan_code").references(() => billingPlans.code, { onDelete: "restrict" }),
     planChangedAt: instant("plan_changed_at"),
+    // The payment provider's names for the payer and for what it charges. Nothing else about them is kept.
+    providerCustomerId: text("provider_customer_id"),
+    providerSubscriptionId: text("provider_subscription_id"),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
     version: integer("version").notNull().default(1),
@@ -88,6 +95,8 @@ export const subscriptions = pgTable(
     check("subscriptions_seats", sql`${t.seats} >= 1`),
     check("subscriptions_version", sql`${t.version} >= 1`),
     index("subscriptions_plan").on(t.planCode),
+    check("subscriptions_provider", sql`${t.providerCustomerId} ~ '^[A-Za-z0-9_]{1,100}$' and ${t.providerSubscriptionId} ~ '^[A-Za-z0-9_]{1,100}$' and (${t.providerSubscriptionId} is null or ${t.providerCustomerId} is not null)`),
+    uniqueIndex("subscriptions_provider_customer").on(t.providerCustomerId),
   ],
 );
 
@@ -107,5 +116,25 @@ export const usageMeters = pgTable(
     check("usage_meters_key", sql`${t.key} in ('campaign_emails_month', 'whatsapp_conversations_month', 'ai_credits_month')`),
     check("usage_meters_period", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("usage_meters_used", sql`${t.used} >= 0`),
+  ],
+);
+
+/** What the payment provider reported, once per event. An event waits until the provider was asked what is true now. */
+export const billingEvents = pgTable(
+  "billing_events",
+  {
+    providerEventId: text("provider_event_id").primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    type: text("type").notNull(),
+    receivedAt: instant("received_at").defaultNow().notNull(),
+    appliedAt: instant("applied_at"),
+  },
+  (t) => [
+    check("billing_events_id", sql`char_length(${t.providerEventId}) between 1 and 200`),
+    check("billing_events_type", sql`${t.type} ~ '^[a-z_.]{1,100}$'`),
+    index("billing_events_workspace").on(t.workspaceId),
+    index("billing_events_waiting").on(t.workspaceId).where(sql`${t.appliedAt} is null`),
   ],
 );

@@ -9,6 +9,7 @@ export interface PlanRow {
   entitlements: PlanEntitlements;
   isDefault: boolean;
   sample: boolean;
+  providerPriceId: string | null;
 }
 
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,14 +28,15 @@ export function readPlanFile(file: unknown): PlanRow[] {
   const plans = file.plans.map((plan: unknown, index): PlanRow => {
     const at = `Plan ${index + 1}`;
     if (!object(plan)) throw new Error(`${at} must be an object.`);
-    only(plan, ["code", "name", "interval", "priceMinor", "currency", "default", "entitlements"], at);
-    const { code, name, interval, priceMinor, currency, entitlements } = plan;
+    only(plan, ["code", "name", "interval", "priceMinor", "currency", "default", "entitlements", "providerPriceId"], at);
+    const { code, name, interval, priceMinor, currency, entitlements, providerPriceId = null } = plan;
     if (typeof code !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(code)) throw new Error(`${at}: "code" must be lowercase letters, digits and hyphens.`);
     if (typeof name !== "string" || name.trim() !== name || name.length < 1 || name.length > 60) throw new Error(`${code}: "name" must have 1 to 60 characters.`);
     if (!planIntervals.includes(interval as PlanInterval)) throw new Error(`${code}: "interval" must be MONTH or YEAR.`);
     if (!whole(priceMinor, 0, 2_147_483_647)) throw new Error(`${code}: "priceMinor" must be a whole number of minor units.`);
     if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) throw new Error(`${code}: "currency" must be a three-letter code.`);
     if (plan.default !== undefined && typeof plan.default !== "boolean") throw new Error(`${code}: "default" must be true or false.`);
+    if (providerPriceId !== null && (typeof providerPriceId !== "string" || !/^price_[A-Za-z0-9]{1,90}$/.test(providerPriceId))) throw new Error(`${code}: "providerPriceId" must be a Stripe price ID, such as price_123.`);
     if (!object(entitlements)) throw new Error(`${code}: "entitlements" must be an object.`);
     only(entitlements, entitlementKeys, `${code}: "entitlements"`);
     for (const [key, value] of Object.entries(entitlements)) {
@@ -45,9 +47,11 @@ export function readPlanFile(file: unknown): PlanRow[] {
     if (limits.automation_history_days !== undefined && !whole(limits.automation_history_days, MIN_HISTORY_DAYS, 3650)) {
       throw new Error(`${code}: "automation_history_days" must be ${MIN_HISTORY_DAYS} to 3650.`);
     }
-    return { code, name, interval: interval as PlanInterval, priceMinor, currency, entitlements: limits, isDefault: plan.default === true, sample: sample as boolean };
+    return { code, name, interval: interval as PlanInterval, priceMinor, currency, entitlements: limits, isDefault: plan.default === true, sample: sample as boolean, providerPriceId };
   });
   if (new Set(plans.map(({ code }) => code)).size !== plans.length) throw new Error("Two plans have the same code.");
+  const prices = plans.flatMap(({ providerPriceId }) => providerPriceId ?? []);
+  if (new Set(prices).size !== prices.length) throw new Error("Two plans have the same \"providerPriceId\".");
   if (plans.filter(({ isDefault }) => isDefault).length !== 1) throw new Error("Exactly one plan must be the default.");
   return plans;
 }

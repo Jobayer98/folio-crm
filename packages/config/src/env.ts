@@ -270,6 +270,20 @@ export function readBillingSettings(env: Environment) {
   if (enabled !== "true" && enabled !== "false") throw new Error("BILLING_ENABLED must be true or false");
   return { enabled: enabled === "true", trialDays: integer(env, "BILLING_TRIAL_DAYS", 365, 14), graceDays: integer(env, "BILLING_GRACE_DAYS", 365, 14) };
 }
+/**
+ * The payment provider's keys, or null when this server has none. A live key is for production only, so that no test or
+ * development server can ever charge a card. The API and the worker must agree.
+ */
+export function readStripeSettings(env: Environment) {
+  const { STRIPE_SECRET_KEY: secretKey = "", STRIPE_WEBHOOK_SECRET: webhookSecret = "", STRIPE_PORTAL_CONFIGURATION: portalConfiguration = "" } = env;
+  if (!secretKey && !webhookSecret && !portalConfiguration) return null;
+  const mode = /^[sr]k_(test|live)_[A-Za-z0-9_]{8,}$/.exec(secretKey)?.[1];
+  if (!mode) throw new Error("STRIPE_SECRET_KEY must be a Stripe secret or restricted key");
+  if (!/^whsec_[A-Za-z0-9_+/=]{8,}$/.test(webhookSecret)) throw new Error("STRIPE_WEBHOOK_SECRET must be the signing secret of Stripe's webhook endpoint");
+  if (portalConfiguration && !/^bpc_[A-Za-z0-9]+$/.test(portalConfiguration)) throw new Error("STRIPE_PORTAL_CONFIGURATION must be a portal configuration ID");
+  if (mode === "live" && env.NODE_ENV !== "production") throw new Error("STRIPE_SECRET_KEY is a live key; use a test key outside production");
+  return { secretKey, webhookSecret, portalConfiguration: portalConfiguration || null, live: mode === "live" };
+}
 export function readCustomRolesMax(env: Environment) {
   return integer(env, "CUSTOM_ROLES_MAX", 200, 20);
 }

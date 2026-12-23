@@ -20,8 +20,8 @@ async function main() {
   try {
     await drizzle(client).transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(187411, 2)`);
-      // At most one row may be the default at any moment, so the old one gives way first.
-      await tx.update(billingPlans).set({ isDefault: false }).where(sql`${billingPlans.isDefault}`);
+      // Only one row may be the default or have a given price at any moment, so the old ones give way first.
+      await tx.update(billingPlans).set({ isDefault: false, providerPriceId: null });
       await tx.update(billingPlans).set({ active: false, updatedAt: sql`now()` }).where(notInArray(billingPlans.code, plans.map(({ code }) => code)));
       for (const { code, ...values } of plans) {
         const set = { ...values, active: true, updatedAt: sql`now()` };
