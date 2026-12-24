@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { writeFileSync } from "node:fs";
 import { createApp } from "../dist/app.js";
+import { freePort } from "../tests/free-port.mjs";
 import { client, startStack } from "../tests/stack.mjs";
 import { percentile, seedLarge } from "./dataset.mjs";
 
@@ -32,7 +33,7 @@ try {
   console.log(`Seeded in ${Math.round((Date.now() - started) / 1000)} s: ${JSON.stringify(size)} in one workspace, three tenths of that in another.`);
   if (process.env.BENCH_SQL) await superuser(process.env.BENCH_SQL);
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
 

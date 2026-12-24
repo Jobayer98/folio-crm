@@ -1,10 +1,10 @@
 import "reflect-metadata";
-import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { cpus, totalmem } from "node:os";
-import { fileURLToPath } from "node:url";
+import { freePort } from "../tests/free-port.mjs";
 import { client, startStack } from "../tests/stack.mjs";
-import { percentile, seedLarge } from "./dataset.mjs";
+import { seedLarge } from "./dataset.mjs";
+import { memoryOf, sleep, start as startService, summary } from "./service.mjs";
 
 // The product under load, against the targets in docs/requirements.md and section K of each specification. Not part of
 // `pnpm test`. Run it after `pnpm build` with
@@ -14,21 +14,18 @@ import { percentile, seedLarge } from "./dataset.mjs";
 // LOAD_POOLS lists DB_POOL_MAX values to try one after another on the same data; repeat them, as in 5,10,5,10, because the
 // machine itself gets faster and slower. Nothing else may run meanwhile: the load of the machine is printed first.
 // LOAD_STEPS lists "people:seconds between two actions"; LOAD_SECONDS is the time measured for each.
+// A soak is one long step without the first part. LOAD_WINDOW, in seconds, then also prints each stretch of that length
+// with the memory of the processes and the events waiting:
+//   BENCH_ROUNDS=0 LOAD_STEPS=100:5 LOAD_SECONDS=3600 LOAD_WINDOW=300 node apps/api/benchmarks/load.mjs
 const load = (process.env.LOAD_STEPS ?? "100:10,100:5,100:2,200:2").split(",").map((step) => step.split(":").map(Number));
 const pools = (process.env.LOAD_POOLS ?? "5").split(",").map(Number);
 const seconds = Number(process.env.LOAD_SECONDS ?? 60);
+const window = Number(process.env.LOAD_WINDOW ?? 0);
 const rounds = Number(process.env.BENCH_ROUNDS ?? 30);
 const auditEntries = Number(process.env.BENCH_AUDIT ?? 1_000_000);
-const root = fileURLToPath(new URL("../../../", import.meta.url));
 const argon2 = createRequire(new URL("../package.json", import.meta.url))("@node-rs/argon2");
 const W = "/api/v1/workspaces/{workspaceId}";
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const summary = (times) => {
-  const sorted = [...times].sort((a, b) => a - b);
-  const ms = (share) => Math.round(percentile(sorted, share) * 10) / 10;
-  return { n: sorted.length, p50: ms(0.5), p95: ms(0.95), p99: ms(0.99), max: ms(1) };
-};
 
 const steps = [];
 const stack = await startStack({ after: (step) => steps.push(step) }, "folio_load");
@@ -78,27 +75,7 @@ async function seed() {
   return { large, people, small, busy, board, stages, members };
 }
 
-/** The built service as its own process, so the driver's work is not counted as the server's. */
-async function start(script, ready, env) {
-  const child = spawn(process.execPath, [script], { cwd: root, env: { ...process.env, ...env } });
-  cleanup.push(() => child.kill());
-  let out = "";
-  child.stdout.on("data", (chunk) => { if (out.length < 20_000) out += chunk; });
-  child.stderr.on("data", (chunk) => process.stderr.write(chunk));
-  for (let i = 0; i < 300; i += 1) {
-    const found = ready.exec(out);
-    if (found) {
-      const stop = async () => {
-        const gone = new Promise((resolve) => child.once("exit", resolve));
-        child.kill();
-        await gone;
-      };
-      return { url: found[1], stop };
-    }
-    await sleep(100);
-  }
-  throw new Error(`${script} did not start: ${out}`);
-}
+const start = (script, ready, env) => startService(cleanup, script, ready, env);
 
 try {
   console.log(`Machine: ${cpus()[0].model.trim()}, ${cpus().length} threads, ${Math.round(totalmem() / 2 ** 30)} GB. PostgreSQL, Redis, the services and this driver share it.`);
@@ -112,9 +89,9 @@ try {
   console.log(`Seeded in ${Math.round((Date.now() - started) / 1000)} s: 100,000 records, 20,000 activities on one company, 5,000 open deals on one board, ${auditEntries} audit entries.`);
   const { large, people, small } = data;
   const metricsPort = 19_464;
-  const startApi = (pool) => start("apps/api/dist/main.js", /listening at (http:\S+)/, { API_PORT: "0", METRICS_PORT: String(metricsPort), DB_POOL_MAX: String(pool), NODE_ENV: "test" });
+  const startApi = async (pool) => start("apps/api/dist/main.js", /listening at (http:\S+)/, { API_PORT: String(await freePort()), METRICS_PORT: String(metricsPort), DB_POOL_MAX: String(pool), NODE_ENV: "test" });
   let api = await startApi(pools[0]);
-  await start("apps/worker/dist/main.js", /Worker (running)/, { WORKER_HEALTH_PORT: "0", NODE_ENV: "test" });
+  const worker = await start("apps/worker/dist/main.js", /Worker (running)/, { WORKER_HEALTH_PORT: "0", NODE_ENV: "test" });
   let call = await client(api.url);
   const ask = async (as, ws, method, path, { body, ids = {}, query = "", headers, contract = false } = {}) => {
     const begun = performance.now();
@@ -192,8 +169,10 @@ try {
     await redisCommand("FLUSHALL");
     return signIn();
   });
-  console.log("\nOne person at a time, in milliseconds:");
-  console.table(alone);
+  if (rounds > 0) {
+    console.log("\nOne person at a time, in milliseconds:");
+    console.table(alone);
+  }
 
   // Many at once. Half of them work in the large workspace, the others in the small ones.
   const { rows: sessions } = await admin.query("select m.id, m.user_id from workspace_memberships m where m.workspace_id = $1 and m.role in ('REP', 'MANAGER', 'OWNER') limit 50", [large.id]);
@@ -205,6 +184,8 @@ try {
     await admin.query("insert into auth_sessions (user_id, family_id, access_hash, refresh_hash, expires_at) values ($1, $2, $3, $4, now() + interval '1 day')", [row.user_id, randomUUID(), digest(access), digest(randomBytes(32).toString("base64url"))]);
     workers.push({ ws: large, as: { cookie: `folio_access=${access}` } });
   }
+  // An access token lives 15 minutes and the browser renews it; here every session outlives the run.
+  await admin.query("update auth_sessions set created_at = now() + interval '12 hours'");
   const others = small.flatMap((ws) => ws.members.map((m) => ({ ws, as: m.user })));
   const crowd = Array.from({ length: 400 }, (_, i) => (i % 2 ? others[((i - 1) / 2) % others.length] : workers[(i / 2) % workers.length]));
   // What one action asks of the API, as counted in the browser: a list, a record with its timeline, and so on.
@@ -237,6 +218,7 @@ try {
     }
     const results = new Map();
     const bad = new Map();
+    let stretch = { times: [], failed: 0 };
     let measuring = false;
     let stop = false;
     let waiting = 0;
@@ -249,8 +231,14 @@ try {
           const res = await ask(as, ws, method, path, options).catch((error) => ({ ms: 0, status: 0, code: error.cause?.code ?? error.message }));
           if (!measuring) continue;
           // A Rep may open a record only within their scope; that 404 is a normal answer.
-          if (![200, 201, 404].includes(res.status)) bad.set(`${action.name}: ${res.status} ${res.code}`, (bad.get(`${action.name}: ${res.status} ${res.code}`) ?? 0) + 1);
-          else results.set(action.name, [...(results.get(action.name) ?? []), res.ms]);
+          if (![200, 201, 404].includes(res.status)) {
+            stretch.failed += 1;
+            bad.set(`${action.name}: ${res.status} ${res.code}`, (bad.get(`${action.name}: ${res.status} ${res.code}`) ?? 0) + 1);
+          } else {
+            stretch.times.push(res.ms);
+            if (!results.has(action.name)) results.set(action.name, []);
+            results.get(action.name).push(res.ms);
+          }
         }
         // Between half and one and a half times the pause, as people do not keep step.
         await sleep(pause * 1000 * (0.5 + Math.random()));
@@ -259,12 +247,25 @@ try {
     const crowdWork = crowd.slice(0, count).map(person);
     await sleep(pause * 1000 + 3_000);
     measuring = true;
-    const until = Date.now() + seconds * 1000;
+    const from = Date.now();
+    const until = from + seconds * 1000;
+    let next = from + window * 1000;
+    const report = async () => {
+      const { times, failed } = stretch;
+      stretch = { times: [], failed: 0 };
+      const { rows: [events] } = await admin.query("select count(*)::int as waiting, coalesce(extract(epoch from now() - min(occurred_at)), 0)::int as oldest from outbox_events where status = 'PENDING'");
+      const [apiMb, workerMb] = [await memoryOf(api.pid), await memoryOf(worker.pid)];
+      console.log(JSON.stringify({ minute: Math.round((Date.now() - from) / 60_000), ...summary(times), failed, apiMb, workerMb, eventsWaiting: events.waiting, oldestSeconds: events.oldest }));
+    };
     while (Date.now() < until) {
       const text = await scrape();
       const value = (state) => Number(new RegExp(`folio_db_pool_connections\\{[^}]*pool="app"[^}]*state="${state}"[^}]*\\} (\\d+)`).exec(text)?.[1] ?? 0);
       waiting = Math.max(waiting, value("waiting"));
       inUse = Math.max(inUse, value("in_use"));
+      if (window && Date.now() >= next) {
+        next += window * 1000;
+        await report();
+      }
       await sleep(500);
     }
     measuring = false;

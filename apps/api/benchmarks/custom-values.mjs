@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { createApp } from "../dist/app.js";
+import { freePort } from "../tests/free-port.mjs";
 import { client, startStack } from "../tests/stack.mjs";
 import { percentile, seedLarge } from "./dataset.mjs";
 
@@ -24,7 +25,7 @@ try {
   const started = Date.now();
   const { large, people } = await seedLarge(stack, { leads: 100_000, contacts: 1_000, companies: 500, deals: 1_000 });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
 

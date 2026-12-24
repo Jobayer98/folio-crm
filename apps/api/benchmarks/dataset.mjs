@@ -80,4 +80,40 @@ export async function seedLarge({ admin, user, workspace }, size) {
   return { large, people: { Owner: owner, Manager: manager, Rep: rep } };
 }
 
+/** 100,000 conversations with 200,000 messages in the workspace of `seedLarge`. */
+export async function seedConversations(admin, large) {
+  // Four shared mailboxes with an inbox each hold 60 % of the conversations, ten personal ones the rest. Seven in ten
+  // are linked to a contact. Every conversation has two messages of about 600 characters.
+  await admin.query(
+    `with made as (
+       insert into integration_connections (workspace_id, provider, scope, owner_membership_id, display_name, ceiling, created_by_membership_id)
+       select $1, 'gmail', case when n <= 4 then 'WORKSPACE' else 'PERSONAL' end, case when n > 4 then ($2::uuid[])[n - 2] end, 'Mailbox ' || n, '{}', $3
+       from generate_series(1, 14) n returning id, owner_membership_id, display_name)
+     insert into channel_accounts (workspace_id, connection_id, kind, owner_membership_id, address, display_name)
+     select $1, id, case when owner_membership_id is null then 'SHARED' else 'PERSONAL' end, owner_membership_id, replace(lower(display_name), ' ', '') || '@folio.test', display_name from made`,
+    [large.id, large.memberships, large.memberships[0]]);
+  await admin.query("insert into inboxes (workspace_id, name) select $1, 'Inbox ' || n from generate_series(1, 4) n", [large.id]);
+  await admin.query(
+    `insert into inbox_channels (workspace_id, channel_account_id, inbox_id)
+     select $1, a.id, i.id from channel_accounts a join inboxes i on i.workspace_id = $1 and i.name = replace(a.display_name, 'Mailbox', 'Inbox') where a.workspace_id = $1 and a.kind = 'SHARED'`, [large.id]);
+  // The Rep and nine others work one inbox.
+  await admin.query("insert into inbox_members (workspace_id, inbox_id, membership_id) select $1, i.id, m from inboxes i, unnest($2::uuid[]) m where i.workspace_id = $1 and i.name = 'Inbox 1'", [large.id, large.memberships.slice(2, 12)]);
+  await admin.query(
+    `insert into conversations (workspace_id, channel_account_id, inbox_id, subject, status, matched, assignee_membership_id, last_message_at)
+     select $1, a.id, c.inbox_id, 'Order ' || n || ' and delivery', (array['OPEN', 'PENDING', 'CLOSED', 'CLOSED', 'CLOSED'])[1 + n % 5], a.kind = 'PERSONAL' or n % 10 < 7,
+       case when a.kind = 'SHARED' and n % 3 = 0 then ($2::uuid[])[3 + n % 10] end, now() - n * interval '9 minutes'
+     from generate_series(1, 100000) n
+     join (select *, substring(display_name from '[0-9]+$')::int no from channel_accounts where workspace_id = $1) a on a.no = case when n % 5 < 3 then 1 + (n / 5) % 4 else 5 + (n / 5) % 10 end
+     left join inbox_channels c on c.workspace_id = a.workspace_id and c.channel_account_id = a.id`, [large.id, large.memberships]);
+  await admin.query(
+    `insert into messages (workspace_id, conversation_id, channel_account_id, direction, from_address, from_name, to_addresses, sent_at, subject, body_text, status)
+     select $1, c.id, c.channel_account_id, case when m = 1 then 'INBOUND' else 'OUTBOUND' end, 'person' || (1 + abs(hashtext(c.id::text)) % 30000) || '@example.test', 'A person', array['someone@example.test'],
+       c.last_message_at - (2 - m) * interval '5 minutes', c.subject, repeat('We would like to ask about the ' || (array['invoice', 'delivery', 'coffee', 'contract'])[1 + abs(hashtext(c.id::text)) % 4] || ' of last week. ', 12), case when m = 2 then 'SENT' end
+     from conversations c cross join generate_series(1, 2) m where c.workspace_id = $1`, [large.id]);
+  await admin.query(
+    `insert into conversation_links (workspace_id, conversation_id, contact_id, origin)
+     select $1, c.id, p.ids[1 + abs(hashtext(c.id::text)) % cardinality(p.ids)], 'AUTO'
+     from conversations c, (select array_agg(id) ids from contacts where workspace_id = $1) p where c.workspace_id = $1 and abs(hashtext(c.id::text || 'x')) % 10 < 7`, [large.id]);
+}
+
 export const percentile = (sorted, share) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * share) - 1)];
