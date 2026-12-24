@@ -212,6 +212,8 @@ export const conversations = pgTable(
     check("conversations_status", sql`${t.status} in ('OPEN', 'PENDING', 'CLOSED')`),
     check("conversations_external_thread_id", sql`char_length(${t.externalThreadId}) between 1 and 255`),
     check("conversations_version_positive", sql`${t.version} >= 1`),
+    // The list of every inbox, newest activity first, reads only as far as its page. The query sorts nulls first.
+    index("conversations_recent").on(t.workspaceId, t.lastMessageAt.desc().nullsFirst(), t.id.desc().nullsFirst()),
     index("conversations_inbox_status").on(t.workspaceId, t.inboxId, t.status, t.lastMessageAt.desc()),
     index("conversations_account").on(t.workspaceId, t.channelAccountId, t.lastMessageAt.desc()),
     index("conversations_thread").on(t.workspaceId, t.channelAccountId, t.externalThreadId).where(sql`${t.externalThreadId} is not null`),

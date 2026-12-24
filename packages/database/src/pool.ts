@@ -44,6 +44,9 @@ export function createDatabase(env: NodeJS.ProcessEnv, role: keyof typeof settin
     idleTimeoutMillis: 30000,
     statement_timeout: 15000,
     lock_timeout: 5000,
+    // Row security and visibility rules make the planner overrate the cost of short queries. Compiling them took over
+    // half a second where running them took a tenth.
+    options: "-c jit=off",
     ...(observers.query ? { Client: observedClient(observers.query) } : {}),
   });
   const lost = observers.connectionLost ?? (() => console.error("PostgreSQL connection lost"));

@@ -79,7 +79,7 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 83);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 84);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
       "activities", "api_keys", "audit_logs", "auth_sessions", "automation_rule_versions", "automation_rules", "automation_run_steps", "automation_runs", "automation_schedule_marks", "billing_events", "billing_plans", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens", "erasure_ledger",
@@ -108,6 +108,8 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
     await runtime.db.execute(sql`INSERT INTO public.fixture VALUES (1)`);
     const flags = await runtime.db.execute(sql`SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = current_user`);
     assert.deepEqual(flags.rows, [{ rolsuper: false, rolbypassrls: false, rolcreaterole: false }]);
+    const { rows: [{ jit }] } = await runtime.db.execute(sql`SELECT current_setting('jit') AS jit`);
+    assert.equal(jit, "off", "short queries are not compiled first");
     await assert.rejects(runtime.db.execute(sql`CREATE TABLE public.denied (id integer)`), (e) => e.cause?.code === "42501");
     await assert.rejects(runtime.db.execute(sql`SELECT * FROM drizzle.__drizzle_migrations`), (e) => e.cause?.code === "42501");
     const invalid = new pg.Client(readDatabaseEnv({ ...settings, APP_DB_PASSWORD: "incorrect" }, "runtime"));
