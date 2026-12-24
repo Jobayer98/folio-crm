@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Not built.
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 is done (D206), the rest of phase 1 follows.
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -153,10 +153,10 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 
 | Owner | Table | Columns (main) | Notes |
 |---|---|---|---|
-| OPS | `operators` | `email` unique, `name`, `job_title`, `password_hash`, `role_id`, `status` (invited, active, suspended), `totp_secret` (sealed), `totp_last_step`, `failed_count`, `locked_at`, `preferences`, `version` | |
-| OPS | `operator_roles` | `name` unique, `description`, `permissions` text[], `built_in`, `version` | Built-in ones are seeded |
-| OPS | `operator_sessions`, `operator_tokens` | token digest, `operator_id`, IP, device, `last_seen_at`, `expires_at`, `revoked_at`; token kind (invite, reset) | Digests only |
-| OPS | `operator_audit_logs` | columns of BR-OPS-007 | Insert only, by grant |
+| OPS | `operators` | `email` unique, `name`, `job_title`, `password_hash`, `role_id`, `status` (`INVITED`, `ACTIVE`, `SUSPENDED`), the code's key sealed in `totp_key_version`, `totp_wrapped_key`, `totp_nonce`, `totp_ciphertext`; `totp_confirmed_at`, `totp_last_step`, `failed_count`, `locked_at`, `last_sign_in_at`, `preferences`, `version` | Built, 0084 |
+| OPS | `operator_roles` | `name` unique, `description`, `permissions` text[], `built_in`, `version` | Built, 0084. The six built-in ones are seeded; a trigger keeps them unchanged |
+| OPS | `operator_sessions`, `operator_tokens` | `token_hash`, `operator_id`, `confirmed_at` (empty until the code), `code_failures`, `ip`, `device`, `last_seen_at`, `expires_at`, `revoked_at`; token `kind` (`INVITE`, `RESET`), `consumed_at` | Built, 0084. Digests only |
+| OPS | `operator_audit_logs` | columns of BR-OPS-007; `business_id` without a foreign key, because an entry outlives its business | Built, 0084. Insert only, by grant |
 | OPS | `operator_notifications` | `operator_id`, `kind`, `subject`, `read_at` | |
 | OPS | `announcements`, `announcement_dismissals` | BR-OPS-034; `audience`, `audience_ids` | |
 | OPS | `support_requests`, `support_messages` | number, `workspace_id`, requester, category, priority, status, assignee; author, internal, text | RLS for the members' side |
@@ -187,7 +187,7 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 | State, type, error code and times of jobs and webhook deliveries | Their content; the server returns only allowlisted fields of it |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
 
-Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS tables.
+Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS tables, and add OPS events to the outbox. `folio_app` can only add log entries.
 
 ## G. API
 
@@ -195,7 +195,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 
 | Area | Operations | Permission |
 |---|---|---|
-| Sign-in | `operatorLogin`, `operatorVerifyCode`, `operatorEnrolCode`, `operatorForgotPassword`, `operatorResetPassword`, `operatorAcceptInvitation`, `operatorLogout` | none |
+| Sign-in | `getOperatorCsrf`, `operatorLogin`, `operatorVerifyCode`, `operatorEnrolCode`, `operatorForgotPassword`, `operatorResetPassword`, `operatorAcceptInvitation`, `operatorLogout` | none |
 | My account | `getOperatorMe`, `updateOperatorMe`, `changeOperatorPassword`, `listMySessions`, `revokeMySession`, `updateOperatorPreferences` | signed in |
 | Shell | `searchPlatform`, `getPlatformStatus`, `listOperatorNotifications`, `markNotificationsRead` | results by permission |
 | Overview | `getOverview`, `exportOverview` | sections by permission |
@@ -234,7 +234,7 @@ On the CRM's side, under `/{workspaceId}`:
 | `createSupportRequest`, `listSupportRequests`, `getSupportRequest`, `replyToSupportRequest` | The requester; Owners and Admins see all |
 | `listSupportAccess`, `approveSupportAccess`, `denySupportAccess`, `endSupportAccess` | Owner only |
 
-New errors: 401 `CODE_REQUIRED`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
+New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
 
 Limits per operator: sign-in 10 per 15 minutes per address and account; reading 300 a minute; changes 60 a minute; exports 10 an hour (proposed).
 

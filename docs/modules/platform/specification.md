@@ -111,6 +111,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 | `folio_migrator` | Owns all tables; runs migrations | Existing |
 | `folio_app` | API and worker runtime | Existing. No ownership, no `BYPASSRLS`, INSERT and SELECT only on `audit_logs` |
 | `folio_erasure` | Erasure runner | SELECT and DELETE on tables with a workspace, only for the one whose ledger entry is open (§10). Created by `infrastructure/postgres/erasure-role.sql` |
+| `folio_operator` | Operator console | No right on any customer table; its rights are listed in [Operator console §F](../operator-console/specification.md#what-the-operator-role-may-read). Created by `infrastructure/postgres/operator-role.sql`; cannot sign in while `OPERATOR_DB_PASSWORD` is empty |
 
 ## 7. Outbox, relay and processed events (REQ-PLT-010, M05–M07)
 

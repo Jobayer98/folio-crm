@@ -5705,3 +5705,35 @@ Written: [specification](modules/operator-console/specification.md), [screens](m
 | `pnpm docs:check` | pass |
 
 Not verified: Stripe's behaviour for pause, planned downgrade and retry, to be tried in test mode before M34-C08; measured speed of the lists. Not drawn yet: the CRM's side (question O10).
+
+### 2026-12-24 · M34 phase 1: checklists before coding
+
+| Implementation | Security | QA |
+|---|---|---|
+| Contract first, then migration, API, UI | Own port, cookies, database role; nothing of the console on the public port | Each criterion AC-OPS-001 to 044 has a named test |
+| One guard for every operation; it refuses one without a stated permission | Role and status read again for each request | Every operation with every role, taken from the contract |
+| Log entry in the transaction of the change | No secret in log, answer or error; the database refuses customer records | Wrong caller, used link, used code, two at once |
+| Lists: search, filters, sort, pages, CSV on the server | Code sealed, used once; lock after failures | Loading, empty, error, denied, not found; keyboard; 390 to 1440 px |
+| Suspension through the owning module's public call | Reason on risky actions, checked on the server | Background work of a suspended business, one test per kind |
+
+### 2026-12-24 · M34-C01 Operator identity (D206)
+
+Baseline: 8aed4e6. Migration 0084: five tables, six built-in roles, grants; additive. New database role `folio_operator`, to be created once on an existing database. 11 new operations, no breaking change. No new dependency.
+
+Built: sign-in with password and code, first set-up, reset, invitation links, sessions, lock, permissions on every operation, operator log with its list, the two server commands. The CRM's CSRF check moved to a shared class; its behaviour is unchanged.
+
+| Command | Result |
+|---|---|
+| `operator-identity`, `operator-access` | 14/14, 7/7 |
+| `foundation`, `architecture`, `purge` | 5/5, 7/7, 10/10 |
+| `tenancy`, `health`, `password`, `principal`, `observability`, `registration` | 8/8, 1/1, 2/2, 11/11, 13/13, 4/4 |
+| `security`, `platform`, `vault` | 12/12, 6/6, 5/5 |
+| `mail` | **4 of 5**; one case fails, see below |
+| `pnpm lint`, `typecheck`, `api:check`, `docs:check`, Compose files | pass |
+| `pnpm api:diff 8aed4e6` | no breaking change |
+
+**One failing case, open.** `AC-PLT-024`, the worker refusing a wrong production setting, may take 15 seconds; loading the worker alone took 16 on this laptop. The laptop ran on battery with its processor slowed. The time is the same with and without the new module (16.0 and 16.1 s against 15.1 and 16.2 s), so this chore did not cause it. The limit was not changed; the case must be run again on mains power. A similar case in `vault`, with 20 seconds, failed once beside other suites and passes alone.
+
+Not verified: a real authenticator app, a real email provider, the role on a real server.
+
+Manual test: set `OPERATOR_DB_PASSWORD`, run the command `invite-first` with a name and email. Expected: one link, and a refusal when run again after it was used. Ask for `/api/v1/operator/me` on the CRM's port. Expected: 404.

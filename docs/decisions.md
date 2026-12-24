@@ -3506,3 +3506,21 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** A third web surface to host and a new database role; auth, tenancy and billing get additive changes. The standing approval (D84, D150) does not cover M34.
 
 **Status.** Accepted by the owner on 2026-12-24. Open: the start of building, the drawings (O10) and retention (O9, W10).
+
+## D206 · How the operator console is separated and signed in to · 2026-12-24
+
+**Context.** M34-C01. The specification asks for an address, accounts and a database role of the console's own, and leaves the means open.
+
+**Decision** (agent; phase 1 ordered by the owner).
+1. **A port of its own** (3004) in the API process. The public port answers 404 for `/api/v1/operator`, and the console's port for everything else. A check of the host name would depend on a header the caller writes.
+2. **Off by default.** Without `OPERATOR_DB_PASSWORD` the role `folio_operator` cannot sign in to the database and the port is not opened.
+3. **`folio_app` may only add log entries**, so that a change made in another module is recorded in the same transaction. The worker uses the console's role for its emails.
+4. **The code's key is sealed** with the vault's keys, under a fixed scope of the platform instead of a workspace. The code (RFC 6238) is about 60 lines of our own, checked against the RFC's test values; no dependency.
+5. **Server commands** make the first Super Admin and recover one. They print a link that works once; nothing is emailed.
+6. **Lock after 8 failures** in a row (`[OPEN]`, no number was accepted). Sessions already open stay, so that a stranger's failures cannot throw an operator out.
+
+**Alternatives.** A separate API process: stronger separation, but about 490 MB more memory and a second deployment. Can follow later, since the port is already separate.
+
+**Consequences.** One new setting on the API and the worker, one role to create once on an existing database. A fault that stops the API stops the console too.
+
+**Status.** Accepted, except the number in item 6.

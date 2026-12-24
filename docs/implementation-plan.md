@@ -43,7 +43,7 @@ The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.
 | 31 | E3 Service and growth | [M31 AI assistant](#m31--ai-assistant) | Accepted (D147, D150) |
 | 32 | E3 Service and growth | [M32 Website builder](#m32--website-builder) | Accepted (D148, D150) |
 | 33 | E3 Service and growth | [M33 Expansion release readiness](#m33--expansion-release-readiness) | Accepted (D138, D150) |
-| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Accepted (D205); building not started |
+| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Phase 1 being built (D205, D206) |
 
 Release to real customers needs M10, M11 and M24 (billing), plus the legal answers (W10). Releasing after each wave or only after W4 is the owner's choice at each wave's end (D137).
 
@@ -461,7 +461,7 @@ Integrations ([specification](modules/integrations/specification.md), D118, D119
 
 ### M34 — Operator console
 
-**Design accepted (D205). Building starts when the owner says so: the standing approval (D84, D150) covers M14 to M33 only.** [Specification](modules/operator-console/specification.md), [screens](modules/operator-console/screens.md). Five phases; each can be released alone. First version, before real customers: C01 to C07 and the review in C20.
+**Design accepted (D205). The owner ordered phase 1, C01 to C07, on 2026-12-24; phases 2 to 5 wait for the owner's word, since the standing approval (D84, D150) covers M14 to M33 only.** [Specification](modules/operator-console/specification.md), [screens](modules/operator-console/screens.md). Five phases; each can be released alone. First version, before real customers: C01 to C07 and the review in C20.
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
