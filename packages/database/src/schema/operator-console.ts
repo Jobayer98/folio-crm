@@ -132,6 +132,11 @@ export const operatorAuditLogs = pgTable("operator_audit_logs", {
   index("operator_audit_logs_operator").on(t.operatorId, t.occurredAt.desc(), t.id.desc()),
   index("operator_audit_logs_business").on(t.businessId, t.occurredAt.desc(), t.id.desc()).where(sql`${t.businessId} is not null`),
   index("operator_audit_logs_action").on(t.action, t.occurredAt.desc(), t.id.desc()),
+  // The search looks in every one of these; one without an index would make it read the whole log.
+  index("operator_audit_logs_names").using("gin", t.operatorName.op("gin_trgm_ops"), t.resourceLabel.op("gin_trgm_ops")),
+  index("operator_audit_logs_resource").on(t.resourceId),
+  index("operator_audit_logs_request").on(t.requestId),
+  index("operator_audit_logs_ip").on(t.ip),
   check("operator_audit_logs_action_name", sql`${t.action} ~ '^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$' and char_length(${t.action}) <= 80`),
   check("operator_audit_logs_result", sql`${t.result} in ('SUCCESS', 'FAILURE', 'DENIED')`),
   check("operator_audit_logs_reason", sql`char_length(${t.reason}) <= 500`),

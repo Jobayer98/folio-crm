@@ -94,7 +94,7 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 85);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 86);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
       "activities", "api_keys", "audit_logs", "auth_sessions", "automation_rule_versions", "automation_rules", "automation_run_steps", "automation_runs", "automation_schedule_marks", "billing_events", "billing_plans", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens", "erasure_ledger",
