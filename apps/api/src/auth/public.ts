@@ -3,4 +3,6 @@ export { RequestAuthentication } from "./access.js";
 export { InvitedAccounts } from "./invited-accounts.js";
 export { IdentityDirectory, type UserDescription } from "./directory.js";
 export { requestWorkspaceErasedMail } from "./identity-mail.js";
+export { hashPassword, verifyPassword } from "./password.js";
+export { CsrfResponse } from "./types.js";
 export { webOrigin } from "./http.js";

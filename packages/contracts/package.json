@@ -27,6 +27,7 @@
     "./routing": "./dist/routing.js",
     "./scoring": "./dist/scoring.js",
     "./data-transfer": "./dist/data-transfer.js",
+    "./operator-console": "./dist/operator-console.js",
     "./notifications": "./dist/notifications.js",
     "./communication": "./dist/communication.js"
   },

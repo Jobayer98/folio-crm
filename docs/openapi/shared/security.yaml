@@ -13,3 +13,13 @@ refreshCookie:
   in: cookie
   name: folio_refresh
   description: HttpOnly credential. HTTPS uses the __Host- prefix.
+operatorCsrfCookie:
+  type: apiKey
+  in: cookie
+  name: folio_operator_csrf
+  description: CSRF cookie of the operator console. HTTPS uses the __Host- prefix.
+operatorCookie:
+  type: apiKey
+  in: cookie
+  name: folio_operator
+  description: HttpOnly session of the operator console. HTTPS uses the __Host- prefix.

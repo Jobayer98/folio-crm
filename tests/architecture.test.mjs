@@ -267,8 +267,9 @@ test("outbound HTTP only through the safe client (BR-PLT-009)", () => {
     "apps/api/src/files/scanner.ts",
     // The email adapter is the specified exception (Platform §15): SMTP, or the local mail catcher's API.
     "apps/api/src/platform/mail.ts",
-    // Servers, not clients: the metrics endpoint and the worker's health checks listen; they call nothing.
+    // Servers, not clients: the metrics endpoint, the operator console's port and the worker's health checks listen; they call nothing.
     "apps/api/src/platform/metrics.ts",
+    "apps/api/src/platform/portal.ts",
     "apps/api/src/platform/runtime.ts",
     "apps/api/src/platform/safe-http.ts",
   ]);

@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { operatorPermissions } from "@folio/contracts/operator-console";
+import { startConsole } from "./operator-stack.mjs";
+
+const pg = createRequire(new URL("../../../packages/database/package.json", import.meta.url))("pg");
+const read = (path) => JSON.parse(readFileSync(new URL(`../../../docs/${path}`, import.meta.url), "utf8"));
+const contract = read("openapi/generated/openapi.json");
+const PREFIX = "/api/v1/operator/";
+
+// The table "Operator permissions and roles" of the specification, written out here once more on purpose.
+const views = operatorPermissions.filter((p) => p.endsWith(".view"));
+const area = (...names) => operatorPermissions.filter((p) => names.includes(p.split(".")[0]));
+const roles = {
+  "Super Admin": [...operatorPermissions],
+  "Support Admin": ["businesses.view", ...area("users"), "plans.view", "subscriptions.view", "coupons.view", "features.view", "integrations.view", "content.view", "operations.view", ...area("support"), "audit.view"],
+  "Billing Admin": ["businesses.view", "users.view", ...area("plans", "subscriptions", "billing", "coupons"), "support.view", "support.manage", "audit.view"],
+  "Operations Admin": ["businesses.view", "users.view", ...area("features", "integrations", "content", "operations"), "audit.view"],
+  "Security Admin": ["businesses.view", "businesses.suspend", ...area("users"), "operations.view", ...area("admins"), "audit.view", "settings.view", "settings.security"],
+  "Read-only Admin": views,
+};
+
+/** Every right the console's database role has. A chore that needs another one adds it here. */
+const rights = {
+  operator_audit_logs: ["INSERT", "SELECT"],
+  operator_roles: ["DELETE", "INSERT", "SELECT", "UPDATE"],
+  operator_sessions: ["DELETE", "INSERT", "SELECT", "UPDATE"],
+  operator_tokens: ["DELETE", "INSERT", "SELECT", "UPDATE"],
+  operators: ["INSERT", "SELECT", "UPDATE"],
+  outbox_events: ["INSERT"],
+};
+
+test("operator permissions and the console's database role", async (t) => {
+  const { admin, appRole, count, operator, entries, user, workspace, cleanup } = await startConsole(t, "folio_operator_access_test");
+  const operations = Object.entries(contract.paths)
+    .filter(([path]) => path.startsWith(PREFIX))
+    .flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ method: method.toUpperCase(), template: path.slice(PREFIX.length), id: op.operationId, needs: op["x-operator-permission"] })));
+
+  await t.test("TC-OPS-002: every operation says what it needs, and the running API says the same", () => {
+    const running = read("openapi.json");
+    assert.ok(operations.length >= 11);
+    for (const { method, template, id, needs } of operations) {
+      assert.ok(needs === "none" || needs === "signed-in" || operatorPermissions.includes(needs), `${id} names a known permission`);
+      assert.equal(running.paths[PREFIX + template][method.toLowerCase()]["x-operator-permission"], needs, id);
+    }
+    // What works without a session is a closed list.
+    assert.deepEqual(operations.filter((o) => o.needs === "none").map((o) => o.id).sort(), [
+      "getOperatorCsrf", "operatorAcceptInvitation", "operatorEnrolCode", "operatorForgotPassword", "operatorLogin", "operatorLogout", "operatorResetPassword", "operatorVerifyCode",
+    ]);
+  });
+
+  await t.test("AC-OPS-007: the built-in roles hold what the table says, and the server follows it for each operation", async () => {
+    const { rows } = await admin.query("select name, permissions from operator_roles where built_in order by name");
+    assert.deepEqual(Object.fromEntries(rows.map((r) => [r.name, [...r.permissions].sort()])), Object.fromEntries(Object.entries(roles).map(([name, list]) => [name, [...list].sort()])));
+    await admin.query("insert into operator_roles (name, description, permissions) values ('Nothing much', 'For this test', '{coupons.view}')");
+    for (const [role, held] of Object.entries({ ...roles, "Nothing much": ["coupons.view"] })) {
+      const someone = await operator(role);
+      assert.deepEqual(someone.me.permissions, operatorPermissions.filter((p) => held.includes(p)), role);
+      for (const { method, template, id, needs } of operations.filter((o) => o.needs !== "none")) {
+        const path = template.replace(/\{\w+\}/g, randomUUID());
+        const { status, code } = await someone.call(method, template, { path, body: method === "GET" ? undefined : {} });
+        if (needs === "signed-in" || held.includes(needs)) assert.ok(![401, 403].includes(status), `${role} may ${id}: ${status}`);
+        else assert.deepEqual([status, code], [403, "OPERATOR_FORBIDDEN"], `${role} may not ${id}`);
+      }
+    }
+  });
+
+  await t.test("AC-OPS-011: a refusal is logged with who, what and from where", async () => {
+    const denied = await entries("result = 'DENIED'");
+    assert.equal(denied.length, operations.filter((o) => !["none", "signed-in", "coupons.view"].includes(o.needs)).length);
+    assert.ok(denied.every((e) => e.action === "access.deny" && e.operator_role === "Nothing much" && e.ip && e.request_id && e.details.permission && e.details.operation));
+  });
+
+  await t.test("the log is listed newest first, in pages, with filters that combine", async () => {
+    const sam = await operator("Security Admin");
+    const list = async (query) => {
+      const res = await sam.call("GET", "audit", { path: `audit?${new URLSearchParams(query)}` });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return res.body;
+    };
+    const total = await count("select count(*) from operator_audit_logs");
+    const seen = [];
+    let cursor;
+    do {
+      const page = await list({ limit: "7", ...(cursor ? { cursor } : {}) });
+      seen.push(...page.data);
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.equal(new Set(seen.map((e) => e.id)).size, total);
+    assert.deepEqual(seen.map((e) => e.occurredAt), seen.map((e) => e.occurredAt).sort().reverse());
+    assert.ok((await list({ operatorId: sam.id, action: "session.start" })).data.every((e) => e.operator.id === sam.id && e.action === "session.start"));
+    assert.equal((await list({ operatorId: sam.id, result: "DENIED" })).data.length, 0);
+    const today = new Date().toISOString().slice(0, 10);
+    assert.ok((await list({ from: today, to: today, limit: "100" })).data.length > 0);
+    assert.equal((await list({ to: "2020-01-01" })).data.length, 0);
+    for (const query of ["limit=0", "limit=101", "limit=x", "cursor=nonsense", "result=MAYBE", "from=2026-02-30", "from=2026-02-02&to=2026-02-01", "operatorId=me", "sort=ip", "action=DROP"]) {
+      assert.equal((await sam.call("GET", "audit", { path: `audit?${query}` })).status, 400, query);
+    }
+    const [enrolled] = (await list({ operatorId: sam.id, action: "operator.enrol" })).data;
+    const { body: { data } } = await sam.call("GET", "audit/{entryId}", { path: `audit/${enrolled.id}` });
+    assert.deepEqual([data.after, data.resource.id, data.ip], [{ totp: "changed" }, sam.id, "127.0.0.1"]);
+    assert.equal((await sam.call("GET", "audit/{entryId}", { path: `audit/${randomUUID()}` })).status, 404);
+    assert.equal((await sam.call("GET", "audit/{entryId}", { path: "audit/1" })).status, 400);
+  });
+
+  const connect = async (role, password) => {
+    const client = new pg.Client({ host: process.env.PGHOST, port: Number(process.env.PGPORT), database: process.env.PGDATABASE, user: role, password });
+    client.on("error", () => {});
+    await client.connect();
+    cleanup.push(() => client.end());
+    return client;
+  };
+  const refused = (client, statement) => assert.rejects(client.query(statement), (error) => ["42501", "23000"].includes(error.code), statement);
+
+  await t.test("AC-OPS-008 and AC-OPS-009: the console's database role has the listed rights and no other", async () => {
+    const granted = async () => {
+      // Rights on single columns count as well.
+      const { rows } = await admin.query(`select c.relname as name, array_agg(p.kind order by p.kind) as rights
+        from pg_class c cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) p(kind)
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
+          and case when p.kind in ('DELETE', 'TRUNCATE', 'TRIGGER') then has_table_privilege('folio_operator', c.oid, p.kind) else has_any_column_privilege('folio_operator', c.oid, p.kind) end
+        group by c.relname`);
+      return Object.fromEntries(rows.map((r) => [r.name, r.rights]));
+    };
+    assert.deepEqual(await granted(), rights);
+    await admin.query("create table public.new_table (id integer, secret text)");
+    assert.deepEqual(await granted(), rights, "a new table is closed until a migration opens it");
+    await admin.query("drop table public.new_table");
+    const flags = await admin.query("select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb from pg_roles where rolname = 'folio_operator'");
+    assert.deepEqual(flags.rows, [{ rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false }]);
+    assert.equal(await count("select count(*) from pg_auth_members where member = 'folio_operator'::regrole or roleid = 'folio_operator'::regrole"), 0);
+
+    const console = await connect("folio_operator", process.env.OPERATOR_DB_PASSWORD);
+    const pat = await user("Pat Member");
+    await workspace("Pat Co", [{ user: pat, role: "OWNER" }]);
+    for (const table of ["contacts", "companies", "leads", "deals", "activities", "tasks", "messages", "conversations", "files", "quotes", "users", "auth_sessions", "api_keys", "integration_credentials", "password_reset_tokens", "audit_logs", "workspaces"]) {
+      await refused(console, `select * from ${table}`);
+    }
+    await refused(console, "update workspaces set name = 'x'");
+    await refused(console, "update users set password_hash = null");
+    await refused(console, "create table public.mine (id integer)");
+    await refused(console, "set role folio_app");
+    // It may ask for its own emails and nobody else's.
+    const event = (type) => `insert into outbox_events (type, version, actor_kind, payload) values ('${type}', 1, 'SYSTEM', '{}')`;
+    await refused(console, event("identity.password-reset-requested"));
+    await console.query(event("operator-console.test"));
+    // Built-in roles are fixed, also against the console itself.
+    await refused(console, "update operator_roles set permissions = '{audit.view}' where name = 'Read-only Admin'");
+    await refused(console, "delete from operator_roles where built_in");
+    await refused(console, "update operator_roles set built_in = true where name = 'Nothing much'");
+  });
+
+  await t.test("AC-OPS-011: no role of the application can change or remove a log entry, and the CRM's role cannot read one", async () => {
+    const clients = [
+      ["folio_operator", process.env.OPERATOR_DB_PASSWORD], ["folio_relay", process.env.RELAY_DB_PASSWORD], ["folio_erasure", process.env.ERASURE_DB_PASSWORD],
+    ];
+    const all = [appRole];
+    for (const [role, password] of clients) all.push(await connect(role, password));
+    for (const client of all) {
+      for (const statement of ["update operator_audit_logs set result = 'SUCCESS'", "delete from operator_audit_logs", "truncate operator_audit_logs"]) await refused(client, statement);
+    }
+    for (const client of all.filter((c) => c !== all[1])) {
+      for (const table of ["operator_audit_logs", "operators", "operator_sessions", "operator_tokens", "operator_roles"]) await refused(client, `select * from ${table}`);
+      await refused(client, "insert into operators (email, name, role_id) values ('x@y.z', 'X', gen_random_uuid())");
+    }
+    // The CRM's role adds entries, for changes that other modules make.
+    await appRole.query("insert into operator_audit_logs (operator_name, action, result) values ('Test', 'business.suspend', 'SUCCESS')");
+  });
+});

@@ -64,8 +64,33 @@ tags:
   -
     name: "sales-operations"
     description: "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
+  -
+    name: "operator-console"
+    description: "Operator console: Folio's own staff, on their own address and port."
 security: []
 paths:
+  "/api/v1/operator/csrf":
+    $ref: "./modules/operator-console/paths.yaml#/csrf"
+  "/api/v1/operator/login":
+    $ref: "./modules/operator-console/paths.yaml#/login"
+  "/api/v1/operator/enrol":
+    $ref: "./modules/operator-console/paths.yaml#/enrol"
+  "/api/v1/operator/verify":
+    $ref: "./modules/operator-console/paths.yaml#/verify"
+  "/api/v1/operator/forgot-password":
+    $ref: "./modules/operator-console/paths.yaml#/forgotPassword"
+  "/api/v1/operator/reset-password":
+    $ref: "./modules/operator-console/paths.yaml#/resetPassword"
+  "/api/v1/operator/accept-invitation":
+    $ref: "./modules/operator-console/paths.yaml#/acceptInvitation"
+  "/api/v1/operator/logout":
+    $ref: "./modules/operator-console/paths.yaml#/logout"
+  "/api/v1/operator/me":
+    $ref: "./modules/operator-console/paths.yaml#/me"
+  "/api/v1/operator/audit":
+    $ref: "./modules/operator-console/paths.yaml#/audit"
+  "/api/v1/operator/audit/{entryId}":
+    $ref: "./modules/operator-console/paths.yaml#/auditEntry"
   "/api/v1/health/live":
     $ref: "./modules/health/paths.yaml#/getLiveness"
   "/api/v1/health/ready":
@@ -526,6 +551,36 @@ paths:
     $ref: "./modules/files/paths.yaml#/rescan"
 components:
   schemas:
+    OperatorLoginInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorLoginInput"
+    OperatorCodeInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCodeInput"
+    OperatorForgotPasswordInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorForgotPasswordInput"
+    OperatorNewPasswordInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorNewPasswordInput"
+    OperatorSignInStep:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSignInStep"
+    OperatorSignInStepResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSignInStepResponse"
+    OperatorAuthenticator:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuthenticator"
+    OperatorAuthenticatorResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuthenticatorResponse"
+    OperatorMe:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorMe"
+    OperatorMeResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorMeResponse"
+    OperatorAuditActor:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditActor"
+    OperatorAuditSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditSummary"
+    OperatorAuditEntry:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditEntry"
+    OperatorAuditListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditListResponse"
+    OperatorAuditEntryResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditEntryResponse"
     FileRights:
       $ref: "./modules/files/schemas.yaml#/FileRights"
     FileUploader:
@@ -839,3 +894,7 @@ components:
       $ref: "./shared/security.yaml#/accessCookie"
     refreshCookie:
       $ref: "./shared/security.yaml#/refreshCookie"
+    operatorCsrfCookie:
+      $ref: "./shared/security.yaml#/operatorCsrfCookie"
+    operatorCookie:
+      $ref: "./shared/security.yaml#/operatorCookie"

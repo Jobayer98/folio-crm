@@ -27,6 +27,7 @@ function moduleOf(path: string) {
   const [, , , area, , part] = path.split("/");
   if (area === "auth") return "identity";
   if (area === "health") return "health";
+  if (area === "operator") return "operator";
   return (part && modules[part]) || "tenancy";
 }
 

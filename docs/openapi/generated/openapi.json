@@ -87,9 +87,892 @@
     {
       "name": "sales-operations",
       "description": "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
+    },
+    {
+      "name": "operator-console",
+      "description": "Operator console: Folio's own staff, on their own address and port."
     }
   ],
   "paths": {
+    "/api/v1/operator/csrf": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getOperatorCsrf",
+        "x-operator-permission": "none",
+        "summary": "Obtain the console's CSRF token and matching cookie",
+        "description": "Served on the console's own port only, like every operation of this module; elsewhere 404. Starts no session.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Browser proof issued.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/login": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorLogin",
+        "x-operator-permission": "none",
+        "summary": "Sign in as an operator, first step: the password",
+        "description": "An unknown address, a wrong password, a suspended or a locked account give the same 401. Success opens a half-open session of 10 minutes that allows the code step only; step says whether a code is asked or an authenticator must be set up. Limited to 10 attempts per address and per account in 15 minutes; the eighth failure in a row locks the account.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorLoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The password is right.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSignInStepResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/enrol": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorEnrolCode",
+        "x-operator-permission": "none",
+        "summary": "Get a new authenticator key for a first sign-in",
+        "description": "Needs the half-open session. Each call replaces the key; it counts once a first code confirms it. 409 CODE_ALREADY_SET for an account that has one. Takes no body.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The key, shown once.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAuthenticatorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/verify": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorVerifyCode",
+        "x-operator-permission": "none",
+        "summary": "Sign in as an operator, second step: the code",
+        "description": "Needs the half-open session. A code works once. A wrong one is 401 INVALID_CODE with attemptsLeft; the third ends the half-open session. Success replaces the cookie with a session of at most 8 hours that ends after 30 idle minutes. 409 CODE_NOT_SET before an authenticator is set up.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorCodeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/forgot-password": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorForgotPassword",
+        "x-operator-permission": "none",
+        "summary": "Ask for a reset link by email",
+        "description": "Always 202, whether or not the account exists. The link works once, for 30 minutes. 503 where no email provider is configured.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorForgotPasswordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted, whether or not the account exists.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/reset-password": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorResetPassword",
+        "x-operator-permission": "none",
+        "summary": "Set a new password with a reset link",
+        "description": "400 LINK_INVALID for a link that is unknown, used, replaced or expired. Ends every session of the account. The code is still asked at the next sign-in, and a locked account stays locked.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorNewPasswordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/accept-invitation": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorAcceptInvitation",
+        "x-operator-permission": "none",
+        "summary": "Accept an invitation with a first password",
+        "description": "400 LINK_INVALID for a link that is unknown, used, replaced or older than 72 hours. Continues with setting up the authenticator; nothing else opens before that.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorNewPasswordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSignInStepResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/logout": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "operatorLogout",
+        "x-operator-permission": "none",
+        "summary": "End the operator's session",
+        "description": "Ends the session of the cookie and expires it. Repeating it changes nothing. Takes no body.",
+        "security": [
+          {
+            "operatorCsrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/me": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getOperatorMe",
+        "x-operator-permission": "signed-in",
+        "summary": "Read the signed-in operator with role and permissions",
+        "description": "Status, role and permissions are read for each request. 401 CODE_REQUIRED before the code step, SESSION_EXPIRED after 8 hours or 30 idle minutes.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The operator.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/audit": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listOperatorAudit",
+        "x-operator-permission": "audit.view",
+        "summary": "List the operator log, newest first",
+        "description": "Filters combine; from and to are whole days in UTC, both included. No operation changes or deletes an entry. nextCursor is null on the last page.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "operatorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "businessId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$"
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUCCESS",
+                "FAILURE",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of entries.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAuditListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/audit/{entryId}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getOperatorAuditEntry",
+        "x-operator-permission": "audit.view",
+        "summary": "Read one entry of the operator log",
+        "description": "With what changed, before and after. A secret appears only as changed.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorAuditEntryId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entry.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAuditEntryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "tags": [
@@ -26200,6 +27083,434 @@
   },
   "components": {
     "schemas": {
+      "OperatorLoginInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "OperatorCodeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        }
+      },
+      "OperatorForgotPasswordInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          }
+        }
+      },
+      "OperatorNewPasswordInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "minLength": 43,
+            "maxLength": 43
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 12,
+            "maxLength": 128,
+            "description": "With an upper-case letter, a lower-case letter and a digit."
+          }
+        }
+      },
+      "OperatorSignInStep": {
+        "type": "object",
+        "required": [
+          "step"
+        ],
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "code",
+              "enrol"
+            ]
+          }
+        }
+      },
+      "OperatorSignInStepResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorSignInStep"
+          }
+        }
+      },
+      "OperatorAuthenticator": {
+        "type": "object",
+        "required": [
+          "secret",
+          "uri"
+        ],
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The key in Base32, to type by hand."
+          },
+          "uri": {
+            "type": "string",
+            "description": "What the QR code holds."
+          }
+        }
+      },
+      "OperatorAuthenticatorResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorAuthenticator"
+          }
+        }
+      },
+      "OperatorMe": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "jobTitle",
+          "role",
+          "permissions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "jobTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "businesses.view",
+                "businesses.manage",
+                "businesses.suspend",
+                "users.view",
+                "users.manage",
+                "plans.view",
+                "plans.manage",
+                "plans.publish",
+                "subscriptions.view",
+                "subscriptions.manage",
+                "billing.view",
+                "billing.refund",
+                "coupons.view",
+                "coupons.manage",
+                "features.view",
+                "features.manage",
+                "integrations.view",
+                "integrations.manage",
+                "content.view",
+                "content.manage",
+                "operations.view",
+                "operations.manage",
+                "support.view",
+                "support.manage",
+                "support.access",
+                "admins.view",
+                "admins.manage",
+                "audit.view",
+                "settings.view",
+                "settings.manage",
+                "settings.security"
+              ]
+            }
+          }
+        }
+      },
+      "OperatorMeResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorMe"
+          }
+        }
+      },
+      "OperatorAuditActor": {
+        "type": "object",
+        "description": "Name and role as they were. The ID is null for a server command and for a sign-in that named no account.",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorAuditSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "occurredAt",
+          "operator",
+          "action",
+          "result",
+          "resource",
+          "businessId",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/OperatorAuditActor"
+          },
+          "action": {
+            "type": "string",
+            "description": "The resource and what was done, such as session.start."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "FAILURE",
+              "DENIED"
+            ]
+          },
+          "resource": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "type",
+              "id",
+              "label"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "nullable": true
+              },
+              "label": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "businessId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorAuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "occurredAt",
+          "operator",
+          "action",
+          "result",
+          "resource",
+          "businessId",
+          "reason",
+          "before",
+          "after",
+          "details",
+          "ip",
+          "requestId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/OperatorAuditActor"
+          },
+          "action": {
+            "type": "string",
+            "description": "The resource and what was done, such as session.start."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "FAILURE",
+              "DENIED"
+            ]
+          },
+          "resource": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "type",
+              "id",
+              "label"
+            ],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "nullable": true
+              },
+              "label": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "businessId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorAuditListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorAuditSummary"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorAuditEntryResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorAuditEntry"
+          }
+        }
+      },
       "FileRights": {
         "type": "object",
         "description": "What the caller may do with this file now.",
@@ -42258,6 +43569,33 @@
           "format": "uuid"
         }
       },
+      "OperatorOrigin": {
+        "name": "Origin",
+        "in": "header",
+        "description": "Configured console origin.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "OperatorCsrfHeader": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "description": "Token returned by GET /operator/csrf.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "OperatorAuditEntryId": {
+        "name": "entryId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
       "DepartmentId": {
         "name": "departmentId",
         "in": "path",
@@ -42989,6 +44327,18 @@
         "in": "cookie",
         "name": "folio_refresh",
         "description": "HttpOnly credential. HTTPS uses the __Host- prefix."
+      },
+      "operatorCsrfCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "folio_operator_csrf",
+        "description": "CSRF cookie of the operator console. HTTPS uses the __Host- prefix."
+      },
+      "operatorCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "folio_operator",
+        "description": "HttpOnly session of the operator console. HTTPS uses the __Host- prefix."
       }
     }
   }

@@ -1,0 +1,470 @@
+csrf:
+  get:
+    tags: [operator-console]
+    operationId: getOperatorCsrf
+    x-operator-permission: none
+    summary: Obtain the console's CSRF token and matching cookie
+    description: >-
+      Served on the console's own port only, like every operation of this module; elsewhere 404. Starts no session.
+    security: []
+    responses:
+      "200":
+        description: Browser proof issued.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          Set-Cookie:
+            description: HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "../auth/schemas.yaml#/CsrfResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+login:
+  post:
+    tags: [operator-console]
+    operationId: operatorLogin
+    x-operator-permission: none
+    summary: "Sign in as an operator, first step: the password"
+    description: >-
+      An unknown address, a wrong password, a suspended or a locked account give the same 401. Success opens a half-open session of 10 minutes that allows the code step only; step says whether a code is asked or an authenticator must be set up. Limited to 10 attempts per address and per account in 15 minutes; the eighth failure in a row locks the account.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorLoginInput"}
+    responses:
+      "200":
+        description: The password is right.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          Set-Cookie:
+            description: HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorSignInStepResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+enrol:
+  post:
+    tags: [operator-console]
+    operationId: operatorEnrolCode
+    x-operator-permission: none
+    summary: Get a new authenticator key for a first sign-in
+    description: >-
+      Needs the half-open session. Each call replaces the key; it counts once a first code confirms it. 409 CODE_ALREADY_SET for an account that has one. Takes no body.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "200":
+        description: The key, shown once.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorAuthenticatorResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+verify:
+  post:
+    tags: [operator-console]
+    operationId: operatorVerifyCode
+    x-operator-permission: none
+    summary: "Sign in as an operator, second step: the code"
+    description: >-
+      Needs the half-open session. A code works once. A wrong one is 401 INVALID_CODE with attemptsLeft; the third ends the half-open session. Success replaces the cookie with a session of at most 8 hours that ends after 30 idle minutes. 409 CODE_NOT_SET before an authenticator is set up.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorCodeInput"}
+    responses:
+      "200":
+        description: Signed in.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          Set-Cookie:
+            description: HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorMeResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+forgotPassword:
+  post:
+    tags: [operator-console]
+    operationId: operatorForgotPassword
+    x-operator-permission: none
+    summary: Ask for a reset link by email
+    description: >-
+      Always 202, whether or not the account exists. The link works once, for 30 minutes. 503 where no email provider is configured.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorForgotPasswordInput"}
+    responses:
+      "202":
+        description: "Accepted, whether or not the account exists."
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+resetPassword:
+  post:
+    tags: [operator-console]
+    operationId: operatorResetPassword
+    x-operator-permission: none
+    summary: Set a new password with a reset link
+    description: >-
+      400 LINK_INVALID for a link that is unknown, used, replaced or expired. Ends every session of the account. The code is still asked at the next sign-in, and a locked account stays locked.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorNewPasswordInput"}
+    responses:
+      "204":
+        description: Password changed.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          Set-Cookie:
+            description: HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+acceptInvitation:
+  post:
+    tags: [operator-console]
+    operationId: operatorAcceptInvitation
+    x-operator-permission: none
+    summary: Accept an invitation with a first password
+    description: >-
+      400 LINK_INVALID for a link that is unknown, used, replaced or older than 72 hours. Continues with setting up the authenticator; nothing else opens before that.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorNewPasswordInput"}
+    responses:
+      "200":
+        description: Accepted.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          Set-Cookie:
+            description: HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorSignInStepResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+logout:
+  post:
+    tags: [operator-console]
+    operationId: operatorLogout
+    x-operator-permission: none
+    summary: End the operator's session
+    description: >-
+      Ends the session of the cookie and expires it. Repeating it changes nothing. Takes no body.
+    security:
+      - operatorCsrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "204":
+        description: Signed out.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          Set-Cookie:
+            description: HttpOnly SameSite=Strict session cookie of the console. Secure with the __Host- prefix on HTTPS.
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+me:
+  get:
+    tags: [operator-console]
+    operationId: getOperatorMe
+    x-operator-permission: signed-in
+    summary: Read the signed-in operator with role and permissions
+    description: >-
+      Status, role and permissions are read for each request. 401 CODE_REQUIRED before the code step, SESSION_EXPIRED after 8 hours or 30 idle minutes.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The operator.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorMeResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+audit:
+  get:
+    tags: [operator-console]
+    operationId: listOperatorAudit
+    x-operator-permission: audit.view
+    summary: "List the operator log, newest first"
+    description: >-
+      Filters combine; from and to are whole days in UTC, both included. No operation changes or deletes an entry. nextCursor is null on the last page.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: operatorId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: action
+        in: query
+        required: false
+        schema: {type: string, maxLength: 80, pattern: "^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$"}
+      - name: result
+        in: query
+        required: false
+        schema: {type: string, enum: [SUCCESS, FAILURE, DENIED]}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of entries.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorAuditListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+auditEntry:
+  get:
+    tags: [operator-console]
+    operationId: getOperatorAuditEntry
+    x-operator-permission: audit.view
+    summary: Read one entry of the operator log
+    description: >-
+      With what changed, before and after. A secret appears only as changed.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorAuditEntryId"
+    responses:
+      "200":
+        description: The entry.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorAuditEntryResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

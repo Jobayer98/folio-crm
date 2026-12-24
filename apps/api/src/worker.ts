@@ -16,6 +16,7 @@ import { FilesModule } from "./files/module.js";
 import { IntegrationsModule } from "./integrations/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { NotificationsModule } from "./notifications/module.js";
+import { OperatorConsoleModule } from "./operator-console/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { WorkerRuntime, WorkspaceErasure, frameworkLog, nameMetrics, nameService, readErasureRecords, startTracing, type RuntimeOptions } from "./platform/public.js";
 import { SalesModule } from "./sales/module.js";
@@ -43,6 +44,7 @@ import { TenancyModule } from "./tenancy/module.js";
     BillingModule,
     FilesModule,
     SalesOperationsModule,
+    OperatorConsoleModule,
   ],
 })
 class WorkerModule {}

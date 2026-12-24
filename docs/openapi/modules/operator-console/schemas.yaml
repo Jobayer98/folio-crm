@@ -1,0 +1,128 @@
+OperatorLoginInput:
+  type: object
+  additionalProperties: false
+  required: [email, password]
+  properties:
+    email: {type: string, format: email, maxLength: 254}
+    password: {type: string, format: password, writeOnly: true, minLength: 1, maxLength: 256}
+OperatorCodeInput:
+  type: object
+  additionalProperties: false
+  required: [code]
+  properties:
+    code: {type: string, pattern: "^[0-9]{6}$"}
+OperatorForgotPasswordInput:
+  type: object
+  additionalProperties: false
+  required: [email]
+  properties:
+    email: {type: string, format: email, maxLength: 254}
+OperatorNewPasswordInput:
+  type: object
+  additionalProperties: false
+  required: [token, password]
+  properties:
+    token: {type: string, pattern: "^[A-Za-z0-9_-]{43}$", minLength: 43, maxLength: 43}
+    password: {type: string, format: password, writeOnly: true, minLength: 12, maxLength: 128, description: "With an upper-case letter, a lower-case letter and a digit."}
+OperatorSignInStep:
+  type: object
+  required: [step]
+  properties:
+    step: {type: string, enum: [code, enrol]}
+OperatorSignInStepResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorSignInStep"}
+OperatorAuthenticator:
+  type: object
+  required: [secret, uri]
+  properties:
+    secret: {type: string, description: "The key in Base32, to type by hand."}
+    uri: {type: string, description: What the QR code holds.}
+OperatorAuthenticatorResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAuthenticator"}
+OperatorMe:
+  type: object
+  required: [id, name, email, jobTitle, role, permissions]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string, format: email}
+    jobTitle: {type: string, nullable: true}
+    role: {type: string}
+    permissions:
+      type: array
+      items:
+        type: string
+        enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]
+OperatorMeResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorMe"}
+OperatorAuditActor:
+  type: object
+  description: Name and role as they were. The ID is null for a server command and for a sign-in that named no account.
+  required: [id, name, role]
+  properties:
+    id: {type: string, format: uuid, nullable: true}
+    name: {type: string}
+    role: {type: string, nullable: true}
+OperatorAuditSummary:
+  type: object
+  required: [id, occurredAt, operator, action, result, resource, businessId, reason]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    operator: {$ref: "#/OperatorAuditActor"}
+    action: {type: string, description: "The resource and what was done, such as session.start."}
+    result: {type: string, enum: [SUCCESS, FAILURE, DENIED]}
+    resource:
+      type: object
+      nullable: true
+      required: [type, id, label]
+      properties:
+        type: {type: string}
+        id: {type: string, nullable: true}
+        label: {type: string, nullable: true}
+    businessId: {type: string, format: uuid, nullable: true}
+    reason: {type: string, nullable: true}
+OperatorAuditEntry:
+  type: object
+  required: [id, occurredAt, operator, action, result, resource, businessId, reason, before, after, details, ip, requestId]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    operator: {$ref: "#/OperatorAuditActor"}
+    action: {type: string, description: "The resource and what was done, such as session.start."}
+    result: {type: string, enum: [SUCCESS, FAILURE, DENIED]}
+    resource:
+      type: object
+      nullable: true
+      required: [type, id, label]
+      properties:
+        type: {type: string}
+        id: {type: string, nullable: true}
+        label: {type: string, nullable: true}
+    businessId: {type: string, format: uuid, nullable: true}
+    reason: {type: string, nullable: true}
+    before: {type: object, additionalProperties: true, nullable: true}
+    after: {type: object, additionalProperties: true, nullable: true}
+    details: {type: object, additionalProperties: true, nullable: true}
+    ip: {type: string, nullable: true}
+    requestId: {type: string, format: uuid, nullable: true}
+OperatorAuditListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorAuditSummary"}}
+    nextCursor: {type: string, nullable: true}
+OperatorAuditEntryResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAuditEntry"}

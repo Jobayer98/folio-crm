@@ -1,0 +1,92 @@
+import { randomUUID } from "node:crypto";
+import { operatorAuditLogs } from "@folio/database/schema/operator-console";
+import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { OperatorDatabase, currentRequestId, failureCode, type Transaction } from "../platform/public.js";
+import type { Source } from "./http.js";
+
+/** Who an entry names. Names and roles are stored as they are now. */
+export interface LogActor {
+  id: string | null;
+  name: string;
+  role: string | null;
+}
+export const SERVER_COMMAND: LogActor = { id: null, name: "Server command", role: null };
+export const UNKNOWN_ACCOUNT: LogActor = { id: null, name: "Unknown account", role: null };
+
+type Facts = Record<string, unknown>;
+export interface LogEntry {
+  actor: LogActor;
+  source: Source;
+  /** `<resource>.<what was done>`, for example `session.start`. */
+  action: string;
+  resource?: { type: string; id: string; label: string };
+  businessId?: string;
+  reason?: string;
+  before?: Facts;
+  after?: Facts;
+  details?: Facts;
+}
+
+const secretName = /password|secret|token|digest|hash|totp|credential/i;
+
+/** A secret may only be said to have changed. A programming error here must never reach the table. */
+function refuseSecrets(facts: Facts | undefined): void {
+  for (const [name, value] of Object.entries(facts ?? {})) {
+    if (secretName.test(name) && value !== "changed") throw new Error("A secret must not enter the operator log.");
+    if (value && typeof value === "object" && !Array.isArray(value)) refuseSecrets(value as Facts);
+  }
+}
+
+/**
+ * Adds an entry in the caller's transaction (BR-OPS-007). The transaction may be the console's or, for a change that
+ * another module makes, the application's: both roles may add entries and neither may change one.
+ */
+export async function writeLog(tx: Transaction, result: "SUCCESS" | "FAILURE" | "DENIED", entry: LogEntry) {
+  for (const facts of [entry.before, entry.after, entry.details]) refuseSecrets(facts);
+  await tx.insert(operatorAuditLogs).values({
+    id: randomUUID(),
+    operatorId: entry.actor.id,
+    operatorName: entry.actor.name,
+    operatorRole: entry.actor.role,
+    action: entry.action,
+    result,
+    resourceType: entry.resource?.type ?? null,
+    resourceId: entry.resource?.id ?? null,
+    resourceLabel: entry.resource?.label ?? null,
+    businessId: entry.businessId ?? null,
+    reason: entry.reason ?? null,
+    before: entry.before ?? null,
+    after: entry.after ?? null,
+    details: entry.details ?? null,
+    ip: entry.source.ip,
+    requestId: currentRequestId() ?? null,
+  });
+}
+
+/** Entries of their own: for what was refused or failed, where there is no change to commit with. */
+@Injectable()
+export class OperatorLog {
+  constructor(@Inject(OperatorDatabase) private readonly database: OperatorDatabase) {}
+
+  refused(entry: LogEntry): Promise<void> {
+    return this.database.run((tx) => writeLog(tx, "DENIED", entry));
+  }
+
+  /**
+   * Runs a change that logs its own success in its transaction, and records it as failed when it is refused or breaks.
+   * The error passes on either way.
+   */
+  async attempt<T>(entry: LogEntry, change: () => Promise<T>): Promise<T> {
+    try {
+      return await change();
+    } catch (error) {
+      const errorCode = failureCode(error);
+      const record = this.database.run((tx) => writeLog(tx, "FAILURE", { ...entry, details: { ...entry.details, errorCode } }));
+      // Without a database there is no place to write it, and the caller hears of the first failure.
+      await record.catch((failure: unknown) => {
+        if (!(failure instanceof HttpException)) throw failure;
+      });
+      throw error;
+    }
+  }
+}

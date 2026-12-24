@@ -24,6 +24,9 @@ export interface SecretBinding {
   recordId: string;
 }
 
+/** The `workspaceId` of a secret that belongs to Folio itself and to no workspace. No workspace ever has this ID. */
+export const PLATFORM_SCOPE = "00000000-0000-0000-0000-000000000000";
+
 /** A module that stores sealed secrets re-wraps its rows when the current key changes. */
 export interface SealedSecretHolder {
   /** `<context>.<what>`. */

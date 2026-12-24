@@ -316,3 +316,20 @@ TemplateId:
   schema:
     type: "string"
     format: "uuid"
+OperatorOrigin:
+  name: Origin
+  in: header
+  description: Configured console origin.
+  required: true
+  schema: {type: string}
+OperatorCsrfHeader:
+  name: X-CSRF-Token
+  in: header
+  description: Token returned by GET /operator/csrf.
+  required: true
+  schema: {type: string}
+OperatorAuditEntryId:
+  name: entryId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}

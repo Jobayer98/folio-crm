@@ -1,13 +1,14 @@
 import "reflect-metadata";
-import { readApiHost, readApiPort, readMetricsServer, readRuntimeEnv, readSecretKeys, readTrustedProxies } from "@folio/config/env";
+import { readApiHost, readApiPort, readMetricsServer, readOperatorConsole, readRuntimeEnv, readSecretKeys, readTrustedProxies } from "@folio/config/env";
 import { SwaggerModule } from "@nestjs/swagger";
 import { createApp, openapi } from "./app.js";
-import { ServiceGauges, failureCode, log, nameMetrics, nameService, serveMetrics, startTracing } from "./platform/public.js";
+import { ServiceGauges, failureCode, log, nameMetrics, nameService, serveMetrics, servePortal, startTracing } from "./platform/public.js";
 
 async function bootstrap() {
   readRuntimeEnv(process.env);
   readSecretKeys(process.env);
   readTrustedProxies(process.env);
+  const portal = readOperatorConsole(process.env);
   const metrics = readMetricsServer(process.env);
   nameService("api");
   nameMetrics("api");
@@ -18,6 +19,7 @@ async function bootstrap() {
   }
   app.enableShutdownHooks();
   await app.listen(readApiPort(process.env), readApiHost(process.env));
+  if (portal) await servePortal(app, readApiHost(process.env), portal.port);
   app.get(ServiceGauges).api();
   const scraped = await serveMetrics(metrics.host, metrics.port, (error) => log.error("The metrics port could not be opened.", { errorCode: failureCode(error) }));
   app.getHttpServer().once("close", () => {

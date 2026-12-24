@@ -24,12 +24,13 @@ import { AcquisitionModule } from "./acquisition/module.js";
 import { CustomizationModule } from "./customization/module.js";
 import { DataTransferModule } from "./data-transfer/module.js";
 import { NotificationsModule } from "./notifications/module.js";
+import { OperatorConsoleModule } from "./operator-console/module.js";
 import { PublicApiModule } from "./public-api/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
-import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, guardBodies, observeRequests } from "./platform/public.js";
+import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, guardBodies, observeRequests, separatePorts } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule, OperatorConsoleModule],
 })
 export class ApiModule {}
 
@@ -63,9 +64,11 @@ export async function createApp(root: object = ApiModule) {
   };
   app.use(assignRequestId);
   app.use(observeRequests);
+  app.use(separatePorts);
   app.use(guardBodies());
   app.use("/api/v1/auth", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/workspaces", privateResponse, json({ limit: "256kb" }), invalidJson);
+  app.use("/api/v1/operator", privateResponse, json({ limit: "256kb" }), invalidJson);
   app.use("/api/v1/invitations", privateResponse, json({ limit: "256kb" }), invalidJson);
   return app;
 }
@@ -94,6 +97,7 @@ export function openapi(app: INestApplication) {
     .addTag("billing", "Billing: the workspace's plan, usage and invoices, and the way to the payment provider.")
     .addTag("files", "Files: what members attach to leads, contacts, companies and deals, checked for malware.")
     .addTag("sales-operations", "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets.")
+    .addTag("operator-console", "Operator console: Folio's own staff, on their own address and port.")
     .addCookieAuth(
       "folio_csrf",
       { type: "apiKey", in: "cookie", description: "Local CSRF cookie. HTTPS uses __Host-folio_csrf." },
@@ -101,6 +105,8 @@ export function openapi(app: INestApplication) {
     )
     .addCookieAuth("folio_access", { type: "apiKey", in: "cookie" }, "accessCookie")
     .addCookieAuth("folio_refresh", { type: "apiKey", in: "cookie" }, "refreshCookie")
+    .addCookieAuth("folio_operator_csrf", { type: "apiKey", in: "cookie" }, "operatorCsrfCookie")
+    .addCookieAuth("folio_operator", { type: "apiKey", in: "cookie" }, "operatorCookie")
     .build();
   const document = SwaggerModule.createDocument(app, config);
   for (const name of [
@@ -125,7 +131,7 @@ export function openapi(app: INestApplication) {
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "CreateQuoteLinkInput", "SetTargetInput", "UpdateTargetInput",
-    "UploadFileForm", "RenameFileInput",
+    "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

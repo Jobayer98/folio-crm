@@ -1,7 +1,7 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { RateLimiter, errorReference } from "../platform/public.js";
+import { BrowserProof, RateLimiter, errorReference, secretCookie } from "../platform/public.js";
 
 export function authError(status: number, code: string, message: string, details?: Record<string, string>, cause?: unknown) {
   return new HttpException({ error: { code, message, requestId: errorReference(), details } }, status, cause === undefined ? {} : { cause });
@@ -26,52 +26,11 @@ export function webOrigin() {
   return origin.origin;
 }
 
-const csrfName = () => (webOrigin().startsWith("https:") ? "__Host-folio_csrf" : "folio_csrf");
-function csrfCookie(req: Request) {
-  const name = `${csrfName()}=`;
-  const values = (req.headers.cookie ?? "")
-    .split(";")
-    .map((v) => v.trim())
-    .filter((v) => v.startsWith(name));
-  const token = values.length === 1 ? values[0]?.slice(name.length) : undefined;
-  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
-}
-export function issueCsrf(req: Request, res: Response) {
-  const token = csrfCookie(req) ?? randomBytes(32).toString("base64url");
-  res.cookie(csrfName(), token, {
-    httpOnly: true,
-    secure: webOrigin().startsWith("https:"),
-    sameSite: "strict",
-    path: "/",
-  });
-  return token;
-}
-
-/**
- * Origin and double-submit CSRF proof required on every unsafe browser request. Commands take no query parameters,
- * except the names a route explicitly allows (`allowedQuery`, for example `expectedVersion` on an archive); the route
- * then validates them itself. The Origin and CSRF checks never change.
- */
-export function assertBrowserCommand(req: Request, allowedQuery: readonly string[] = [], body: "json" | "multipart" = "json") {
-  const cookie = csrfCookie(req);
-  const header = req.get("x-csrf-token");
-  if (
-    req.get("origin") !== webOrigin() ||
-    !cookie ||
-    !header ||
-    !/^[A-Za-z0-9_-]{43}$/.test(header) ||
-    !timingSafeEqual(Buffer.from(cookie), Buffer.from(header))
-  ) {
-    throw authError(403, "FORBIDDEN", "Refresh the page and try again.");
-  }
-  // A body must be JSON; a command without a body (DELETE, resend) has no Content-Type, and `req.is` is then null.
-  // An upload route reads its multipart body itself and refuses any other, after authentication like any body error.
-  const unexpected = Object.keys(req.query).some((name) => !allowedQuery.includes(name));
-  const wrongBody = body === "json" && req.is("application/json") === false;
-  if (wrongBody || unexpected) {
-    throw authError(400, "INVALID_INPUT", "Send a JSON body without query parameters.");
-  }
-}
+const proof = new BrowserProof(webOrigin, "folio_csrf");
+export const issueCsrf = (req: Request, res: Response) => proof.issue(req, res);
+/** The CRM's proof for a command, see `BrowserProof.assert`. */
+export const assertBrowserCommand = (req: Request, allowedQuery: readonly string[] = [], body: "json" | "multipart" = "json") =>
+  proof.assert(req, allowedQuery, body);
 
 export type CookieKind = "access" | "refresh";
 export function cookieOptions() {
@@ -85,15 +44,7 @@ export function cookieOptions() {
 export function cookieName(kind: CookieKind) {
   return `${cookieOptions().secure ? "__Host-" : ""}folio_${kind}`;
 }
-export function sessionCookie(req: Request, kind: CookieKind) {
-  const prefix = `${cookieName(kind)}=`;
-  const values = (req.headers.cookie ?? "")
-    .split(";")
-    .map((v) => v.trim())
-    .filter((v) => v.startsWith(prefix));
-  const value = values.length === 1 ? values[0]?.slice(prefix.length) : undefined;
-  return value && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : undefined;
-}
+export const sessionCookie = (req: Request, kind: CookieKind) => secretCookie(req, cookieName(kind));
 
 /** The client address: the socket peer, or the forwarded client when the peer is a trusted proxy (`trust proxy`). */
 function clientAddress(req: Request) {

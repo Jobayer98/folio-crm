@@ -1,5 +1,8 @@
 // Platform's public interface. Contexts import only from here.
 export { Database, WorkRefused, type RunOptions, type Transaction, type TransactionContext } from "./database.js";
+export { OperatorDatabase } from "./operator-database.js";
+export { BrowserProof, secretCookie } from "./browser-proof.js";
+export { clientAddress, isPortal, separatePorts, servePortal } from "./portal.js";
 export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
 export { commandOperation, optionalSessionOperation, publicCommandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";
 export { MailFailed, MailSender, type MailMessage } from "./mail.js";
@@ -50,7 +53,7 @@ export {
   type PublicTarget,
   type PublicTargetHandler,
 } from "./public-endpoint.js";
-export { SealedSecretHolders, SecretVault, VaultError, type SealedSecret, type SealedSecretHolder, type SecretBinding } from "./vault.js";
+export { PLATFORM_SCOPE, SealedSecretHolders, SecretVault, VaultError, type SealedSecret, type SealedSecretHolder, type SecretBinding } from "./vault.js";
 export {
   SafeHttp,
   SafeHttpError,
