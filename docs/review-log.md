@@ -5631,3 +5631,24 @@ Baseline: 13f996b. Commit: d907156, tests only. `free-port.mjs` passes over the 
 | `pnpm lint` | pass |
 
 Not verified: `pnpm test` as one command, where `resilience` runs beside other files and can fail when its random work gets too little time (seen once today).
+
+### 2026-12-24 · Private mail rule (D203, closes D202's High finding)
+
+Baseline: da333ba. A personal mailbox matches only what its owner can see, and an existing conversation is never linked by itself; matching people are suggested in the conversation. The security review named received mail; a new email sent from a personal mailbox had the same fault and is fixed too. No migration.
+
+| Command | Result |
+|---|---|
+| All 13 `communication` suites, after the change and before the tests were adapted | 153 of 158; the 3 failing cases expected the old rule |
+| `communication-inbound`, `-conversations`, `-sending`, `-inbox-browser` after it | 52/52 |
+| All 13 `communication` suites and `automation` at the end | 178/178 |
+| Each half of the rule switched off in the built code | its test fails (AC-COM-033, AC-COM-034) |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:check` | pass |
+| `pnpm api:diff da333ba` | no breaking change: one new response field |
+
+Existing expectations changed, for the owner to check: three cases let a Rep's mailbox match records the Rep could not see. They now use records the Rep sees when the mail arrives.
+
+Seen in Chromium at 1440 and 390 px: the suggestion with its note.
+
+Not verified: real mailboxes; the suggestion with a screen reader; the full suite after this change.
+
+Manual test: as a Rep with a connected mailbox, receive mail from an address that only a colleague's contact has. Expected: it does not appear in Folio. Make your own contact with the address of someone copied into a stored conversation. Expected: the conversation offers it under "Same email address" and links it only when you press Link.

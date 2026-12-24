@@ -19,7 +19,7 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 | AC-COM-004 | Given a personal account and a message with no known contact or lead among its participants, then no conversation, message, participant or attachment row exists afterwards, and the ledger row's outcome is `DISCARDED_PRIVATE` | 003 | TC-COM-002 | A |
 | AC-COM-005 | Given a shared account and an unknown sender, then the conversation is stored with `matched = false` in the unmatched list; given a forged or unverified notification, then nothing is stored | 003 | TC-COM-002 | S, V |
 | AC-COM-006 | Given replies with `In-Reply-To` or `References`, or only a provider thread ID, then they join the existing conversation of the same account; otherwise a new one starts | 004 | TC-COM-002 | S |
-| AC-COM-007 | Given matched participants, then links are created automatically; a company found by domain is only suggested; a manual link to a record the member cannot see returns 404 | 005 | TC-COM-002 | S, A |
+| AC-COM-007 | Given a new conversation with matched participants, then links are created automatically; a company found by domain is only suggested; a manual link to a record the member cannot see returns 404 | 005 | TC-COM-002 | S, A |
 | AC-COM-008 | Given a member who is not in the inbox and cannot see any linked record, then the conversation is absent from lists, counts, search and timelines, and reading it returns 404 | 006 | TC-COM-003 | A |
 | AC-COM-009 | Given a personal-account conversation, then its owner sees it, a member sees it only through a linked record they can see, and an Owner without such a link does not | 006 | TC-COM-003 | A |
 | AC-COM-010 | Given an assignee who is not an inbox member, then 400; given round robin and two conversations arriving together, then they go to different members in order; each change is in the history and emits `conversation-assigned`; a new inbound message reopens a closed conversation | 007 | TC-COM-004 | V, C, X |
@@ -35,6 +35,8 @@ Categories: **S** success, **V** invalid input, **A** unauthorized, **T** cross-
 | AC-COM-020 | Given Settings → Inboxes and My mailbox, then states render at 390 and 1440 px, keyboard only | 002 | TC-COM-008 | S |
 | AC-COM-021 | Given the inbox, thread, composer, notes and unmatched list, then loading, empty, error, failed-send and success states render at 390 and 1440 px, keyboard only | 007 | TC-COM-008 | S |
 | AC-COM-022 | Given an attachment, then it shows only when clean; messages appear on linked records' timelines only for readers in scope; a contact merge moves links to the survivor; erasure removes all conversation data and revokes mailbox access | 013, 014, 016 | TC-COM-009 | S, R |
+| AC-COM-033 | Given a personal account and a contact or lead its owner cannot see, then mail with that person is discarded as in AC-COM-004, and a new email sent to them is not linked to that record; a shared account matches every record | 003 | TC-COM-002, TC-COM-005 | A |
+| AC-COM-034 | Given an existing conversation and a record made later with a participant's address, when the next message arrives, then no link is made and the record's owner still gets 404; readers who can see the record get it as a suggestion; a removed link does not come back | 005 | TC-COM-002, TC-COM-008 | A, S |
 
 ## Expansion: WhatsApp channel and templates, proposed (D141)
 

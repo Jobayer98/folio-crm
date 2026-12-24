@@ -298,7 +298,7 @@ Integrations ([specification](modules/integrations/specification.md), D118, D119
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|
 | M18-C01 | Accounts, inboxes, members, channels; personal connections in Integrations; Settings → Inboxes | Conversations BR-COM-001–002; Integrations BR-INT-018 | AC-COM-001–002, 020; AC-INT-027 | M17 done |
-| M18-C02 | Inbound pipeline with a fake adapter: resolution, threading, links, unmatched list, sync state | Conversations BR-COM-003–005, 014 | AC-COM-003–007, 019 | M18-C01 |
+| M18-C02 | Inbound pipeline with a fake adapter: resolution, threading, links, unmatched list, sync state | Conversations BR-COM-003–005, 014 | AC-COM-003–007, 019, 033, 034 | M18-C01 |
 | M18-C03 | Conversation scope, inbox UI, assignment, status, notes, lead from conversation, events and signals | Conversations BR-COM-006–007, 009, 011 | AC-COM-008–010, 012–013, 021 | M18-C02 |
 | M18-C04 | Sending, templates, composer | Conversations BR-COM-008, 010 | AC-COM-011, 014–015 | M18-C03 |
 | M18-C05 | Gmail adapter | Conversations §H; its verification note | AC-COM-016 | M18-C04; Gmail verification note approved |

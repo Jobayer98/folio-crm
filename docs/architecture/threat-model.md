@@ -295,7 +295,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-130 | I | A member's private mail is stored in the shared CRM | Matched-only on personal accounts; unmatched discarded before any write; ledger row only for its retention | AC-COM-004 | **High until decided (D202)**: a colleague's record with the sender's address makes private mail kept |
+| TM-130 | I | A member's private mail is stored in the shared CRM | Matched-only on personal accounts; unmatched discarded before any write; ledger row only for its retention | AC-COM-004, 033, 034 | Low (D203): only records the mailbox's owner can see match, and an existing conversation is never linked by itself |
 | TM-131 | I | A conversation is seen by a member outside its inbox and links | One conversation scope in every list, count, search, timeline and signal | AC-COM-008, AC-COM-009 | **High until decided (D202)**: creating a record with someone's address links its owner to that conversation |
 | TM-132 | T | Script in an email body runs in Folio | Allowlist sanitization on write, sandboxed frame without scripts, CSP, remote images blocked | AC-COM-018 | Low |
 | TM-133 | I | Remote images or links track readers | Images blocked until allowed per message; no tracking of our own sends | AC-COM-018 | Low |

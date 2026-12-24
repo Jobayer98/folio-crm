@@ -3457,3 +3457,18 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 5. Hardening: IPv6 limits per /64, a limit on `GET /hooks/p/…`, relative links in emails, a warning on failed sender authentication, start-up failure of a production worker without a file store.
 
 **Status.** Accepted, except the four owner decisions.
+
+## D203 · Private mail: what a personal mailbox matches, and what a new record opens · 2026-12-24
+
+**Context.** D202, readiness item 27 (High). Making a record with someone's address opened that person's conversation to the record's owner, and made a colleague's private mail from that address be kept. The owner approved the recommended rule on 2026-12-24.
+
+**Decision.**
+1. A personal mailbox matches only contacts and leads its owner can see, for mail received, sent, and sent from Folio. Anything else is discarded without being stored, as before.
+2. Only a new conversation is linked by itself. An existing one, of a personal or a shared mailbox, never gains a link by itself: a matching record is a suggestion.
+3. The suggestion shows only to someone who can already read the conversation and see the record. Linking it is their choice, as with any manual link.
+
+**Consequences.** Colleagues see less history by themselves. A link removed by hand no longer comes back with the next message. A conversation from an unknown sender stays unmatched until someone links it. `getConversation` gains `suggestedPeople`. No migration; existing links stay.
+
+**What remains.** An owner of a mailbox who sees every record, such as an Owner or Admin, matches every record. A new conversation with that person then opens to whoever can see the record.
+
+**Status.** Accepted.
