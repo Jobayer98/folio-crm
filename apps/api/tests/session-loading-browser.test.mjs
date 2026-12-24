@@ -12,6 +12,7 @@ import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { createApp } from "../dist/app.js";
 import { hashPassword } from "../dist/auth/password.js";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const exec = promisify(execFile);
@@ -69,7 +70,7 @@ test("session loading: sign in, sign out and background checks in Chromium", asy
   await admin.connect();
   cleanup.push(() => admin.end());
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());

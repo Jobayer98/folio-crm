@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Retained memory over repeated use, and page speed, on the built app. Board moves are measured in board-browser.
 test("Memory and page speed in Chromium", async (t) => {
@@ -21,7 +22,7 @@ test("Memory and page speed in Chromium", async (t) => {
     );
   }
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());

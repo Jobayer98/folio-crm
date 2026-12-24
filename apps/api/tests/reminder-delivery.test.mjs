@@ -10,6 +10,7 @@ import { Database, JobQueues, MailSender } from "../dist/platform/public.js";
 import { metrics } from "../dist/platform/metrics.js";
 import { startWorker } from "../dist/worker.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -42,7 +43,7 @@ test("TC-ENG-005 reminder delivery", async (t) => {
   process.env.WORKER_HEALTH_PORT = "0";
   const { admin, user, workspace, count, redisCommand, mail, cleanup } = await startStack(t, "folio_reminder_delivery_test", { mail: true });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const options = { relayIntervalMs: HOUR, reconcileIntervalMs: HOUR, retryBaseMs: 50 };

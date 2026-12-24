@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const pg = createRequire(new URL("../../../packages/database/package.json", import.meta.url))("pg");
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -34,7 +35,7 @@ const DATABASE = "folio_deal_moves_test";
 test("Deal moves, closes and reopens against PostgreSQL and Redis", async (t) => {
   const { admin, appRole, user, workspace, count, cleanup } = await startStack(t, DATABASE);
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const path = (tpl, values) => tpl.replace(/\{(\w+)\}/g, (_, key) => values[key]);

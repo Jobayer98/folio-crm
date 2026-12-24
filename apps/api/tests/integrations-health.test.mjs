@@ -13,6 +13,7 @@ import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { Database, ErasurePurgers, EventConsumer, EventHandlers, Participants } from "../dist/platform/public.js";
 import { checkAdapter } from "./adapter-contract.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   create: "/api/v1/workspaces/{workspaceId}/integrations/connections/webhook",
@@ -115,7 +116,7 @@ test("TC-INT-007 Integrations health, deliveries, replay, sync runs and erasure"
   process.env.FAKE_APP_ID = "fake-app";
   process.env.FAKE_WEBHOOK_SECRET = "fake-secret";
   const app = await createApp(TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

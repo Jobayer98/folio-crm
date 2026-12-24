@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { Exports } from "../dist/data-transfer/exports.js";
 import { BlobStore, ErasurePurgers, Participants, Purges } from "../dist/platform/public.js";
 import { client, origin, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = { exports: `${W}/exports`, file: `${W}/exports/{exportId}/file`, pipelines: `${W}/pipelines`, deals: `${W}/deals` };
@@ -28,7 +29,7 @@ test("TC-DAT-004 list exports", async (t) => {
   const saved = { BLOB_DIR: process.env.BLOB_DIR, EXPORT_MAX_ROWS: process.env.EXPORT_MAX_ROWS, EXPORT_PER_HOUR: process.env.EXPORT_PER_HOUR };
   Object.assign(process.env, { BLOB_DIR: blobDir, EXPORT_MAX_ROWS: "6000", EXPORT_PER_HOUR: "40" });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   cleanup.push(() => {
     for (const [key, value] of Object.entries(saved)) {

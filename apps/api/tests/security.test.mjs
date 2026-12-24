@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { createApp } from "../dist/app.js";
 import { client, origin, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 // What must hold for every workspace operation, present and future, taken from the contract instead of a list kept by
 // hand. Rules of single operations (roles per route, ownership, stale versions) are tested with their modules.
@@ -33,7 +34,7 @@ test("Every workspace operation refuses the wrong caller and the malformed reque
   const other = await workspace("Bravo", [{ user: outsider, role: "OWNER" }]);
   const start = async () => {
     const app = await createApp();
-    await app.listen(0, "127.0.0.1");
+    await app.listen(await freePort(), "127.0.0.1");
     return app;
   };
   const app = await start();

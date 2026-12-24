@@ -8,6 +8,7 @@ import { Merges } from "../dist/customers/merges.js";
 import { ErasurePurgers, EventConsumer, Participants, Signals } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const C = `${W}/conversations/{conversationId}`;
@@ -45,7 +46,7 @@ test("TC-COM-003, TC-COM-004 conversations", async (t) => {
   process.env.FAKEMAIL_WEBHOOK_SECRET = FAKEMAIL_SECRET;
   const fake = fakeMailbox();
   const app = await createApp(fake.TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

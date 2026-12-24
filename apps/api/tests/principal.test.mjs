@@ -22,6 +22,7 @@ import {
   principalScope,
 } from "../dist/tenancy/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -125,7 +126,7 @@ test("TC-PLT-013 principals in a real unit of work", async (t) => {
 
   await t.test("AC-PLT-035 no route turns request input into a principal", async () => {
     const base = await (async () => {
-      await app.listen(0, "127.0.0.1");
+      await app.listen(await freePort(), "127.0.0.1");
       return app.getUrl();
     })();
     const call = await client(base);

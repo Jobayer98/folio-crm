@@ -6,6 +6,7 @@ import { createApp } from "../dist/app.js";
 import { ImportRunner } from "../dist/data-transfer/process.js";
 import { Purges } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -26,7 +27,7 @@ const T = {
 test("TC-DAT-003 import dry run and commit", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_data_transfer_commit_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const runner = app.get(ImportRunner);

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { searchText } from "@folio/contracts/analytics";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const template = "/api/v1/workspaces/{workspaceId}/search";
 
@@ -13,7 +14,7 @@ const template = "/api/v1/workspaces/{workspaceId}/search";
 test("TC-ANL-004 search over leads, contacts, companies and deals", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_search_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Olga Owner");

@@ -9,6 +9,7 @@ import { RunExecutor } from "../dist/automation/executor.js";
 import { AUTOMATION_ERASURE } from "../dist/automation/participants.js";
 import { Database, ErasurePurgers, EventConsumer, EventHandlers, Participants, PurgeParticipants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const R = `${W}/automation-rules`;
@@ -22,7 +23,7 @@ const LEAD = ["leads.read", "leads.update", "leads.assign", "tasks.create", "act
 test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_automation_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const [consumer, executor, dispatcher, database] = [app.get(EventConsumer), app.get(RunExecutor), app.get(RuleDispatcher), app.get(Database)];

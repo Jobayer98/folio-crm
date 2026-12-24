@@ -7,6 +7,7 @@ import { IntegrationsModule } from "../dist/integrations/module.js";
 import { IntegrationProviders } from "../dist/integrations/public.js";
 import { principalCan } from "../dist/tenancy/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   providers: "/api/v1/workspaces/{workspaceId}/integrations/providers",
@@ -70,7 +71,7 @@ test("TC-INT-001 Integrations: providers, connections and permissions", async (t
   delete process.env.TEST_OAUTH_CLIENT_ID;
   delete process.env.TEST_OAUTH_CLIENT_SECRET;
   const app = await createApp(TestProviders);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const path = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => values[key]);

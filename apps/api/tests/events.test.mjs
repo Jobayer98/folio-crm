@@ -12,6 +12,7 @@ import {
 import { retryDelay } from "../dist/platform/queues.js";
 import { startWorker } from "../dist/worker.js";
 import { startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const pg = createRequire(new URL("../../../packages/database/package.json", import.meta.url))("pg");
 const HOUR = 3_600_000;
@@ -371,6 +372,7 @@ test("TC-PLT-007, TC-PLT-008 relay, consumers, failures and replay against Postg
   });
 
   await t.test("AC-PLT-016: events produced while Redis is away are published after it returns", async () => {
+    process.env.WORKER_HEALTH_PORT = String(await freePort());
     worker = await startWorker({ retryBaseMs: 60 });
     const names = worker.get(EventHandlers);
     names.register({

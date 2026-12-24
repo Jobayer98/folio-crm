@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const run = promisify(execFile);
 const operator = fileURLToPath(new URL("../dist/auth/operator-command.js", import.meta.url));
@@ -72,7 +73,7 @@ test("Operator smoke account and trusted-proxy client addresses", async (t) => {
   const start = async (trusted) => {
     process.env.TRUSTED_PROXIES = trusted;
     const app = await createApp();
-    await app.listen(0, "127.0.0.1");
+    await app.listen(await freePort(), "127.0.0.1");
     cleanup.push(() => app.close());
     return client(await app.getUrl());
   };

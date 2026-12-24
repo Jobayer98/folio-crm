@@ -8,13 +8,14 @@ import { startWorker } from "../dist/worker.js";
 import { choose } from "./combobox.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // One business from sign-up to its first won deal, through the pages only: web, API, worker and real (caught) emails.
 test("From sign-up to a won deal, with two people", async (t) => {
   process.env.WORKER_HEALTH_PORT = "0";
   const { admin, mail, cleanup } = await startStack(t, "folio_journey_browser", { mail: true });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());

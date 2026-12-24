@@ -14,6 +14,7 @@ import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { Database, ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
 import { resolveActor } from "../dist/tenancy/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -139,7 +140,7 @@ test("TC-COM-002 inbound mail", async (t) => {
   process.env.FAKEMAIL_APP_ID = "fake-app";
   process.env.FAKEMAIL_WEBHOOK_SECRET = SECRET;
   const app = await createApp(TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

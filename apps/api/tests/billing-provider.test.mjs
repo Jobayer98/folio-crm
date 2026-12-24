@@ -13,6 +13,7 @@ import { startWorker } from "../dist/worker.js";
 import { DAY, W, ok, startBilling } from "./billing-stack.mjs";
 import { STRIPE_KEY, STRIPE_WEBHOOK_SECRET, fakeStripe } from "./fake-stripe.mjs";
 import { client, origin } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const B = `${W}/billing`;
 const seconds = (days) => Math.floor((Date.now() + days * DAY) / 1000);
@@ -523,7 +524,7 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
       change(process.env);
       const other = await createApp();
       try {
-        await other.listen(0, "127.0.0.1");
+        await other.listen(await freePort(), "127.0.0.1");
         const url = await other.getUrl();
         const http = await client(url);
         const send = (method, template, body) => http(method, template, { path: template.replace("{workspaceId}", id), as: owner, body });

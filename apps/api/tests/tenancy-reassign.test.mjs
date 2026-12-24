@@ -5,6 +5,7 @@ import { createApp } from "../dist/app.js";
 import { Reassignments } from "../dist/tenancy/reassignments.js";
 import { ErasurePurgers, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -28,7 +29,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 test("TC-TEN-011 bulk reassignment", async (t) => {
   const { admin, adminSession, appRole, user, workspace, count, cleanup } = await startStack(t, "folio_tenancy_reassign_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const reassignments = app.get(Reassignments);

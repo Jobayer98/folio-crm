@@ -10,6 +10,7 @@ import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.j
 import { EventConsumer } from "../dist/platform/public.js";
 import { fakeHttp, mailboxContract, readMail } from "./mailbox-contract.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const READ = "https://www.googleapis.com/auth/gmail.readonly";
 const SEND = "https://www.googleapis.com/auth/gmail.send";
@@ -278,7 +279,7 @@ test("Gmail in the app: connect, first sync, push, reply", async (t) => {
     for (const name of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GMAIL_PUBSUB_TOPIC", "GMAIL_PUSH_SERVICE_ACCOUNT", "GMAIL_PUSH_AUDIENCE"]) delete process.env[name];
   });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const provider = fakeGmail();
   app.get(Gmail).http = provider.http;

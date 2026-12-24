@@ -9,6 +9,7 @@ import { startWorker } from "../dist/worker.js";
 import { fakeScanner, samples } from "./file-samples.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -31,7 +32,7 @@ test("TC-FIL-004 files in Chromium", async (t) => {
     },
   );
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const worker = await startWorker();
   cleanup.push(() => worker.close());

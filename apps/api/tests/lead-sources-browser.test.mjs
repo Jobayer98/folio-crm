@@ -8,6 +8,7 @@ import { capturedLeads } from "./captured-leads.mjs";
 import { pick } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -18,7 +19,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 test("TC-ACQ-011 the Lead sources report in Chromium", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_lead_sources_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const owner = await user("Sam Lee");
   const ws = await workspace("Lantern Bay Supply", [{ user: owner, role: "OWNER" }]);

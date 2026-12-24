@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -48,7 +49,7 @@ const wall = (date) => {
 test("TC-ENG-008 activities and the quick log form in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_activities_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
 

@@ -8,6 +8,7 @@ import { choose } from "./combobox.mjs";
 import { optionsOf, pick } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -18,7 +19,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 test("TC-SOP-006 targets in Chromium", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_targets_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const people = [await user("Amara Okafor"), await user("Tomas Lindqvist"), await user("Hana Kobayashi"), await user("Priya Nair"), await user("Luis Ortega")];
   const [owner, manager, rep, otherRep, limited] = people;

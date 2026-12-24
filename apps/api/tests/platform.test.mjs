@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { createApp } from "../dist/app.js";
 import { Database } from "../dist/platform/database.js";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const exec = promisify(execFile);
@@ -235,7 +236,7 @@ test("Platform pool, unit of work and fail-closed tenant context against Postgre
       [ana, randomUUID(), digest(access), digest(randomBytes(32).toString("base64url"))],
     );
     const app = await createApp();
-    await app.listen(0, "127.0.0.1");
+    await app.listen(await freePort(), "127.0.0.1");
     const base = await app.getUrl();
     try {
       const headers = { Cookie: `folio_access=${access}` };

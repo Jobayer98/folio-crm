@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { capturedLeads } from "./captured-leads.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = "/api/v1/workspaces/{workspaceId}/reports/lead-sources";
 const march = { from: "2026-03-01", to: "2026-03-31" };
@@ -14,7 +15,7 @@ const inMarch = "2026-03-10T12:00:00Z";
 test("TC-ACQ-010 lead sources report", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_lead_sources_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const [owner, manager, rep, rival] = [await user("Olga Owner"), await user("Max Manager"), await user("Rae Rep"), await user("Ray Rival")];

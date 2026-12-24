@@ -10,6 +10,7 @@ import { IntegrationsModule } from "../dist/integrations/module.js";
 import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -71,7 +72,7 @@ test("TC-INT-009 connecting, reauthorizing and disconnecting in Chromium", async
   process.env.SECRET_KEY_CURRENT = "1";
   process.env.FAKE_APP_ID = "fake-app";
   const app = await createApp(TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const owner = await user("Sam Lee");
   const rep = await user("Rae Rep");

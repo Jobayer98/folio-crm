@@ -8,6 +8,7 @@ import { choose } from "./combobox.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { pick } from "./controls.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -23,7 +24,7 @@ const xss = "<img src=x onerror=alert(1)>";
 test("TC-LEA-008 leads list, detail and dialogs in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_leads_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());

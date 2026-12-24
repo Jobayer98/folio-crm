@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { createApp } from "../dist/app.js";
+import { freePort } from "./free-port.mjs";
 
 const docker = promisify(execFile);
 
@@ -27,7 +28,7 @@ test("public health probes follow dependency failure and recovery", async () => 
     });
     const app = await createApp();
     try {
-      await app.listen(0, "127.0.0.1");
+      await app.listen(await freePort(), "127.0.0.1");
       const base = await app.getUrl();
       const probe = (path) => fetch(`${base}/api/v1/health/${path}`, { signal: AbortSignal.timeout(10000) });
       const healthy = async (path) => {

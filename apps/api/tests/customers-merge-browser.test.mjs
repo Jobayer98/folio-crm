@@ -8,6 +8,7 @@ import { Merges } from "../dist/customers/merges.js";
 import { chosen } from "./combobox.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -18,7 +19,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 test("TC-CUS-010 merge contacts and companies, in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_customers_merge_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const merges = app.get(Merges);
   const owner = await user("Olga Owner");

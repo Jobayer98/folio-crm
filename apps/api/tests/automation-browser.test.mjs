@@ -10,6 +10,7 @@ import { EventConsumer, EventHandlers } from "../dist/platform/public.js";
 import { chosenIn, pick } from "./controls.mjs";
 import { client, origin, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -22,7 +23,7 @@ const W = "/api/v1/workspaces/{workspaceId}";
 test("TC-AUT-008 automation in Chromium", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_automation_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const [consumer, executor] = [app.get(EventConsumer), app.get(RunExecutor)];

@@ -7,6 +7,7 @@ import { AUTOMATION_ERASURE } from "../dist/automation/participants.js";
 import { turns } from "../dist/automation/routing-policy.js";
 import { ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const R = `${W}/routing-rules`;
@@ -33,7 +34,7 @@ test("TC-AUT-006 lead routing", async (t) => {
   process.env.SECRET_KEY_CURRENT = "1";
   process.env.PUBLIC_API_RATE_LIMIT_PER_MINUTE = "50000";
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

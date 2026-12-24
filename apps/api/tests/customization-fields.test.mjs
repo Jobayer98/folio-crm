@@ -5,6 +5,7 @@ import { createApp } from "../dist/app.js";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { ErasurePurgers, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   fields: "/api/v1/workspaces/{workspaceId}/custom-fields",
@@ -33,7 +34,7 @@ const oneOfEach = [
 test("TC-CFG-002 custom field definitions", async (t) => {
   const { admin, appRole, user, workspace, cleanup } = await startStack(t, "folio_customization_fields_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const path = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => encodeURIComponent(values[key]));

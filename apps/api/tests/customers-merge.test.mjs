@@ -5,6 +5,7 @@ import { createApp } from "../dist/app.js";
 import { Merges } from "../dist/customers/merges.js";
 import { Participants, PurgeParticipants, WorkspaceErasure } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -30,7 +31,7 @@ const template = [
 test("TC-CUS-009 merge contacts and companies", async (t) => {
   const { admin, appRole, user, workspace, count, cleanup } = await startStack(t, "folio_customers_merge_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const merges = app.get(Merges);

@@ -16,11 +16,12 @@ import { KeepErrors } from "../dist/platform/trace-export.js";
 import { Workspaces } from "../dist/tenancy/workspaces.js";
 import { startWorker } from "../dist/worker.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const lines = [];
 const captured = { write: (line) => lines.push(JSON.parse(line)) };
 const listening = async (server) => {
-  server.listen(0, "127.0.0.1");
+  server.listen(await freePort(), "127.0.0.1");
   await once(server, "listening");
   return server.address().port;
 };
@@ -83,7 +84,7 @@ test("Logs, metrics and traces of the running services", async (t) => {
   trace.setGlobalTracerProvider(new TracerProvider({ spanProcessors: [new KeepErrors(new SimpleSpanProcessor({ exporter }), 1)] }));
   logTo(captured);
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   app.get(ServiceGauges).api();
   const base = await app.getUrl();
@@ -202,7 +203,7 @@ test("Logs, metrics and traces of the running services", async (t) => {
   });
 
   await t.test("the metrics have a port of their own; the public one does not know them, and a taken port stops nothing", async () => {
-    const server = await serveMetrics("127.0.0.1", 0, assert.fail);
+    const server = await serveMetrics("127.0.0.1", await freePort(), assert.fail);
     const port = server.address().port;
     try {
       const own = await fetch(`http://127.0.0.1:${port}/metrics`);
@@ -228,7 +229,7 @@ test("Logs, metrics and traces of the running services", async (t) => {
     assert.equal(backlog.pending, before.n);
     assert.ok(backlog.oldestSeconds > 590 && backlog.oldestSeconds < 700, `${backlog.oldestSeconds} s`);
 
-    process.env.WORKER_HEALTH_PORT = "0";
+    process.env.WORKER_HEALTH_PORT = String(await freePort());
     const worker = await startWorker({ relayIntervalMs: 100, retryBaseMs: 10 });
     // Also when a check below fails: a worker left running would keep this process alive for ever.
     t.after(() => worker.close().catch(() => {}));
@@ -299,7 +300,7 @@ test("Logs, metrics and traces of the running services", async (t) => {
       });
     });
     const OTEL_EXPORTER_OTLP_ENDPOINT = `http://127.0.0.1:${await listening(collector)}`;
-    const child = spawn(process.execPath, ["apps/api/dist/main.js"], { cwd: root, env: { ...process.env, API_PORT: "0", METRICS_PORT: String(port), OTEL_EXPORTER_OTLP_ENDPOINT } });
+    const child = spawn(process.execPath, ["apps/api/dist/main.js"], { cwd: root, env: { ...process.env, API_PORT: String(await freePort()), METRICS_PORT: String(port), OTEL_EXPORTER_OTLP_ENDPOINT } });
     let out = "";
     child.stdout.on("data", (chunk) => { out += chunk; });
     try {

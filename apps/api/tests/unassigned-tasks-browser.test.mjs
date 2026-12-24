@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -20,7 +21,7 @@ const stages = [
 test("TC-ENG-006 unassigned onboarding tasks in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_unassigned_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Sam Lee");

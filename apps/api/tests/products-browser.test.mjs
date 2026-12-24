@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -15,7 +16,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 test("TC-SOP-006 products in Chromium", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_products_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const [owner, rep] = [await user("Amara Okafor"), await user("Hana Kobayashi")];
   const ws = await workspace("Lantern Bay Supply", [{ user: owner, role: "OWNER" }, { user: rep, role: "REP" }]);

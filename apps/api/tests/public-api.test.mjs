@@ -5,6 +5,7 @@ import { request } from "node:http";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, origin, startStack, validateResponse } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const contract = JSON.parse(readFileSync(new URL("../../../docs/openapi/public/v1/generated/openapi.json", import.meta.url), "utf8"));
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -17,7 +18,7 @@ test("TC-INT-011 public API v1", async (t) => {
   const { admin, user, workspace, count, cleanup, redisCommand } = await startStack(t, "folio_public_api_test");
   process.env.PUBLIC_API_RATE_LIMIT_PER_MINUTE = "50000";
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const internal = await client(base);
@@ -382,7 +383,7 @@ test("TC-INT-011 public API v1", async (t) => {
   await t.test("AC-INT-025 TM-145 limits per key and per address", async () => {
     process.env.PUBLIC_API_RATE_LIMIT_PER_MINUTE = "4";
     const limited = await createApp();
-    await limited.listen(0, "127.0.0.1");
+    await limited.listen(await freePort(), "127.0.0.1");
     cleanup.push(() => limited.close());
     const slow = send(await limited.getUrl());
     const [one, two] = [await newKey(["leads.read"]), await newKey(["leads.read"])];

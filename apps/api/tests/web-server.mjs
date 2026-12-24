@@ -3,13 +3,14 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 /** Starts the built web app (`next start`) on a free port, proxying API calls to `apiPort`. */
 export async function startWeb(apiPort) {
   const require = createRequire(new URL("../../web/package.json", import.meta.url));
-  const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], {
+  const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(await freePort())], {
     cwd: `${root}/apps/web`,
     env: { ...process.env, NODE_ENV: "production", API_PORT: apiPort },
     stdio: ["ignore", "pipe", "pipe"],

@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -28,7 +29,7 @@ test("TC-ACQ-011 web forms in Chromium", async (t) => {
   process.env.TRUSTED_PROXIES = "127.0.0.1";
   cleanup.push(() => delete process.env.TRUSTED_PROXIES);
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const owner = await user("Amara Okafor");

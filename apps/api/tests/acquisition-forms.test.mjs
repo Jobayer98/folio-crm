@@ -7,6 +7,7 @@ import { FormTokens } from "../dist/acquisition/form-tokens.js";
 import { createApp } from "../dist/app.js";
 import { ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
 import { client, origin, startStack, validateResponse } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   forms: "/api/v1/workspaces/{workspaceId}/capture-forms",
@@ -45,7 +46,7 @@ async function setup(t, database) {
   // Each visitor of a test has an address of their own, as behind the real front door.
   process.env.TRUSTED_PROXIES = "127.0.0.1";
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   stack.cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

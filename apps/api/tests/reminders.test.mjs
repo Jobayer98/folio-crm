@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -22,7 +23,7 @@ const minutes = (n) => new Date(Date.now() + n * 60_000).toISOString();
 test("TC-ENG-004 reminders on tasks", async (t) => {
   const { admin, appRole, user, workspace, count, cleanup } = await startStack(t, "folio_reminders_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const path = (tpl, values) => tpl.replace(/\{(\w+)\}/g, (_, key) => values[key]);

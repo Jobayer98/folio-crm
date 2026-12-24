@@ -9,6 +9,7 @@ import { onboardingTitle } from "../dist/engagement/onboarding.js";
 import { Database, EventConsumer, outbox } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -44,7 +45,7 @@ test("TC-ENG-006 the onboarding task of a won deal", async (t) => {
   process.env.WORKER_HEALTH_PORT = "0";
   const { admin, user, workspace, count, cleanup, exec } = await startStack(t, "folio_onboarding_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const options = { relayIntervalMs: 50, retryBaseMs: 30 };

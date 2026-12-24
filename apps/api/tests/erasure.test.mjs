@@ -5,6 +5,7 @@ import { startWorker } from "../dist/worker.js";
 import { hashPassword } from "../dist/auth/password.js";
 import { WorkspaceErasure } from "../dist/platform/public.js";
 import { client, origin, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   erasure: "/api/v1/workspaces/{workspaceId}/erasure",
@@ -19,7 +20,7 @@ test("Workspace erasure request and cancel against PostgreSQL, Redis and Mailpit
   const stack = await startStack(t, "folio_erasure_test", { mail: true });
   const { admin, user, workspace, count, mail, cleanup } = stack;
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   process.env.WORKER_HEALTH_PORT = "0";
   const worker = await startWorker({ relayIntervalMs: 50, retryBaseMs: 200 });

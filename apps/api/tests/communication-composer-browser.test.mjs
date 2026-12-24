@@ -12,6 +12,7 @@ import { EventConsumer } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -27,7 +28,7 @@ test("TC-COM-008 the composer in Chromium", async (t) => {
   process.env.FAKEMAIL_WEBHOOK_SECRET = FAKEMAIL_SECRET;
   const fake = fakeMailbox();
   const app = await createApp(fake.TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

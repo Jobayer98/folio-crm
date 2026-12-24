@@ -8,6 +8,7 @@ import { IntegrationsModule } from "../dist/integrations/module.js";
 import { Deliveries } from "../dist/integrations/public.js";
 import { EventConsumer, EventHandlers, SecretVault } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   create: "/api/v1/workspaces/{workspaceId}/integrations/connections/webhook",
@@ -68,7 +69,7 @@ test("TC-INT-003 custom webhook: create, secret once, signed intake, rotation an
   process.env.SECRET_KEYS = `1:${randomBytes(32).toString("base64")}`;
   process.env.SECRET_KEY_CURRENT = "1";
   const app = await createApp(TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

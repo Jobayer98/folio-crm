@@ -8,6 +8,7 @@ import { IntegrationsModule } from "../dist/integrations/module.js";
 import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -83,7 +84,7 @@ test("TC-COM-001, TC-INT-012 mailboxes and inboxes", async (t) => {
   process.env.SECRET_KEY_CURRENT = "1";
   process.env.FAKEMAIL_APP_ID = "fake-app";
   const app = await createApp(TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

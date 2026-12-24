@@ -6,6 +6,7 @@ import { createApp } from "../dist/app.js";
 import { Database, SignalHub, Signals } from "../dist/platform/public.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // TC-PLT-021 AC-PLT-053, AC-PLT-054 in Chromium, through the web proxy: one stream per page that stays open across
 // navigation, frames delivered at once (not buffered), a signal makes the page refetch, and after the server drops the
@@ -13,7 +14,7 @@ import { startWeb } from "./web-server.mjs";
 test("TC-PLT-021 the signal stream in the browser", async (t) => {
   const { user, workspace, cleanup } = await startStack(t, "folio_signals_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const hub = app.get(SignalHub);
   const signals = app.get(Signals);

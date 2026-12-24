@@ -8,6 +8,7 @@ import { API_KEY_RESOLVER, ApiKeys } from "../dist/integrations/public.js";
 import { Database } from "../dist/platform/database.js";
 import { PrincipalResolvers, principalCan, principalScope } from "../dist/tenancy/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   keys: "/api/v1/workspaces/{workspaceId}/api-keys",
@@ -20,7 +21,7 @@ const UNKNOWN = "00000000-0000-4000-8000-000000000001";
 test("TC-INT-010 API keys", async (t) => {
   const { admin, appRole, user, workspace, cleanup } = await startStack(t, "folio_api_keys_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const service = app.get(ApiKeys, { strict: false });

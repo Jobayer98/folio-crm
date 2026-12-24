@@ -7,6 +7,7 @@ import { convertedLeadsFor } from "../dist/leads/public.js";
 import { Database } from "../dist/platform/database.js";
 import { dealIdsFor } from "../dist/sales/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -35,7 +36,7 @@ const minutes = (n) => new Date(Date.now() + n * 60_000).toISOString();
 test("TC-ENG-002 timelines composed per W11 against PostgreSQL and Redis", async (t) => {
   const { admin, appRole, user, workspace, cleanup } = await startStack(t, "folio_timeline_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const database = app.get(Database);

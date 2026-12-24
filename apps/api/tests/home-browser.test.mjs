@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -19,7 +20,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 test("workspace home getting-started steps in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_home_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());

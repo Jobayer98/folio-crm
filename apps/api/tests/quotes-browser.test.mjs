@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -17,7 +18,7 @@ const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString()
 test("TC-SOP-006 quotes in Chromium", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_quotes_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   // Data for the screens is made through the API, before the web server's origin takes over.
   const call = await client(await app.getUrl());

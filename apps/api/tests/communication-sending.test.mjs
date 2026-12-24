@@ -10,6 +10,7 @@ import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.j
 import { EventConsumer } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -44,7 +45,7 @@ test("TC-COM-005, TC-COM-006 sending and templates", async (t) => {
   process.env.FAKEMAIL_WEBHOOK_SECRET = FAKEMAIL_SECRET;
   const fake = fakeMailbox();
   const app = await createApp(fake.TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

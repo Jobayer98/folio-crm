@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { LeadScoring, SCORING_ERASURE } from "../dist/leads/scoring.js";
 import { Database, ErasurePurgers, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const S = `${W}/scoring-model`;
@@ -20,7 +21,7 @@ const bands = [{ name: "Cold", minimum: 0 }, { name: "Warm", minimum: 20 }, { na
 test("TC-LEA-021 lead scoring", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_lead_scoring_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const scoring = app.get(LeadScoring);

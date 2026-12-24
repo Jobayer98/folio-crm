@@ -13,6 +13,7 @@ import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { fakeScanner } from "./file-samples.mjs";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 const shots = process.env.FOLIO_SCREENSHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -35,7 +36,7 @@ test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) =
   );
   const fake = fakeMailbox();
   const app = await createApp(fake.TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { periodDays, periodProblem } from "@folio/contracts/reports";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const march = { from: "2026-03-01", to: "2026-03-31" };
@@ -23,7 +24,7 @@ test("report periods", () => {
 test("TC-ANL-005 dashboard and funnel", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_reports_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Olga Owner");

@@ -10,6 +10,7 @@ import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.j
 import { EventConsumer } from "../dist/platform/public.js";
 import { fakeHttp, mailboxContract, readMail } from "./mailbox-contract.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const PUSH_URL = "https://crm.example.test/hooks/p/microsoft";
 const names = ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_PUSH_URL", "MICROSOFT_PUSH_SECRET"];
@@ -265,7 +266,7 @@ test("Microsoft 365 in the app: connect, sync, validation and push, a send whose
     for (const name of names) delete process.env[name];
   });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const provider = fakeGraph();
   app.get(Microsoft365).http = provider.http;

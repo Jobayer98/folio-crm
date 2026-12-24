@@ -13,6 +13,7 @@ import { QuoteLinks } from "../dist/sales-operations/quote-links.js";
 import { QuotePdfs } from "../dist/sales-operations/quote-pdfs.js";
 import { fakeScanner, samples } from "./file-samples.mjs";
 import { client, origin, startStack, validateResponse } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -72,7 +73,7 @@ test("TC-SOP-004 quote PDFs and share links", async (t) => {
     },
   );
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);
@@ -582,7 +583,7 @@ test("TC-SOP-004 quote PDFs and share links", async (t) => {
 test("TC-SOP-004 a server without a file store says that it makes no PDF, and links still work", async (t) => {
   const { user, workspace, admin, cleanup } = await startStack(t, "folio_quote_documents_off_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Olga Owner");

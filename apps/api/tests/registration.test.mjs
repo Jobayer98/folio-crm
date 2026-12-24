@@ -17,6 +17,7 @@ import { checkSessions } from "./sessions.mjs";
 import { checkAuthLayout } from "./auth-layout.mjs";
 import { createApp } from "../dist/app.js";
 import { startWorker } from "../dist/worker.js";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const exec = promisify(execFile);
@@ -42,7 +43,7 @@ async function startWeb(port) {
   const require = createRequire(new URL("../../web/package.json", import.meta.url));
   const child = spawn(
     process.execPath,
-    [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"],
+    [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(await freePort())],
     {
       cwd: `${root}/apps/web`,
       env: { ...process.env, NODE_ENV: "production", API_PORT: port },
@@ -110,7 +111,7 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
     const app = await createApp();
     let worker;
     try {
-      await app.listen(0, "127.0.0.1");
+      await app.listen(await freePort(), "127.0.0.1");
       const base = await app.getUrl();
       const web = await startWeb(new URL(base).port);
       try {

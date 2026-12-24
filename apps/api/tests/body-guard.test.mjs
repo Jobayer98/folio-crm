@@ -3,6 +3,7 @@ import { connect } from "node:net";
 import { test } from "node:test";
 import express from "express";
 import { guardBodies } from "../dist/platform/public.js";
+import { freePort } from "./free-port.mjs";
 
 const UPLOAD = "/api/v1/workspaces/w/imports";
 
@@ -30,7 +31,7 @@ async function serve(t, options) {
   // Bodies cut off on purpose are not worth a line each.
   app.use((_error, _req, res, _next) => void (res.headersSent || res.status(400).end()));
   app.use((req, res) => res.json({ body: req.body ?? null }));
-  const server = app.listen(0, "127.0.0.1");
+  const server = app.listen(await freePort(), "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   t.after(() => {
     server.closeAllConnections();

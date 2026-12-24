@@ -7,6 +7,7 @@ import { append } from "../dist/audit/append.js";
 import { Database } from "../dist/platform/database.js";
 import { Workspaces } from "../dist/tenancy/workspaces.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const list = "/api/v1/workspaces/{workspaceId}/memberships";
 const one = "/api/v1/workspaces/{workspaceId}/memberships/{membershipId}";
@@ -15,7 +16,7 @@ const settings = "/api/v1/workspaces/{workspaceId}";
 test("Members, role changes, audit and request IDs against PostgreSQL and Redis", async (t) => {
   const { admin, appRole, user, workspace, count, cleanup } = await startStack(t, "folio_members_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

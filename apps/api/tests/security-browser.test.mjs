@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // The web app's response headers, and that its own pages work under the script policy while foreign scripts do not.
 test("Security headers and the script policy in the browser", async (t) => {
@@ -16,7 +17,7 @@ test("Security headers and the script policy in the browser", async (t) => {
     [ws.id, "<img src=x onerror=window.hacked=1>", ws.memberships[0]],
   );
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const web = await startWeb(new URL(await app.getUrl()).port);
   cleanup.push(() => web.close());

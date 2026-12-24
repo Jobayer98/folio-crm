@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { FilterProblem, checkFilter, checkQuery } from "@folio/contracts/analytics";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const leaf = (field, operator, value) => ({ field, operator, value });
@@ -103,7 +104,7 @@ test("TC-ANL-001 the filter rules, with the path of what is wrong", async (t) =>
 test("TC-ANL-002, TC-ANL-003, TC-ANL-007 record queries", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_query_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const [owner, manager, rep, rival] = [await user("Olga Owner"), await user("Max Manager"), await user("Rae Rep"), await user("Rick Rival")];

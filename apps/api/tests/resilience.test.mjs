@@ -11,6 +11,7 @@ import { createApp } from "../dist/app.js";
 import { JobQueues } from "../dist/platform/queues.js";
 import { startWorker } from "../dist/worker.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 // The whole system under disturbance. The races and failures of single operations are tested with their modules.
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -36,7 +37,7 @@ test("The system under parallel work and failures", async (t) => {
   process.env.WORKER_HEALTH_PORT = "0";
   const { admin, user, workspace, count, cleanup, exec, redisContainer, postgresContainer } = await startStack(t, "folio_resilience_test", { mail: true });
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

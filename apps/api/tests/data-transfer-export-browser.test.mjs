@@ -9,6 +9,7 @@ import { createApp } from "../dist/app.js";
 import { Exports } from "../dist/data-transfer/exports.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -22,7 +23,7 @@ test("TC-DAT-006 the export dialog and the exports page, in Chromium", async (t)
   const savedBlobDir = process.env.BLOB_DIR;
   process.env.BLOB_DIR = blobDir;
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   cleanup.push(() => {
     if (savedBlobDir === undefined) delete process.env.BLOB_DIR;

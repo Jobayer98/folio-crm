@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/pg-proxy";
 import { createApp } from "../dist/app.js";
 import { listEntries } from "../dist/audit/list.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const AUDIT = "/api/v1/workspaces/{workspaceId}/audit";
 
@@ -13,7 +14,7 @@ const AUDIT = "/api/v1/workspaces/{workspaceId}/audit";
 test("TC-AUD-004 the audit log", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_audit_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Olga Owner");

@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 const shots = process.env.SCREENSHOT_DIR;
 const LEADS = "/api/v1/workspaces/{workspaceId}/leads";
@@ -17,7 +18,7 @@ const LEADS = "/api/v1/workspaces/{workspaceId}/leads";
 test("TC-NTF-003 notifications in the browser", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_notifications_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const consumer = app.get(EventConsumer);

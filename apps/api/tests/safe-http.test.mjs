@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { RedisConnection } from "../dist/platform/redis.js";
 import { SafeHttp, SafeHttpError, hostAllowed, isDeniedAddress } from "../dist/platform/safe-http.js";
 import { startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -56,10 +57,10 @@ test("TC-PLT-016 the safe client against a local HTTPS provider", async (t) => {
     if (behaviour === "error") return res.writeHead(502).end();
     res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true, path: req.url }));
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = await freePort();
+  await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
   cleanup.push(() => new Promise((resolve) => server.close(resolve)));
   server.on("connection", (socket) => cleanup.push(() => socket.destroy()));
-  const port = server.address().port;
   const redis = new RedisConnection();
   cleanup.push(() => redis.onApplicationShutdown());
   // "mailpit" is the certificate's name; it resolves to the local server, which tests treat as an allowed address.

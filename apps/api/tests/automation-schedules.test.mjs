@@ -7,6 +7,7 @@ import { RuleDispatcher } from "../dist/automation/dispatcher.js";
 import { RuleSchedules } from "../dist/automation/schedules.js";
 import { Database } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const R = `${W}/automation-rules`;
@@ -17,7 +18,7 @@ const LEAD = ["leads.read", "leads.update", "tasks.create", "activities.log"];
 test("TC-AUT-005 rules that start by the clock", async (t) => {
   const { admin, user, workspace, redisCommand, cleanup } = await startStack(t, "folio_schedules_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const [schedules, dispatcher, database] = [app.get(RuleSchedules), app.get(RuleDispatcher), app.get(Database)];

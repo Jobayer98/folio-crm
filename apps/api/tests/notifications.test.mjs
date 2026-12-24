@@ -8,6 +8,7 @@ import { leadAssigned } from "../dist/leads/events.js";
 import { Database, ErasurePurgers, EventConsumer, Participants, Purges } from "../dist/platform/public.js";
 import { Reassignments } from "../dist/tenancy/reassignments.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -33,7 +34,7 @@ const HANDLERS = [
 test("TC-NTF-001, TC-NTF-002 notifications", async (t) => {
   const { admin, appRole, user, workspace, count, cleanup } = await startStack(t, "folio_notifications_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const consumer = app.get(EventConsumer);

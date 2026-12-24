@@ -15,6 +15,7 @@ import { createApp } from "../dist/app.js";
 import { RateLimiter } from "../dist/platform/rate-limit.js";
 import { RedisConnection } from "../dist/platform/redis.js";
 import { lockCurrency } from "../dist/tenancy/public.js";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const exec = promisify(execFile);
@@ -86,7 +87,7 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
   const redis = new Redis({ host: process.env.REDIS_HOST, port: Number(process.env.REDIS_PORT), password: credentials.REDIS_PASSWORD });
   cleanup.push(() => redis.disconnect());
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
 

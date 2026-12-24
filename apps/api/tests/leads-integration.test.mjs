@@ -6,6 +6,7 @@ import { duplicateContactIds } from "../dist/customers/public.js";
 import { LeadInputInvalid, LeadPermissionMissing, createFromIntegration, duplicateLeadIds } from "../dist/leads/public.js";
 import { Database, WorkRefused } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Leads §H and Customers §H additions for lead capture (D121): BR-LEA-016 for integrations, and the system duplicate
 // lookups. Covered with AC-ACQ-006 and AC-ACQ-010, which Acquisition's own tests complete.
@@ -14,7 +15,7 @@ test("Leads createFromIntegration and the duplicate lookups", async (t) => {
   process.env.SECRET_KEYS = `1:${randomBytes(32).toString("base64")}`;
   process.env.SECRET_KEY_CURRENT = "1";
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const database = app.get(Database);

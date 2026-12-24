@@ -9,6 +9,7 @@ import { AccessTokens, ConnectionPrincipals, GrantRefused, ProviderUnavailable }
 import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { Database, Purges, SecretVault } from "../dist/platform/public.js";
 import { client, origin, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   start: "/api/v1/workspaces/{workspaceId}/integrations/connections/oauth",
@@ -127,7 +128,7 @@ test("TC-INT-002 OAuth connections: state, PKCE, routing, refresh, reauthorize a
   process.env.FAKE_WEBHOOK_SECRET = randomBytes(32).toString("hex");
   process.env.FAKE_VERIFY_TOKEN = "verify-me";
   const app = await createApp(TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

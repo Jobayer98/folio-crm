@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   companies: "/api/v1/workspaces/{workspaceId}/companies",
@@ -26,7 +27,7 @@ test("Duplicate hints against PostgreSQL and Redis", async (t) => {
   const stack = await startStack(t, "folio_duplicate_hints_test");
   const { admin, user, workspace, count, redisCommand, cleanup, exec } = stack;
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const path = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => values[key]);

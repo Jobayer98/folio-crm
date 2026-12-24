@@ -10,6 +10,7 @@ import { choose } from "./combobox.mjs";
 import { pick } from "./controls.mjs";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
+import { freePort } from "./free-port.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -36,7 +37,7 @@ test("TC-AUD-004 every audited action has a sentence", () => {
 test("TC-AUD-004 the audit log in Chromium", async (t) => {
   const { admin, user, workspace, cleanup } = await startStack(t, "folio_audit_ui_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Sam Lee");

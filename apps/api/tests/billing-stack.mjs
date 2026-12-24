@@ -6,6 +6,7 @@ import { Subscriptions } from "../dist/billing/subscriptions.js";
 import { Database } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 export const W = "/api/v1/workspaces/{workspaceId}";
 export const DAY = 86_400_000;
@@ -34,7 +35,7 @@ export async function startBilling(t, database, { beforePlans, mail = false } = 
   await stack.exec(process.execPath, [seedPlans]);
   const fake = fakeMailbox();
   const app = await createApp(fake.TestRoot);
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   stack.cleanup.push(() => app.close());
   const base = await app.getUrl();
   const http = await client(base);

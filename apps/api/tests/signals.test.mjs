@@ -10,6 +10,7 @@ import { Exports } from "../dist/data-transfer/exports.js";
 import { Database, SignalHub, Signals } from "../dist/platform/public.js";
 import { STREAMS_PER_PROCESS } from "../dist/platform/signals.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 /** An open signal stream read as text; `until` waits for a frame matching a pattern. */
 async function stream(base, workspaceId, as, headers = {}) {
@@ -67,7 +68,7 @@ test("TC-PLT-021 the signal stream", async (t) => {
   const saved = process.env.BLOB_DIR;
   process.env.BLOB_DIR = blobDir;
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   cleanup.push(() => {
     if (saved === undefined) delete process.env.BLOB_DIR;

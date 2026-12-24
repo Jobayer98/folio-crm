@@ -7,6 +7,7 @@ import { Database } from "../dist/platform/database.js";
 import { maskEmail } from "../dist/tenancy/invitations.js";
 import { recordScope } from "../dist/tenancy/scope.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   invitations: "/api/v1/workspaces/{workspaceId}/invitations",
@@ -40,7 +41,7 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
   }
   cleanup.push(() => Object.assign(console, originals));
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   process.env.WORKER_HEALTH_PORT = "0";
   const worker = await startWorker({ relayIntervalMs: 50, retryBaseMs: 200 });

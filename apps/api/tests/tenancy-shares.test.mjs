@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { Merges } from "../dist/customers/merges.js";
 import { Reassignments } from "../dist/tenancy/reassignments.js";
 import { client, origin, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -46,7 +47,7 @@ test("TC-TEN-014 record shares", async (t) => {
   const saved = process.env.BLOB_DIR;
   process.env.BLOB_DIR = blobDir;
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   cleanup.push(() => {
     if (saved === undefined) delete process.env.BLOB_DIR;

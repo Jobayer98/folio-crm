@@ -17,6 +17,7 @@ import {
   PublicTargets,
 } from "../dist/platform/public.js";
 import { startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const publicId = () => randomBytes(16).toString("base64url");
 const sign = (secret, body) => createHmac("sha256", secret).update(body).digest("hex");
@@ -133,7 +134,7 @@ test("TC-PLT-018 and TC-PLT-019 public endpoints and the inbound ledger", async 
   const { admin, user, workspace, cleanup, redisCommand } = await startStack(t, "folio_inbound_test");
   const state = { targets: new Map(), lookups: [], processed: [], acknowledged: [], perAddress: 40, providerSecret: randomBytes(32).toString("hex") };
   const app = await createApp(hookFixture(state));
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const database = app.get(Database);

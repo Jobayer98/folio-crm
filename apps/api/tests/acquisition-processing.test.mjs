@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createApp } from "../dist/app.js";
 import { ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const T = {
   hook: "/api/v1/workspaces/{workspaceId}/integrations/connections/webhook",
@@ -32,7 +33,7 @@ test("TC-ACQ-004 deliveries become leads, once, with their submission", async (t
   process.env.SECRET_KEYS = `1:${randomBytes(32).toString("base64")}`;
   process.env.SECRET_KEY_CURRENT = "1";
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);

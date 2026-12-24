@@ -13,6 +13,7 @@ import { ErasurePurgers, Participants, WorkspaceErasure } from "../dist/platform
 import { startWorker } from "../dist/worker.js";
 import { filler, quote } from "./fill-workspace.mjs";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const pg = createRequire(new URL("../../../packages/database/package.json", import.meta.url))("pg");
@@ -61,7 +62,7 @@ test("TC-PLT-012 workspace erasure runner", async (t) => {
   }
 
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const erasure = app.get(WorkspaceErasure);
@@ -373,7 +374,7 @@ test("TC-PLT-012 workspace erasure runner", async (t) => {
     assert.match(jobs, /erasure-/, "the request queued its run");
     await superuser.query(`create function refuse() returns trigger language plpgsql as $$ begin raise exception 'refused' using errcode = 'P0001'; end $$;
       create trigger refuse before delete on contacts for each row when (old.workspace_id = '${ws.id}') execute function refuse()`);
-    process.env.WORKER_HEALTH_PORT = "0";
+    process.env.WORKER_HEALTH_PORT = String(await freePort());
     const worker = await startWorker({ relayIntervalMs: 50, retryBaseMs: 50 });
     cleanup.push(() => worker.close());
     // What the alert rule watches.

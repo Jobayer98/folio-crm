@@ -13,6 +13,7 @@ import { FileSettling } from "../dist/files/settling.js";
 import { BlobStore, Database, WorkspaceErasure } from "../dist/platform/public.js";
 import { fakeScanner, office, samples } from "./file-samples.mjs";
 import { client, origin, startStack, validateResponse } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -41,7 +42,7 @@ test("TC-FIL-002 and TC-FIL-003 files against PostgreSQL, Redis and a file store
     },
   );
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const base = await app.getUrl();
   const call = await client(base);
@@ -475,7 +476,7 @@ test("TC-FIL-002 a server without a scanner offers no files", async (t) => {
   const { admin, user, workspace, count, cleanup } = await startStack(t, "folio_files_off_test");
   cleanup.push(() => rmSync(blobDir, { recursive: true, force: true }), () => delete process.env.BLOB_DIR);
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const olga = await user("Olga Owner");

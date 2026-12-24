@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createApp } from "../dist/app.js";
 import { ErasurePurgers, Participants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -23,7 +24,7 @@ const T = {
 test("TC-CFG-006 saved views and default views", async (t) => {
   const { admin, appRole, user, workspace, cleanup } = await startStack(t, "folio_customization_views_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const owner = await user("Olga Owner");

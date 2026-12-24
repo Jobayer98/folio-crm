@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = {
@@ -33,7 +34,7 @@ const contentionMs = Number(process.env.FOLIO_CONTENTION_MS ?? 60000);
 test("Board, reorder and rebalance against PostgreSQL and Redis", async (t) => {
   const { admin, adminSession, user, workspace, count, cleanup } = await startStack(t, "folio_board_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
   const path = (tpl, values) => tpl.replace(/\{(\w+)\}/g, (_, key) => values[key]);

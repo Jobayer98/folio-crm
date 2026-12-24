@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
 const T = { products: `${W}/products`, product: `${W}/products/{productId}`, restore: `${W}/products/{productId}/restore` };
@@ -12,7 +13,7 @@ const T = { products: `${W}/products`, product: `${W}/products/{productId}`, res
 test("TC-SOP-002 product catalog against PostgreSQL and Redis", async (t) => {
   const { admin, appRole, user, workspace, count, cleanup } = await startStack(t, "folio_products_test");
   const app = await createApp();
-  await app.listen(0, "127.0.0.1");
+  await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
   const call = await client(await app.getUrl());
 
