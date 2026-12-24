@@ -155,7 +155,7 @@ export class MailboxSync implements OnModuleInit {
   async sync({ workspaceId, accountId }: SyncRequest) {
     const loaded = await this.database.run({ workspaceId }, async (tx) => {
       const [account] = await tx
-        .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, address: accounts.address, status: accounts.status, connectionId: accounts.connectionId })
+        .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, ownerMembershipId: accounts.ownerMembershipId, address: accounts.address, status: accounts.status, connectionId: accounts.connectionId })
         .from(accounts)
         .where(and(eq(accounts.workspaceId, workspaceId), eq(accounts.id, accountId)));
       if (account?.status !== "ACTIVE" || (await this.entitlements.isHeld(workspaceId, tx))) return undefined;

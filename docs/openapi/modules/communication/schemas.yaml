@@ -338,6 +338,13 @@ ConversationLinkDetail:
     recordId: {type: string, format: uuid}
     origin: {type: string, enum: [AUTO, MANUAL]}
     name: {type: string, nullable: true, maxLength: 500}
+ConversationPersonSuggestion:
+  type: object
+  required: [recordType, id, name]
+  properties:
+    recordType: {type: string, enum: [CONTACT, LEAD]}
+    id: {type: string, format: uuid}
+    name: {type: string, maxLength: 500}
 ConversationSuggestion:
   type: object
   required: [id, name]
@@ -380,7 +387,7 @@ ConversationAssignmentEntry:
 ConversationDetail:
   type: object
   description: "One conversation with its latest messages and notes, oldest first."
-  required: [id, subject, status, matched, lastMessageAt, inbox, account, assignee, version, canWork, participants, links, suggestedCompanies, assignees, history, messages, messagesBefore]
+  required: [id, subject, status, matched, lastMessageAt, inbox, account, assignee, version, canWork, participants, links, suggestedCompanies, suggestedPeople, assignees, history, messages, messagesBefore]
   properties:
     id: {type: string, format: uuid}
     subject: {type: string, maxLength: 500}
@@ -407,6 +414,7 @@ ConversationDetail:
     participants: {type: array, items: {$ref: "#/ConversationParticipant"}}
     links: {type: array, items: {$ref: "#/ConversationLinkDetail"}}
     suggestedCompanies: {type: array, items: {$ref: "#/ConversationSuggestion"}, description: "Companies whose domain is a participant's, not yet linked (BR-COM-005)."}
+    suggestedPeople: {type: array, items: {$ref: "#/ConversationPersonSuggestion"}, description: "Contacts and leads with a participant's email address, not yet linked (BR-COM-005)."}
     assignees: {type: array, items: {$ref: "#/ConversationMemberRef"}, description: "Who may be assigned; empty unless canWork."}
     history: {type: array, items: {$ref: "#/ConversationAssignmentEntry"}, description: "The latest 20 changes, newest first."}
     messages: {type: array, items: {$ref: "#/ConversationMessage"}, description: "The latest 50, oldest first."}

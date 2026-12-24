@@ -293,6 +293,16 @@ test("TC-COM-005, TC-COM-006 sending and templates", async (t) => {
     assert.deepEqual([calls.at(-1).token, calls.at(-1).mail.threadId, calls.at(-1).mail.inReplyTo], ["access-rae", undefined, undefined]);
   });
 
+  await t.test("AC-COM-033: a new email from a personal mailbox is linked by itself only to records its sender can see", async () => {
+    const hidden = ok(await call("POST", T.contacts, { path: path(T.contacts), as: owner, body: { firstName: "Zoe", lastName: "Hidden", email: "zoe@hidden.test" } }), 201);
+    const linked = async (fromAccountId) => {
+      const { conversationId } = ok(await post(rae, T.list, {}, { fromAccountId, to: ["zoe@hidden.test", "mei@harborline.test"], subject: "Hello", body: "Hello" }), 202);
+      return (await admin.query("select contact_id from conversation_links where conversation_id = $1", [conversationId])).rows.map((entry) => entry.contact_id).sort();
+    };
+    assert.deepEqual(await linked(personal.id), [mei.id]);
+    assert.deepEqual(await linked(shared.id), [mei.id, hidden.id].sort(), "a shared mailbox matches every record");
+  });
+
   await t.test("a refused grant marks the connection for reauthorization", async () => {
     const queued = ok(await post(rae, T.list, {}, { fromAccountId: personal.id, to: ["mei@harborline.test"], subject: "Hi", body: "Hello" }), 202).message;
     fake.outbound.next = () => Promise.reject(new GrantRefused("revoked"));

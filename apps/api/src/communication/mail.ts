@@ -11,13 +11,13 @@ import {
   messages,
 } from "@folio/database/schema/communication";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { findActiveContactIdsByEmail } from "../customers/public.js";
-import { findActiveLeadIdsByEmail } from "../leads/public.js";
 import { InboundRejected, type InboundDelivery, type Transaction } from "../platform/public.js";
+import { memberActor } from "../tenancy/public.js";
 import type { MailAddress, MailAttachment, MailboxMessage } from "./adapters.js";
 import { assignNew } from "./assignment.js";
 import { messageReceived } from "./events.js";
 import { cleanHtml } from "./html.js";
+import { type MatchedPerson, linkTo, peopleByAddress, peopleSeenBy } from "./matching.js";
 
 /** The inbound ledger's source for mailbox messages; each row is one message of one account. */
 export const MAIL_SOURCE = "communication.mail";
@@ -31,8 +31,6 @@ const REFERENCES = 50;
 const RECIPIENTS = 250;
 /** Files one received email is kept with; the original stays in the mailbox. */
 const ATTACHMENTS = 50;
-/** Addresses one contact or lead lookup takes. */
-const LOOKUP = 500;
 const ADDRESS = /^[^@\s]{1,64}@[^@\s]{1,252}$/;
 /** Control characters and lone surrogates, except tab and line breaks. */
 const CONTROL = /(?![\t\n\r])[\p{Cc}\p{Cs}]/gu;
@@ -66,6 +64,8 @@ export interface MailAccount {
   id: string;
   workspaceId: string;
   kind: "PERSONAL" | "SHARED";
+  /** The member a personal mailbox belongs to; null for a shared one. */
+  ownerMembershipId: string | null;
   address: string;
   status: "ACTIVE" | "PAUSED" | "DISCONNECTED";
 }
@@ -191,26 +191,27 @@ const externalAddresses = (account: MailAccount, mail: NormalizedMail) =>
 
 /** What resolution found (BR-COM-003): the matched records, and the conversation the message continues, if any. */
 interface Resolution {
-  contacts: string[];
-  leads: string[];
+  people: MatchedPerson[];
   conversationId: string | null;
 }
 
 /**
- * BR-COM-003 and 004: who the message is with, among active contacts and leads (IDs only, regardless of visibility),
- * and which stored conversation of the account it continues: by `In-Reply-To` or `References`, then the provider's
+ * The active contacts and leads the message is with (BR-COM-003): for a shared mailbox all of them, for a personal one
+ * only those its owner can see. An owner who is no longer active matches nobody.
+ */
+async function matchPeople(tx: Transaction, account: MailAccount, mail: NormalizedMail): Promise<MatchedPerson[]> {
+  const addresses = externalAddresses(account, mail);
+  if (account.kind === "SHARED") return peopleByAddress(tx, account.workspaceId, addresses);
+  const owner = account.ownerMembershipId ? await memberActor(tx, account, account.ownerMembershipId) : null;
+  return owner ? peopleSeenBy(tx, owner, addresses) : [];
+}
+
+/**
+ * BR-COM-003 and 004: who the message is with, and which stored conversation of the account it continues: by `In-Reply-To` or `References`, then the provider's
  * thread ID, then a stored reply to it, since messages are not always processed in the order they were written.
  */
 async function resolve(tx: Transaction, account: MailAccount, mail: NormalizedMail): Promise<Resolution> {
-  const people = externalAddresses(account, mail);
-  const contacts: Array<{ id: string }> = [];
-  const leads: Array<{ id: string }> = [];
-  // A sender and 500 recipients pass what one lookup takes.
-  for (let start = 0; start < people.length; start += LOOKUP) {
-    const batch = people.slice(start, start + LOOKUP);
-    contacts.push(...(await findActiveContactIdsByEmail(tx, account.workspaceId, batch)));
-    leads.push(...(await findActiveLeadIdsByEmail(tx, account.workspaceId, batch)));
-  }
+  const people = await matchPeople(tx, account, mail);
   const named = [...new Set([...(mail.inReplyTo ? [mail.inReplyTo] : []), ...mail.references])];
   let conversationId: string | null = null;
   if (named.length) {
@@ -240,7 +241,7 @@ async function resolve(tx: Transaction, account: MailAccount, mail: NormalizedMa
       .limit(1);
     conversationId = answer?.conversationId ?? null;
   }
-  return { contacts: [...new Set(contacts.map((row) => row.id))], leads: [...new Set(leads.map((row) => row.id))], conversationId };
+  return { people, conversationId };
 }
 
 /** Whether the account already holds this message (BR-COM-004): a repeat changes nothing. */
@@ -275,20 +276,20 @@ async function adopted(tx: Transaction, account: MailAccount, mail: NormalizedMa
 
 /**
  * Decides, before anything about the message is written, whether it is kept. A personal account's message with no
- * known contact or lead that continues no stored thread is private: only an empty ledger row records it, so its content is never written.
+ * contact or lead its owner can see that continues no stored thread is private: only an empty ledger row records it, so its content is never written.
  */
 export async function classifyMail(tx: Transaction, account: MailAccount, mail: NormalizedMail): Promise<"STORED" | "KEEP" | "PRIVATE"> {
   if (await stored(tx, account, mail.externalId)) return "STORED";
   if (account.kind === "SHARED") return "KEEP";
   const found = await resolve(tx, account, mail);
-  return found.contacts.length || found.leads.length || found.conversationId ? "KEEP" : "PRIVATE";
+  return found.people.length || found.conversationId ? "KEEP" : "PRIVATE";
 }
 
 /** The account of a ledger row, in the row's workspace. */
 async function accountOf(tx: Transaction, delivery: InboundDelivery): Promise<MailAccount | undefined> {
   if (!delivery.targetId) return undefined;
   const [row] = await tx
-    .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, address: accounts.address, status: accounts.status })
+    .select({ id: accounts.id, workspaceId: accounts.workspaceId, kind: accounts.kind, ownerMembershipId: accounts.ownerMembershipId, address: accounts.address, status: accounts.status })
     .from(accounts)
     .where(and(eq(accounts.workspaceId, delivery.workspaceId), eq(accounts.id, delivery.targetId)));
   return row;
@@ -296,7 +297,7 @@ async function accountOf(tx: Transaction, delivery: InboundDelivery): Promise<Ma
 
 /**
  * The ledger's processor for one message (BR-COM-003 to 005, 007), in the delivery's unit of work: the conversation,
- * its participants, the message, the automatic links, a new conversation's default assignment and the
+ * its participants, the message, a new conversation's automatic links and default assignment, and the
  * `message-received` event commit together. Resolution runs again here, against the data as it is now; a message that
  * has become private is refused and its payload deleted at once. Returns the conversation and the files still to be
  * fetched, or undefined for a repeat.
@@ -312,7 +313,7 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
   if (await stored(tx, account, mail.externalId)) return undefined;
   if (await adopted(tx, account, mail)) return undefined;
   const found = await resolve(tx, account, mail);
-  const matched = found.contacts.length > 0 || found.leads.length > 0;
+  const matched = found.people.length > 0;
   if (!matched && !found.conversationId && account.kind === "PERSONAL") throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
 
   const sentAt = new Date(mail.sentAt);
@@ -327,7 +328,6 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
       .update(conversations)
       .set({
         lastMessageAt: sql`greatest(${conversations.lastMessageAt}, ${sentAt.toISOString()}::timestamptz)`,
-        ...(matched ? { matched: true } : {}),
         ...(mail.sent ? {} : { status: "OPEN" as const }),
         version: sql`${conversations.version} + 1`,
         updatedAt: sql`statement_timestamp()`,
@@ -416,15 +416,12 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
         .returning({ id: messageAttachments.id })
     : [];
 
-  // BR-COM-005: every matched contact and lead is linked; companies are only ever suggested.
-  const auto = [
-    ...found.contacts.map((contactId) => ({ contactId })),
-    ...found.leads.map((leadId) => ({ leadId })),
-  ];
-  if (auto.length) {
+  // BR-COM-005: only a new conversation is linked by itself. A link opens the whole thread to the record's readers, so
+  // a record that matches later is suggested to those who can already read it. Companies are only ever suggested.
+  if (newConversation && matched) {
     await tx
       .insert(links)
-      .values(auto.map((record) => ({ workspaceId: account.workspaceId, conversationId: conversationId as string, origin: "AUTO" as const, ...record })))
+      .values(found.people.map((person) => ({ workspaceId: account.workspaceId, conversationId: conversationId as string, origin: "AUTO" as const, ...linkTo(person) })))
       .onConflictDoNothing();
   }
   if (!mail.sent) {

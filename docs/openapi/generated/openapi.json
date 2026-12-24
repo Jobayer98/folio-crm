@@ -40920,6 +40920,31 @@
           }
         }
       },
+      "ConversationPersonSuggestion": {
+        "type": "object",
+        "required": [
+          "recordType",
+          "id",
+          "name"
+        ],
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
       "ConversationMemberRef": {
         "type": "object",
         "required": [
@@ -41024,6 +41049,7 @@
           "participants",
           "links",
           "suggestedCompanies",
+          "suggestedPeople",
           "assignees",
           "history",
           "messages",
@@ -41119,6 +41145,13 @@
               "$ref": "#/components/schemas/ConversationSuggestion"
             },
             "description": "Companies whose domain is a participant's, not yet linked (BR-COM-005)."
+          },
+          "suggestedPeople": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPersonSuggestion"
+            },
+            "description": "Contacts and leads with a participant's email address, not yet linked (BR-COM-005)."
           },
           "assignees": {
             "type": "array",

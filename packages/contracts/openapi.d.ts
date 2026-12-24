@@ -6217,6 +6217,13 @@ export interface components {
             id: string;
             name: string;
         };
+        ConversationPersonSuggestion: {
+            /** @enum {string} */
+            recordType: "CONTACT" | "LEAD";
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         ConversationAssignmentEntry: {
             from: {
                 /** Format: uuid */
@@ -6263,6 +6270,8 @@ export interface components {
             links: components["schemas"]["ConversationLinkDetail"][];
             /** @description Companies whose domain is a participant's, not yet linked (BR-COM-005). */
             suggestedCompanies: components["schemas"]["ConversationSuggestion"][];
+            /** @description Contacts and leads with a participant's email address, not yet linked (BR-COM-005). */
+            suggestedPeople: components["schemas"]["ConversationPersonSuggestion"][];
             /** @description Who may be assigned; empty unless canWork. */
             assignees: components["schemas"]["ConversationMemberRef"][];
             /** @description The latest 20 changes, newest first. */

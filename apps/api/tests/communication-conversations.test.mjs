@@ -205,7 +205,13 @@ test("TC-COM-003, TC-COM-004 conversations", async (t) => {
   await t.test("AC-COM-009: a personal mailbox's conversation is its owner's, and others see it only through links", async () => {
     const fromLead = fake.mail({ from: { address: "lee@prospect.test" }, to: [{ address: personal.address }], subject: "About the quote" });
     const fromOwnersLead = fake.mail({ from: { address: "lou@prospect.test" }, to: [{ address: personal.address }], subject: "Lou's question" });
+    // Both leads are Rae's when the mail arrives, since a personal mailbox matches only what its owner can see. Then
+    // they go to Ravi and the Owner, and the links stay.
+    const giveTo = (leadId, membershipId) => admin.query("update leads set owner_membership_id = $2 where id = $1", [leadId, membershipId]);
+    for (const lead of [ravisLead, ownersLead]) await giveTo(lead.id, raeId);
     await receive(personal, fromLead, fromOwnersLead);
+    await giveTo(ravisLead.id, raviId);
+    await giveTo(ownersLead.id, ownerId);
     const viaRavi = await conversationOf(fromLead);
     const viaOwner = await conversationOf(fromOwnersLead);
     assert.ok((await ids(rae)).includes(viaRavi) && (await ids(rae)).includes(viaOwner), "the mailbox's owner sees both");

@@ -31,6 +31,7 @@ const T = {
   contacts: `${W}/contacts`,
   companies: `${W}/companies`,
   leads: `${W}/leads`,
+  conversation: `${W}/conversations/{conversationId}`,
 };
 const SECRET = "mail-webhook-secret";
 
@@ -202,6 +203,9 @@ test("TC-COM-002 inbound mail", async (t) => {
   assert.deepEqual(fresh.sync, { lastSuccessAt: null, lastErrorCode: null, lagSeconds: null }, "nothing read yet");
   const jo = ok(await call("POST", T.contacts, { path: path(T.contacts), as: owner, body: { firstName: "Jo", lastName: "Known", email: "Jo@Known.test" } }), 201);
   const lee = ok(await call("POST", T.leads, { path: path(T.leads), as: owner, body: { firstName: "Lee", lastName: "Lead", email: "lee@prospect.test" } }), 201);
+  // Rae sees her own records only, and her mailbox matches only those.
+  const pat = ok(await call("POST", T.contacts, { path: path(T.contacts), as: rae, body: { firstName: "Pat", lastName: "Rae's", email: "pat@client.test" } }), 201);
+  const lia = ok(await call("POST", T.leads, { path: path(T.leads), as: rae, body: { firstName: "Lia", lastName: "Rae's", email: "lia@prospect.test" } }), 201);
   const knownCo = ok(await call("POST", T.companies, { path: path(T.companies), as: owner, body: { name: "Known Co", domain: "known.test" } }), 201);
   const inbox = ok(await call("POST", T.inboxes, { path: path(T.inboxes), as: owner, body: { name: "Sales" } }), 201);
   const fed = ok(await call("PUT", T.channels, { path: path(T.channels, { inboxId: inbox.id }), as: owner, body: { expectedVersion: inbox.version, channelAccountIds: [shared.id] } }));
@@ -266,7 +270,7 @@ test("TC-COM-002 inbound mail", async (t) => {
     assert.equal(written[0].n, 0, "the private body was never written");
 
     // Mail the owner sent to a known contact is kept, as outbound.
-    const sentMail = mail({ from: { address: "rae@lanternbay.test" }, to: [{ address: "jo@known.test" }], sent: true });
+    const sentMail = mail({ from: { address: "rae@lanternbay.test" }, to: [{ address: "pat@client.test" }], sent: true });
     box("rae@lanternbay.test").push(sentMail);
     await run(personal);
     const [conversation] = await conversationsOf(personal);
@@ -274,16 +278,16 @@ test("TC-COM-002 inbound mail", async (t) => {
     assert.equal((await messagesOf(conversation.id))[0].direction, "OUTBOUND");
 
     // Matched when read, private when stored (the contact archived in between): refused, and the payload deleted at once.
-    const raced = mail({ from: { address: "lee@prospect.test" }, to: [{ address: "rae@lanternbay.test" }], text: "Raced body" });
+    const raced = mail({ from: { address: "lia@prospect.test" }, to: [{ address: "rae@lanternbay.test" }], text: "Raced body" });
     box("rae@lanternbay.test").push(raced);
     await sync.sync({ workspaceId: ws.id, accountId: personal.id });
     const { rows: [waiting] } = await admin.query("select id, payload from inbound_deliveries where status = 'RECEIVED' and target_id = $1", [personal.id]);
     assert.ok(waiting.payload.length > 0, "a matched message is written with its body");
-    await admin.query("update leads set archived_at = now() where id = $1", [lee.id]);
+    await admin.query("update leads set archived_at = now() where id = $1", [lia.id]);
     await processLedger();
     const { rows: [done] } = await admin.query("select status, error_code, payload from inbound_deliveries where id = $1", [waiting.id]);
     assert.deepEqual([done.status, done.error_code, done.payload], ["REJECTED", "DISCARDED_PRIVATE", null]);
-    await admin.query("update leads set archived_at = null where id = $1", [lee.id]);
+    await admin.query("update leads set archived_at = null where id = $1", [lia.id]);
   });
 
   await t.test("AC-COM-005: an unknown sender to a shared mailbox lands in the unmatched list; a forged notice stores nothing", async () => {
@@ -329,8 +333,10 @@ test("TC-COM-002 inbound mail", async (t) => {
     const newOne = (await admin.query("select conversation_id from messages where external_message_id = $1", [unrelated.externalId])).rows[0].conversation_id;
     assert.notEqual(newOne, threaded.id);
     // The same Message-ID on another account does not join this one's thread.
-    box("rae@lanternbay.test").push(mail({ from: { address: "jo@known.test" }, to: [{ address: "rae@lanternbay.test" }], inReplyTo: first.rfcMessageId }));
+    const crossed = mail({ from: { address: "pat@client.test" }, to: [{ address: "rae@lanternbay.test" }], inReplyTo: first.rfcMessageId });
+    box("rae@lanternbay.test").push(crossed);
     await run(personal);
+    assert.equal(await count("select count(*) from messages where external_message_id = $1", [crossed.externalId]), 1);
     const personalOnes = await conversationsOf(personal);
     assert.ok(personalOnes.every((row) => row.id !== threaded.id));
   });
@@ -388,6 +394,98 @@ test("TC-COM-002 inbound mail", async (t) => {
     const audited = (await admin.query("select action, changes from audit_logs where entity_id = $1 order by occurred_at", [conversation.id])).rows;
     assert.deepEqual(audited.map((row) => row.action), ["conversation.linked", "conversation.unlinked"]);
     assert.deepEqual(audited[0].changes, { recordType: "COMPANY", recordId: knownCo.id });
+  });
+
+  const linksOf = async (conversationId) => (await admin.query("select contact_id, lead_id, origin from conversation_links where conversation_id = $1 order by created_at, id", [conversationId])).rows;
+  const read = (as, conversationId) => call("GET", T.conversation, { path: path(T.conversation, { conversationId }), as });
+  const conversationOf = async (message) => (await admin.query("select conversation_id from messages where external_message_id = $1", [message.externalId])).rows[0]?.conversation_id;
+  const create = async (as, template, body) => ok(await call("POST", template, { path: path(template), as, body }), 201);
+
+  await t.test("AC-COM-033: a personal mailbox matches only records its owner can see; anything else stays private", async () => {
+    // Jo and Lee are the Owner's; Rae cannot see them. Received and sent mail alike.
+    const hidden = [
+      mail({ from: { address: "jo@known.test" }, to: [{ address: "rae@lanternbay.test" }], text: "Hidden one" }),
+      mail({ from: { address: "rae@lanternbay.test" }, to: [{ address: "lee@prospect.test" }], text: "Hidden two", sent: true }),
+    ];
+    // Pat is hers: kept and linked to Pat, and not to Jo, who is copied in.
+    const seen = mail({ from: { address: "pat@client.test" }, to: [{ address: "rae@lanternbay.test" }], cc: [{ address: "jo@known.test" }] });
+    box("rae@lanternbay.test").push(...hidden, seen);
+    await run(personal);
+    for (const message of hidden) {
+      assert.equal(await conversationOf(message), undefined);
+      const { rows: [row] } = await admin.query("select status, error_code, payload from inbound_deliveries where external_id = $1", [ledgerId(personal.id, message.externalId)]);
+      assert.deepEqual([row.status, row.error_code, row.payload], ["REJECTED", "DISCARDED_PRIVATE", null]);
+    }
+    const kept = await conversationOf(seen);
+    assert.deepEqual(await linksOf(kept), [{ contact_id: pat.id, lead_id: null, origin: "AUTO" }]);
+    assert.equal((await read(owner, kept)).status, 200, "the Owner sees every contact, so also Pat's conversations");
+    assert.equal((await read(ravi, kept)).status, 404);
+
+    // A mailbox whose owner is no longer active matches nobody.
+    const late = mail({ from: { address: "pat@client.test" }, to: [{ address: "rae@lanternbay.test" }] });
+    box("rae@lanternbay.test").push(late);
+    await admin.query("update workspace_memberships set status = 'DEACTIVATED', deactivated_at = now() where id = $1", [raeId]);
+    await run(personal);
+    await admin.query("update workspace_memberships set status = 'ACTIVE', deactivated_at = null where id = $1", [raeId]);
+    assert.equal(await conversationOf(late), undefined);
+  });
+
+  await t.test("AC-COM-034: a record made later does not open an existing conversation; its readers get a suggestion", async () => {
+    const letter = (fields = {}) => mail({ from: { address: "pat@client.test" }, to: [{ address: "rae@lanternbay.test" }], cc: [{ address: "john@acme.test" }], threadId: "t-private", ...fields });
+    const opening = letter({ text: "Between us" });
+    box("rae@lanternbay.test").push(opening);
+    await run(personal);
+    const thread = await conversationOf(opening);
+    // Ravi makes a contact with John's address, and the thread goes on: he still sees nothing of it.
+    const john = await create(ravi, T.contacts, { firstName: "John", lastName: "Acme", email: "john@acme.test" });
+    const next = letter({ from: { address: "john@acme.test" }, cc: [{ address: "pat@client.test" }] });
+    box("rae@lanternbay.test").push(next);
+    await run(personal);
+    assert.equal(await conversationOf(next), thread, "the reply is kept in its thread");
+    assert.deepEqual(await linksOf(thread), [{ contact_id: pat.id, lead_id: null, origin: "AUTO" }]);
+    assert.equal((await read(ravi, thread)).status, 404);
+    // Rae, who reads it, is told nothing of a contact she cannot see, but the Owner sees both and may link it.
+    assert.deepEqual(ok(await read(rae, thread)).suggestedPeople, []);
+    assert.deepEqual(ok(await read(owner, thread)).suggestedPeople, [{ recordType: "CONTACT", id: john.id, name: "John Acme" }]);
+    // A record of her own is suggested to her; linked by hand, it is suggested no longer.
+    const lead = await create(rae, T.leads, { firstName: "John", lastName: "Lead", email: "john@acme.test" });
+    assert.deepEqual(ok(await read(rae, thread)).suggestedPeople, [{ recordType: "LEAD", id: lead.id, name: "John Lead" }]);
+    const linksPath = path(T.links, { conversationId: thread });
+    assert.equal((await call("POST", T.links, { path: linksPath, as: rae, body: { recordType: "CONTACT", recordId: john.id } })).status, 404);
+    ok(await call("POST", T.links, { path: linksPath, as: rae, body: { recordType: "LEAD", recordId: lead.id } }), 201);
+    assert.deepEqual(ok(await read(rae, thread)).suggestedPeople, []);
+    // An archived record is not suggested.
+    await admin.query("update contacts set archived_at = now() where id = $1", [john.id]);
+    assert.deepEqual(ok(await read(owner, thread)).suggestedPeople, []);
+    await admin.query("update contacts set archived_at = null where id = $1", [john.id]);
+  });
+
+  await t.test("AC-COM-034: a shared mailbox's conversation is not linked later either, but a new one is; an unlinked record stays unlinked", async () => {
+    const letter = (threadId) => mail({ from: { address: "kim@later.test" }, to: [{ address: "sales@lanternbay.test" }], threadId });
+    const opening = letter("t-kim-1");
+    box("sales@lanternbay.test").push(opening);
+    await run(shared);
+    const thread = await conversationOf(opening);
+    const kim = await create(ravi, T.contacts, { firstName: "Kim", lastName: "Later", email: "kim@later.test" });
+    const [again, anew] = [letter("t-kim-1"), letter("t-kim-2")];
+    box("sales@lanternbay.test").push(again, anew);
+    await run(shared);
+    assert.equal(await conversationOf(again), thread);
+    assert.deepEqual(await linksOf(thread), []);
+    const before = ok(await read(owner, thread));
+    assert.deepEqual([before.matched, before.suggestedPeople.map((person) => person.id)], [false, [kim.id]]);
+    assert.equal((await read(ravi, thread)).status, 404);
+    // A conversation that starts after the contact exists is linked by itself.
+    const fresh = await conversationOf(anew);
+    assert.deepEqual(await linksOf(fresh), [{ contact_id: kim.id, lead_id: null, origin: "AUTO" }]);
+    const opened = ok(await read(ravi, fresh));
+    assert.deepEqual(opened.suggestedPeople, []);
+    // Unlinked by a member, the next message does not link it again.
+    assert.equal((await call("DELETE", T.link, { path: path(T.link, { conversationId: fresh, linkId: opened.links[0].id }), as: owner })).status, 204);
+    box("sales@lanternbay.test").push(letter("t-kim-2"));
+    await run(shared);
+    assert.deepEqual(await linksOf(fresh), []);
+    assert.equal((await read(ravi, fresh)).status, 404);
   });
 
   await t.test("AC-COM-019: an outage shows the error and lag, and sync resumes from its cursor; a revoked grant needs reauthorizing", async () => {

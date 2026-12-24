@@ -50668,6 +50668,31 @@
           "name"
         ]
       },
+      "ConversationPersonSuggestion": {
+        "type": "object",
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "recordType",
+          "id",
+          "name"
+        ]
+      },
       "ConversationAssignmentEntry": {
         "type": "object",
         "properties": {
@@ -50830,6 +50855,13 @@
               "$ref": "#/components/schemas/ConversationSuggestion"
             }
           },
+          "suggestedPeople": {
+            "description": "Contacts and leads with a participant's email address, not yet linked (BR-COM-005).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPersonSuggestion"
+            }
+          },
           "assignees": {
             "description": "Who may be assigned; empty unless canWork.",
             "type": "array",
@@ -50871,6 +50903,7 @@
           "participants",
           "links",
           "suggestedCompanies",
+          "suggestedPeople",
           "assignees",
           "history",
           "messages",

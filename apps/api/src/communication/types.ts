@@ -250,6 +250,11 @@ export class ConversationSuggestion {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, maxLength: 500 }) name!: string;
 }
+export class ConversationPersonSuggestion {
+  @ApiProperty({ type: String, enum: ["CONTACT", "LEAD"] }) recordType!: "CONTACT" | "LEAD";
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, maxLength: 500 }) name!: string;
+}
 export class ConversationMemberRef {
   @ApiProperty(uuid) membershipId!: string;
   @ApiProperty({ type: String, maxLength: 200 }) name!: string;
@@ -277,6 +282,8 @@ export class ConversationDetail {
   @ApiProperty({ type: [ConversationLinkDetail] }) links!: ConversationLinkDetail[];
   @ApiProperty({ type: [ConversationSuggestion], description: "Companies whose domain is a participant's, not yet linked (BR-COM-005)." })
   suggestedCompanies!: ConversationSuggestion[];
+  @ApiProperty({ type: [ConversationPersonSuggestion], description: "Contacts and leads with a participant's email address, not yet linked (BR-COM-005)." })
+  suggestedPeople!: ConversationPersonSuggestion[];
   @ApiProperty({ type: [ConversationMemberRef], description: "Who may be assigned; empty unless canWork." }) assignees!: ConversationMemberRef[];
   @ApiProperty({ type: [ConversationAssignmentEntry], description: "The latest 20 changes, newest first." }) history!: ConversationAssignmentEntry[];
   @ApiProperty({ type: [ConversationMessage], description: "The latest 50, oldest first." }) messages!: ConversationMessage[];

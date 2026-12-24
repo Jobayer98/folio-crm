@@ -308,6 +308,21 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await thread.getByRole("heading", { name: "Unknown sender" }).waitFor({ state: "detached" });
     assert.equal(await admin.query("select count(*)::int as n from leads where email = 'orders@cafe-norte.test'").then((r) => r.rows[0].n), 1);
 
+    // Unlinked, the lead with the sender's address is offered again, with what linking it means.
+    await linked.getByRole("button", { name: /^Unlink .*Norte/ }).click();
+    await toast(page, /^Unlinked .*Norte/);
+    await linked.getByRole("heading", { name: "Same email address" }).waitFor();
+    await linked.getByText("Everyone who can see the record will be able to read this conversation.").waitFor();
+    await snap(page, "inbox-suggested-person-1440");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await linked.getByRole("heading", { name: "Same email address" }).scrollIntoViewIfNeeded();
+    assert.ok(await fits(page), "no sideways scrolling at 390 px");
+    await snap(page, "inbox-suggested-person-390");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await linked.getByRole("listitem").filter({ hasText: "Lead" }).getByRole("button", { name: /^Link .*Norte/ }).click();
+    await linked.getByRole("heading", { name: "Same email address" }).waitFor({ state: "detached" });
+    await linked.getByRole("button", { name: /^Unlink .*Norte/ }).waitFor();
+
     // The suggested company, by its domain.
     await linked.getByRole("button", { name: "Link Café Norte" }).click();
     await toast(page, "Linked Café Norte");

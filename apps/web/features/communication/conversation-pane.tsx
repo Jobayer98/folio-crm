@@ -373,6 +373,35 @@ function leadPrefill(conversation: ConversationDetail): LeadPrefill {
   };
 }
 
+type Suggestion = { recordType: LinkedRecordType; id: string; name: string };
+
+/** Records that match the conversation but are not linked. Nothing opens to anyone until a reader links one. */
+function Suggestions({ title, note, records, linkingId, onLink }: { title: string; note?: string; records: readonly Suggestion[]; linkingId: string | undefined; onLink: (record: Suggestion) => void }) {
+  if (records.length === 0) return null;
+  return (
+    <div className="grid gap-1 border-t border-border-subtle pt-3">
+      <h4 className="m-0 text-xs font-medium text-ink-muted">{title}</h4>
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {records.map((record) => {
+          const Icon = recordIcon[record.recordType];
+          return (
+            <li key={record.id} className="flex min-w-0 items-center gap-2 text-sm">
+              <Icon className="size-4 shrink-0 text-ink-subtle" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{record.name}</span>
+              <span className="shrink-0 text-xs text-ink-subtle">{recordTypeLabel[record.recordType]}</span>
+              <Button size="sm" variant="ghost" aria-label={`Link ${record.name}`} pending={linkingId === record.id} disabled={linkingId !== undefined} onClick={() => onLink(record)}>
+                <Link2 aria-hidden="true" />
+                Link
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {note && <p className="m-0 text-xs text-ink-muted">{note}</p>}
+    </div>
+  );
+}
+
 function LinksPanel({
   workspaceId,
   conversation,
@@ -388,10 +417,15 @@ function LinksPanel({
   const [creating, setCreating] = useState(false);
   const [prefill, setPrefill] = useState<LeadPrefill | undefined>(undefined);
   const unlink = useConversationCommand(workspaceId, (link: { id: string; name: string }) => communicationApi.unlink(workspaceId, conversation.id, link.id));
-  const suggest = useConversationCommand(workspaceId, (company: { id: string; name: string }) =>
-    communicationApi.link(workspaceId, conversation.id, { recordType: "COMPANY", recordId: company.id }),
+  const suggest = useConversationCommand(workspaceId, (record: Suggestion) =>
+    communicationApi.link(workspaceId, conversation.id, { recordType: record.recordType, recordId: record.id }),
   );
   const failure = unlink.error ?? suggest.error;
+  const linkSuggested = (record: Suggestion) => {
+    unlink.reset();
+    suggest.mutate(record, { onSuccess: () => onDone(`Linked ${record.name}`) });
+  };
+  const linkingId = suggest.isPending ? suggest.variables?.id : undefined;
   const canCreateLead = permissions.includes("leads.create");
   return (
     <section aria-labelledby="links-title" className="grid content-start gap-3 rounded-surface border border-border-subtle bg-surface p-4">
@@ -441,39 +475,25 @@ function LinksPanel({
           })}
         </ul>
       )}
-      {conversation.suggestedCompanies.length > 0 && (
-        <div className="grid gap-1 border-t border-border-subtle pt-3">
-          <h4 className="m-0 text-xs font-medium text-ink-muted">Suggested from the email domain</h4>
-          <ul className="m-0 grid list-none gap-1 p-0">
-            {conversation.suggestedCompanies.map((company) => (
-              <li key={company.id} className="flex min-w-0 items-center gap-2 text-sm">
-                <Building2 className="size-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{company.name}</span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Link ${company.name}`}
-                  pending={suggest.isPending && suggest.variables?.id === company.id}
-                  disabled={suggest.isPending}
-                  onClick={() => {
-                    unlink.reset();
-                    suggest.mutate(company, { onSuccess: () => onDone(`Linked ${company.name}`) });
-                  }}
-                >
-                  <Link2 aria-hidden="true" />
-                  Link
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Suggestions
+        title="Same email address"
+        note="Everyone who can see the record will be able to read this conversation."
+        records={conversation.suggestedPeople}
+        linkingId={linkingId}
+        onLink={linkSuggested}
+      />
+      <Suggestions
+        title="Suggested from the email domain"
+        records={conversation.suggestedCompanies.map((company) => ({ ...company, recordType: "COMPANY" }))}
+        linkingId={linkingId}
+        onLink={linkSuggested}
+      />
       {failure && <ErrorState message={failureMessage(failure)} requestId={failureReference(failure)} />}
       {!conversation.matched && (
         <div className="grid gap-2 border-t border-border-subtle pt-3">
           <h4 className="m-0 flex items-center gap-1.5 text-xs font-medium text-ink-muted">
             <UsersRound className="size-3.5" aria-hidden="true" />
-            Unknown sender
+            {conversation.suggestedPeople.length > 0 ? "Not linked yet" : "Unknown sender"}
           </h4>
           <p className="m-0 text-sm text-ink-muted">
             {canCreateLead ? "Create a lead from this email or link it to a record. Nothing is created by itself." : "Link it to a record. Nothing is created by itself."}

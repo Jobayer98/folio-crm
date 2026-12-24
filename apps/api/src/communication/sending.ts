@@ -13,9 +13,9 @@ import {
 import { HttpException, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, desc, eq, exists, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { assertVisible as assertCustomersVisible, findActiveContactIdsByEmail } from "../customers/public.js";
+import { assertVisible as assertCustomersVisible } from "../customers/public.js";
 import { AccessTokens, ConnectionHealth, GrantRefused, ProviderUnavailable, connectionStates } from "../integrations/public.js";
-import { assertVisible as assertLeadsVisible, findActiveLeadIdsByEmail } from "../leads/public.js";
+import { assertVisible as assertLeadsVisible } from "../leads/public.js";
 import { Database, Entitlements, JobQueues, Jobs, Participants, apiError, failureCode, idempotent, log, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, memberActor, type ActorContext } from "../tenancy/public.js";
 import { MailboxAdapters, SendRefused, type OutboundMail } from "./adapters.js";
@@ -23,6 +23,7 @@ import { recordAssignment } from "./assignment.js";
 import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { mayRetry, messageColumns, messageView } from "./inbox.js";
+import { linkTo, peopleByAddress, peopleSeenBy } from "./matching.js";
 import { visibleConversation } from "./scope.js";
 import type { QueuedEmail, SendingAccount } from "./types.js";
 
@@ -160,13 +161,11 @@ export class Sending implements OnModuleInit {
           .returning({ id: conversations.id });
         if (!created) throw new Error("A conversation insert returns its row.");
         const people = [...input.to, ...(input.cc ?? [])];
-        const found = [
-          ...(await findActiveContactIdsByEmail(tx, workspaceId, people)).map((row) => ({ contactId: row.id })),
-          ...(await findActiveLeadIdsByEmail(tx, workspaceId, people)).map((row) => ({ leadId: row.id })),
-        ];
+        // From their own mailbox, only records the member can see: a link opens the email to the record's readers.
+        const found = account.kind === "PERSONAL" ? await peopleSeenBy(tx, actor, people) : await peopleByAddress(tx, workspaceId, people);
         const values = [
           ...(record ? [{ origin: "MANUAL" as const, createdByMembershipId: actor.membershipId, ...record }] : []),
-          ...found.map((entry) => ({ origin: "AUTO" as const, ...entry })),
+          ...found.map((person) => ({ origin: "AUTO" as const, ...linkTo(person) })),
         ];
         for (const value of values) await tx.insert(links).values({ workspaceId, conversationId: created.id, ...value }).onConflictDoNothing();
         await recordAssignment(tx, workspaceId, { conversationId: created.id, from: null, to: actor.membershipId, actorMembershipId: actor.membershipId });

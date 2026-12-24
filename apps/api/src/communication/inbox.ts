@@ -27,6 +27,7 @@ import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { REMOTE_IMAGE, emailDocument } from "./html.js";
 import { before, decodeCursor, encodeCursor, microseconds } from "./cursor.js";
+import { peopleSeenBy } from "./matching.js";
 import { type ScopedConversation, conversationScope, visibleConversation, worksOn } from "./scope.js";
 import type {
   ConversationCounts,
@@ -479,7 +480,9 @@ export class Conversations {
       .where(and(eq(participants.workspaceId, actor.workspaceId), eq(participants.conversationId, conversation.id)))
       .orderBy(sql`case ${participants.role} when 'FROM' then 0 when 'TO' then 1 else 2 end`, asc(participants.address));
     const linked = (await this.visibleLinks(tx, actor, [conversation.id])).get(conversation.id) ?? [];
-    const suggestedCompanies = await suggestions(tx, actor, conversation, people.map((person) => person.address));
+    const addresses = people.map((person) => person.address);
+    const suggestedCompanies = await suggestions(tx, actor, conversation, addresses);
+    const suggestedPeople = await suggestPeople(tx, actor, conversation, addresses);
     const assignees = canWork ? await assignableMembers(tx, actor.workspaceId, conversation) : [];
     const history = await assignmentHistory(tx, actor.workspaceId, conversation.id, HISTORY);
     const page = await this.messagePage(tx, actor, conversation.id, null);
@@ -504,6 +507,7 @@ export class Conversations {
         participants: people,
         links: linked.map(({ id, recordType, recordId, origin, name }) => ({ id, recordType, recordId, origin, name })),
         suggestedCompanies,
+        suggestedPeople,
         messagesBefore: page.before,
         raw: { assignee: row.assigneeMembershipId, assignees, history, messages: page.rows, files: page.files },
       },
@@ -619,6 +623,22 @@ export async function suggestions(tx: Transaction, actor: ActorContext, conversa
     const summary = visible.companies.get(row.id);
     return summary && !summary.restricted ? [{ id: row.id, name: summary.name }] : [];
   });
+}
+
+/**
+ * Contacts and leads with a participant's address, other than the mailbox's own, among those the reader can see and not
+ * yet linked (BR-COM-005). Linking one opens the conversation to the record's readers, so someone who can already read
+ * it decides.
+ */
+async function suggestPeople(tx: Transaction, actor: ActorContext, conversation: ScopedConversation, addresses: readonly string[]) {
+  const found = await peopleSeenBy(tx, actor, addresses.filter((address) => address !== conversation.accountAddress));
+  if (found.length === 0) return [];
+  const linked = await tx
+    .select({ contactId: links.contactId, leadId: links.leadId })
+    .from(links)
+    .where(and(eq(links.workspaceId, actor.workspaceId), eq(links.conversationId, conversation.id)));
+  const already = new Set(linked.flatMap((row) => row.contactId ?? row.leadId ?? []));
+  return found.filter((person) => !already.has(person.id));
 }
 
 /** A record filter must name a record the reader can see; anything else is 404. */
