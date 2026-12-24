@@ -3472,3 +3472,19 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **What remains.** An owner of a mailbox who sees every record, such as an Owner or Admin, matches every record. A new conversation with that person then opens to whoever can see the record.
 
 **Status.** Accepted.
+
+## D204 · What the load tests changed: no JIT, an index for conversations, a queue for imports · 2026-12-24
+
+**Context.** M22-C02. Two targets failed by a wide margin and one fault appeared ([review log](review-log.md)). Conversation lists took 0.6 to 1.0 s on 100,000 conversations (target 200 ms); about 0.6 s of that was PostgreSQL compiling the query. Imports waiting for another one of their workspace held the worker's job slots and database connections; a notification then took over a minute.
+
+**Decision** (agent, under D84).
+1. **JIT is off** for every connection of the application. The planner overrates the cost of queries with row security and visibility rules, and compiles short ones.
+2. **New index** on conversations by newest activity (migration 0083, additive).
+3. **Imports have a queue of their own**, `long-jobs`, with 2 slots. It carries out the separate queue that Data transfer §K asks for.
+4. **An import that has not begun steps aside** while another one of its workspace works, and asks again every 5 seconds. One that has begun waits, since starting over would lose its work.
+
+**Consequences.** Two imports run at once in the whole installation; more wait. One very slow report could have gained from JIT; none of the measured ones does. Item 3 of D202's accepted list is solved.
+
+**Not met, and left open** ([readiness](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) items 31 and 32): checking and committing 10,000 import rows, and the header's search with 200,000 emails.
+
+**Status.** Accepted, except the two open items.

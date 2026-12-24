@@ -5653,3 +5653,42 @@ Seen in Chromium at 1440 and 390 px: the suggestion with its note.
 Not verified: real mailboxes; the suggestion with a screen reader.
 
 Manual test: as a Rep with a connected mailbox, receive mail from an address that only a colleague's contact has. Expected: it does not appear in Folio. Make your own contact with the address of someone copied into a stored conversation. Expected: the conversation offers it under "Same email address" and links it only when you press Link.
+
+### 2026-12-24 · M22-C02 Load and soak tests (D204)
+
+Baseline: 98b814b. Migration 0083 (one new index, additive). No API change. Laptop: i5-8265U, 4 cores, 15.8 GB, with the database, Redis, API, worker and the test's own requests on the same machine. Times are p95.
+
+| Measured | Result | Target |
+|---|---|---|
+| 17 requests of the MVP, one person | all met; lists 59 to 103 ms, moving a deal 69 ms, conversion 117 ms, sign-in 100 ms | met |
+| 100 people, a request every 10, 5 and 2 s each | 89, 87, 101 ms; 0 failures | met |
+| 200 people, a request every 2 s each | 1,376 ms, waiting for database connections; 0 failures | beyond the target load |
+| Conversation lists and filters, 100,000 conversations | before 0.6 to 1.0 s; now 43 to 191 ms | 200 ms, met |
+| Header search with 200,000 emails | 0.38 to 0.62 s | 300 ms, **missed** (readiness item 32) |
+| Search, dashboard, reports, custom fields | search up to 281 ms, dashboard 66 ms, stage duration over a year 265 ms, custom fields 190 ms | met |
+| Notifications, automation, quotes | event to notification 1.1 s; 3 steps 1.1 s; 100 leads at once 7 to 8 s; PDF of 50 lines 4.0 s first, then 1.2 s; shared quote 44 ms | met |
+| Import of 10,000 rows: check, commit | 242 to 281 s, 284 to 292 s | 60 s, 180 s, **missed** (item 31) |
+| Six imports of one workspace at once | event to notification: before over 60 s; now 3.4 s | |
+| Soak, 1 hour | 89,160 requests, 0 failed; p95 90 ms, p99 119 ms; API 491 to 494 MB, worker 195 to 198 MB, no growth | met |
+
+The first soak was stopped after 37 minutes because the computer ran out of free memory; Folio's own memory was flat. The hour above is the second run, with less audit data.
+
+**Fault found by the full suite.** In the rule builder, a list opened right after adding a step closed again, because focus moved to the new step 50 ms later. Focus now moves as the menu closes. The fault is older than this chore.
+
+**Second fault found by it.** A public request with a too large body sometimes got a broken connection instead of 413, because the server closed it with the body half read. It now drops up to 1 MiB of the rest, for at most 2 seconds, before it answers. Also older than this chore. On the old code the existing test failed again, so the new test's own check was not seen failing by itself.
+
+Commits: 129aaec (JIT, index), 0bc44b2 (imports), 26554d6 (large bodies), 736c2b3 (rule builder), 858eb52 and f2fb98a (tests, benchmarks).
+
+| Command | Result |
+|---|---|
+| Full suite: database, then API, browser and workspace files three at a time, then `resilience` alone | 1677 of 1678 pass, 0 fail, 1 skipped (a symbolic link needs privileges on Windows), on f2fb98a |
+| Full suite before the rule builder's fix | 16 failures: `automation-browser` (the fault above), `data-transfer-import-browser` (the test read a name before it had loaded; it now waits) and the count of migrations, now 84 |
+| Full suite before the fix for large bodies | 1 failing case, in `public-api` |
+| After it: `public-api` three times; 13 other suites with public endpoints | 15/15 each time; 207/207 |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | pass |
+
+Existing expectations changed, for the owner to check: BR-DAT-003's test now expects a second import to step aside and ask again, instead of waiting in place.
+
+Not verified: a real server; real Gmail, Outlook or Stripe; memory over days; a soak with email, quotes and imports; `pnpm test` as one command.
+
+Manual test: Settings, Automation, New rule: add the step "Add a tag" and open its list at once. Expected: the list stays open. Start two large imports in one workspace. Expected: the second begins when the first is done, and notifications still arrive within seconds. Send 2 MB of JSON to a web form's address. Expected: 413, not a broken connection.

@@ -138,7 +138,7 @@ If no setting is present, every policy denies (fail closed). `app.user_id` and `
 
 **Roles and isolation.** The relay connects as a separate role `folio_relay` with SELECT and UPDATE on `outbox_events` and SELECT on `processed_events` and `event_handler_failures`, plus DELETE of finished events and markers older than 30 days (D90), through policies granting that role cross-workspace access to those three tables only. It never reads business tables. Handlers run as `folio_app` under normal RLS. Global identity events (no workspace) are read by their handler through a context-keyed policy on the event ID, as in D31.
 
-**Queues.** BullMQ on the existing Redis with AOF persistence and `noeviction`. Completed job records are kept for 24 hours so that duplicate job IDs are ignored; after that, `processed_events` prevents duplicate effects. Separate Redis connections for BullMQ (§1).
+**Queues.** BullMQ on the existing Redis with AOF persistence and `noeviction`. `events` and `jobs` have 5 slots each; `long-jobs`, for work of minutes such as imports, has 2 of its own, so reminders and emails never wait for it (D204). A job that cannot begin yet gives up its slot and runs again later, which uses up no attempt. Completed job records are kept for 24 hours so that duplicate job IDs are ignored; after that, `processed_events` prevents duplicate effects. Separate Redis connections for BullMQ (§1).
 
 **Ordering.** None guaranteed. Handlers must be correct in any order (the [event catalog](../../architecture/event-catalog.md) states this per event).
 
@@ -313,7 +313,7 @@ vault.rewrap(binding, sealed): SealedSecret; // new key version, same plaintext
 Pipeline, in order:
 
 1. **Address limit**, before any body is read. Fail closed (503 if Redis is down). A provider's address (`/hooks/p/…`) is looked up here too, so an unknown one is 404 unread.
-2. **Body.** Streamed with a hard cap: past `maxBodyBytes`, 413 `PAYLOAD_TOO_LARGE` and the connection is closed. The raw bytes are kept for signature checks, and the global JSON parser is disabled on these routes. Content type must be on the endpoint's list.
+2. **Body.** Streamed with a hard cap: past `maxBodyBytes`, 413 `PAYLOAD_TOO_LARGE` and the connection is closed. Up to 1 MiB of the rest, for at most 2 seconds, is dropped first, so that the sender receives the answer. The raw bytes are kept for signature checks, and the global JSON parser is disabled on these routes. Content type must be on the endpoint's list.
 3. **Target.** Public IDs are 128-bit random values in base64url, separate from internal IDs and rotatable by the owner module. Lookup runs in a transaction that sets only `app.public_target_hash` (SHA-256 of the ID), which owner tables use in a context-keyed policy (as D31 does for invitations). Unknown, inactive and failed-signature targets all get **404 `NOT_FOUND`** with the same body (BR-PLT-011). Every answer, refusals included, carries `Cache-Control: no-store`. The address of a shared quote is a secret, not a public ID: 256 bits, only its hash is stored, and Caddy leaves it out of its logs (D201).
 4. **Target limit**, keyed by target. For a provider it is shared by every workspace and counts after step 5, so forged requests use none of it.
 5. **Verification** by the owner module's verifier (constant-time comparison, replay window), then the handler, which writes to the ledger (B7).
