@@ -5642,6 +5642,7 @@ Baseline: da333ba. A personal mailbox matches only what its owner can see, and a
 | `communication-inbound`, `-conversations`, `-sending`, `-inbox-browser` after it | 52/52 |
 | All 13 `communication` suites and `automation` at the end | 178/178 |
 | Each half of the rule switched off in the built code | its test fails (AC-COM-033, AC-COM-034) |
+| Full suite on 8cf509e: database, then API, browser and workspace files three at a time, then `resilience` alone | 1666 of 1667 pass, 0 fail, 1 skipped (a symbolic link needs privileges on Windows) |
 | `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:check` | pass |
 | `pnpm api:diff da333ba` | no breaking change: one new response field |
 
@@ -5649,6 +5650,6 @@ Existing expectations changed, for the owner to check: three cases let a Rep's m
 
 Seen in Chromium at 1440 and 390 px: the suggestion with its note.
 
-Not verified: real mailboxes; the suggestion with a screen reader; the full suite after this change.
+Not verified: real mailboxes; the suggestion with a screen reader.
 
 Manual test: as a Rep with a connected mailbox, receive mail from an address that only a colleague's contact has. Expected: it does not appear in Folio. Make your own contact with the address of someone copied into a stored conversation. Expected: the conversation offers it under "Same email address" and links it only when you press Link.
