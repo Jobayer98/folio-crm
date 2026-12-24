@@ -247,7 +247,10 @@ test("TC-DAT-006 the import wizard and the imports list, in Chromium", async (t)
     await page.getByRole("button", { name: "Back to mapping" }).click();
     await field(page, "Surname").waitFor();
     assert.equal(await field(page, "Surname").textContent(), "Last name");
-    assert.equal(await page.getByRole("combobox", { name: "Owner when the file has none" }).textContent(), "Sam Lee (you) · Owner");
+    const ownerField = page.getByRole("combobox", { name: "Owner when the file has none" });
+    // The name shows once the members have loaded.
+    await ownerField.getByText("Sam Lee").waitFor();
+    assert.equal(await ownerField.textContent(), "Sam Lee (you) · Owner");
     await page.getByRole("button", { name: "Check rows" }).click();
     await page.getByRole("heading", { name: "Checking 5 rows" }).waitFor();
     await run();
