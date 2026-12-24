@@ -48,12 +48,14 @@ Start each process in its own terminal, with `NODE_ENV=development` set for the 
 pnpm --filter @folio/api start         # API     http://127.0.0.1:3001
 pnpm --filter @folio/web start         # Web     http://127.0.0.1:3000  (or `pnpm dev` for hot reload)
 pnpm --filter @folio/worker start      # Worker  sends email, runs background jobs
+pnpm --filter @folio/admin start       # Platform admin  http://127.0.0.1:3003  (optional, see below)
 ```
 
 - **Health:** `/api/v1/health/live` and `/api/v1/health/ready`
 - **API docs (development only):** http://127.0.0.1:3001/api/docs
 - **Mailpit:** add `--profile mail` to the `docker compose` command to start the local mail catcher.
 - **Files on records:** add `--profile files` to start the malware scanner, and set `BLOB_DIR`, `CLAMAV_HOST` and `CLAMAV_PORT` in `.env` (see `.env.example`). Without them files are not offered.
+- **Platform admin:** off until `OPERATOR_DB_PASSWORD` is in `.env` and the role `folio_operator` exists (see Troubleshooting). Make the first Super Admin with `node --env-file=../../.env dist/operator-console/super-admin-command.js invite-first` in `apps/api`, with `OPERATOR_EMAIL` and `OPERATOR_NAME` set. It prints a link that works once.
 - **Stop:** `docker compose --env-file .env --env-file .env.infra down` stops the services and keeps the data.
 
 ## Commands

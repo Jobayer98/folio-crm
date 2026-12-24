@@ -3524,3 +3524,23 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** One new setting on the API and the worker, one role to create once on an existing database. A fault that stops the API stops the console too.
 
 **Status.** Accepted, except the number in item 6.
+
+## D207 · The platform admin's web app · 2026-12-24
+
+**Context.** M34-C02. The prototype fixes look and behavior; how the app is built and what it can already show is open.
+
+**Decision** (agent; phase 1 ordered by the owner).
+1. **`apps/admin`**, a Next.js app of its own on port 3003. It passes only `/api/v1/operator/` on to the console's port. It takes nothing from `apps/web`; the architecture check enforces that.
+2. **Own components with the prototype's stylesheet**, since the look differs from the CRM. Dialogs, menus and tooltips use the library the CRM uses.
+3. **Only what exists is shown.** Sidebar, search and shortcuts list built pages. Searching records comes with the first records (C04), system status with C06, the notification bell with C07.
+4. **Audit list and export come now** instead of in C03, so that the table is proven on a real screen.
+5. **Numbered pages instead of cursors**, as in the prototype. Paging and export stop at 10,000 rows and say so. No released client used the old form.
+6. **The log knows a closed list of actions**, so its filter offers each and a mistyped one does not compile.
+7. **Text indexes on the log** (`pg_trgm`, part of PostgreSQL). D94's reason against them, row-level security, does not apply to this table.
+8. **New dependency `qrcode.react`**: draws the code that an authenticator app scans, in the browser, so that the key reaches no other service.
+
+**Alternatives.** Sharing the CRM's components: two looks in one library. Cursor pages: no page numbers and no total.
+
+**Consequences.** A third web app to build. No server runs it yet: address, container and Caddy entry come with hosting (D08).
+
+**Status.** Accepted.

@@ -191,7 +191,7 @@ Changes go through the owning module's public command, on the application's pool
 
 ## G. API
 
-Base path `/api/v1/operator`, answered only on the portal's own address. Conventions as in [API contracts](../../api-contracts.md): `{data}` envelope, cursor pages, structured errors, CSRF token on every change. A list takes `search`, its filters, `sort` and `cursor`, and `GET …/export` returns the same rows as CSV (operation ID `export…`).
+Base path `/api/v1/operator`, answered only on the portal's own address. Conventions as in [API contracts](../../api-contracts.md): `{data}` envelope, structured errors, CSRF token on every change. A list takes `search`, its filters (several values joined by commas), `sort`, `page` and `limit`. It answers `data`, `total` and `more`; paging stops at 10,000 rows, and `more` says that others match. `GET …/export` returns the same rows as CSV (operation ID `export…`), and `X-Export-Complete` says whether it holds all (D207).
 
 | Area | Operations | Permission |
 |---|---|---|
@@ -223,7 +223,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | | `requestAccess`, `withdrawAccessRequest`, `endAccess`, `viewWithAccess` | `support.access` |
 | Administrators | `listOperators`, `getOperator`, `listOperatorRoles`, `getOperatorRole`, `listOperatorSessions` | `admins.view` |
 | | `inviteOperator`, `resendOperatorInvitation`, `changeOperatorRole`, `suspendOperator`, `restoreOperator`, `unlockOperator`, `resetOperatorCode`, `revokeOperatorSession`, `createOperatorRole`, `updateOperatorRole`, `deleteOperatorRole` | `admins.manage` |
-| Audit log | `listOperatorAudit`, `getOperatorAuditEntry` | `audit.view` |
+| Audit log | `listOperatorAudit`, `getOperatorAuditEntry`, `exportOperatorAudit`, `getOperatorAuditFilters` | `audit.view` |
 | Settings | `getPlatformSettings` / `updatePlatformSettings` | `settings.view` / `settings.manage`; sensitive and destructive sections `settings.security` |
 
 On the CRM's side, under `/{workspaceId}`:

@@ -20,7 +20,7 @@ Node 22.15.0, pnpm 12.14.0, Docker (Linux containers). Run from the repo root. O
 
 - Install: `pnpm install --frozen-lockfile`
 - Local services: `docker compose --env-file .env --env-file .env.infra up -d --wait` (add `--profile mail` for Mailpit, `--profile files` for the malware scanner); stop with `... down` (keeps volumes)
-- Run: `pnpm build`, then `pnpm --filter @folio/api start` (with `NODE_ENV=development`) and `pnpm --filter @folio/web start`; web dev server: `pnpm --filter @folio/web dev`; worker: `pnpm --filter @folio/worker start`
+- Run: `pnpm build`, then `pnpm --filter @folio/api start` (with `NODE_ENV=development`) and `pnpm --filter @folio/web start`; web dev server: `pnpm --filter @folio/web dev`; worker: `pnpm --filter @folio/worker start`; platform admin: `pnpm --filter @folio/admin start` (port 3003, needs `OPERATOR_DB_PASSWORD`)
 - Test (all, needs Docker): `pnpm test` — single file: `node --test apps/api/tests/health.test.mjs`; browser tests need `pnpm --filter @folio/api exec playwright install chromium` once
 - Lint: `pnpm lint` (Biome, warnings are errors). Format: [TODO] no formatter configured
 - Type check: `pnpm typecheck`
@@ -33,7 +33,7 @@ Full pre-review checklist: the "Verify the checkout" section of [README.md](READ
 
 ## Architecture
 - Style: modular monolith, one PostgreSQL database, Redis/BullMQ for jobs (D01, D14). See [docs/architecture.md](docs/architecture.md).
-- Apps: `apps/web` (Next.js App Router), `apps/api` (NestJS, composition root), `apps/worker` (jobs/outbox relay).
+- Apps: `apps/web` (Next.js App Router), `apps/admin` (platform admin, Next.js, shares nothing with `apps/web`), `apps/api` (NestJS, composition root), `apps/worker` (jobs/outbox relay).
 - Packages: `config` (env validation), `contracts` (browser-safe Zod wire validation), `database` (Drizzle schema, pool, migrations, seed), `api-client` (generated OpenAPI types/transport), `events` (event contracts, empty until M05).
 - Modules, ownership and dependency direction: [docs/architecture/module-registry.md](docs/architecture/module-registry.md). Columns: each specification's section F; table ownership: [docs/database-design.md](docs/database-design.md). Implemented so far: `auth` (identity) and `health`.
 - Dependency rule: a context owns its writes, queries and repositories. Other contexts call it only through its `public.ts`, never its tables. Keep ORM rows, transactions and HTTP objects inside adapters. Enforced in part by `pnpm architecture:check`.
@@ -41,7 +41,7 @@ Full pre-review checklist: the "Verify the checkout" section of [README.md](READ
 ## Conventions
 - API context layout: `apps/api/src/<context>/` with `module.ts` (Nest wiring), `controller.ts`, and `public.ts` only when another context needs it.
 - DB schema: one file per owning context in `packages/database/src/schema/<context>.ts`.
-- Web: routes in `apps/web/app/<route>/page.tsx`, feature code in `apps/web/features/<feature>/`. Follow [docs/ui-ux.md](docs/ui-ux.md) and the design system.
+- Web: routes in `apps/web/app/<route>/page.tsx`, feature code in `apps/web/features/<feature>/`; `apps/admin` has the same layout. Follow [docs/ui-ux.md](docs/ui-ux.md) and the design system.
 - API contract: author YAML in `docs/openapi/modules/` first and keep operation IDs stable. See [docs/openapi/README.md](docs/openapi/README.md).
 - Errors and responses: `{data: ...}` envelope; structured error with code and request ID. See [docs/api-contracts.md](docs/api-contracts.md).
 - Validation: [docs/validation-standards.md](docs/validation-standards.md). Shared field shapes in `packages/contracts`; Nest owns runtime validation, authorization and business rules.

@@ -5737,3 +5737,60 @@ Built: sign-in with password and code, first set-up, reset, invitation links, se
 Not verified: a real authenticator app, a real email provider, the role on a real server.
 
 Manual test: set `OPERATOR_DB_PASSWORD`, run the command `invite-first` with a name and email. Expected: one link, and a refusal when run again after it was used. Ask for `/api/v1/operator/me` on the CRM's port. Expected: 404.
+
+### 2026-12-24 · M34-C02 The platform admin's web app (D207)
+
+Baseline: 77841f9. Migration 0085: extension `pg_trgm` and four indexes on the operator log; additive. 7 new operations. New dependency `qrcode.react` 4.2.0.
+
+Built: `apps/admin` with sign-in, code set-up, reset, invitation, expired session, shell, page search, shortcuts, table with filters, columns, pages and CSV, confirmation dialog, every screen state, audit log with details, My account. On the server: own profile, password, preferences and sessions; audit export and filter choices.
+
+| Command | Result |
+|---|---|
+| `operator-account`, `operator-access`, `operator-identity` | 7/7, 7/7, 14/14, before the log's indexes were added |
+| `operator-console-browser` (new) | 10/10, before the indexes |
+| `architecture`, `workspace`, `data-transfer-csv` | 7/7, 6/6, 16/16 |
+| All of these again on the final code, with the import, export, `foundation`, `purge`, `platform`, `mail` and `vault` suites | running when this was committed; results follow |
+| `pnpm build`, `lint`, `typecheck`, `api:check`, `docs:check` | pass |
+| `pnpm audit --audit-level high` | no high finding; 5 moderate |
+| `pnpm api:diff 77841f9` | **breaking** for `GET /api/v1/operator/audit` only: pages instead of a cursor. That operation was one commit old, never pushed, and had no client |
+
+| Operator log with 1,000,000 entries, laptop on mains power | p95 | Target |
+|---|---|---|
+| Pages, sorting, filters, dates | 15 to 29 ms | 300 ms |
+| Search for a rare name, an ID, an address | 87, 27, 54 ms (before the indexes 2.3 s, 3.1 s, 0.8 s) | 300 ms |
+| Export of 10,000 rows (one run each) | 0.2 to 0.3 s | none |
+
+**Faults found by the browser tests and fixed.** Ending a session was refused, because the request had no content type. A form sent before the scripts had loaded would have put the password in the address. The phone menu lost the focus on opening with reduced motion, and on closing. Long names were cut off on a phone.
+
+**Existing tests changed**, for the owner to check: the log's list test uses pages; the count of migrations is 86; the API start test sets `ADMIN_ORIGIN`, which C01 made necessary in production; the CSV test's import path.
+
+Looked at in Chromium: every screen and state at 390, 768, 1024 and 1440 px, against the prototype.
+
+Not verified: a real phone or authenticator app; Firefox and Safari; a screen reader; the container image build; a real server. The notice choices are saved, but nothing sends those emails until C07. The full suite runs at the end of phase 1.
+
+Manual test: README, "Platform admin". Open the printed link, choose a password, scan the code. Expected: Audit Logs opens and shows what you just did. Filter by result, reload: the filter stays. Export: the file holds the filtered rows. My profile: change your name, end another session.
+
+### 2026-12-24 · Handoff after M34-C02
+
+**State.** Everything is committed on `dev`; nothing is pushed. No program of the session is left running.
+
+| | |
+|---|---|
+| **Order from the owner** | "draw the customer-side screens, then build phase 1": M34-C01 to C07, local commits, no push |
+| **Next** | M34-C03, administrators and roles: AC-OPS-019 to 024, BR-OPS-007, 011, 012, [screens](modules/operator-console/screens.md) "Administrators & Roles". Then C06 |
+| **Waits for the owner** | Approval of the customer-side drawings (`design/mockups`, commit 8aed4e6), for C04; C05 and C07 follow it |
+| **At the end of the phase** | Full suite, walk-through on desktop and phone, `code-quality-review` and `security-assessment` |
+
+What C03 finds ready:
+
+- **Server:** `list.ts` (count, pages), `audit.ts` as the model of a list with export, `log.ts` (add each new action and resource to its lists), `sign-in.ts`, `super-admin.ts` (invitations), `@Requires` on every operation.
+- **Web:** `components/table`, `ConfirmDialog` (reason, category, typed name), `Menu`, `Drawer`, `lib/form.ts`; a page is added to `features/shell/navigation.ts` with its permission.
+- **Tests:** `operator-stack.mjs` (`{ web: true }` serves the app). `operator-access` tries every operation with every role by itself, and its list `rights` names every database right.
+
+Watch for:
+
+- The contract check compares the order of parameters and `additionalProperties`; a new input class goes into the list in `app.ts`.
+- Rebuild `apps/admin` before its browser tests; they run the build.
+- The audit list is built, so C03 only adds what AC-OPS-024 still asks for.
+- The local database does not have migrations 0084 and 0085 yet. `.env` lacks `ERASURE_DB_PASSWORD` and `OPERATOR_DB_PASSWORD`; the roles come first (README, Troubleshooting).
+- Lock after 8 failures is a proposal (`[OPEN]`, D206 item 6).
