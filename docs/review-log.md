@@ -5573,3 +5573,20 @@ Manual test:
 1. Run `pnpm db:migrate`, build and start. Share a lead with a Rep for viewing only and open its task as that Rep. Expected: changing the task is refused.
 2. As Owner of a workspace with 3 members, choose a plan with 2 seats. Expected: "This workspace has 3 active members."
 3. In My mailbox, make a new template, click `contact.firstName` and type at once. Expected: the text follows the field, which stands there once.
+
+### 2026-12-24 · Worker stop and browser test timing; full suite again
+
+Baseline: a851ea8. Commits: 0df0f1b (browser tests wait for focus and motion), aaa6b63 (a queue that Redis does not say goodbye to is cut after one second). No migration, no API change.
+
+| Command | Result |
+|---|---|
+| `pnpm build`, `lint`, `typecheck`, `architecture:check` | pass |
+| Full suite: database, then API, browser and workspace files three at a time, then `resilience` alone | 1656 of 1660 pass, 1 skipped, **3 fail** (two faults; one is counted with its parent test) |
+| `data-transfer-commit` again, alone | 15/15 |
+| `mail` again, alone | 5/5 |
+
+- `data-transfer-commit` (AC-DAT-009): a second import at the same time ended `FAILED` under load. Consistent with D202, accepted for now, item 3. **Not fixed.**
+- `mail` (AC-PLT-024): the worker had not exited within the test's 15 seconds. Alone, all its starts together took 11 seconds, so load is the likely cause; not proven.
+- `resilience` also failed once beside two browser groups: its random work tried no deal move in 20 seconds. It passed alone twice.
+
+Not verified: a full run without failures.
