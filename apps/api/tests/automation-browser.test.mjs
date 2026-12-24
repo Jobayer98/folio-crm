@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { RunExecutor } from "../dist/automation/executor.js";
 import { EventConsumer, EventHandlers } from "../dist/platform/public.js";
 import { chosenIn, pick } from "./controls.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { client, origin, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
@@ -154,10 +155,12 @@ test("TC-AUT-008 automation in Chromium", async (t) => {
     assert.ok(await may("Create tasks").isChecked());
     assert.equal(await may("Edit leads").count(), 0);
     await addStep("Add a tag");
+    // Opened at once: moving focus to the new step must not close its list.
     await steps.getByLabel("Tag", { exact: true }).click();
     await page.getByRole("option", { name: "Web lead" }).click();
     assert.ok(await may("Edit leads").isChecked());
     await addStep("Remove a tag");
+    assert.ok(await hasFocus(steps.getByRole("listitem", { name: "Step 3: Remove a tag" })));
     await page.getByRole("button", { name: "Remove step 3" }).click();
     assert.ok(await may("Edit leads").isChecked());
     await may("Edit leads").click();

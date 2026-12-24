@@ -1,6 +1,7 @@
 "use client";
 import { actionSpec, automationLimits, ruleActions, type ActionKind, type RuleEntity } from "@folio/contracts/automation";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import type { Choices } from "./choices";
@@ -30,6 +31,7 @@ export function StepCards({
   editable: boolean;
   onChange: (steps: DraftStep[]) => void;
 }) {
+  const added = useRef<string | null>(null);
   const move = (place: number, by: -1 | 1) => {
     const next = [...steps];
     const [step] = next.splice(place, 1);
@@ -41,8 +43,7 @@ export function StepCards({
   const add = (action: ActionKind) => {
     const step = { id: newStepId(), action, values: { ...starting[action] } };
     onChange([...steps, step]);
-    // After the menu has given focus back to its button.
-    window.setTimeout(() => focusStep(step.id), 50);
+    added.current = step.id;
   };
   return (
     <div className="grid min-w-0 gap-3">
@@ -121,7 +122,17 @@ export function StepCards({
                 Add step
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent
+              align="start"
+              // The new step takes focus in place of the button. A later, timed move would close a list opened meanwhile.
+              onCloseAutoFocus={(event) => {
+                const card = added.current && document.getElementById(`step-${added.current}`);
+                added.current = null;
+                if (!card) return;
+                event.preventDefault();
+                card.focus();
+              }}
+            >
               {ruleActions
                 .filter((action) => entity && (action.entities as readonly RuleEntity[]).includes(entity))
                 .map((action) => (
