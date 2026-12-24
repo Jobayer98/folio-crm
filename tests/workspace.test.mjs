@@ -52,9 +52,20 @@ test("web serves the Folio home page", async (t) => {
   assert.match(await response.text(), /<h1>Welcome to Folio CRM<\/h1>/);
 });
 
+test("the platform admin serves its sign-in page and passes nothing on but its own API", async (t) => {
+  const require = createRequire(new URL("../apps/admin/package.json", import.meta.url));
+  const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], "apps/admin", /Ready in/i, { ...env, OPERATOR_API_URL: "http://127.0.0.1:9" });
+  const page = await fetch(`${origin}/login`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Sign in/);
+  assert.match(page.headers.get("content-security-policy"), /script-src [^;]*'nonce-/);
+  assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  for (const path of ["/api/v1/auth/me", "/api/v1/workspaces", "/api/docs", "/api/v1/operatorx", "/api/v1/operator/../auth/me"]) assert.equal((await fetch(origin + path)).status, 404, path);
+});
+
 test("API starts and rejects an unknown route", async (t) => {
   // Production requires the trusted-proxy list (D23, D48); its refusal without one is unit-tested with the config.
-  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production", TRUSTED_PROXIES: "127.0.0.1", BLOB_DIR: mkdtempSync(join(tmpdir(), "folio-blobs-")) });
+  const origin = await startServer(t, ["dist/main.js"], "apps/api", /API listening at http:\/\/127\.0\.0\.1:\d+/, { ...env, API_PORT: "0", NODE_ENV: "production", TRUSTED_PROXIES: "127.0.0.1", ADMIN_ORIGIN: "https://admin.folio.example", OPERATOR_API_PORT: "0", BLOB_DIR: mkdtempSync(join(tmpdir(), "folio-blobs-")) });
   const response = await fetch(`${origin}/unmapped`);
   assert.equal(response.status, 404);
   assert.equal((await response.json()).error.code, "NOT_FOUND");

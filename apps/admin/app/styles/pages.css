@@ -1,0 +1,24 @@
+/* ---------- Audit ---------- */
+.diff th, .diff td { overflow-wrap: anywhere; vertical-align: top; }
+.diff tr[data-changed="true"] td:last-child { background: var(--success-tint); }
+.diff tr[data-changed="true"] td:nth-child(2) { background: var(--danger-tint); }
+
+/* ---------- Signed-out pages ---------- */
+.auth { display: flex; flex-direction: column; min-height: 100dvh; }
+.auth-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); height: var(--header); padding: 0 var(--gutter); background: var(--surface); border-bottom: 1px solid var(--border); }
+.auth-brand { display: flex; align-items: center; gap: var(--s-3); }
+.auth-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-4); padding: var(--s-8) var(--s-4); }
+.auth-card { display: flex; flex-direction: column; gap: var(--s-4); width: 100%; max-width: 24rem; padding: var(--s-8); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-xs); }
+.auth-sub { margin-top: calc(-1 * var(--s-3)); font-size: var(--text-sm); color: var(--text-3); }
+.auth-note { max-width: 24rem; text-align: center; font-size: var(--text-xs); color: var(--text-3); }
+.auth-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--border); border-radius: var(--r-md); color: var(--text-2); }
+.btn-block { width: 100%; height: 2.5rem; }
+.addon-btn { border-radius: 0 var(--r-md) var(--r-md) 0; border-color: var(--border-strong); border-left: 0; box-shadow: none; }
+.code-input { height: 3rem; font-family: var(--mono); font-size: var(--text-2xl); letter-spacing: 0.4em; text-align: center; }
+.rules { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--text-xs); color: var(--text-3); }
+.rules li { display: flex; align-items: center; gap: var(--s-2); }
+.rules li[data-met="true"] { color: var(--success); }
+.rules .icon { width: 0.875rem; height: 0.875rem; }
+.rules em { font-style: normal; }
+.enrol-code { display: grid; place-items: center; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; }
+.auth-steps { display: flex; flex-direction: column; gap: var(--s-1); padding-left: 1.125rem; list-style: decimal; font-size: var(--text-sm); color: var(--text-2); }

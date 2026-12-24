@@ -1,0 +1,264 @@
+"use client";
+import type { LucideIcon } from "lucide-react";
+import { CircleCheck, Info, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
+import { Dialog as RadixDialog, DropdownMenu, Popover as RadixPopover, Tooltip as RadixTooltip } from "radix-ui";
+import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { ApiFailure } from "../lib/api";
+import { SelectField, TextArea, TextField } from "./fields";
+import { Button, Callout, FailureCallout, Icon } from "./ui";
+
+export const Tip = ({ text, side = "bottom", children }: { text: string; side?: "bottom" | "right"; children: ReactNode }) => (
+  <RadixTooltip.Root>
+    <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+    <RadixTooltip.Portal>
+      <RadixTooltip.Content className="tooltip" side={side} sideOffset={6} collisionPadding={4}>
+        {text}
+      </RadixTooltip.Content>
+    </RadixTooltip.Portal>
+  </RadixTooltip.Root>
+);
+
+export type MenuEntry = "separator" | { label: string; icon?: LucideIcon; href?: string; onSelect?: () => void; danger?: boolean; disabled?: boolean };
+export function Menu({ trigger, label, header, items }: { trigger: ReactNode; label: string; header?: ReactNode; items: readonly MenuEntry[] }) {
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="menu" align="end" sideOffset={4} collisionPadding={8} aria-label={label}>
+          {header && <div className="menu-head">{header}</div>}
+          {items.map((item, index) => {
+            // biome-ignore lint/suspicious/noArrayIndexKey: separators have no name, and the list does not reorder.
+            if (item === "separator") return <DropdownMenu.Separator key={index} className="menu-sep" />;
+            const inner = (
+              <>
+                {item.icon && <Icon of={item.icon} />}
+                {item.label}
+              </>
+            );
+            return (
+              <DropdownMenu.Item key={item.label} className="menu-item" asChild={item.href !== undefined} disabled={item.disabled ?? false} data-danger={item.danger || undefined} onSelect={() => item.onSelect?.()}>
+                {item.href === undefined ? inner : <Link href={item.href}>{inner}</Link>}
+              </DropdownMenu.Item>
+            );
+          })}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** A floating choice of several values, such as a filter. */
+export function CheckMenu({ trigger, title, options, chosen, onChange }: { trigger: ReactNode; title: string; options: ReadonlyArray<{ value: string; label: string; fixed?: boolean }>; chosen: readonly string[]; onChange: (chosen: string[]) => void }) {
+  return (
+    <RadixPopover.Root>
+      <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+      <RadixPopover.Portal>
+        <RadixPopover.Content className="menu" align="start" sideOffset={4} collisionPadding={8} aria-label={title}>
+          <div className="menu-label">{title}</div>
+          {options.length === 0 && <div className="menu-item muted">Nothing to choose yet</div>}
+          {options.map(({ value, label, fixed }) => (
+            <label key={value} className="menu-item">
+              <input
+                type="checkbox"
+                checked={chosen.includes(value)}
+                disabled={fixed}
+                onChange={(event) => onChange(event.target.checked ? [...chosen, value] : chosen.filter((other) => other !== value))}
+              />
+              {label}
+            </label>
+          ))}
+        </RadixPopover.Content>
+      </RadixPopover.Portal>
+    </RadixPopover.Root>
+  );
+}
+
+interface DialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  size?: "lg" | "xl";
+  children: ReactNode;
+}
+export const Dialog = ({ open, onOpenChange, title, description, size, children }: DialogProps) => (
+  <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Portal>
+      <RadixDialog.Overlay className="overlay">
+        <RadixDialog.Content className="modal" data-size={size} {...(description ? {} : { "aria-describedby": undefined })}>
+          <header className="modal-head">
+            <div className="grow">
+              <RadixDialog.Title>{title}</RadixDialog.Title>
+              {description && <RadixDialog.Description>{description}</RadixDialog.Description>}
+            </div>
+            <CloseButton />
+          </header>
+          {children}
+        </RadixDialog.Content>
+      </RadixDialog.Overlay>
+    </RadixDialog.Portal>
+  </RadixDialog.Root>
+);
+export const Drawer = ({ open, onOpenChange, title, description, children }: DialogProps) => (
+  <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Portal>
+      <RadixDialog.Overlay className="overlay is-drawer">
+        <RadixDialog.Content className="drawer" {...(description ? {} : { "aria-describedby": undefined })}>
+          <header className="drawer-head">
+            <div className="grow">
+              <RadixDialog.Title>{title}</RadixDialog.Title>
+              {description && <RadixDialog.Description className="small muted">{description}</RadixDialog.Description>}
+            </div>
+            <CloseButton />
+          </header>
+          <div className="drawer-body">{children}</div>
+        </RadixDialog.Content>
+      </RadixDialog.Overlay>
+    </RadixDialog.Portal>
+  </RadixDialog.Root>
+);
+const CloseButton = () => (
+  <RadixDialog.Close className="btn btn-ghost btn-icon btn-sm" aria-label="Close">
+    <Icon of={X} />
+  </RadixDialog.Close>
+);
+
+export interface Confirmed {
+  category?: string;
+  reason?: string;
+  typed?: string;
+}
+export interface ConfirmProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  /** What will happen, one fact per line. */
+  impact: readonly string[];
+  confirmLabel: string;
+  danger?: boolean;
+  categories?: ReadonlyArray<{ value: string; label: string }>;
+  /** Asks for a reason of 10 to 500 characters for the operator log. */
+  reason?: boolean;
+  /** Asks for this text to be typed. */
+  type?: string;
+  /** The dialog closes when it succeeds, and keeps what was typed when it fails. */
+  onConfirm: (values: Confirmed) => Promise<unknown>;
+}
+
+/** The one dialog of every risky action (BR-OPS-008). */
+export function ConfirmDialog(props: ConfirmProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange} title={props.title}>
+      <ConfirmForm {...props} />
+    </Dialog>
+  );
+}
+function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, type, onConfirm }: ConfirmProps) {
+  const [errors, setErrors] = useState<Confirmed>({});
+  const [failed, setFailed] = useState<unknown>();
+  const [pending, setPending] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => String(data.get(name) ?? "").trim();
+    const values: Confirmed = { ...(categories && { category: text("category") }), ...(reason && { reason: text("reason") }), ...(type && { typed: text("typed") }) };
+    const problems: Confirmed = {
+      ...(categories && !values.category && { category: "Choose a reason." }),
+      ...(reason && (values.reason?.length ?? 0) < 10 && { reason: "Write at least 10 characters." }),
+      ...(type && values.typed !== type && { typed: `Type ${type} exactly.` }),
+    };
+    setErrors(problems);
+    setFailed(undefined);
+    const first = Object.keys(problems)[0];
+    if (first) return form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+    setPending(true);
+    try {
+      await onConfirm(values);
+      onOpenChange(false);
+    } catch (error) {
+      if (error instanceof ApiFailure && error.code === "INVALID_INPUT") setErrors(error.details);
+      setFailed(error);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <form method="post" noValidate ref={form} onSubmit={submit}>
+      <div className="modal-body">
+        {failed !== undefined && <FailureCallout error={failed} />}
+        <Callout tone="warning">
+          <strong>What happens</strong>
+          <ul>
+            {impact.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </Callout>
+        {categories && (
+          <SelectField label="Reason" name="category" required defaultValue="" error={errors.category}>
+            <option value="">Choose a reason</option>
+            {categories.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        {reason && <TextArea label={categories ? "Details" : "Reason"} name="reason" required maxLength={500} hint="At least 10 characters. Saved to the audit log." error={errors.reason} />}
+        {type && <TextField label={`Type ${type} to confirm`} name="typed" required autoComplete="off" error={errors.typed} />}
+      </div>
+      <footer className="modal-foot">
+        <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button type="submit" variant={danger ? "danger" : "primary"} pending={pending} pendingLabel="Working…">
+          {confirmLabel}
+        </Button>
+      </footer>
+    </form>
+  );
+}
+
+interface Notice {
+  id: number;
+  title: string;
+  detail?: string;
+  tone: "success" | "danger" | "info";
+}
+const ToastContext = createContext<(title: string, options?: { detail?: string; tone?: Notice["tone"] }) => void>(() => {});
+export const useToast = () => useContext(ToastContext);
+const toastIcons = { success: CircleCheck, danger: TriangleAlert, info: Info };
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [notices, setNotices] = useState<readonly Notice[]>([]);
+  const next = useRef(0);
+  const dismiss = useCallback((id: number) => setNotices((all) => all.filter((notice) => notice.id !== id)), []);
+  const show = useMemo(
+    () =>
+      (title: string, { detail, tone = "success" }: { detail?: string; tone?: Notice["tone"] } = {}) => {
+        const id = ++next.current;
+        setNotices((all) => [...all.slice(-2), { id, title, tone, ...(detail && { detail }) }]);
+        setTimeout(() => dismiss(id), tone === "danger" ? 8000 : 5000);
+      },
+    [dismiss],
+  );
+  return (
+    <ToastContext value={show}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {notices.map(({ id, title, detail, tone }) => (
+          <div key={id} className="toast" data-tone={tone}>
+            <Icon of={toastIcons[tone]} />
+            <div className="grow">
+              <strong className="medium">{title}</strong>
+              {detail && <p>{detail}</p>}
+            </div>
+            <Button variant="ghost" small icon={X} aria-label="Dismiss" onClick={() => dismiss(id)} />
+          </div>
+        ))}
+      </div>
+    </ToastContext>
+  );
+}

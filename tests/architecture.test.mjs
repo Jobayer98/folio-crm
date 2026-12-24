@@ -50,6 +50,9 @@ function dependencies(file) {
   return imports;
 }
 
+/** Browser applications: no server code, sources at the top of the workspace, features apart from each other. */
+const webApps = ["apps/web", "apps/admin"];
+
 function context(path) {
   const [group, workspace, folder, feature] = path.split("/");
   if (group === "apps" && workspace === "api" && folder === "src") {
@@ -58,8 +61,7 @@ function context(path) {
   if (group === "apps" && workspace === "worker" && folder === "src") {
     return path.split("/").length > 4 ? `worker:${feature}` : "worker:bootstrap";
   }
-  if (group === "apps" && workspace === "web" && folder === "features") return `web:${feature}`;
-  if (group === "apps" && workspace === "web") return `web-shell:${folder}`;
+  if (webApps.includes(`${group}/${workspace}`)) return folder === "features" ? `${workspace}:${feature}` : `${workspace}-shell:${folder}`;
   return `${group}/${workspace}`;
 }
 
@@ -108,7 +110,7 @@ function inspect(root) {
     const workerEntry = from === "apps/worker" && dest === "apps/api" && (!subpath || subpath === "worker");
     if (dest.startsWith("apps/") && !workerEntry) report("application internals are private");
     if (
-      ["apps/web", "packages/api-client", "packages/contracts", "packages/events"].includes(from) &&
+      [...webApps, "packages/api-client", "packages/contracts", "packages/events"].includes(from) &&
       ["packages/database", "packages/config"].includes(dest)
     )
       report("server infrastructure in a client or contract");
@@ -138,7 +140,7 @@ function inspect(root) {
     const options = existsSync(config)
       ? ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, ts.sys, dir).options
       : { moduleResolution: ts.ModuleResolutionKind.Bundler };
-    const sourceDir = unit === "apps/web" ? dir : join(dir, "src");
+    const sourceDir = webApps.includes(unit) ? dir : join(dir, "src");
     if (!existsSync(sourceDir)) continue;
     for (const file of sources(sourceDir)) {
       const from = local(file);
@@ -176,7 +178,7 @@ function inspect(root) {
           continue;
         }
         if (
-          ["apps/web", "packages/contracts", "packages/api-client", "packages/events"].includes(unit) &&
+          [...webApps, "packages/contracts", "packages/api-client", "packages/events"].includes(unit) &&
           /^(?:@nestjs\/|pg$|drizzle-orm(?:\/|$)|ioredis$|bullmq$|node:)/.test(spec)
         )
           report("server dependency in browser-safe code");
@@ -197,7 +199,7 @@ function inspect(root) {
           report("cross-workspace path must use a public package export");
           continue;
         }
-        if (to.split("/").includes("tests") || (unit !== "apps/web" && !to.startsWith(`${unit}/src/`))) {
+        if (to.split("/").includes("tests") || (!webApps.includes(unit) && !to.startsWith(`${unit}/src/`))) {
           report("production source depends on a fixture or tooling");
         }
         const dest = context(to);
@@ -210,7 +212,7 @@ function inspect(root) {
               (["apps/api/src/app.ts", "apps/api/src/worker.ts"].includes(from) || from.endsWith("/module.ts"));
             if (!publicFile && !wiring) report("private API context import");
           }
-          if (owner.startsWith("web:") && dest.startsWith("web:") && !to.endsWith("/public.ts"))
+          if (/^(web|admin):/.test(owner) && /^(web|admin):/.test(dest) && !to.endsWith("/public.ts"))
             report("private web feature import");
           if (owner.startsWith("worker:") && dest.startsWith("worker:") && !to.endsWith("/public.ts")) {
             const wiring =
@@ -218,7 +220,7 @@ function inspect(root) {
               (from === "apps/worker/src/main.ts" || from.endsWith("/module.ts"));
             if (!wiring) report("private worker module import");
           }
-          if (owner === "web-shell:components" && dest.startsWith("web:"))
+          if (/^(web|admin)-shell:components$/.test(owner) && /^(web|admin):/.test(dest))
             report("shared UI depends on a feature");
         }
         edges(fileGraph, from, to);
@@ -401,6 +403,14 @@ test("boundary rules accept public calls and reject private, cyclic and foreign 
   assert.equal(crossings.filter((v) => v.includes("application internals are private")).length, 3, crossings.join("\n"));
   assert.equal(crossings.filter((v) => v.includes("connection pool outside Platform")).length, 1);
   for (const path of ["apps/worker/src/extra.ts", "apps/web/lib/server.ts", "apps/api/src/auth/queue.ts"]) rmSync(join(root, path));
+  // The platform admin's app keeps the same rules, and takes nothing from the CRM's.
+  put("apps/admin/package.json", JSON.stringify({ name: "@folio/admin" }));
+  put("apps/admin/features/audit/page.ts", "import '../shell/session'; import '@folio/database'; import 'node:fs'; import '../../../web/lib/api';");
+  put("apps/admin/features/shell/session.ts", "export const id = 1;");
+  put("apps/admin/components/ui.ts", "import '../features/shell/session';");
+  const admin = inspect(root).filter((v) => v.startsWith("apps/admin/")).join("\n");
+  for (const rule of ["private web feature import", "server infrastructure in a client", "server dependency in browser-safe code", "cross-workspace path", "shared UI depends on a feature"]) assert.ok(admin.includes(rule), admin);
+  rmSync(join(root, "apps/admin"), { recursive: true });
   put("apps/worker/src/mail/handler.ts", "import '../relay/private.js';");
   put("apps/worker/src/relay/private.ts", "export const id = 1;");
   put("apps/api/src/auth/public.ts", "export { users } from '@folio/database/schema/auth';");
