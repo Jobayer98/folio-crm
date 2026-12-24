@@ -5606,3 +5606,17 @@ Performance: a waiting import holds one database connection and one of the worke
 Not verified: the full suite after this change; many imports of one workspace at once (M22-C02).
 
 Manual test: start two large imports in one workspace, one right after the other. Expected: both complete, and neither has to be resumed.
+
+### 2026-12-24 · Full suite after the import fix
+
+Baseline: 6a2adb1, rebuilt without cache. No code changed.
+
+| Command | Result |
+|---|---|
+| Full suite: database, then API, browser and workspace files three at a time, then `resilience` alone | 1641 of 1643 pass, 1 skipped, **1 fail** |
+| `quote-documents` again, alone | 20/20 |
+
+- `data-transfer-commit` and `mail`, which failed in the run before, pass in the full run.
+- `quote-documents` (TC-SOP-004) failed at its first request, "fetch failed", before its server answered anything, so its other 18 tests did not run. Likely cause: a random port that `fetch` refuses, as with `reports-browser` before. This computer gives out ports 1024 to 15000, which include such ports. Not proven: the run did not record the port.
+
+Not verified: a full run without failures.
