@@ -1,7 +1,7 @@
 import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
 import { Database } from "./database.js";
 import { dropGauge, gauge } from "./metrics.js";
-import { EVENT_QUEUE, JOB_QUEUE, JobQueues } from "./queues.js";
+import { EVENT_QUEUE, JOB_QUEUE, JobQueues, LONG_JOB_QUEUE } from "./queues.js";
 import { RedisConnection } from "./redis.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
 
@@ -44,7 +44,7 @@ export class ServiceGauges implements BeforeApplicationShutdown {
     const outbox = sharedRead(() => this.relay.backlog());
     this.gauge("folio_outbox_pending", "Events committed and not queued yet", [], async (g) => g.set((await outbox()).pending));
     this.gauge("folio_outbox_oldest_pending_seconds", "Age of the oldest event not queued yet", [], async (g) => g.set((await outbox()).oldestSeconds));
-    const queues = ([EVENT_QUEUE, JOB_QUEUE] as const).map((queue) => ({ queue, read: sharedRead(() => this.queues.backlog(queue)) }));
+    const queues = ([EVENT_QUEUE, JOB_QUEUE, LONG_JOB_QUEUE] as const).map((queue) => ({ queue, read: sharedRead(() => this.queues.backlog(queue)) }));
     this.gauge("folio_queue_waiting", "Due jobs no worker has started", ["queue"], async (g) => {
       for (const { queue, read } of queues) g.set({ queue }, (await read()).waiting);
     });

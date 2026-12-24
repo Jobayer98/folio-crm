@@ -6,7 +6,9 @@ import { endsWithin } from "./ends-within.js";
 
 export const EVENT_QUEUE = "events";
 export const JOB_QUEUE = "jobs";
-type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE;
+/** Jobs that work for minutes. They have few slots of their own, so short jobs such as reminders never wait for them. */
+export const LONG_JOB_QUEUE = "long-jobs";
+type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE | typeof LONG_JOB_QUEUE;
 const CONNECT_LIMIT_MS = 2_500;
 /** A Redis that answers says goodbye in milliseconds; past this the connection is cut instead. */
 const CLOSE_LIMIT_MS = 1_000;
@@ -49,7 +51,11 @@ export interface ScheduledJob {
   jobId: string;
   runAt: Date;
   data: Record<string, string | number>;
+  /** It may work for minutes: it goes to the queue of long jobs. */
+  long?: boolean;
 }
+
+const queueOf = (job: ScheduledJob) => (job.long ? LONG_JOB_QUEUE : JOB_QUEUE);
 
 const keep = {
   attempts: ATTEMPTS,
@@ -132,12 +138,12 @@ export class JobQueues implements OnApplicationShutdown {
   }
 
   async schedule(job: ScheduledJob): Promise<void> {
-    await (await this.connected(JOB_QUEUE)).add(job.name, job.data, { jobId: job.jobId, delay: Math.max(0, job.runAt.getTime() - Date.now()) });
+    await (await this.connected(queueOf(job))).add(job.name, job.data, { jobId: job.jobId, delay: Math.max(0, job.runAt.getTime() - Date.now()) });
   }
 
   /** `schedule`, but only when the job is not already waiting, delayed or running. */
   async restore(job: ScheduledJob): Promise<boolean> {
-    if (!(await this.clearFinished(await this.connected(JOB_QUEUE), job.jobId))) return false;
+    if (!(await this.clearFinished(await this.connected(queueOf(job)), job.jobId))) return false;
     await this.schedule(job);
     return true;
   }

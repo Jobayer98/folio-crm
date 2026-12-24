@@ -1,17 +1,17 @@
 import { createServer, type Server } from "node:http";
 import { Inject, Injectable, type BeforeApplicationShutdown } from "@nestjs/common";
 import { readWorkerHealth } from "@folio/config/env";
-import { UnrecoverableError, Worker, type Job } from "bullmq";
+import { DelayedError, UnrecoverableError, Worker, type Job } from "bullmq";
 import { EventConsumer, EventNotFound, type EventJob } from "./consumer.js";
 import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
 import { endsWithin } from "./ends-within.js";
 import { failureCode } from "./failure.js";
 import { ServiceGauges } from "./gauges.js";
-import { Jobs } from "./jobs.js";
+import { Jobs, RunLater } from "./jobs.js";
 import { log } from "./log.js";
 import { answerMetrics, handlerFailures, mailFailures } from "./metrics.js";
-import { ATTEMPTS, EVENT_QUEUE, JOB_QUEUE, JobQueues, RETRY_BASE_MS, queueConnection, retryDelay } from "./queues.js";
+import { ATTEMPTS, EVENT_QUEUE, JOB_QUEUE, JobQueues, LONG_JOB_QUEUE, RETRY_BASE_MS, queueConnection, retryDelay } from "./queues.js";
 import { RedisConnection } from "./redis.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { runAs } from "./request-context.js";
@@ -36,6 +36,8 @@ const RELAY_INTERVAL_MS = 1_000;
 const RECONCILE_INTERVAL_MS = 5 * 60_000;
 const HEARTBEAT_LIMIT_MS = 30_000;
 const CONCURRENCY = 5;
+/** Fewer than the connections of the pool, so long jobs always leave some for events and short jobs. */
+const LONG_CONCURRENCY = 2;
 /** Shorter than the time the platform gives a stopping container, so the process ends by itself. */
 const STOP_LIMIT_MS = 15_000;
 
@@ -68,10 +70,10 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
   async start(options: RuntimeOptions = {}) {
     const retryBaseMs = options.retryBaseMs ?? RETRY_BASE_MS;
     this.stopLimitMs = options.stopLimitMs ?? STOP_LIMIT_MS;
-    const worker = (name: string, run: (job: Job) => Promise<void>) => {
+    const worker = (name: string, run: (job: Job, token?: string) => Promise<void>, concurrency = CONCURRENCY) => {
       const instance = new Worker(name, run, {
         connection: queueConnection("worker", () => this.stopped),
-        concurrency: CONCURRENCY,
+        concurrency,
         ...(options.lockDurationMs === undefined ? {} : { lockDuration: options.lockDurationMs }),
         ...(options.stalledIntervalMs === undefined ? {} : { stalledInterval: options.stalledIntervalMs }),
         settings: { backoffStrategy: (attemptsMade: number) => retryDelay(attemptsMade, retryBaseMs) },
@@ -80,7 +82,9 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
       this.workers.push(instance);
     };
     worker(EVENT_QUEUE, (job) => runAs(job.name, null, () => inSpan(`event ${job.name}`, { "folio.event_id": String((job.data as EventJob).eventId) }, () => this.runEvent(job))));
-    worker(JOB_QUEUE, (job) => runAs(job.name, null, () => inSpan(`job ${job.name}`, {}, () => this.runJob(job))));
+    const jobs = (job: Job, token?: string) => runAs(job.name, null, () => inSpan(`job ${job.name}`, {}, () => this.runJob(job, token)));
+    worker(JOB_QUEUE, jobs);
+    worker(LONG_JOB_QUEUE, jobs, LONG_CONCURRENCY);
     this.gauges.worker(() => this.ready());
     // A counter that appears with its first failure shows no increase, so every one starts at zero.
     for (const handler of this.handlers.all()) {
@@ -132,7 +136,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     }
   }
 
-  private async runJob(job: Job) {
+  private async runJob(job: Job, token?: string) {
     const handler = this.jobs.handlers.get(job.name);
     const cron = this.jobs.crons.get(job.name);
     const about = { jobId: job.id, handler: job.name, attempt: job.attemptsMade + 1 };
@@ -143,6 +147,10 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
       else await handler?.run(job.data);
       log.info("Job finished.", { ...about, durationMs: Date.now() - started });
     } catch (error) {
+      if (error instanceof RunLater) {
+        await job.moveToDelayed(Date.now() + error.seconds * 1000, token);
+        throw new DelayedError();
+      }
       const errorCode = failureCode(error);
       log.warn("Job failed.", { ...about, errorCode });
       throw new Error(errorCode);

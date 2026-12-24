@@ -10,6 +10,7 @@ import {
   Jobs,
   Participants,
   Purges,
+  RunLater,
   failureCode,
   log,
   outbox,
@@ -52,8 +53,10 @@ class DryRun extends Error {
   }
 }
 
-/** Another batch of the workspace held its import lock for the whole wait. Nothing was read or written. */
+/** Another import of the workspace has the import lock. Nothing was read or written. */
 class NotYetItsTurn extends WorkRefused {}
+/** How long an import that has not begun leaves its slot to others before it asks again. */
+const TURN_SECONDS = 5;
 
 /** PostgreSQL's code for a lock not granted within the connection's `lock_timeout`. */
 const LOCK_TIMEOUT = "55P03";
@@ -110,10 +113,14 @@ export class ImportRunner implements OnModuleInit {
       jobId: `import-${job.id}-${job.status}-${job.version}`,
       runAt: new Date(),
       data: { workspaceId: job.workspaceId, jobId: job.id },
+      long: true,
     });
   }
 
-  /** The queued work: whatever step the job is in. A job in any other state is left alone. */
+  /**
+   * The queued work: whatever step the job is in. A job in any other state is left alone. Throws `RunLater` while another
+   * import of the workspace works, so that a waiting one holds neither a slot nor a connection.
+   */
   async run({ workspaceId, jobId }: { workspaceId: string; jobId: string }): Promise<void> {
     const job = await this.load(workspaceId, jobId);
     if (job?.status === "VALIDATING") await this.validate(job);
@@ -121,6 +128,7 @@ export class ImportRunner implements OnModuleInit {
       try {
         await this.commit(job);
       } catch (error) {
+        if (error instanceof RunLater) throw error;
         // BR-DAT-002: an infrastructure failure stops the commit as FAILED; committing again resumes it.
         log.error("Import commit stopped.", { errorCode: failureCode(error) });
         await this.fail(job, "INTERRUPTED");
@@ -155,31 +163,42 @@ export class ImportRunner implements OnModuleInit {
   /**
    * One unit of work of a run: the workspace's import lock, the job still in `status` at `version`, and the importer
    * still an active member who may import it. Not `done` when the batch must not run, also because the workspace is held.
-   * Waits for its turn as long as another import works, in a new transaction each time the connection's limit ends one.
+   * While another import works, a run that has not begun throws `RunLater`. One that has begun waits, in a new transaction
+   * each time the connection's limit ends one: starting over would lose its work.
    */
   private async batch<T>(
     job: JobRow,
+    begun: boolean,
     work: (tx: Transaction, actor: ImportActor) => Promise<T>,
   ): Promise<{ kind: "done"; value: T } | { kind: "stale" } | { kind: "inactive" }> {
     for (;;) {
       try {
-        return await this.batchInTurn(job, work);
+        return await this.batchInTurn(job, begun, work);
       } catch (error) {
         if (!(error instanceof NotYetItsTurn)) throw error;
+        if (!begun) throw new RunLater(TURN_SECONDS);
       }
     }
   }
 
   private async batchInTurn<T>(
     job: JobRow,
+    begun: boolean,
     work: (tx: Transaction, actor: ImportActor) => Promise<T>,
   ): Promise<{ kind: "done"; value: T } | { kind: "stale" } | { kind: "inactive" }> {
     return this.database.run({ workspaceId: job.workspaceId }, async (tx) => {
       // BR-DAT-003: one batch per workspace at a time, whatever the job.
       // Only this wait may run out without harm; a lock not granted later in the batch is a failure like any other.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`data-transfer:${job.workspaceId}`}, 0))`).catch((error: unknown) => {
-        throw failureCode(error) === LOCK_TIMEOUT ? new NotYetItsTurn("Another import of this workspace is working.") : error;
-      });
+      const turn = sql`hashtextextended(${`data-transfer:${job.workspaceId}`}, 0)`;
+      const busy = () => new NotYetItsTurn("Another import of this workspace is working.");
+      if (begun) {
+        await tx.execute(sql`select pg_advisory_xact_lock(${turn})`).catch((error: unknown) => {
+          throw failureCode(error) === LOCK_TIMEOUT ? busy() : error;
+        });
+      } else {
+        const { rows } = await tx.execute<{ free: boolean }>(sql`select pg_try_advisory_xact_lock(${turn}) as free`);
+        if (!rows[0]?.free) throw busy();
+      }
       const [current] = await tx
         .select({ status: importJobs.status, version: importJobs.version })
         .from(importJobs)
@@ -220,7 +239,7 @@ export class ImportRunner implements OnModuleInit {
     const seen = new Map<string, number>();
     let after = 0;
     for (;;) {
-      const outcome = await this.batch(job, async (tx, actor) => {
+      const outcome = await this.batch(job, after > 0, async (tx, actor) => {
         const rows: StagedRow[] = await tx
           .select({ rowNo: importRows.rowNo, cells: importRows.cells })
           .from(importRows)
@@ -319,8 +338,9 @@ export class ImportRunner implements OnModuleInit {
     if (!mapping) return;
     const participant = this.participant(job);
     const owners = await this.owners(job);
+    let begun = false;
     for (;;) {
-      const outcome = await this.batch(job, async (tx, actor) => {
+      const outcome = await this.batch(job, begun, async (tx, actor) => {
         const rows: StagedRow[] = await tx
           .select({ rowNo: importRows.rowNo, cells: importRows.cells })
           .from(importRows)
@@ -368,6 +388,7 @@ export class ImportRunner implements OnModuleInit {
       if (outcome.kind === "stale") return;
       if (outcome.kind === "inactive") return this.fail(job, "IMPORTER_INACTIVE");
       if (outcome.value === 0) break;
+      begun = true;
     }
     await this.database.run({ workspaceId: job.workspaceId }, async (tx) => {
       const scope = and(eq(importRows.workspaceId, job.workspaceId), eq(importRows.jobId, job.id), isNull(importRows.result));
@@ -446,6 +467,7 @@ export class ImportRunner implements OnModuleInit {
         jobId: `import-${job.id}-${job.status}-${job.version}`,
         runAt: new Date(),
         data: { workspaceId: job.workspaceId, jobId: job.id },
+        long: true,
       });
     }
   }

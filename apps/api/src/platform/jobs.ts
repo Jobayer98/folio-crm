@@ -1,5 +1,15 @@
 import { Injectable } from "@nestjs/common";
 
+/**
+ * Thrown by a handler whose work cannot begin yet: the job gives up its slot and runs again after `seconds`. It is not a
+ * failure and uses up no attempt.
+ */
+export class RunLater extends Error {
+  constructor(readonly seconds: number) {
+    super("Run later.");
+  }
+}
+
 /** Work run at a time chosen by its owner (`JobQueues.schedule`). It may run twice, and later than planned. */
 export interface JobHandler {
   name: string;

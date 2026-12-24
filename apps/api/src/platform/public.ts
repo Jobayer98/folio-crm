@@ -25,7 +25,7 @@ export {
   type MeteredEntitlement,
 } from "./entitlements.js";
 export { failureCode } from "./failure.js";
-export { Jobs, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
+export { Jobs, RunLater, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
 export { Purges, PurgeParticipants, type Purge } from "./purges.js";
 export { ErasurePurgers, ErasureTargets, WorkspaceErasure, deleteWorkspaceRows, type ErasurePurger, type ErasureTarget } from "./erasure.js";
 export { readErasureRecords, type ErasureRecord } from "./erasure-ledger-file.js";

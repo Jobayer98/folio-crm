@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { createApp } from "../dist/app.js";
-import { ImportRunner } from "../dist/data-transfer/process.js";
-import { Purges } from "../dist/platform/public.js";
+import { BATCH, ImportRunner } from "../dist/data-transfer/process.js";
+import { Purges, RunLater } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -67,7 +67,18 @@ test("TC-DAT-003 import dry run and commit", async (t) => {
     return res.body.data;
   };
   const step = (kind, job, as) => call("POST", T[kind], { path: at(T[kind], { jobId: job.id }), as, body: { expectedVersion: job.version } });
-  const run = (job) => runner.run({ workspaceId: ws.id, jobId: job.id });
+  const runOnce = (job) => runner.run({ workspaceId: ws.id, jobId: job.id });
+  /** As the queue does: a run that steps aside comes back later. */
+  const run = async (job) => {
+    for (;;) {
+      try {
+        return await runOnce(job);
+      } catch (error) {
+        if (!(error instanceof RunLater)) throw error;
+        await delay(50);
+      }
+    }
+  };
   const validated = async (job, as) => {
     const res = await step("validate", job, as);
     assert.equal(res.status, 202, JSON.stringify(res.body));
@@ -238,10 +249,10 @@ test("TC-DAT-003 import dry run and commit", async (t) => {
     // Simulate the crash after the first unit of work: run the real batch, then stop the job as FAILED.
     const original = runner.batch.bind(runner);
     let batches = 0;
-    runner.batch = async (job, work) => {
+    runner.batch = async (...args) => {
       batches += 1;
       if (batches > 1) throw Object.assign(new Error("connection lost"), { code: "ECONNRESET" });
-      return original(job, work);
+      return original(...args);
     };
     await run(next);
     runner.batch = original;
@@ -253,29 +264,48 @@ test("TC-DAT-003 import dry run and commit", async (t) => {
     assert.equal(await count("select count(*) from leads where import_job_id = $1", [next.id]), 450);
   });
 
-  await t.test("BR-DAT-003 an import waits for another one of its workspace beyond the lock limit; any other lock not granted stops it", async () => {
+  await t.test("BR-DAT-003 an import steps aside while another one of its workspace works, and waits once it has begun; any other lock not granted stops it", async () => {
     const one = async (name) => {
       const job = await validated(await map(await upload(owner, "LEAD", `Last name,Email\n${name},${name.toLowerCase()}@example.com\n`), owner), owner);
       assert.equal((await step("commit", job, owner)).status, 202);
       return job;
     };
-    // The other import is played by a connection that holds the workspace's lock for longer than one wait (5 s).
+    // The other import is played by a connection that holds the workspace's lock.
     const waiting = await one("Patient");
+    const hold = () => admin.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`data-transfer:${ws.id}`]);
     await admin.query("begin");
-    await admin.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`data-transfer:${ws.id}`]);
-    const running = run(waiting);
+    await hold();
     try {
-      await delay(6_500);
+      const started = Date.now();
+      await assert.rejects(runOnce(waiting), RunLater);
+      assert.ok(Date.now() - started < 2_000, "it does not wait with a slot and a connection");
       const { status, createdCount } = await get(waiting);
       assert.deepEqual([status, createdCount], ["COMMITTING", 0], "it waits, neither failed nor ahead of its turn");
     } finally {
       await admin.query("rollback");
     }
-    await running;
+    await run(waiting);
     const done = await get(waiting);
     assert.deepEqual([done.status, done.createdCount], ["COMPLETED", 1]);
     assert.equal(await count("select count(*) from leads where import_job_id = $1", [waiting.id]), 1);
     assert.equal(await count("select count(*) from audit_logs where entity_id = $1 and action = 'import.failed'", [waiting.id]), 0);
+
+    // Between two of its batches another import gets the lock, for longer than one wait (5 s): it goes on, not over.
+    const long = await validated(await map(await upload(owner, "LEAD", `Last name,Email\n${Array.from({ length: BATCH + 1 }, (_, n) => `Long,long${n}@example.com`).join("\n")}\n`), owner), owner);
+    assert.equal((await step("commit", long, owner)).status, 202);
+    const running = run(long);
+    while ((await count("select count(*) from leads where import_job_id = $1", [long.id])) < BATCH) await delay(1);
+    await admin.query("begin");
+    await hold();
+    try {
+      await delay(6_500);
+      assert.equal((await get(long)).status, "COMMITTING");
+    } finally {
+      await admin.query("rollback");
+    }
+    await running;
+    const whole = await get(long);
+    assert.deepEqual([whole.status, whole.createdCount], ["COMPLETED", BATCH + 1]);
 
     const blocked = await one("Blocked");
     await admin.query("begin");
