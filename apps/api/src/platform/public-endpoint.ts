@@ -146,29 +146,58 @@ export class PublicEndpointGuard implements CanActivate {
   }
 }
 
-/** Reads the body up to `max` bytes. Past it: 413, and the connection closes so the rest is never read. */
-export function readCapped(req: Request, res: Response, max: number): Promise<Buffer> {
+/** How much of a refused body is read and dropped, and for how long, before the refusal is sent. */
+const DISCARD_BYTES = 1024 * 1024;
+const DISCARD_MS = 2_000;
+
+/**
+ * Reads the body up to `max` bytes. Past it: 413, and the connection closes. A limited rest is read and dropped first:
+ * closing with bytes unread resets the connection, and the sender may then never see the answer.
+ */
+export async function readCapped(req: Request, res: Response, max: number): Promise<Buffer> {
   const declared = Number(req.headers["content-length"]);
-  if (Number.isFinite(declared) && declared > max) {
-    res.setHeader("Connection", "close");
-    return Promise.reject(apiError(413, "PAYLOAD_TOO_LARGE", "The request is too large."));
-  }
+  const body = declared > max ? null : await collect(req, max);
+  if (body) return body;
+  res.setHeader("Connection", "close");
+  if (!(declared > max + DISCARD_BYTES)) await discard(req);
+  throw apiError(413, "PAYLOAD_TOO_LARGE", "The request is too large.");
+}
+
+/** The whole body, or null once it passes `max` bytes; the request is then paused. */
+function collect(req: Request, max: number): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    const tooLarge = () => {
-      req.off("data", onData);
-      res.setHeader("Connection", "close");
-      req.pause();
-      reject(apiError(413, "PAYLOAD_TOO_LARGE", "The request is too large."));
-    };
     const onData = (chunk: Buffer) => {
       size += chunk.length;
-      if (size > max) return tooLarge();
-      chunks.push(chunk);
+      if (size <= max) return void chunks.push(chunk);
+      req.off("data", onData);
+      req.pause();
+      resolve(null);
     };
     req.on("data", onData);
     req.once("end", () => resolve(Buffer.concat(chunks)));
     req.once("error", reject);
+  });
+}
+
+/** Drops what still arrives, until the body ends or a limit is reached. Never fails. */
+function discard(req: Request): Promise<void> {
+  return new Promise((resolve) => {
+    let size = 0;
+    const stop = () => {
+      clearTimeout(timer);
+      req.off("data", onData);
+      req.pause();
+      resolve();
+    };
+    const onData = (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > DISCARD_BYTES) stop();
+    };
+    const timer = setTimeout(stop, DISCARD_MS);
+    for (const event of ["end", "close", "error"]) req.once(event, stop);
+    req.on("data", onData);
+    req.resume();
   });
 }

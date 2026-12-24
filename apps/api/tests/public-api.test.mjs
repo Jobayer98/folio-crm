@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
+import { connect } from "node:net";
 import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { client, origin, startStack, validateResponse } from "./stack.mjs";
@@ -375,6 +376,24 @@ test("TC-INT-011 public API v1", async (t) => {
       for (let i = 0; i < 5; i += 1) req.write("x".repeat(64 * 1024));
     });
     assert.equal(status, 413);
+    // A sender still sending when it is refused gets the answer, not a reset connection.
+    const answer = await new Promise((resolve, reject) => {
+      const { hostname, port } = new URL(base);
+      const size = 400 * 1024;
+      let text = "";
+      const socket = connect(Number(port), hostname, async () => {
+        socket.write(`POST /public/api/v1/leads HTTP/1.1\r\nHost: ${hostname}\r\nAuthorization: Bearer ${full.secret}\r\nContent-Type: application/json\r\nIdempotency-Key: ${randomUUID()}\r\nContent-Length: ${size}\r\n\r\n`);
+        for (let sent = 0; sent < size; sent += 100 * 1024) {
+          socket.write("x".repeat(100 * 1024));
+          await new Promise((next) => setTimeout(next, 100));
+        }
+      });
+      socket.on("data", (chunk) => (text += chunk));
+      socket.on("error", reject);
+      socket.on("close", () => resolve(text));
+    });
+    assert.match(answer, /^HTTP\/1\.1 413 /);
+    assert.match(answer, /PAYLOAD_TOO_LARGE/);
     for (const [method, path] of [["DELETE", `leads/${UNKNOWN}`], ["PUT", `leads/${UNKNOWN}`], ["GET", "deals"], ["GET", ""]]) {
       assert.equal((await call(method, path, { key: full, check: false })).status, 404, `${method} ${path}`);
     }
