@@ -5732,7 +5732,7 @@ Built: sign-in with password and code, first set-up, reset, invitation links, se
 | `pnpm lint`, `typecheck`, `api:check`, `docs:check`, Compose files | pass |
 | `pnpm api:diff 8aed4e6` | no breaking change |
 
-**One failing case, open.** `AC-PLT-024`, the worker refusing a wrong production setting, may take 15 seconds; loading the worker alone took 16 on this laptop. The laptop ran on battery with its processor slowed. The time is the same with and without the new module (16.0 and 16.1 s against 15.1 and 16.2 s), so this chore did not cause it. The limit was not changed; the case must be run again on mains power. A similar case in `vault`, with 20 seconds, failed once beside other suites and passes alone.
+**One failing case, closed in M34-C02** (it passes on mains power). `AC-PLT-024`, the worker refusing a wrong production setting, may take 15 seconds; loading the worker alone took 16 on this laptop. The laptop ran on battery with its processor slowed. The time is the same with and without the new module (16.0 and 16.1 s against 15.1 and 16.2 s), so this chore did not cause it. The limit was not changed; the case must be run again on mains power. A similar case in `vault`, with 20 seconds, failed once beside other suites and passes alone.
 
 Not verified: a real authenticator app, a real email provider, the role on a real server.
 
@@ -5746,10 +5746,11 @@ Built: `apps/admin` with sign-in, code set-up, reset, invitation, expired sessio
 
 | Command | Result |
 |---|---|
-| `operator-account`, `operator-access`, `operator-identity` | 7/7, 7/7, 14/14, before the log's indexes were added |
-| `operator-console-browser` (new) | 10/10, before the indexes |
-| `architecture`, `workspace`, `data-transfer-csv` | 7/7, 6/6, 16/16 |
-| All of these again on the final code, with the import, export, `foundation`, `purge`, `platform`, `mail` and `vault` suites | running when this was committed; results follow |
+| `operator-account`, `operator-access`, `operator-identity`, `operator-console-browser` | 7/7, 7/7, 14/14, 10/10 |
+| `architecture`, `workspace`, `foundation`, `pool` | 7/7, 6/6, 5/5, 2/2 |
+| Seven `data-transfer` suites | 74/74 |
+| `platform`, `purge`, `proxy-operator`, `public-compat` | 6/6, 10/10, 5/5, 3/3 |
+| `mail`, `vault`, each alone, on mains power | 5/5, 5/5; this closes the failing case of M34-C01 |
 | `pnpm build`, `lint`, `typecheck`, `api:check`, `docs:check` | pass |
 | `pnpm audit --audit-level high` | no high finding; 5 moderate |
 | `pnpm api:diff 77841f9` | **breaking** for `GET /api/v1/operator/audit` only: pages instead of a cursor. That operation was one commit old, never pushed, and had no client |
