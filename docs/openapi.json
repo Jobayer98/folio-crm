@@ -42547,6 +42547,599 @@
           "operator-console"
         ],
         "x-operator-permission": "signed-in"
+      },
+      "patch": {
+        "operationId": "updateOperatorMe",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Change the signed-in operator's name and job title",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "signed-in"
+      }
+    },
+    "/api/v1/operator/me/password": {
+      "post": {
+        "operationId": "changeOperatorPassword",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPasswordInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Change the signed-in operator's password",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "signed-in"
+      }
+    },
+    "/api/v1/operator/me/preferences": {
+      "put": {
+        "operationId": "updateOperatorPreferences",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPreferencesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Choose which notices arrive by email",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "signed-in"
+      }
+    },
+    "/api/v1/operator/me/sessions": {
+      "get": {
+        "operationId": "listMySessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSessionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "List the signed-in operator's own open sessions",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "signed-in"
+      }
+    },
+    "/api/v1/operator/me/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "revokeMySession",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "End one of the signed-in operator's own sessions",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "signed-in"
       }
     },
     "/api/v1/operator/audit": {
@@ -42554,21 +43147,21 @@
         "operationId": "listOperatorAudit",
         "parameters": [
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
             "name": "operatorId",
             "required": false,
             "in": "query",
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "businessId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
+              "maxLength": 2000
             }
           },
           {
@@ -42577,8 +43170,16 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "maxLength": 80,
-              "pattern": "^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$"
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "resourceType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
             }
           },
           {
@@ -42587,11 +43188,16 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "SUCCESS",
-                "FAILURE",
-                "DENIED"
-              ]
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "businessId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
             }
           },
           {
@@ -42613,12 +43219,27 @@
             }
           },
           {
-            "name": "cursor",
+            "name": "sort",
             "required": false,
             "in": "query",
             "schema": {
               "type": "string",
-              "maxLength": 1024
+              "enum": [
+                "time",
+                "-time"
+              ],
+              "default": "-time"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
             }
           },
           {
@@ -42710,7 +43331,269 @@
             "operatorCookie": []
           }
         ],
-        "summary": "List the operator log, newest first",
+        "summary": "List the operator log",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "audit.view"
+      }
+    },
+    "/api/v1/operator/audit/export": {
+      "get": {
+        "operationId": "exportOperatorAudit",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "operatorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "resourceType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "result",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "businessId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "time",
+                "-time"
+              ],
+              "default": "-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Download the entries of a filtered log as CSV",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "audit.view"
+      }
+    },
+    "/api/v1/operator/audit-filters": {
+      "get": {
+        "operationId": "getOperatorAuditFilters",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAuditFiltersResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "List what the log can be filtered by",
         "tags": [
           "operator-console"
         ],
@@ -58805,6 +59688,25 @@
         ],
         "additionalProperties": false
       },
+      "OperatorPreferences": {
+        "type": "object",
+        "properties": {
+          "incidents": {
+            "type": "boolean"
+          },
+          "accessDecisions": {
+            "type": "boolean"
+          },
+          "weeklySummary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "incidents",
+          "accessDecisions",
+          "weeklySummary"
+        ]
+      },
       "OperatorMe": {
         "type": "object",
         "properties": {
@@ -58864,6 +59766,13 @@
                 "settings.security"
               ]
             }
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/OperatorPreferences"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -58872,7 +59781,9 @@
           "email",
           "jobTitle",
           "role",
-          "permissions"
+          "permissions",
+          "preferences",
+          "version"
         ]
       },
       "OperatorMeResponse": {
@@ -58922,6 +59833,126 @@
           "password"
         ],
         "additionalProperties": false
+      },
+      "OperatorProfileInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "jobTitle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "nullable": true
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "jobTitle"
+        ],
+        "additionalProperties": false
+      },
+      "OperatorPasswordInput": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "writeOnly": true,
+            "minLength": 12,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "currentPassword",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "OperatorPreferencesInput": {
+        "type": "object",
+        "properties": {
+          "incidents": {
+            "type": "boolean"
+          },
+          "accessDecisions": {
+            "type": "boolean"
+          },
+          "weeklySummary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "incidents",
+          "accessDecisions",
+          "weeklySummary"
+        ],
+        "additionalProperties": false
+      },
+      "OperatorSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true
+          },
+          "device": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "ip",
+          "device",
+          "createdAt",
+          "lastSeenAt",
+          "current"
+        ]
+      },
+      "OperatorSessionListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSession"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "OperatorAuditActor": {
         "type": "object",
@@ -59000,6 +60031,10 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -59010,7 +60045,8 @@
           "result",
           "resource",
           "businessId",
-          "reason"
+          "reason",
+          "ip"
         ]
       },
       "OperatorAuditListResponse": {
@@ -59022,14 +60058,74 @@
               "$ref": "#/components/schemas/OperatorAuditSummary"
             }
           },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
           }
         },
         "required": [
           "data",
-          "nextCursor"
+          "total",
+          "more"
+        ]
+      },
+      "OperatorAuditOperator": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "OperatorAuditFilters": {
+        "type": "object",
+        "properties": {
+          "operators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorAuditOperator"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "resourceTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "operators",
+          "actions",
+          "resourceTypes"
+        ]
+      },
+      "OperatorAuditFiltersResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorAuditFilters"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "OperatorAuditEntry": {
@@ -59088,6 +60184,10 @@
             "type": "string",
             "nullable": true
           },
+          "ip": {
+            "type": "string",
+            "nullable": true
+          },
           "before": {
             "type": "object",
             "additionalProperties": true,
@@ -59101,10 +60201,6 @@
           "details": {
             "type": "object",
             "additionalProperties": true,
-            "nullable": true
-          },
-          "ip": {
-            "type": "string",
             "nullable": true
           },
           "requestId": {
@@ -59122,10 +60218,10 @@
           "resource",
           "businessId",
           "reason",
+          "ip",
           "before",
           "after",
           "details",
-          "ip",
           "requestId"
         ]
       },

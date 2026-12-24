@@ -47,7 +47,7 @@ OperatorAuthenticatorResponse:
     data: {$ref: "#/OperatorAuthenticator"}
 OperatorMe:
   type: object
-  required: [id, name, email, jobTitle, role, permissions]
+  required: [id, name, email, jobTitle, role, permissions, preferences, version]
   properties:
     id: {type: string, format: uuid}
     name: {type: string}
@@ -59,6 +59,54 @@ OperatorMe:
       items:
         type: string
         enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]
+    preferences: {$ref: "#/OperatorPreferences"}
+    version: {type: integer, minimum: 1}
+OperatorPreferences:
+  type: object
+  description: Which notices the operator also gets by email.
+  required: [incidents, accessDecisions, weeklySummary]
+  properties:
+    incidents: {type: boolean}
+    accessDecisions: {type: boolean}
+    weeklySummary: {type: boolean}
+OperatorPreferencesInput:
+  type: object
+  additionalProperties: false
+  required: [incidents, accessDecisions, weeklySummary]
+  properties:
+    incidents: {type: boolean}
+    accessDecisions: {type: boolean}
+    weeklySummary: {type: boolean}
+OperatorProfileInput:
+  type: object
+  additionalProperties: false
+  required: [version, name, jobTitle]
+  properties:
+    version: {type: integer, minimum: 1}
+    name: {type: string, minLength: 1, maxLength: 80}
+    jobTitle: {type: string, minLength: 1, maxLength: 80, nullable: true}
+OperatorPasswordInput:
+  type: object
+  additionalProperties: false
+  required: [currentPassword, password]
+  properties:
+    currentPassword: {type: string, format: password, writeOnly: true, minLength: 1, maxLength: 256}
+    password: {type: string, format: password, writeOnly: true, minLength: 12, maxLength: 128, description: "With an upper-case letter, a lower-case letter and a digit."}
+OperatorSession:
+  type: object
+  required: [id, ip, device, createdAt, lastSeenAt, current]
+  properties:
+    id: {type: string, format: uuid}
+    ip: {type: string, nullable: true}
+    device: {type: string, nullable: true, description: The browser's User-Agent.}
+    createdAt: {type: string, format: date-time}
+    lastSeenAt: {type: string, format: date-time}
+    current: {type: boolean}
+OperatorSessionListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorSession"}}
 OperatorMeResponse:
   type: object
   required: [data]
@@ -74,7 +122,7 @@ OperatorAuditActor:
     role: {type: string, nullable: true}
 OperatorAuditSummary:
   type: object
-  required: [id, occurredAt, operator, action, result, resource, businessId, reason]
+  required: [id, occurredAt, operator, action, result, resource, businessId, reason, ip]
   properties:
     id: {type: string, format: uuid}
     occurredAt: {type: string, format: date-time}
@@ -91,9 +139,10 @@ OperatorAuditSummary:
         label: {type: string, nullable: true}
     businessId: {type: string, format: uuid, nullable: true}
     reason: {type: string, nullable: true}
+    ip: {type: string, nullable: true}
 OperatorAuditEntry:
   type: object
-  required: [id, occurredAt, operator, action, result, resource, businessId, reason, before, after, details, ip, requestId]
+  required: [id, occurredAt, operator, action, result, resource, businessId, reason, ip, before, after, details, requestId]
   properties:
     id: {type: string, format: uuid}
     occurredAt: {type: string, format: date-time}
@@ -110,19 +159,38 @@ OperatorAuditEntry:
         label: {type: string, nullable: true}
     businessId: {type: string, format: uuid, nullable: true}
     reason: {type: string, nullable: true}
+    ip: {type: string, nullable: true}
     before: {type: object, additionalProperties: true, nullable: true}
     after: {type: object, additionalProperties: true, nullable: true}
     details: {type: object, additionalProperties: true, nullable: true}
-    ip: {type: string, nullable: true}
     requestId: {type: string, format: uuid, nullable: true}
 OperatorAuditListResponse:
   type: object
-  required: [data, nextCursor]
+  required: [data, total, more]
   properties:
     data: {type: array, items: {$ref: "#/OperatorAuditSummary"}}
-    nextCursor: {type: string, nullable: true}
+    total: {type: integer, minimum: 0, maximum: 10000, description: Matching entries that can be paged through.}
+    more: {type: boolean, description: "Whether entries beyond total match too."}
 OperatorAuditEntryResponse:
   type: object
   required: [data]
   properties:
     data: {$ref: "#/OperatorAuditEntry"}
+OperatorAuditOperator:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+OperatorAuditFilters:
+  type: object
+  required: [operators, actions, resourceTypes]
+  properties:
+    operators: {type: array, items: {$ref: "#/OperatorAuditOperator"}}
+    actions: {type: array, items: {type: string}}
+    resourceTypes: {type: array, items: {type: string}}
+OperatorAuditFiltersResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAuditFilters"}

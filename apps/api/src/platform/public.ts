@@ -2,6 +2,7 @@
 export { Database, WorkRefused, type RunOptions, type Transaction, type TransactionContext } from "./database.js";
 export { OperatorDatabase } from "./operator-database.js";
 export { BrowserProof, secretCookie } from "./browser-proof.js";
+export { csvCell, toCsv } from "./csv.js";
 export { clientAddress, isPortal, separatePorts, servePortal } from "./portal.js";
 export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
 export { commandOperation, optionalSessionOperation, publicCommandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";

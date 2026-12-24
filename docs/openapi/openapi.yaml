@@ -87,8 +87,20 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/logout"
   "/api/v1/operator/me":
     $ref: "./modules/operator-console/paths.yaml#/me"
+  "/api/v1/operator/me/password":
+    $ref: "./modules/operator-console/paths.yaml#/mePassword"
+  "/api/v1/operator/me/preferences":
+    $ref: "./modules/operator-console/paths.yaml#/mePreferences"
+  "/api/v1/operator/me/sessions":
+    $ref: "./modules/operator-console/paths.yaml#/meSessions"
+  "/api/v1/operator/me/sessions/{sessionId}":
+    $ref: "./modules/operator-console/paths.yaml#/meSession"
   "/api/v1/operator/audit":
     $ref: "./modules/operator-console/paths.yaml#/audit"
+  "/api/v1/operator/audit-filters":
+    $ref: "./modules/operator-console/paths.yaml#/auditFilters"
+  "/api/v1/operator/audit/export":
+    $ref: "./modules/operator-console/paths.yaml#/auditExport"
   "/api/v1/operator/audit/{entryId}":
     $ref: "./modules/operator-console/paths.yaml#/auditEntry"
   "/api/v1/health/live":
@@ -581,6 +593,24 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditListResponse"
     OperatorAuditEntryResponse:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditEntryResponse"
+    OperatorPreferences:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPreferences"
+    OperatorPreferencesInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPreferencesInput"
+    OperatorProfileInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorProfileInput"
+    OperatorPasswordInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPasswordInput"
+    OperatorSession:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSession"
+    OperatorSessionListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSessionListResponse"
+    OperatorAuditOperator:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditOperator"
+    OperatorAuditFilters:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditFilters"
+    OperatorAuditFiltersResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditFiltersResponse"
     FileRights:
       $ref: "./modules/files/schemas.yaml#/FileRights"
     FileUploader:

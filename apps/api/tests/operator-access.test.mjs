@@ -82,21 +82,35 @@ test("operator permissions and the console's database role", async (t) => {
       return res.body;
     };
     const total = await count("select count(*) from operator_audit_logs");
-    const seen = [];
-    let cursor;
-    do {
-      const page = await list({ limit: "7", ...(cursor ? { cursor } : {}) });
-      seen.push(...page.data);
-      cursor = page.nextCursor;
-    } while (cursor);
+    const all = async (sort) => {
+      const seen = [];
+      for (let page = 1; seen.length < total; page += 1) {
+        const answer = await list({ limit: "50", page: String(page), sort });
+        assert.deepEqual([answer.total, answer.more], [total, false]);
+        assert.equal(answer.data.length, Math.min(50, total - seen.length));
+        seen.push(...answer.data);
+      }
+      return seen;
+    };
+    const seen = await all("-time");
     assert.equal(new Set(seen.map((e) => e.id)).size, total);
     assert.deepEqual(seen.map((e) => e.occurredAt), seen.map((e) => e.occurredAt).sort().reverse());
+    assert.deepEqual((await all("time")).map((e) => e.id), seen.map((e) => e.id).reverse());
+    assert.deepEqual((await list({ page: "10000" })).data, [], "past the end is empty, not an error");
     assert.ok((await list({ operatorId: sam.id, action: "session.start" })).data.every((e) => e.operator.id === sam.id && e.action === "session.start"));
     assert.equal((await list({ operatorId: sam.id, result: "DENIED" })).data.length, 0);
+    // Several values of one filter widen it; different filters narrow each other.
+    const either = await list({ operatorId: sam.id, action: "session.start,operator.enrol" });
+    assert.deepEqual([...new Set(either.data.map((e) => e.action))].sort(), ["operator.enrol", "session.start"]);
+    assert.ok((await list({ search: "SECURITY admin pers" })).data.every((e) => e.operator.name === sam.name || e.resource?.label === sam.name));
+    assert.ok((await list({ search: "SECURITY admin pers" })).total > 0);
+    for (const nothing of ["%", "_", "no such name"]) assert.equal((await list({ search: nothing })).total, 0, `"${nothing}" is text, not a pattern`);
+    assert.ok((await list({ search: sam.id })).data.every((e) => e.resource.id === sam.id));
+    assert.equal((await list({ search: "127.0.0.1" })).total, await count("select count(*) from operator_audit_logs where ip = '127.0.0.1'"));
     const today = new Date().toISOString().slice(0, 10);
     assert.ok((await list({ from: today, to: today, limit: "100" })).data.length > 0);
     assert.equal((await list({ to: "2020-01-01" })).data.length, 0);
-    for (const query of ["limit=0", "limit=101", "limit=x", "cursor=nonsense", "result=MAYBE", "from=2026-02-30", "from=2026-02-02&to=2026-02-01", "operatorId=me", "sort=ip", "action=DROP"]) {
+    for (const query of ["limit=0", "limit=101", "limit=x", "page=0", "page=10001", "page=1.5", "cursor=nonsense", "search=", `search=${"x".repeat(101)}`, "result=SUCCESS,", "result=MAYBE", "from=2026-02-30", "from=2026-02-02&to=2026-02-01", "operatorId=me", "sort=ip", "action=DROP"]) {
       assert.equal((await sam.call("GET", "audit", { path: `audit?${query}` })).status, 400, query);
     }
     const [enrolled] = (await list({ operatorId: sam.id, action: "operator.enrol" })).data;
@@ -104,6 +118,11 @@ test("operator permissions and the console's database role", async (t) => {
     assert.deepEqual([data.after, data.resource.id, data.ip], [{ totp: "changed" }, sam.id, "127.0.0.1"]);
     assert.equal((await sam.call("GET", "audit/{entryId}", { path: `audit/${randomUUID()}` })).status, 404);
     assert.equal((await sam.call("GET", "audit/{entryId}", { path: "audit/1" })).status, 400);
+    assert.equal((await list({ search: data.requestId })).data.every((e) => e.occurredAt === enrolled.occurredAt || e.operator.id === sam.id), true);
+    const { data: offered } = (await sam.call("GET", "audit-filters")).body;
+    assert.ok(offered.operators.some((o) => o.id === sam.id) && offered.resourceTypes.includes("session"));
+    const used = await admin.query("select distinct action from operator_audit_logs");
+    assert.deepEqual(used.rows.map((r) => r.action).filter((a) => !offered.actions.includes(a)), [], "every action in the log can be filtered by");
   });
 
   const connect = async (role, password) => {

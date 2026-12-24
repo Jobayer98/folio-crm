@@ -7,10 +7,10 @@ import { createApp } from "../dist/app.js";
 import { servePortal } from "../dist/platform/public.js";
 import { freePort } from "./free-port.mjs";
 import { startStack, validateResponse } from "./stack.mjs";
+import { startAdmin } from "./web-server.mjs";
 
 const run = promisify(execFile);
 const command = fileURLToPath(new URL("../dist/operator-console/super-admin-command.js", import.meta.url));
-export const adminOrigin = "http://127.0.0.1:3003";
 export const PASSWORD = "Correct horse 42";
 
 /** An authenticator app of its own (RFC 6238), so that the tests do not check the code against itself. */
@@ -23,8 +23,13 @@ export function codeFor(secret, offset = 0) {
   return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-/** The console over a disposable stack: its port, a browser-like client for it, the server command and fixtures. */
-export async function startConsole(t, database, options = {}) {
+/**
+ * The console over a disposable stack: its port, a browser-like client for it, the server command and fixtures. With
+ * `{ web: true }` it also serves the built app at `adminOrigin`.
+ */
+export async function startConsole(t, database, { web = false, ...options } = {}) {
+  const webPort = web ? await freePort() : 3003;
+  const adminOrigin = `http://127.0.0.1:${webPort}`;
   process.env.ADMIN_ORIGIN = adminOrigin;
   process.env.SECRET_KEYS = [1, 2].map((version) => `${version}:${randomBytes(32).toString("base64")}`).join();
   process.env.SECRET_KEY_CURRENT = "1";
@@ -34,6 +39,7 @@ export async function startConsole(t, database, options = {}) {
   const port = await freePort();
   await servePortal(app, "127.0.0.1", port);
   stack.cleanup.push(() => app.close());
+  if (web) stack.cleanup.push((await startAdmin(webPort, port)).close);
   const base = `http://127.0.0.1:${port}`;
 
   /** A browser of its own: it keeps the cookies it is given. */
@@ -58,9 +64,11 @@ export async function startConsole(t, database, options = {}) {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       keep(res);
-      const json = await res.json().catch(() => null);
+      const text = await res.text();
+      const type = res.headers.get("content-type") ?? "";
+      const json = type.includes("json") ? JSON.parse(text) : type.startsWith("text/csv") ? text : null;
       if (contract) validateResponse(method, `/api/v1/operator/${template}`, res.status, json);
-      return { status: res.status, body: json, code: json?.error?.code, headers: res.headers };
+      return { status: res.status, body: json, code: json?.error?.code, headers: res.headers, text };
     }
     return { call, jar };
   }
@@ -98,5 +106,5 @@ export async function startConsole(t, database, options = {}) {
     return { ...(await accept(token)), id: row.id, email, name };
   }
   const entries = async (where = "true", params = []) => (await admin.query(`select * from operator_audit_logs where ${where} order by occurred_at, id`, params)).rows;
-  return { ...stack, app, base, browser, superAdmin, accept, operator, entries, forgetCodes, liftLimits };
+  return { ...stack, app, base, adminOrigin, browser, superAdmin, accept, operator, entries, forgetCodes, liftLimits };
 }

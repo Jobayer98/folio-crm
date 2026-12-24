@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { operatorRoles, operatorSessions as sessions, operatorTokens as tokens, operators } from "@folio/database/schema/operator-console";
-import type { OperatorPermission } from "@folio/contracts/operator-console";
+import { defaultPreferences, type OperatorPermission, type OperatorPreferences } from "@folio/contracts/operator-console";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../auth/public.js";
 import { OperatorDatabase, apiError, outbox, type Transaction } from "../platform/public.js";
@@ -15,7 +15,7 @@ export const secret = () => randomBytes(32).toString("base64url");
 
 /** `[OPEN]` starting values: a session's longest life and idle time, the time for the code step, and what locks. */
 const SESSION = "8 hours";
-const IDLE = "30 minutes";
+export const IDLE = "30 minutes";
 const CODE_STEP = "10 minutes";
 const CODE_TRIES = 3;
 const LOCK_AFTER = 8;
@@ -29,6 +29,8 @@ export interface OperatorContext extends LogActor {
   email: string;
   jobTitle: string | null;
   sessionId: string;
+  version: number;
+  preferences: OperatorPreferences;
   permissions: ReadonlySet<OperatorPermission>;
 }
 
@@ -150,6 +152,8 @@ export class SignIn {
         .select({
           ...account,
           sessionId: sessions.id,
+          version: operators.version,
+          preferences: operators.preferences,
           confirmed: sql<boolean>`${sessions.confirmedAt} is not null`,
           revoked: sql<boolean>`${sessions.revokedAt} is not null`,
           expired: sql<boolean>`${sessions.expiresAt} <= ${now} or ${sessions.lastSeenAt} <= ${now} - ${IDLE}::interval`,
@@ -167,8 +171,8 @@ export class SignIn {
     if (!found || found.revoked || found.status !== "ACTIVE") throw signInAgain();
     if (found.expired) throw apiError(401, "SESSION_EXPIRED", "Your session has ended. Sign in again.");
     if (!found.confirmed) throw apiError(401, "CODE_REQUIRED", "Enter the code from your authenticator.");
-    const { id, name, email, jobTitle, role, sessionId } = found;
-    return { id, name, email, jobTitle, role, sessionId, permissions: new Set(found.permissions as OperatorPermission[]) };
+    const { id, name, email, jobTitle, role, sessionId, version } = found;
+    return { id, name, email, jobTitle, role, sessionId, version, preferences: { ...defaultPreferences, ...found.preferences }, permissions: new Set(found.permissions as OperatorPermission[]) };
   }
 
   /** Ends the session, confirmed or not. One that is already over changes nothing. */
@@ -271,7 +275,7 @@ export class SignIn {
   }
 }
 
-const resource = (actor: LogActor & { id: string }) => ({ type: "operator", id: actor.id, label: actor.name });
+const resource = (actor: LogActor & { id: string }) => ({ type: "operator" as const, id: actor.id, label: actor.name });
 
 async function actorOf(tx: Transaction, operatorId: string) {
   const [actor] = await tx

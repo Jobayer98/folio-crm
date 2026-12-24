@@ -181,6 +181,90 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /**
+         * Change the signed-in operator's name and job title
+         * @description 409 VERSION_CONFLICT when the account changed since version was read. Email, role and status cannot be changed here.
+         */
+        patch: operations["updateOperatorMe"];
+        trace?: never;
+    };
+    "/api/v1/operator/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the signed-in operator's password
+         * @description A wrong current password gives 400 with details.currentPassword. Ends the operator's other sessions. Limited to 5 in 15 minutes.
+         */
+        post: operations["changeOperatorPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose which notices arrive by email
+         * @description Replaces all of them.
+         */
+        put: operations["updateOperatorPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the signed-in operator's own open sessions
+         * @description Most recently used first. current marks the session of this request.
+         */
+        get: operations["listMySessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/me/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End one of the signed-in operator's own sessions
+         * @description One that is already over changes nothing. 404 for a session of anyone else.
+         */
+        delete: operations["revokeMySession"];
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -192,10 +276,50 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the operator log, newest first
-         * @description Filters combine; from and to are whole days in UTC, both included. No operation changes or deletes an entry. nextCursor is null on the last page.
+         * List the operator log
+         * @description Filters combine; a filter takes one value or several joined by commas. from and to are whole days in UTC, both included. search looks in the administrator's and the resource's name and matches a resource ID, request ID or IP exactly. At most the first 10,000 matching entries can be paged through; total stops there and more says that others exist. No operation changes or deletes an entry.
          */
         get: operations["listOperatorAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/audit-filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what the log can be filtered by
+         * @description Every administrator, action and kind of resource the log can hold.
+         */
+        get: operations["getOperatorAuditFilters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the entries of a filtered log as CSV
+         * @description Takes the filters and order of listOperatorAudit. Stops at 10,000 rows; X-Export-Complete is then false. A cell that a spreadsheet would run as a formula starts with a single quote. The export is recorded in the log. Limited to 10 an hour.
+         */
+        get: operations["exportOperatorAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5118,6 +5242,8 @@ export interface components {
             jobTitle: string | null;
             role: string;
             permissions: ("businesses.view" | "businesses.manage" | "businesses.suspend" | "users.view" | "users.manage" | "plans.view" | "plans.manage" | "plans.publish" | "subscriptions.view" | "subscriptions.manage" | "billing.view" | "billing.refund" | "coupons.view" | "coupons.manage" | "features.view" | "features.manage" | "integrations.view" | "integrations.manage" | "content.view" | "content.manage" | "operations.view" | "operations.manage" | "support.view" | "support.manage" | "support.access" | "admins.view" | "admins.manage" | "audit.view" | "settings.view" | "settings.manage" | "settings.security")[];
+            preferences: components["schemas"]["OperatorPreferences"];
+            version: number;
         };
         OperatorMeResponse: {
             data: components["schemas"]["OperatorMe"];
@@ -5147,6 +5273,7 @@ export interface components {
             /** Format: uuid */
             businessId: string | null;
             reason: string | null;
+            ip: string | null;
         };
         OperatorAuditEntry: {
             /** Format: uuid */
@@ -5166,6 +5293,7 @@ export interface components {
             /** Format: uuid */
             businessId: string | null;
             reason: string | null;
+            ip: string | null;
             before: {
                 [key: string]: unknown;
             } | null;
@@ -5175,16 +5303,71 @@ export interface components {
             details: {
                 [key: string]: unknown;
             } | null;
-            ip: string | null;
             /** Format: uuid */
             requestId: string | null;
         };
         OperatorAuditListResponse: {
             data: components["schemas"]["OperatorAuditSummary"][];
-            nextCursor: string | null;
+            /** @description Matching entries that can be paged through. */
+            total: number;
+            /** @description Whether entries beyond total match too. */
+            more: boolean;
         };
         OperatorAuditEntryResponse: {
             data: components["schemas"]["OperatorAuditEntry"];
+        };
+        /** @description Which notices the operator also gets by email. */
+        OperatorPreferences: {
+            incidents: boolean;
+            accessDecisions: boolean;
+            weeklySummary: boolean;
+        };
+        OperatorPreferencesInput: {
+            incidents: boolean;
+            accessDecisions: boolean;
+            weeklySummary: boolean;
+        };
+        OperatorProfileInput: {
+            version: number;
+            name: string;
+            jobTitle: string | null;
+        };
+        OperatorPasswordInput: {
+            /** Format: password */
+            currentPassword: string;
+            /**
+             * Format: password
+             * @description With an upper-case letter, a lower-case letter and a digit.
+             */
+            password: string;
+        };
+        OperatorSession: {
+            /** Format: uuid */
+            id: string;
+            ip: string | null;
+            /** @description The browser's User-Agent. */
+            device: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            current: boolean;
+        };
+        OperatorSessionListResponse: {
+            data: components["schemas"]["OperatorSession"][];
+        };
+        OperatorAuditOperator: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OperatorAuditFilters: {
+            operators: components["schemas"]["OperatorAuditOperator"][];
+            actions: string[];
+            resourceTypes: string[];
+        };
+        OperatorAuditFiltersResponse: {
+            data: components["schemas"]["OperatorAuditFilters"];
         };
         /** @description What the caller may do with this file now. */
         FileRights: {
@@ -9971,6 +10154,7 @@ export interface components {
         OperatorOrigin: string;
         /** @description Token returned by GET /operator/csrf. */
         OperatorCsrfHeader: string;
+        OperatorSessionId: string;
         OperatorAuditEntryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -10338,16 +10522,194 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    updateOperatorMe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorProfileInput"];
+            };
+        };
+        responses: {
+            /** @description The operator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorMeResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    changeOperatorPassword: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPasswordInput"];
+            };
+        };
+        responses: {
+            /** @description Password changed. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateOperatorPreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPreferencesInput"];
+            };
+        };
+        responses: {
+            /** @description The operator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorMeResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listMySessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sessions. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSessionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeMySession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                sessionId: components["parameters"]["OperatorSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session is over. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listOperatorAudit: {
         parameters: {
             query?: {
+                search?: string;
                 operatorId?: string;
-                businessId?: string;
                 action?: string;
-                result?: "SUCCESS" | "FAILURE" | "DENIED";
+                resourceType?: string;
+                result?: string;
+                businessId?: string;
                 from?: string;
                 to?: string;
-                cursor?: string;
+                sort?: "time" | "-time";
+                page?: number;
                 limit?: number;
             };
             header?: never;
@@ -10365,6 +10727,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorAuditListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getOperatorAuditFilters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAuditFiltersResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportOperatorAudit: {
+        parameters: {
+            query?: {
+                search?: string;
+                operatorId?: string;
+                action?: string;
+                resourceType?: string;
+                result?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "time" | "-time";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             400: components["responses"]["ApiBadRequest"];

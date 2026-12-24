@@ -1,5 +1,5 @@
 import type { FieldDescriptor } from "@folio/contracts/analytics";
-import { csvCell } from "./csv.js";
+import { csvCell } from "../platform/public.js";
 
 /** What turns stored values into the cells a person reads (BR-DAT-011, BR-DAT-013). */
 export interface ExportContext {

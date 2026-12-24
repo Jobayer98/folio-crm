@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CsvProblem, csvCell, parseCsv, toCsv } from "../dist/data-transfer/csv.js";
+import { CsvProblem, parseCsv } from "../dist/data-transfer/csv.js";
+import { csvCell, toCsv } from "../dist/platform/csv.js";
 import { exportLayout, isoInZone } from "../dist/data-transfer/export-format.js";
 import { checkMapping, suggestMapping } from "../dist/data-transfer/imports.js";
 

@@ -14,12 +14,32 @@ export const SERVER_COMMAND: LogActor = { id: null, name: "Server command", role
 export const UNKNOWN_ACCOUNT: LogActor = { id: null, name: "Unknown account", role: null };
 
 type Facts = Record<string, unknown>;
+
+/** Everything the log can say was done: `<resource>.<what was done>`. A new kind of entry is added here first. */
+export const operatorActions = [
+  "access.deny",
+  "audit.export",
+  "operator.accept-invitation",
+  "operator.change-password",
+  "operator.enrol",
+  "operator.invite",
+  "operator.lock",
+  "operator.recover",
+  "operator.request-reset",
+  "operator.reset-password",
+  "operator.set-preferences",
+  "operator.update",
+  "session.end",
+  "session.revoke",
+  "session.start",
+] as const;
+/** The kinds of things an entry can be about. */
+export const operatorResources = ["operator", "session"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;
-  /** `<resource>.<what was done>`, for example `session.start`. */
-  action: string;
-  resource?: { type: string; id: string; label: string };
+  action: (typeof operatorActions)[number];
+  resource?: { type: (typeof operatorResources)[number]; id: string; label: string };
   businessId?: string;
   reason?: string;
   before?: Facts;

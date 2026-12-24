@@ -32,6 +32,32 @@ export class OperatorAuthenticator {
 export class OperatorAuthenticatorResponse {
   @ApiProperty({ type: OperatorAuthenticator }) data!: OperatorAuthenticator;
 }
+export class OperatorPreferences {
+  @ApiProperty({ type: Boolean }) incidents!: boolean;
+  @ApiProperty({ type: Boolean }) accessDecisions!: boolean;
+  @ApiProperty({ type: Boolean }) weeklySummary!: boolean;
+}
+export class OperatorPreferencesInput extends OperatorPreferences {}
+export class OperatorProfileInput {
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 80 }) name!: string;
+  @ApiProperty({ type: String, minLength: 1, maxLength: 80, nullable: true }) jobTitle!: string | null;
+}
+export class OperatorPasswordInput {
+  @ApiProperty({ type: String, format: "password", writeOnly: true, minLength: 1, maxLength: 256 }) currentPassword!: string;
+  @ApiProperty(newPassword) password!: string;
+}
+export class OperatorSession {
+  @ApiProperty({ type: String, format: "uuid" }) id!: string;
+  @ApiProperty({ type: String, nullable: true }) ip!: string | null;
+  @ApiProperty({ type: String, nullable: true }) device!: string | null;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+  @ApiProperty({ type: String, format: "date-time" }) lastSeenAt!: string;
+  @ApiProperty({ type: Boolean }) current!: boolean;
+}
+export class OperatorSessionListResponse {
+  @ApiProperty({ type: [OperatorSession] }) data!: OperatorSession[];
+}
 export class OperatorMe {
   @ApiProperty({ type: String, format: "uuid" }) id!: string;
   @ApiProperty({ type: String }) name!: string;
@@ -39,6 +65,8 @@ export class OperatorMe {
   @ApiProperty({ type: String, nullable: true }) jobTitle!: string | null;
   @ApiProperty({ type: String }) role!: string;
   @ApiProperty({ type: String, enum: operatorPermissions, isArray: true }) permissions!: string[];
+  @ApiProperty({ type: OperatorPreferences }) preferences!: OperatorPreferences;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
 }
 export class OperatorMeResponse {
   @ApiProperty({ type: OperatorMe }) data!: OperatorMe;
@@ -71,19 +99,32 @@ export class OperatorAuditSummary {
   @ApiProperty(resource) resource!: OperatorAuditResource | null;
   @ApiProperty({ type: String, format: "uuid", nullable: true }) businessId!: string | null;
   @ApiProperty({ type: String, nullable: true }) reason!: string | null;
+  @ApiProperty({ type: String, nullable: true }) ip!: string | null;
 }
 const facts = { type: "object", additionalProperties: true, nullable: true } as const;
 export class OperatorAuditEntry extends OperatorAuditSummary {
   @ApiProperty(facts) before!: Record<string, unknown> | null;
   @ApiProperty(facts) after!: Record<string, unknown> | null;
   @ApiProperty(facts) details!: Record<string, unknown> | null;
-  @ApiProperty({ type: String, nullable: true }) ip!: string | null;
   @ApiProperty({ type: String, format: "uuid", nullable: true }) requestId!: string | null;
 }
 export class OperatorAuditListResponse {
   @ApiProperty({ type: [OperatorAuditSummary] }) data!: OperatorAuditSummary[];
-  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 10000 }) total!: number;
+  @ApiProperty({ type: Boolean }) more!: boolean;
 }
 export class OperatorAuditEntryResponse {
   @ApiProperty({ type: OperatorAuditEntry }) data!: OperatorAuditEntry;
+}
+export class OperatorAuditOperator {
+  @ApiProperty({ type: String, format: "uuid" }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
+export class OperatorAuditFilters {
+  @ApiProperty({ type: [OperatorAuditOperator] }) operators!: OperatorAuditOperator[];
+  @ApiProperty({ type: String, isArray: true }) actions!: string[];
+  @ApiProperty({ type: String, isArray: true }) resourceTypes!: string[];
+}
+export class OperatorAuditFiltersResponse {
+  @ApiProperty({ type: OperatorAuditFilters }) data!: OperatorAuditFilters;
 }

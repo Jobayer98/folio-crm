@@ -1,16 +1,29 @@
 import { mailReady } from "@folio/config/env";
-import { operatorAuditQuery, operatorCode, operatorForgot, operatorLogin, operatorNewPassword, operatorPermissions } from "@folio/contracts/operator-console";
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
+import {
+  operatorAuditExport,
+  operatorAuditQuery,
+  operatorCode,
+  operatorForgot,
+  operatorLogin,
+  operatorNewPassword,
+  operatorPasswordChange,
+  operatorPermissions,
+  operatorPreferences,
+  operatorProfile,
+} from "@folio/contracts/operator-console";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Put, Req, Res, applyDecorators } from "@nestjs/common";
 import { ApiAcceptedResponse, ApiBody, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { CsrfResponse } from "../auth/public.js";
 import { RateLimiter, errors, invalid, noBody, noQuery, pathId, unavailable, uuidParam } from "../platform/public.js";
 import { Requires, currentOperator } from "./access.js";
+import { OperatorAccount } from "./account.js";
 import { OperatorAudit } from "./audit.js";
 import { clearSessionCookie, proof, sessionToken, setSessionCookie, sourceOf } from "./http.js";
 import { SignIn, type StartedSession } from "./sign-in.js";
 import {
   OperatorAuditEntryResponse,
+  OperatorAuditFiltersResponse,
   OperatorAuditListResponse,
   OperatorAuthenticatorResponse,
   OperatorCodeInput,
@@ -18,6 +31,10 @@ import {
   OperatorLoginInput,
   OperatorMeResponse,
   OperatorNewPasswordInput,
+  OperatorPasswordInput,
+  OperatorPreferencesInput,
+  OperatorProfileInput,
+  OperatorSessionListResponse,
   OperatorSignInStepResponse,
 } from "./types.js";
 
@@ -33,11 +50,33 @@ function parse<T>(schema: Schema<T>, value: unknown): T {
 const QUARTER = 900;
 const HOUR = 3600;
 
+const textQuery = (name: string, maxLength = 2000) => ApiQuery({ name, required: false, schema: { type: "string", maxLength } });
+const dayQuery = (name: string) => ApiQuery({ name, required: false, schema: { type: "string", format: "date" } });
+// Decorators run from the last to the first, so the contract lists these the other way round.
+const auditQueries = () =>
+  applyDecorators(
+    textQuery("search", 100),
+    textQuery("operatorId"),
+    textQuery("action"),
+    textQuery("resourceType"),
+    textQuery("result"),
+    textQuery("businessId"),
+    dayQuery("from"),
+    dayQuery("to"),
+    ApiQuery({ name: "sort", required: false, schema: { type: "string", enum: ["time", "-time"], default: "-time" } }),
+  );
+const pageQueries = () =>
+  applyDecorators(
+    ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, maximum: 10000, default: 1 } }),
+    ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } }),
+  );
+
 @ApiTags("operator-console")
 @Controller("api/v1/operator")
 export class OperatorConsoleController {
   constructor(
     @Inject(SignIn) private readonly signIn: SignIn,
+    @Inject(OperatorAccount) private readonly account: OperatorAccount,
     @Inject(OperatorAudit) private readonly audit: OperatorAudit,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
@@ -150,21 +189,89 @@ export class OperatorConsoleController {
     return { data: me(currentOperator(req)) };
   }
 
+  @Patch("me")
+  @Requires("signed-in", "change")
+  @ApiOperation({ operationId: "updateOperatorMe", summary: "Change the signed-in operator's name and job title" })
+  @ApiBody({ type: OperatorProfileInput })
+  @ApiOkResponse({ type: OperatorMeResponse })
+  @errors(409)
+  async update(@Req() req: Request, @Body() body: unknown) {
+    await this.account.update(currentOperator(req), parse(operatorProfile, body), sourceOf(req));
+    return { data: me(await this.signIn.current(sessionToken(req))) };
+  }
+
+  @Post("me/password")
+  @HttpCode(204)
+  @Requires("signed-in", "change")
+  @ApiOperation({ operationId: "changeOperatorPassword", summary: "Change the signed-in operator's password" })
+  @ApiBody({ type: OperatorPasswordInput })
+  @ApiNoContentResponse()
+  async changePassword(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    const operator = currentOperator(req);
+    await this.byAccount(res, "password", operator.id, 5, QUARTER);
+    const { currentPassword, password } = parse(operatorPasswordChange, body);
+    await this.account.changePassword(operator, currentPassword, password, sourceOf(req));
+  }
+
+  @Put("me/preferences")
+  @Requires("signed-in", "change")
+  @ApiOperation({ operationId: "updateOperatorPreferences", summary: "Choose which notices arrive by email" })
+  @ApiBody({ type: OperatorPreferencesInput })
+  @ApiOkResponse({ type: OperatorMeResponse })
+  async setPreferences(@Req() req: Request, @Body() body: unknown) {
+    await this.account.preferences(currentOperator(req), parse(operatorPreferences, body), sourceOf(req));
+    return { data: me(await this.signIn.current(sessionToken(req))) };
+  }
+
+  @Get("me/sessions")
+  @Requires("signed-in", "read")
+  @ApiOperation({ operationId: "listMySessions", summary: "List the signed-in operator's own open sessions" })
+  @ApiOkResponse({ type: OperatorSessionListResponse })
+  sessions(@Req() req: Request) {
+    noQuery(req);
+    return this.account.sessions(currentOperator(req));
+  }
+
+  @Delete("me/sessions/:sessionId")
+  @HttpCode(204)
+  @Requires("signed-in", "change")
+  @ApiOperation({ operationId: "revokeMySession", summary: "End one of the signed-in operator's own sessions" })
+  @uuidParam("sessionId")
+  @ApiNoContentResponse()
+  async endSession(@Req() req: Request) {
+    noBody(req);
+    await this.account.endSession(currentOperator(req), pathId(req, "sessionId", "session"), sourceOf(req));
+  }
+
   @Get("audit")
   @Requires("audit.view", "read")
-  @ApiOperation({ operationId: "listOperatorAudit", summary: "List the operator log, newest first" })
-  // Decorators run from the last to the first, so the contract lists these the other way round.
-  @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
-  @ApiQuery({ name: "cursor", required: false, schema: { type: "string", maxLength: 1024 } })
-  @ApiQuery({ name: "to", required: false, schema: { type: "string", format: "date" } })
-  @ApiQuery({ name: "from", required: false, schema: { type: "string", format: "date" } })
-  @ApiQuery({ name: "result", required: false, schema: { type: "string", enum: ["SUCCESS", "FAILURE", "DENIED"] } })
-  @ApiQuery({ name: "action", required: false, schema: { type: "string", maxLength: 80, pattern: "^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$" } })
-  @ApiQuery({ name: "businessId", required: false, schema: { type: "string", format: "uuid" } })
-  @ApiQuery({ name: "operatorId", required: false, schema: { type: "string", format: "uuid" } })
+  @ApiOperation({ operationId: "listOperatorAudit", summary: "List the operator log" })
+  @pageQueries()
+  @auditQueries()
   @ApiOkResponse({ type: OperatorAuditListResponse })
   list(@Req() req: Request) {
     return this.audit.list(parse(operatorAuditQuery, req.query));
+  }
+
+  @Get("audit/export")
+  @Requires("audit.view", "read")
+  @ApiOperation({ operationId: "exportOperatorAudit", summary: "Download the entries of a filtered log as CSV" })
+  @auditQueries()
+  @ApiOkResponse({ description: "UTF-8 CSV with a byte-order mark.", content: { "text/csv": { schema: { type: "string" } } } })
+  async exportAudit(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<string> {
+    const operator = currentOperator(req);
+    const filter = parse(operatorAuditExport, req.query);
+    await this.byAccount(res, "export", operator.id, 10, HOUR);
+    return sendCsv(res, "audit-log", await this.audit.export(filter, operator, sourceOf(req)));
+  }
+
+  @Get("audit-filters")
+  @Requires("audit.view", "read")
+  @ApiOperation({ operationId: "getOperatorAuditFilters", summary: "List what the log can be filtered by" })
+  @ApiOkResponse({ type: OperatorAuditFiltersResponse })
+  auditFilters(@Req() req: Request) {
+    noQuery(req);
+    return this.audit.filters();
   }
 
   @Get("audit/:entryId")
@@ -190,6 +297,14 @@ export class OperatorConsoleController {
   }
 }
 
-function me({ id, name, email, jobTitle, role, permissions }: ReturnType<typeof currentOperator>) {
-  return { id, name, email, jobTitle, role, permissions: operatorPermissions.filter((permission) => permissions.has(permission)) };
+function me({ id, name, email, jobTitle, role, permissions, preferences, version }: ReturnType<typeof currentOperator>) {
+  return { id, name, email, jobTitle, role, permissions: operatorPermissions.filter((permission) => permissions.has(permission)), preferences, version };
+}
+
+function sendCsv(res: Response, name: string, { csv, rows, complete }: { csv: string; rows: number; complete: boolean }): string {
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.setHeader("X-Export-Rows", String(rows));
+  res.setHeader("X-Export-Complete", String(complete));
+  return csv;
 }

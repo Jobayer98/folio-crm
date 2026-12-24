@@ -31,16 +31,50 @@ export const operatorCode = z.strictObject({ code: z.string().regex(/^[0-9]{6}$/
 export const operatorForgot = z.strictObject({ email: registration.shape.email });
 export const operatorNewPassword = z.strictObject({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, "The link is incomplete."), password: operatorPassword });
 
+const line = (max: number, empty: string) =>
+  z.string().trim().min(1, empty).max(max, `Use up to ${max} characters.`).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value), "Leave out control characters.");
+export const operatorProfile = z.strictObject({
+  version: z.int().min(1),
+  name: line(80, "Enter your name."),
+  jobTitle: line(80, "Enter a job title, or leave it out.").nullable(),
+});
+export type OperatorProfile = z.output<typeof operatorProfile>;
+export const operatorPasswordChange = z.strictObject({ currentPassword: z.string().min(1, "Enter your current password.").max(256), password: operatorPassword });
+
+/** Which notices an operator also gets by email, and what applies until they choose. */
+export const operatorPreferences = z.strictObject({ incidents: z.boolean(), accessDecisions: z.boolean(), weeklySummary: z.boolean() });
+export type OperatorPreferences = z.output<typeof operatorPreferences>;
+export const defaultPreferences: OperatorPreferences = { incidents: true, accessDecisions: true, weeklySummary: false };
+
+/** A list can be paged through, and exported, up to this many rows. */
+export const operatorListLimit = 10_000;
+const number = (max: number) => z.string().regex(/^[0-9]{1,5}$/).transform(Number).pipe(z.number().min(1).max(max));
+const pages = { page: number(operatorListLimit).default(1), limit: number(100).default(25) };
+/** One value or several joined by commas. */
+const several = <T extends z.ZodType<unknown, string>>(value: T) => z.string().max(2000).transform((text) => text.split(",")).pipe(z.array(value).min(1).max(50)).optional();
+const searchText = line(100, "Enter what to search for.").optional();
+
 const day = z.iso.date("Use a date like 2026-01-31.");
-export const operatorAuditQuery = z.strictObject({
-  operatorId: z.uuid().optional(),
-  businessId: z.uuid().optional(),
-  action: z.string().max(80).regex(/^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$/).optional(),
-  result: z.enum(["SUCCESS", "FAILURE", "DENIED"]).optional(),
-  /** Whole days in UTC, both included. */
-  from: day.optional(),
-  to: day.optional(),
-  cursor: z.string().max(1024).optional(),
-  limit: z.string().regex(/^[0-9]{1,3}$/).transform(Number).pipe(z.number().min(1).max(100)).default(25),
-}).refine((q) => !q.from || !q.to || q.from <= q.to, { path: ["to"], message: "Choose an end after the start." });
-export type OperatorAuditFilter = z.output<typeof operatorAuditQuery>;
+/** Whole days in UTC, both included. */
+const days = { from: day.optional(), to: day.optional() };
+const inOrder = (q: { from?: string | undefined; to?: string | undefined }) => !q.from || !q.to || q.from <= q.to;
+const order = { path: ["to"], message: "Choose an end after the start." };
+
+const address = z.union([z.ipv4(), z.ipv6()]);
+/** Whether a text is a whole IP address, which a search then looks for as one. */
+export const isAddress = (text: string) => address.safeParse(text).success;
+
+const auditFilters = {
+  search: searchText,
+  operatorId: several(z.uuid()),
+  action: several(z.string().max(80).regex(/^[a-z]+(-[a-z]+)*[.][a-z]+(-[a-z]+)*$/)),
+  resourceType: several(z.string().max(40).regex(/^[a-z]+(-[a-z]+)*$/)),
+  result: several(z.enum(["SUCCESS", "FAILURE", "DENIED"])),
+  businessId: several(z.uuid()),
+  ...days,
+  sort: z.enum(["time", "-time"]).default("-time"),
+};
+export const operatorAuditExport = z.strictObject(auditFilters).refine(inOrder, order);
+export type OperatorAuditFilter = z.output<typeof operatorAuditExport>;
+export const operatorAuditQuery = z.strictObject({ ...auditFilters, ...pages }).refine(inOrder, order);
+export type OperatorAuditPage = z.output<typeof operatorAuditQuery>;

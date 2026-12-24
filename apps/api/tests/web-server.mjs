@@ -8,11 +8,15 @@ import { freePort } from "./free-port.mjs";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 /** Starts the built web app (`next start`) on a free port, proxying API calls to `apiPort`. */
-export async function startWeb(apiPort) {
-  const require = createRequire(new URL("../../web/package.json", import.meta.url));
-  const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(await freePort())], {
-    cwd: `${root}/apps/web`,
-    env: { ...process.env, NODE_ENV: "production", API_PORT: apiPort },
+export const startWeb = async (apiPort) => start("web", await freePort(), { API_PORT: apiPort });
+/** Starts the built platform admin on the port its address names, passing calls on to the console's port of the API. */
+export const startAdmin = (port, operatorPort) => start("admin", port, { OPERATOR_API_URL: `http://127.0.0.1:${operatorPort}` });
+
+async function start(app, port, settings) {
+  const require = createRequire(new URL(`../../${app}/package.json`, import.meta.url));
+  const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port)], {
+    cwd: `${root}/apps/${app}`,
+    env: { ...process.env, NODE_ENV: "production", ...settings },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const closed = once(child, "close");

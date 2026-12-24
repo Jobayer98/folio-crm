@@ -333,3 +333,8 @@ OperatorAuditEntryId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+OperatorSessionId:
+  name: sessionId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
