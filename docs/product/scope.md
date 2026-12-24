@@ -68,7 +68,7 @@ Each is absent from the confirmed lists, yet the design brief or a workflow need
 | CAP-034 | Merge duplicate contacts or companies | Clean data after import | CAP-008 | M | Irreversible; must re-point every reference and audit it | Low | Post-MVP W1 |
 | CAP-035 | File attachments on records | Proposals, contracts, student documents | Object storage (new infrastructure) | L | Malware scanning, content-type checks, quotas, signed URLs | High | Post-MVP W2 |
 | CAP-036 | In-app notifications (assigned to me, due today) | Faster response than email | CAP-015 | M | Per-user scoping | Med | Post-MVP W2 |
-| CAP-037 | Platform operator capabilities: suspend workspace, aggregate counts | P-06 can act on abuse or non-payment | CAP-002, CAP-005 | M | Highest-privilege path: separate auth, audit, no tenant record reading | Med | No operator UI in the MVP. Post-MVP charter. Emergency suspension by a documented, audited manual procedure only if the business model needs it |
+| CAP-037 | Platform operator capabilities: suspend workspace, aggregate counts | P-06 can act on abuse or non-payment | CAP-002, CAP-005 | M | Highest-privilege path: separate auth, audit, no tenant record reading | Med | No operator UI in the MVP. Post-MVP charter. Emergency suspension by a documented, audited manual procedure only if the business model needs it. **Accepted 2026-12-24 (D205):** the full [operator console](../modules/operator-console/specification.md) |
 | CAP-038 | Product usage analytics (events, funnels) | Measure adoption (vision §7) | — | M | Privacy, consent, third-party processors | Med | Post-MVP W2, after a privacy review |
 
 ## Post-MVP (proposed waves, boundary charters only)

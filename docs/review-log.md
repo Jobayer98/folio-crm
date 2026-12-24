@@ -5692,3 +5692,16 @@ Existing expectations changed, for the owner to check: BR-DAT-003's test now exp
 Not verified: a real server; real Gmail, Outlook or Stripe; memory over days; a soak with email, quotes and imports; `pnpm test` as one command.
 
 Manual test: Settings, Automation, New rule: add the step "Add a tag" and open its list at once. Expected: the list stays open. Start two large imports in one workspace. Expected: the second begins when the first is done, and notifications still arrive within seconds. Send 2 MB of JSON to a web form's address. Expected: 413, not a broken connection.
+
+### 2026-12-24 · Platform admin: specification and task list (D205)
+
+Documents only; no application code, migration or infrastructure change. Accepted by the owner the same day, with every recommended answer.
+
+Written: [specification](modules/operator-console/specification.md), [screens](modules/operator-console/screens.md), [criteria](modules/operator-console/acceptance-criteria.md) (26 requirements, 44 rules, 110 criteria, 20 test cases), threats TM-204 to TM-217, milestone M34 with 20 chores. Linked: scope CAP-037, module registry, charter, traceability matrix, readiness item 33. `scripts/check-docs.mjs` now also checks this module.
+
+| Check | Result |
+|---|---|
+| Source | Every page of the prototype in `design/mockups/platform-admin`, read in code |
+| `pnpm docs:check` | pass |
+
+Not verified: Stripe's behaviour for pause, planned downgrade and retry, to be tried in test mode before M34-C08; measured speed of the lists. Not drawn yet: the CRM's side (question O10).

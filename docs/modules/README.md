@@ -22,6 +22,8 @@ Each module gets a specification that says exactly what it must do, what it stor
 | MOD-ANL Analytics | [specification](analytics/specification.md) | [criteria](analytics/acceptance-criteria.md) | M08 | Approved (D36) | Blocked: D05, M07 |
 | MOD-PLT Platform reliability | [specification](platform/specification.md) | [criteria](platform/acceptance-criteria.md) (M03 scope) | M03, M05–M07, pre-customer | Approved (D32, D35–D37): sections 1–11 | M03 items ready; pre-customer part blocked on W10 and D08 |
 
+Accepted, not built: [Operator console](operator-console/specification.md) (D205), with its [screens](operator-console/screens.md) and [criteria](operator-console/acceptance-criteria.md).
+
 Post-MVP modules: [charters](post-mvp-charters.md) (accepted as charters, D37; not approved for implementation, D15).
 
 ## Template (MVP modules)

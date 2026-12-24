@@ -3488,3 +3488,21 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Not met, and left open** ([readiness](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) items 31 and 32): checking and committing 10,000 import rows, and the header's search with 200,000 emails.
 
 **Status.** Accepted, except the two open items.
+
+## D205 · Platform admin: full specification after the prototype · 2026-12-24
+
+**Context.** CAP-037 was a charter only (D24 G4, D37). A prototype of the whole portal exists. The owner asked for a full specification that follows it, and a task list, before anything is built.
+
+**Decision.**
+1. The [operator console](modules/operator-console/specification.md) covers every page of the prototype: 26 requirements, 110 criteria, [screens](modules/operator-console/screens.md). CAP-037 grows from "suspend workspace, aggregate counts" to that scope.
+2. **It stays outside customer data**: own accounts with a mandatory code, own address and web app, and a database role without rights on customer records. Support access is read only, has closed scopes and needs the Owner's approval.
+3. **Business = workspace.** The level above the workspace that the prototype draws is not added.
+4. Plan versions, coupons and refunds extend Billing; flags, settings and system emails extend Platform; suspension extends Tenancy; user status extends Identity. Their documents change with the chore that builds each part.
+5. Milestone M34 in five phases, 20 chores. First version: phase 1, before real customers.
+6. The recommended answers to O1 to O10 in the specification's section N apply.
+
+**Alternatives.** Pages inside the CRM's web app: less work, but puts the most powerful sessions beside customers' ones. Server commands and Stripe's dashboard only: enough for a handful of customers, no roles or overview.
+
+**Consequences.** A third web surface to host and a new database role; auth, tenancy and billing get additive changes. The standing approval (D84, D150) does not cover M34.
+
+**Status.** Accepted by the owner on 2026-12-24. Open: the start of building, the drawings (O10) and retention (O9, W10).

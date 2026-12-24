@@ -84,6 +84,7 @@ const codes = {
   support: "SUP",
   assistant: "AIA",
   sites: "SIT",
+  "operator-console": "OPS",
 };
 // "001–003, 008" (optionally prefixed) → full IDs
 function expand(text, kind, defaultCode) {

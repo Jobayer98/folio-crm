@@ -452,6 +452,37 @@ Proposed rows (D128 to D137): every row below belongs to a specification that is
 | REQ-SIT-006 | CAP-128 | Expansion (D138) | AC-SIT-003 | M32-C01 | TC-SIT-003 |
 | REQ-SIT-007 | CAP-128 | Expansion (D138) | AC-SIT-011–012 | M32-C01, M32-C02 | TC-SIT-002, 005 |
 
+### Operator console (D205)
+
+| Requirement | Parent | Objective | Acceptance criteria | Chore | Tests |
+|---|---|---|---|---|---|
+| REQ-OPS-001 | CAP-037 | Expansion (D205) | AC-OPS-001–006 | M34-C01 | TC-OPS-001 |
+| REQ-OPS-002 | CAP-037 | Expansion (D205) | AC-OPS-007 | M34-C01 | TC-OPS-002 |
+| REQ-OPS-003 | CAP-037 | Expansion (D205) | AC-OPS-010–012, 024 | M34-C01, M34-C03 | TC-OPS-004 |
+| REQ-OPS-004 | CAP-037 | Expansion (D205) | AC-OPS-008–009 | M34-C01 | TC-OPS-003 |
+| REQ-OPS-005 | CAP-037 | Expansion (D205) | AC-OPS-013–017, 044 | M34-C02, M34-C07 | TC-OPS-004, 009, 019 |
+| REQ-OPS-006 | CAP-037 | Expansion (D205) | AC-OPS-042–043 | M34-C07 | TC-OPS-009 |
+| REQ-OPS-007 | CAP-037 | Expansion (D205) | AC-OPS-025–026 | M34-C04 | TC-OPS-006 |
+| REQ-OPS-008 | CAP-037 | Expansion (D205) | AC-OPS-027–031 | M34-C04 | TC-OPS-006, 020 |
+| REQ-OPS-009 | CAP-037 | Expansion (D205) | AC-OPS-032–035 | M34-C05 | TC-OPS-007 |
+| REQ-OPS-010 | CAP-037 | Expansion (D205) | AC-OPS-045–051 | M34-C08 | TC-OPS-010, 019 |
+| REQ-OPS-011 | CAP-037 | Expansion (D205) | AC-OPS-061–066 | M34-C11 | TC-OPS-013 |
+| REQ-OPS-012 | CAP-037 | Expansion (D205) | AC-OPS-056–060 | M34-C10 | TC-OPS-012 |
+| REQ-OPS-013 | CAP-037 | Expansion (D205) | AC-OPS-052–055 | M34-C09 | TC-OPS-011 |
+| REQ-OPS-014 | CAP-037 | Expansion (D205) | AC-OPS-067–068 | M34-C12 | TC-OPS-014 |
+| REQ-OPS-015 | CAP-037 | Expansion (D205) | AC-OPS-069–072 | M34-C12 | TC-OPS-014 |
+| REQ-OPS-016 | CAP-037 | Expansion (D205) | AC-OPS-073–076 | M34-C13 | TC-OPS-015 |
+| REQ-OPS-017 | CAP-037 | Expansion (D205) | AC-OPS-077–080 | M34-C14 | TC-OPS-016 |
+| REQ-OPS-018 | CAP-037 | Expansion (D205) | AC-OPS-081–083 | M34-C15 | TC-OPS-016, 020 |
+| REQ-OPS-019 | CAP-037 | Expansion (D205) | AC-OPS-036–037 | M34-C06 | TC-OPS-008 |
+| REQ-OPS-020 | CAP-037 | Expansion (D205) | AC-OPS-038–040 | M34-C06 | TC-OPS-008 |
+| REQ-OPS-021 | CAP-037 | Expansion (D205) | AC-OPS-040–041 | M34-C06 | TC-OPS-008 |
+| REQ-OPS-022 | CAP-037 | Expansion (D205) | AC-OPS-084–088 | M34-C16 | TC-OPS-017, 020 |
+| REQ-OPS-023 | CAP-037 | Expansion (D205) | AC-OPS-089–095 | M34-C17 | TC-OPS-003, 017, 020 |
+| REQ-OPS-024 | CAP-037 | Expansion (D205) | AC-OPS-019–023 | M34-C03 | TC-OPS-005 |
+| REQ-OPS-025 | CAP-037 | Expansion (D205) | AC-OPS-096–110 | M34-C18, M34-C19 | TC-OPS-018, 020 |
+| REQ-OPS-026 | CAP-037 | Expansion (D205) | AC-OPS-018 | M34-C02 | TC-OPS-005 |
+
 ## 3. Chores to requirements, criteria and tests
 
 The reverse view, one row per chore that owns criteria. Identity criteria (AC-IDN-001–010) belong to M02, already built. Criteria in parentheses after "also" in the implementation plan are not counted here.
@@ -566,6 +597,25 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M32-C02 | REQ-SIT-002–003, 007 | AC-SIT-004–007, 012 (5) | TC-SIT-002–003, 005 |
 | M32-C03 | REQ-SIT-004 | AC-SIT-008 (1) | TC-SIT-004 |
 | M32-C04 | REQ-SIT-005 | AC-SIT-009–010 (2) | TC-SIT-004 |
+| M34-C01 | REQ-OPS-001–004 | AC-OPS-001–012 (12) | TC-OPS-001–004 |
+| M34-C02 | REQ-OPS-005, 026 | AC-OPS-013–018 (6) | TC-OPS-004–005, 019 |
+| M34-C03 | REQ-OPS-003, 024 | AC-OPS-019–024 (6) | TC-OPS-004–005 |
+| M34-C04 | REQ-OPS-007–008 | AC-OPS-025–031 (7) | TC-OPS-006, 020 |
+| M34-C05 | REQ-OPS-009 | AC-OPS-032–035 (4) | TC-OPS-007 |
+| M34-C06 | REQ-OPS-019–021 | AC-OPS-036–041 (6) | TC-OPS-008 |
+| M34-C07 | REQ-OPS-005–006 | AC-OPS-042–044 (3) | TC-OPS-009 |
+| M34-C08 | REQ-OPS-010 | AC-OPS-045–051 (7) | TC-OPS-010, 019 |
+| M34-C09 | REQ-OPS-013 | AC-OPS-052–055 (4) | TC-OPS-011 |
+| M34-C10 | REQ-OPS-012 | AC-OPS-056–060 (5) | TC-OPS-012 |
+| M34-C11 | REQ-OPS-011 | AC-OPS-061–066 (6) | TC-OPS-013 |
+| M34-C12 | REQ-OPS-014–015 | AC-OPS-067–072 (6) | TC-OPS-014 |
+| M34-C13 | REQ-OPS-016 | AC-OPS-073–076 (4) | TC-OPS-015 |
+| M34-C14 | REQ-OPS-017 | AC-OPS-077–080 (4) | TC-OPS-016 |
+| M34-C15 | REQ-OPS-018 | AC-OPS-081–083 (3) | TC-OPS-016, 020 |
+| M34-C16 | REQ-OPS-022 | AC-OPS-084–088 (5) | TC-OPS-017, 020 |
+| M34-C17 | REQ-OPS-023 | AC-OPS-089–095 (7) | TC-OPS-003, 017, 020 |
+| M34-C18 | REQ-OPS-025 | AC-OPS-096–102, 107–110 (11) | TC-OPS-018 |
+| M34-C19 | REQ-OPS-025 | AC-OPS-103–106 (4) | TC-OPS-018, 020 |
 
 Two test cases are cited by no criterion and are assigned directly: TC-PLT-011 (query compiler and injection fixtures, REQ-PLT-014) to M08-C01, and TC-ANL-006 (EXPLAIN plans on seeded data) to M08-C04 with a re-run in M09-C04. Three proposed performance tests are also assigned directly: TC-DAT-007 (10,000-row import and 5,000-row stream) to M15-C02, TC-FIL-005 (spike S-E, scanner sizing) to M17-C02, and TC-SOP-007 (spike S-B, PDF engine) to M21-C03.
 
@@ -582,6 +632,7 @@ These chores exist for non-functional requirements and operations, traced to R15
 | M10-C01 to C04 | R15, [deployment and operations](../architecture/deployment.md) |
 | M11-C03 Workspace export | CAP-032, D24 G3 (only if legal review requires it) |
 | M22-C01 to C03, M33-C01 to C03 | Post-MVP and expansion release readiness (D137, D138) |
+| M34-C20 | Operator console security review and release (D205) |
 
 ## 5. Checks
 

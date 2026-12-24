@@ -441,6 +441,27 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-196 | I | Visit counting tracks people | Daily salted hash, discarded; counts only | AC-SIT-010 | Low |
 | TM-197 | T | Phishing pages hosted on Folio | Publishing needs `sites.publish`; abuse report link in footer; operator takedown | AC-SIT-005 | Medium |
 
+## 3y. Threats to the operator console
+
+**Accepted (D205).** [Operator console](../modules/operator-console/specification.md).
+
+| ID | STRIDE | Threat | Mitigation | Verified by | Residual |
+|---|---|---|---|---|---|
+| TM-204 | S | Someone signs in with a stolen operator password | Mandatory code, used once; lock after failures; optional network list; short sessions | AC-OPS-002, AC-OPS-003 | Medium: a code can be phished; security keys would close it |
+| TM-205 | E | A CRM user reaches operator operations, or the reverse | Own accounts, cookies, address and session table | AC-OPS-006 | Low |
+| TM-206 | E | An operator does more than their role allows | Permission checked on the server for each operation; a test over the whole contract | AC-OPS-007 | Low |
+| TM-207 | I | An operator, or a fault in the portal, reads customer records | Own database role without rights on them; counts only | AC-OPS-008, AC-OPS-009, AC-OPS-093 | Low |
+| TM-208 | R | An operator denies or hides an action | Log in the same transaction, insert only | AC-OPS-010, AC-OPS-011 | Medium: a database administrator can still alter it (CAP-123) |
+| TM-209 | D | The last Super Admin is removed, by accident or on purpose | Locked count of active holders; server command for recovery | AC-OPS-020 | Low |
+| TM-210 | S | A caller persuades an operator to reset another's code | Reason with how identity was confirmed; notice to the owner of the account; no self-reset | AC-OPS-022 | Medium: depends on people |
+| TM-211 | T | A refund or charge is made twice or above the payment | Idempotency key, row lock, amount checked against Stripe | AC-OPS-057, AC-OPS-058 | Low |
+| TM-212 | I | Secrets or customer data appear in jobs, webhooks, logs or exports | Allowlist of fields; secrets can only be written | AC-OPS-012, AC-OPS-040, AC-OPS-073 | Low |
+| TM-213 | E | Support access is used without or beyond the Owner's approval | Owner decides in the CRM; closed scopes; end time checked on each request; views listed | AC-OPS-089 to AC-OPS-091, AC-OPS-094 | Low |
+| TM-214 | S | A false support email makes an Owner approve | The email only links to the page in the CRM | AC-OPS-095 | Low |
+| TM-215 | T | An announcement or system email carries script or a false link | Plain text; `action.url` made by the server; draft and publish; logged | AC-OPS-077, AC-OPS-083 | Low |
+| TM-216 | D | A stranger locks users out with wrong passwords | Rate limit first; a password reset unlocks | AC-OPS-034 | Low |
+| TM-217 | D | A setting or flag stops the CRM for everybody | Preview of the effect, reason, typed word; a test before a new email or provider setting is used; safe default when a flag cannot be read | AC-OPS-072, AC-OPS-074, AC-OPS-097, AC-OPS-098 | Medium: maintenance mode is meant to do this |
+
 ## 4. Proposals from this analysis
 
 All three were approved on 2026-12-04 (D32) and applied to the [Tenancy specification](../modules/tenancy/specification.md).

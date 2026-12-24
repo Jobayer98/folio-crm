@@ -170,6 +170,8 @@ Purpose · capabilities · wave · actors · candidate owned data · depends on 
 
 ### MOD-OPS Operator console
 
+Specification accepted 2026-12-24 (D205): [Operator console](operator-console/specification.md).
+
 | | |
 |---|---|
 | Purpose | Run the service: suspend workspaces, replay failed jobs, see aggregate health |

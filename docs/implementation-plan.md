@@ -43,6 +43,7 @@ The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.
 | 31 | E3 Service and growth | [M31 AI assistant](#m31--ai-assistant) | Accepted (D147, D150) |
 | 32 | E3 Service and growth | [M32 Website builder](#m32--website-builder) | Accepted (D148, D150) |
 | 33 | E3 Service and growth | [M33 Expansion release readiness](#m33--expansion-release-readiness) | Accepted (D138, D150) |
+| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Accepted (D205); building not started |
 
 Release to real customers needs M10, M11 and M24 (billing), plus the legal answers (W10). Releasing after each wave or only after W4 is the owner's choice at each wave's end (D137).
 
@@ -457,6 +458,37 @@ Integrations ([specification](modules/integrations/specification.md), D118, D119
 | M33-C01 | Independent security review of expansion boundaries (payments, public pages, AI, messaging) | Threat model §3q–§3x | — | M32 done |
 | M33-C02 | Load tests for campaigns, webhooks and public pages | Module §K and limits | — | M33-C01 |
 | M33-C03 | Release, by wave | Release plan | — | M33-C02; owner approval |
+
+### M34 — Operator console
+
+**Design accepted (D205). Building starts when the owner says so: the standing approval (D84, D150) covers M14 to M33 only.** [Specification](modules/operator-console/specification.md), [screens](modules/operator-console/screens.md). Five phases; each can be released alone. First version, before real customers: C01 to C07 and the review in C20.
+
+| Chore | Build | Specification | Criteria | Prerequisites |
+|---|---|---|---|---|
+| M34-C01 | Operator identity: accounts, password and code, sessions, server commands; `folio_operator` database role; permissions on every operation; operator log | Operator console BR-OPS-001–010, §F | AC-OPS-001–012 | M22-C01 and C02 done |
+| M34-C02 | `apps/admin`: sign-in pages, shell, search, table with filters and CSV, confirmation dialog, all screen states, My account | Operator console BR-OPS-009–010, [screens](modules/operator-console/screens.md#shell) | AC-OPS-013–018 | M34-C01 |
+| M34-C03 | Administrators, roles and permission matrix, administrator sessions, audit log | Operator console BR-OPS-007, 011–012 | AC-OPS-019–024 | M34-C02; email provider (D11) for real invitations |
+| M34-C04 | Businesses with all tabs, daily statistics, suspend and reactivate, suspended page in the CRM | Operator console BR-OPS-013–016 | AC-OPS-025–031 | M34-C03; O8, drawings (O10) |
+| M34-C05 | Users with all tabs, disable, unlock, end sessions, security events | Operator console BR-OPS-017–018 | AC-OPS-032–035 | M34-C04 |
+| M34-C06 | System health, incidents, background jobs, webhook logs | Operator console BR-OPS-035–038 | AC-OPS-036–041 | M34-C03 |
+| M34-C07 | Overview, operator notifications | Operator console BR-OPS-028, 044 | AC-OPS-042–044 | M34-C04 to C06 |
+| M34-C08 | Plans: versions, editor with checks, compare, publish, archive; move of today's plans | Operator console BR-OPS-019–022 | AC-OPS-045–051 | M34-C03; O3, O4; prices |
+| M34-C09 | Coupons and add-ons | Operator console BR-OPS-026–027 | AC-OPS-052–055 | M34-C08 |
+| M34-C10 | Invoices, payments, revenue, retry, refund | Operator console BR-OPS-022, 025, 028 | AC-OPS-056–060 | M34-C09 |
+| M34-C11 | Subscriptions and their actions, pause | Operator console BR-OPS-023–024 | AC-OPS-061–066 | M34-C10 |
+| M34-C12 | Modules, feature flags, the one access decision | Operator console BR-OPS-029–031 | AC-OPS-067–072 | M34-C04; plan step after M34-C08 |
+| M34-C13 | Integration providers | Operator console BR-OPS-032 | AC-OPS-073–076 | M34-C06; O5 |
+| M34-C14 | System email templates | Operator console BR-OPS-033 | AC-OPS-077–080 | M34-C03 |
+| M34-C15 | Announcements and their banner in the CRM | Operator console BR-OPS-034 | AC-OPS-081–083 | M34-C04 |
+| M34-C16 | Support tickets, Contact support in the CRM | Operator console BR-OPS-039 | AC-OPS-084–088 | M34-C05; drawings (O10) |
+| M34-C17 | Support access with the Owner's approval | Operator console BR-OPS-040–041 | AC-OPS-089–095 | M34-C16 |
+| M34-C18 | Settings: general, branding, security, registration, email, defaults, notices | Operator console BR-OPS-042, 044 | AC-OPS-096–102, 107–110 | M34-C05, C08, C14 |
+| M34-C19 | Data retention and maintenance mode | Operator console BR-OPS-042–043 | AC-OPS-103–106 | M34-C18; W10 (O9) |
+| M34-C20 | Independent security review, load test, release | Threat model §3y, §K | — | Before each phase's release |
+
+Phases: 1 safe base C01–C07; 2 money C08–C11; 3 product control C12–C15; 4 support C16–C17; 5 settings and release C18–C20.
+
+**Done when** (each phase): its criteria pass, the role test covers every new operation, the database role test shows no way into customer records, and the review of C20 has no open High finding.
 
 ## Release checklist (MVP)
 
