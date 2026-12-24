@@ -60,7 +60,7 @@ docker compose exec -T postgres sh -c '
   rm -f /tmp/restore.dump
   psql -q -o /dev/null -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 --single-transaction -f /tmp/restore.sql' < "$dump"
 # A backup may be older than a role, or carry no rights for it.
-for role in 20-relay-role 30-erasure-role; do
+for role in 20-relay-role 30-erasure-role 40-operator-role; do
   docker compose exec -T postgres sh -c "psql -q -U postgres -d \"\$POSTGRES_DB\" -f /docker-entrypoint-initdb.d/$role.sql"
 done
 

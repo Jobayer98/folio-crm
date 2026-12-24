@@ -18,6 +18,7 @@
     "./schema/engagement": "./dist/schema/engagement.js",
     "./schema/integrations": "./dist/schema/integrations.js",
     "./schema/leads": "./dist/schema/leads.js",
+    "./schema/operator-console": "./dist/schema/operator-console.js",
     "./schema/notifications": "./dist/schema/notifications.js",
     "./schema/platform": "./dist/schema/platform.js",
     "./schema/sales": "./dist/schema/sales.js",

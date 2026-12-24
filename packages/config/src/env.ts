@@ -21,6 +21,7 @@ const databaseRoles = {
   migration: { user: "folio_migrator", password: "MIGRATION_PASSWORD" },
   relay: { user: "folio_relay", password: "RELAY_DB_PASSWORD" },
   erasure: { user: "folio_erasure", password: "ERASURE_DB_PASSWORD" },
+  operator: { user: "folio_operator", password: "OPERATOR_DB_PASSWORD" },
 } as const;
 
 export function readDatabaseEnv(env: Environment, role: keyof typeof databaseRoles) {
@@ -45,6 +46,29 @@ export function readRelayEnv(env: Environment) {
 /** The erasure runner's connection. It works on one batch at a time and is idle nearly always. */
 export function readErasureEnv(env: Environment) {
   return { ...readDatabaseEnv(env, "erasure"), max: 2 };
+}
+
+/** The operator console's connections: few, so that it can never slow the CRM down. */
+export function readOperatorEnv(env: Environment) {
+  return { ...readDatabaseEnv(env, "operator"), max: 5 };
+}
+
+/**
+ * The operator console's address and the port its API answers on, or null when the console is off: it is on only where
+ * its database role has a password. The address is https, or http on this computer outside production, and never the
+ * CRM's own.
+ */
+export function readOperatorConsole(env: Environment) {
+  if (!env.OPERATOR_DB_PASSWORD?.trim()) return null;
+  const production = env.NODE_ENV === "production";
+  const raw = production ? required(env, "ADMIN_ORIGIN") : (env.ADMIN_ORIGIN ?? "http://127.0.0.1:3003");
+  const url = URL.canParse(raw) ? new URL(raw) : null;
+  const local = !production && url?.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname);
+  if (!url || url.href !== `${url.origin}/` || !(url.protocol === "https:" || local)) {
+    throw new Error("ADMIN_ORIGIN must be an https origin (http only for localhost outside production)");
+  }
+  if (url.origin === (env.WEB_ORIGIN ?? "http://127.0.0.1:3000")) throw new Error("ADMIN_ORIGIN must not be the CRM's WEB_ORIGIN");
+  return { origin: url.origin, port: env.OPERATOR_API_PORT === "0" ? 0 : integer(env, "OPERATOR_API_PORT", 65535, 3004) };
 }
 
 /**

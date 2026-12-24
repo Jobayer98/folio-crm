@@ -116,6 +116,9 @@ docker compose up -d --wait postgres
 docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/30-erasure-role.sql'
 ```
 
+**Once, on a stack from before the operator console:** the same with `40-operator-role.sql`. `OPERATOR_DB_PASSWORD` may stay
+empty; the console is then off.
+
 **Rollback:** set `FOLIO_TAG` back to the previous tag and run `docker compose up -d --wait` (no `--build`). The
 schema is never rolled back. If data was damaged, restore a backup.
 

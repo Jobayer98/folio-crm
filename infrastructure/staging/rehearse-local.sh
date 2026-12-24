@@ -57,8 +57,8 @@ docker build -q -f "$root/infrastructure/docker/Dockerfile" --target server -t f
 docker build -q -f "$root/infrastructure/docker/Dockerfile" --target web -t folio-web:rehearsal "$root" >/dev/null
 echo "== database and queue"
 compose up -d --wait postgres redis
-echo "== relay and erasure roles again, as a release does on an existing database"
-for role in 20-relay-role 30-erasure-role; do
+echo "== relay, erasure and operator roles again, as a release does on an existing database"
+for role in 20-relay-role 30-erasure-role 40-operator-role; do
   compose exec -T postgres sh -c "psql -q -U postgres -d \"\$POSTGRES_DB\" -f /docker-entrypoint-initdb.d/$role.sql"
 done
 echo "== migrations (one-off job)"

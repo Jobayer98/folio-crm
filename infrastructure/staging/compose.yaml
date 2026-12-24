@@ -31,6 +31,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
       RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set RELAY_DB_PASSWORD}
       ERASURE_DB_PASSWORD: ${ERASURE_DB_PASSWORD:?set ERASURE_DB_PASSWORD}
+      OPERATOR_DB_PASSWORD: ${OPERATOR_DB_PASSWORD:-}
     # Sized for 1 GiB: connection budget = API pool 5 + worker 5 + relay 2 + erasure 2 + reserve 5, well under 30.
     command:
       - postgres
@@ -49,6 +50,7 @@ services:
       - ../postgres/init.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
       - ../postgres/relay-role.sql:/docker-entrypoint-initdb.d/20-relay-role.sql:ro
       - ../postgres/erasure-role.sql:/docker-entrypoint-initdb.d/30-erasure-role.sql:ro
+      - ../postgres/operator-role.sql:/docker-entrypoint-initdb.d/40-operator-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d \"$$POSTGRES_DB\""]
       interval: 5s

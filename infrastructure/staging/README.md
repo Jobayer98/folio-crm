@@ -86,5 +86,6 @@ Fix the cause first, then replay. Replaying is safe to repeat and is recorded in
 - **Email.** The stack needs an SMTP provider (D11): `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM_ADDRESS` in `staging.env`. Compose refuses to start without them. The rehearsal uses a local mail server in its place (`rehearsal.compose.yaml`).
 - **Worker.** It runs as a service and is healthy only while its relay runs and PostgreSQL and Redis answer. A server set up before M07 needs `RELAY_DB_PASSWORD` in `/etc/folio/staging.env` before the next release; `deploy.sh` then creates the role.
 - **Erasure.** A server set up before M11-C02 needs `ERASURE_DB_PASSWORD` in `/etc/folio/staging.env` before the next release; `deploy.sh` then creates the role. The volume `erasures` lists erased workspaces: never delete it, and run `reapply-erasures.js` after every restore.
+- **Operator console.** Off while `OPERATOR_DB_PASSWORD` is not in `/etc/folio/staging.env`; `deploy.sh` creates its role either way.
 - **Content Security Policy.** It blocks framing, plugins and foreign form targets; a script policy with nonces is open for the M09 security review. HSTS is added for production.
 - **Build context.** The image build uses the working tree, including the uncommitted `pnpm-workspace.yaml`. `deploy.sh` refuses any other uncommitted change.

@@ -27,8 +27,8 @@ echo "== copy images and configuration"
 docker save "folio-server:$tag" "folio-web:$tag" | gzip | ssh "$target" 'gunzip | sudo docker load' >/dev/null
 ssh "$target" 'sudo install -d -m 0755 /opt/folio/infrastructure/staging /opt/folio/infrastructure/postgres'
 scp -q infrastructure/staging/compose.yaml infrastructure/staging/Caddyfile "$target:/tmp/"
-scp -q infrastructure/postgres/init.sql infrastructure/postgres/relay-role.sql infrastructure/postgres/erasure-role.sql "$target:/tmp/"
-ssh "$target" 'sudo mv /tmp/compose.yaml /tmp/Caddyfile /opt/folio/infrastructure/staging/ && sudo mv /tmp/init.sql /tmp/relay-role.sql /tmp/erasure-role.sql /opt/folio/infrastructure/postgres/'
+scp -q infrastructure/postgres/init.sql infrastructure/postgres/relay-role.sql infrastructure/postgres/erasure-role.sql infrastructure/postgres/operator-role.sql "$target:/tmp/"
+ssh "$target" 'sudo mv /tmp/compose.yaml /tmp/Caddyfile /opt/folio/infrastructure/staging/ && sudo mv /tmp/init.sql /tmp/relay-role.sql /tmp/erasure-role.sql /tmp/operator-role.sql /opt/folio/infrastructure/postgres/'
 
 ssh "$target" "FOLIO_TAG=$tag bash -s" <<'REMOTE'
 set -euo pipefail
@@ -46,7 +46,7 @@ fi
 compose up -d --wait postgres redis
 echo "== 5. database roles and migrations"
 # Initialisation scripts run on a new volume only; these are safe to repeat and add the roles to an older database.
-for role in 20-relay-role 30-erasure-role; do
+for role in 20-relay-role 30-erasure-role 40-operator-role; do
   compose exec -T postgres sh -c "psql -q -U postgres -d \"\$POSTGRES_DB\" -f /docker-entrypoint-initdb.d/$role.sql"
 done
 compose run --rm migrate

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { test } from "node:test";
-import { readApiHost, readDatabaseEnv, readErasureLedgerFile, readRuntimeEnv, readTrustedProxies, readWorkerEnv, readWorkerHealth } from "@folio/config/env";
+import { readApiHost, readDatabaseEnv, readErasureLedgerFile, readOperatorConsole, readOperatorEnv, readRuntimeEnv, readTrustedProxies, readWorkerEnv, readWorkerHealth } from "@folio/config/env";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
@@ -44,6 +44,21 @@ test("runtime validates required settings, role and pool bounds", () => {
   }
 });
 
+test("the operator console is on only with its database password, at an address of its own", () => {
+  const on = { ...env, OPERATOR_DB_PASSWORD: "x" };
+  assert.equal(readOperatorConsole(env), null);
+  assert.deepEqual(readOperatorConsole(on), { origin: "http://127.0.0.1:3003", port: 3004 });
+  assert.deepEqual([readOperatorEnv(on).user, readOperatorEnv(on).max], ["folio_operator", 5]);
+  const production = { ...on, NODE_ENV: "production", WEB_ORIGIN: "https://folio.example" };
+  assert.throws(() => readOperatorConsole(production), /Missing ADMIN_ORIGIN/);
+  assert.equal(readOperatorConsole({ ...production, ADMIN_ORIGIN: "https://admin.folio.example" }).origin, "https://admin.folio.example");
+  for (const ADMIN_ORIGIN of ["http://127.0.0.1:3003", "http://admin.folio.example", "https://admin.folio.example/x", "admin.folio.example"]) {
+    assert.throws(() => readOperatorConsole({ ...production, ADMIN_ORIGIN }), /ADMIN_ORIGIN must be an https origin/, ADMIN_ORIGIN);
+  }
+  assert.throws(() => readOperatorConsole({ ...production, ADMIN_ORIGIN: "https://folio.example" }), /must not be the CRM/);
+  assert.throws(() => readOperatorConsole({ ...on, ADMIN_ORIGIN: "http://127.0.0.1:3000" }), /must not be the CRM/);
+});
+
 // D23 (D48): the API believes forwarding headers only from explicitly listed proxies; production needs the list.
 test("trusted proxies accept explicit addresses and ranges only, and are required in production", () => {
   assert.deepEqual(readTrustedProxies({}), []);
@@ -79,12 +94,12 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
   const owner = new pg.Client(readDatabaseEnv(settings, "migration"));
   await owner.connect();
   try {
-    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 84);
+    assert.equal((await owner.query("SELECT id FROM drizzle.__drizzle_migrations")).rowCount, 85);
     const tables = await owner.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename");
     assert.deepEqual(tables.rows.map((row) => row.tablename), [
       "activities", "api_keys", "audit_logs", "auth_sessions", "automation_rule_versions", "automation_rules", "automation_run_steps", "automation_runs", "automation_schedule_marks", "billing_events", "billing_plans", "capture_field_mappings", "capture_form_versions", "capture_forms", "capture_sources", "channel_accounts", "channel_sync_states", "companies", "contacts", "conversation_assignments", "conversation_links", "conversation_participants", "conversations", "custom_field_definitions", "custom_role_grants", "custom_roles", "deal_contacts", "deal_history", "deals", "departments", "email_verification_tokens", "erasure_ledger",
       "event_handler_failures", "export_jobs", "files", "idempotency_keys", "import_jobs", "import_rows", "inbound_deliveries", "inbox_channels", "inbox_members", "inboxes", "integration_account_routes", "integration_connections",
-      "integration_credentials", "integration_oauth_states", "integration_sync_runs", "invitations", "lead_submissions", "leads", "member_view_defaults", "merge_jobs", "merge_moves", "message_attachments", "message_delivery_events", "message_templates", "messages", "notification_preferences", "notifications", "option_set_options", "option_sets", "outbox_events", "password_reset_tokens", "pipeline_stages", "pipelines",
+      "integration_credentials", "integration_oauth_states", "integration_sync_runs", "invitations", "lead_submissions", "leads", "member_view_defaults", "merge_jobs", "merge_moves", "message_attachments", "message_delivery_events", "message_templates", "messages", "notification_preferences", "notifications", "operator_audit_logs", "operator_roles", "operator_sessions", "operator_tokens", "operators", "option_set_options", "option_sets", "outbox_events", "password_reset_tokens", "pipeline_stages", "pipelines",
       "processed_events", "products", "quote_lines", "quote_number_sequences", "quote_share_links", "quotes", "reassignment_jobs", "record_shares", "reminders", "routing_rules", "routing_settings", "routing_states", "sales_targets", "saved_views", "scoring_models", "subscriptions", "tags", "tasks", "team_members", "teams", "usage_meters", "users", "workspace_memberships",
       "workspaces",
     ]);
@@ -98,6 +113,8 @@ test("Compose roles, migration journal, seed and Redis configuration", async (t)
             and pg_get_expr(p.polqual, p.polrelid) like '%app.workspace_id%erasure_ledger%completed_at IS NULL%'
             and pg_get_expr(p.polwithcheck, p.polrelid) = 'false'))`);
     assert.deepEqual(missing.rows, [], "every table with a workspace has the erasure policy and rights");
+    // This stack sets no OPERATOR_DB_PASSWORD: the role exists for the migrations and cannot sign in.
+    assert.deepEqual((await owner.query("select rolcanlogin from pg_roles where rolname = 'folio_operator'")).rows, [{ rolcanlogin: false }]);
     await owner.query("CREATE TABLE public.fixture (id integer PRIMARY KEY)");
   } finally {
     await owner.end();
