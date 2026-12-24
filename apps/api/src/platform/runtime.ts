@@ -26,6 +26,10 @@ export interface RuntimeOptions {
   reconcileAfterSeconds?: number;
   /** How long a stop waits for running work. */
   stopLimitMs?: number;
+  /** How long a running job stays claimed without a sign of life from its worker (BullMQ's 30 s by default). */
+  lockDurationMs?: number;
+  /** How often unclaimed running jobs of a dead worker are looked for (BullMQ's 30 s by default). */
+  stalledIntervalMs?: number;
 }
 
 const RELAY_INTERVAL_MS = 1_000;
@@ -68,6 +72,8 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
       const instance = new Worker(name, run, {
         connection: queueConnection("worker", () => this.stopped),
         concurrency: CONCURRENCY,
+        ...(options.lockDurationMs === undefined ? {} : { lockDuration: options.lockDurationMs }),
+        ...(options.stalledIntervalMs === undefined ? {} : { stalledInterval: options.stalledIntervalMs }),
         settings: { backoffStrategy: (attemptsMade: number) => retryDelay(attemptsMade, retryBaseMs) },
       });
       instance.on("error", () => {}); // Connection trouble: the client reconnects, and readiness reports it.

@@ -8,7 +8,10 @@ export const EVENT_QUEUE = "events";
 export const JOB_QUEUE = "jobs";
 type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE;
 const CONNECT_LIMIT_MS = 2_500;
-const CLOSE_LIMIT_MS = 5_000;
+/** A Redis that answers says goodbye in milliseconds; past this the connection is cut instead. */
+const CLOSE_LIMIT_MS = 1_000;
+/** How long a cut connection waits for Redis to close its side before the socket is destroyed. */
+const DISCONNECT_LIMIT_MS = 500;
 /** Retries of a failed job: 5 s doubling up to 5 minutes, plus up to a fifth of jitter so retries spread out. */
 export const ATTEMPTS = 5;
 export const RETRY_BASE_MS = 5_000;
@@ -26,7 +29,14 @@ export function retryDelay(attemptsMade: number, baseMs = RETRY_BASE_MS) {
  */
 export function queueConnection(role: "producer" | "worker", stopped: () => boolean): RedisOptions {
   const { host, port, password } = readRuntimeEnv(process.env).redis;
-  const shared = { host, port, password, connectTimeout: 2000, retryStrategy: (times: number) => (stopped() ? null : Math.min(times * 200, 2000)) };
+  const shared = {
+    host,
+    port,
+    password,
+    connectTimeout: 2000,
+    disconnectTimeout: DISCONNECT_LIMIT_MS,
+    retryStrategy: (times: number) => (stopped() ? null : Math.min(times * 200, 2000)),
+  };
   return role === "worker"
     ? { ...shared, maxRetriesPerRequest: null }
     : // A producer fails fast while Redis is away: the outbox and reconciliation queue the work again later.
@@ -50,9 +60,14 @@ const keep = {
   removeOnFail: false,
 } as const;
 
-/** Closes the queue. A Redis that does not answer the goodbye would leave the connection open for ever, so it is cut. */
+/**
+ * Closes the queue. A Redis that does not answer the goodbye would leave the connection open, and the process with
+ * it, so after the limit the connection is cut.
+ */
 async function closeQueue(queue: Queue): Promise<void> {
-  await endsWithin(queue.close().catch(() => queue.disconnect()), CLOSE_LIMIT_MS);
+  let closed = false;
+  await endsWithin(queue.close().then(() => { closed = true; }), CLOSE_LIMIT_MS);
+  if (!closed) await endsWithin(queue.disconnect(), CLOSE_LIMIT_MS);
 }
 
 /** Adds work to the queues. Every method throws when Redis is away; callers rely on reconciliation, not on retries here. */

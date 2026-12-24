@@ -269,14 +269,21 @@ test("The system under parallel work and failures", async (t) => {
     }
     const made = () => count("select count(*) from tasks where source_deal_id = any($1)", [deals]);
     assert.equal(await made(), 0);
-    const child = spawn(process.execPath, ["apps/worker/dist/main.js"], { cwd: root, env: process.env, stdio: "ignore" });
+    // A separate worker process, started as the entry point starts it, with short claim timings: BullMQ's defaults
+    // (30 s each) can take up to 90 s to hand back the dead process's jobs, the whole wait below.
+    const recovery = { ...options, lockDurationMs: 3_000, stalledIntervalMs: 1_000 };
+    const script = `
+      import { startWorker } from ${JSON.stringify(new URL("../dist/worker.js", import.meta.url).href)};
+      const worker = await startWorker(${JSON.stringify(recovery)});
+      worker.enableShutdownHooks();`;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script], { cwd: root, env: process.env, stdio: "ignore" });
     await until("the first tasks", async () => (await made()) > 0);
     child.kill("SIGKILL");
     await once(child, "exit");
     const atDeath = await made();
     console.log(`Killed after ${atDeath} of ${deals.length}`);
-    worker = await startWorker(options);
-    // A job taken by the dead process is given to another after its 30-second lock ends.
+    worker = await startWorker(recovery);
+    // A job taken by the dead process is given to another once its claim lapses.
     await until("the rest", async () => (await made()) === deals.length, 90_000);
     assert.equal(await count("select count(distinct source_deal_id) from tasks where source_deal_id = any($1)", [deals]), deals.length);
   });
