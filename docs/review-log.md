@@ -5620,3 +5620,14 @@ Baseline: 6a2adb1, rebuilt without cache. No code changed.
 - `quote-documents` (TC-SOP-004) failed at its first request, "fetch failed", before its server answered anything, so its other 18 tests did not run. Likely cause: a random port that `fetch` refuses, as with `reports-browser` before. This computer gives out ports 1024 to 15000, which include such ports. Not proven: the run did not record the port.
 
 Not verified: a full run without failures.
+
+### 2026-12-24 · Test servers avoid refused ports; full suite without failures
+
+Baseline: 13f996b. Commit: d907156, tests only. `free-port.mjs` passes over the 19 ports above 1023 that `fetch` and browsers refuse; every test server reached over HTTP uses it. A test compares the list with what `fetch` refuses.
+
+| Command | Result |
+|---|---|
+| Full suite: database, then API, browser and workspace files three at a time, then `resilience` alone | **1662 of 1663 pass, 0 fail**, 1 skipped (a symbolic link needs privileges on Windows) |
+| `pnpm lint` | pass |
+
+Not verified: `pnpm test` as one command, where `resilience` runs beside other files and can fail when its random work gets too little time (seen once today).
