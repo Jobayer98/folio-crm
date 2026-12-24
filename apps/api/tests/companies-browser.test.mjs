@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { focusWithin } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { chosenIn, optionsOf, pick } from "./controls.mjs";
 
@@ -215,9 +216,10 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
     await ask.waitFor({ state: "detached" });
     assert.equal(await draftName.inputValue(), "Half-typed company");
   }
-  // Escape on the question keeps the form too.
+  // Escape on the question keeps the form too (once the question has focus, as it does for a person).
   await page.keyboard.press("Escape");
   await ask.waitFor();
+  assert.equal(await focusWithin(ask), true, "the question takes focus");
   await page.keyboard.press("Escape");
   await ask.waitFor({ state: "detached" });
   assert.equal(await draftName.inputValue(), "Half-typed company");

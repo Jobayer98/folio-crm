@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus, settled } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -86,7 +87,7 @@ test("overlay and sidebar motion in Chromium", async (t) => {
     assert.equal(leaving.animation, "motion-fade-out");
     assert.equal(leaving.pointerEvents, "none", "a leaving menu takes no clicks");
     await menu.waitFor({ state: "detached" });
-    assert.equal(await account.evaluate((node) => node === document.activeElement), true, "focus returns to the trigger");
+    assert.equal(await hasFocus(account), true, "focus returns to the trigger");
   });
 
   await t.test("rapid open and close settles with the menu closed and no errors", async () => {
@@ -133,10 +134,11 @@ test("overlay and sidebar motion in Chromium", async (t) => {
     assert.equal(leaving.backdropPointerEvents, "none", "a leaving backdrop takes no clicks");
     await dialog.waitFor({ state: "detached" });
     await backdrop.waitFor({ state: "detached" });
-    assert.equal(await opener.evaluate((node) => node === document.activeElement), true);
-    // The backdrop still takes the click that dismisses the dialog while it is open.
+    assert.equal(await hasFocus(opener), true, "focus returns to the opener");
+    // The backdrop still takes the click that dismisses the dialog while it is open (once open, as a person sees it).
     await opener.click();
     await dialog.waitFor();
+    assert.equal(await settled(dialog), true, "the dialog finishes opening");
     await page.mouse.click(8, 450);
     await dialog.waitFor({ state: "detached" });
   });

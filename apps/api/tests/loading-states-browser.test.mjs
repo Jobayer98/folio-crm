@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { animationBecomes } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -190,13 +191,20 @@ test("loading states: navigation, initial load, mutations and background refresh
     await page.getByRole("heading", { name: "Members" }).waitFor();
   });
 
-  await t.test("a pending action disables at once, sends once, keeps typed input and recovers on failure", async () => {
+  await t.test("a pending action disables at once, sends once, keeps typed input and recovers on failure", async (t) => {
+    // Whatever happens here, the next tests start with the request released, the route gone and motion reduced.
+    let held = null;
+    t.after(async () => {
+      held?.open();
+      await page.unroute("**/transition");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    });
     await page.goto(`${base}/leads/${jordan}`);
     await page.getByRole("heading", { name: "Jordan Price" }).waitFor();
     await page.getByRole("button", { name: "Disqualify…" }).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.getByLabel("Reason").fill("Budget moved to next year");
-    const held = gate();
+    held = gate();
     await page.route("**/transition", async (route) => {
       await held.closed;
       await route.fulfill(failure(503, "UNAVAILABLE", "req-loading-action"));
@@ -208,10 +216,12 @@ test("loading states: navigation, initial load, mutations and background refresh
     assert.ok(await pending.isDisabled(), "disabled while in flight");
     await dialog.getByLabel("Reason").press("Enter").catch(() => {});
     await pending.click({ force: true }).catch(() => {});
-    // Reduced motion: the spinner stands still; without it, it turns.
-    assert.equal(await dialog.locator(".button-spinner").evaluate((n) => getComputedStyle(n).animationName), "none");
+    // Reduced motion: the spinner stands still; without it, it turns. A changed media setting reaches the page's
+    // styles a little later, so each reading waits for it.
+    const spinner = dialog.locator(".button-spinner");
+    assert.equal(await animationBecomes(spinner, "none"), "none");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    assert.equal(await dialog.locator(".button-spinner").evaluate((n) => getComputedStyle(n).animationName), "button-spin");
+    assert.equal(await animationBecomes(spinner, "button-spin"), "button-spin");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await snap("loading-action-pending-1440");
     held.open();

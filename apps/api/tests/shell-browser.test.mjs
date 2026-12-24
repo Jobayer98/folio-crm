@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -305,7 +306,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await snap("header-user-menu-1440");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
-    assert.equal(await account.evaluate((node) => node === document.activeElement), true, "focus returns to the avatar");
+    assert.equal(await hasFocus(account), true, "focus returns to the avatar");
   });
 
   await t.test("keyboard: Enter opens the user menu on its first action", async () => {
