@@ -18,6 +18,7 @@ import {
   type ImportPlacement,
   type Transaction,
   Signals,
+  WorkRefused,
 } from "../platform/public.js";
 import { MemberDirectory, can, isAdministrator, memberActor, type ActorContext } from "../tenancy/public.js";
 
@@ -50,6 +51,12 @@ class DryRun extends Error {
     super("dry run");
   }
 }
+
+/** Another batch of the workspace held its import lock for the whole wait. Nothing was read or written. */
+class NotYetItsTurn extends WorkRefused {}
+
+/** PostgreSQL's code for a lock not granted within the connection's `lock_timeout`. */
+const LOCK_TIMEOUT = "55P03";
 
 /** The owner's refusal of a row as a code, a field and a sentence (fields as the mapping names them). */
 export function refusal(error: unknown): { code: string; field: string | null; message: string } | null {
@@ -148,14 +155,31 @@ export class ImportRunner implements OnModuleInit {
   /**
    * One unit of work of a run: the workspace's import lock, the job still in `status` at `version`, and the importer
    * still an active member who may import it. Not `done` when the batch must not run, also because the workspace is held.
+   * Waits for its turn as long as another import works, in a new transaction each time the connection's limit ends one.
    */
   private async batch<T>(
     job: JobRow,
     work: (tx: Transaction, actor: ImportActor) => Promise<T>,
   ): Promise<{ kind: "done"; value: T } | { kind: "stale" } | { kind: "inactive" }> {
+    for (;;) {
+      try {
+        return await this.batchInTurn(job, work);
+      } catch (error) {
+        if (!(error instanceof NotYetItsTurn)) throw error;
+      }
+    }
+  }
+
+  private async batchInTurn<T>(
+    job: JobRow,
+    work: (tx: Transaction, actor: ImportActor) => Promise<T>,
+  ): Promise<{ kind: "done"; value: T } | { kind: "stale" } | { kind: "inactive" }> {
     return this.database.run({ workspaceId: job.workspaceId }, async (tx) => {
       // BR-DAT-003: one batch per workspace at a time, whatever the job.
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`data-transfer:${job.workspaceId}`}, 0))`);
+      // Only this wait may run out without harm; a lock not granted later in the batch is a failure like any other.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`data-transfer:${job.workspaceId}`}, 0))`).catch((error: unknown) => {
+        throw failureCode(error) === LOCK_TIMEOUT ? new NotYetItsTurn("Another import of this workspace is working.") : error;
+      });
       const [current] = await tx
         .select({ status: importJobs.status, version: importJobs.version })
         .from(importJobs)

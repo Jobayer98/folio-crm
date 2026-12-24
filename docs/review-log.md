@@ -5590,3 +5590,19 @@ Baseline: a851ea8. Commits: 0df0f1b (browser tests wait for focus and motion), a
 - `resilience` also failed once beside two browser groups: its random work tried no deal move in 20 seconds. It passed alone twice.
 
 Not verified: a full run without failures.
+
+### 2026-12-24 · Imports wait for each other (closes D202, accepted for now, item 3)
+
+Baseline: 3c2d6df. An import that waited more than 5 seconds for another one of its workspace failed as `INTERRUPTED`. It now goes on waiting, as BR-DAT-003 says. Any other lock that is not granted still stops the import, which can be resumed. No migration, no API change.
+
+| Command | Result |
+|---|---|
+| New test in `data-transfer-commit` with the fix switched off | fails: `FAILED` instead of `COMMITTING` |
+| All six `data-transfer` suites, three at a time | 73/73 |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check` | pass |
+
+Performance: a waiting import holds one database connection and one of the worker's five job slots, as before, but now until its turn comes.
+
+Not verified: the full suite after this change; many imports of one workspace at once (M22-C02).
+
+Manual test: start two large imports in one workspace, one right after the other. Expected: both complete, and neither has to be resumed.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { createApp } from "../dist/app.js";
 import { ImportRunner } from "../dist/data-transfer/process.js";
 import { Purges } from "../dist/platform/public.js";
@@ -249,6 +250,43 @@ test("TC-DAT-003 import dry run and commit", async (t) => {
     failed = await committed(failed, owner);
     assert.deepEqual([failed.status, failed.createdCount], ["COMPLETED", 450]);
     assert.equal(await count("select count(*) from leads where import_job_id = $1", [next.id]), 450);
+  });
+
+  await t.test("BR-DAT-003 an import waits for another one of its workspace beyond the lock limit; any other lock not granted stops it", async () => {
+    const one = async (name) => {
+      const job = await validated(await map(await upload(owner, "LEAD", `Last name,Email\n${name},${name.toLowerCase()}@example.com\n`), owner), owner);
+      assert.equal((await step("commit", job, owner)).status, 202);
+      return job;
+    };
+    // The other import is played by a connection that holds the workspace's lock for longer than one wait (5 s).
+    const waiting = await one("Patient");
+    await admin.query("begin");
+    await admin.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`data-transfer:${ws.id}`]);
+    const running = run(waiting);
+    try {
+      await delay(6_500);
+      const { status, createdCount } = await get(waiting);
+      assert.deepEqual([status, createdCount], ["COMMITTING", 0], "it waits, neither failed nor ahead of its turn");
+    } finally {
+      await admin.query("rollback");
+    }
+    await running;
+    const done = await get(waiting);
+    assert.deepEqual([done.status, done.createdCount], ["COMPLETED", 1]);
+    assert.equal(await count("select count(*) from leads where import_job_id = $1", [waiting.id]), 1);
+    assert.equal(await count("select count(*) from audit_logs where entity_id = $1 and action = 'import.failed'", [waiting.id]), 0);
+
+    const blocked = await one("Blocked");
+    await admin.query("begin");
+    await admin.query("lock table leads in share mode");
+    try {
+      await run(blocked);
+    } finally {
+      await admin.query("rollback");
+    }
+    const failed = await get(blocked);
+    assert.deepEqual([failed.status, failed.failureCode, failed.createdCount], ["FAILED", "INTERRUPTED", 0]);
+    assert.equal((await committed(failed, owner)).createdCount, 1);
   });
 
   await t.test("AC-DAT-010 a row refused at commit is an error and the batch goes on; a deactivated importer fails the job", async () => {
