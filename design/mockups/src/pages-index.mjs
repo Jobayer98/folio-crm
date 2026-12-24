@@ -15,6 +15,7 @@ const groups = [
   ["Expansion E1: sign-in, billing, WhatsApp (proposed, D139–D141)", "Not built yet", [["Two-step sign-in", "account-security.html"], ["Billing and usage", "settings-billing.html"], ["WhatsApp conversation", "inbox-whatsapp.html"], ["Email and WhatsApp templates", "settings-templates.html"]]],
   ["Expansion E2: calendar and marketing (proposed, D142–D143)", "Not built yet", [["Calendar and booking pages", "calendar.html"], ["Public booking page", "booking-public.html"], ["Campaigns and segments", "campaigns.html"], ["Campaign editor", "campaign-editor.html"]]],
   ["Expansion E3: support, invoices, insights, assistant, sites (proposed, D144–D148)", "Not built yet", [["Tickets and response targets", "tickets.html"], ["Invoice", "invoice-detail.html"], ["Team report", "reports-team.html"], ["Webhooks", "settings-webhooks.html"], ["Deal with the assistant", "deal-assistant.html"], ["Sites and funnels", "sites.html"], ["Page editor", "site-editor.html"]]],
+  ["Platform admin, the customer side (D205)", "Not built yet", [["Suspended workspace", "workspace-suspended.html"], ["Messages from Folio", "platform-messages.html"], ["Maintenance page", "maintenance.html"], ["Contact support", "support.html"], ["Support request", "support-request.html"], ["Support access", "settings-support-access.html"]]],
 ];
 const dialogs = [
   ["New lead", "leads.html#dlg-new-lead"], ["New contact", "contacts.html#dlg-new-contact"], ["New company", "companies.html#dlg-new-company"], ["New deal", "deals.html#dlg-new-deal"],
@@ -31,7 +32,7 @@ const index = plainPage({ title: "All screens", body: `
 <main class="index">
   <header class="index-head">
     <h1>Folio, every screen</h1>
-    <p>64 pages (35 of them post-MVP and expansion proposals) and the dialogs inside them, built from the module specifications with a sample workspace, Lantern Bay Supply. On each signed-in page, the bar at the bottom switches its regions between data, loading, empty and error.</p>
+    <p>70 pages (41 of them post-MVP and expansion proposals) and the dialogs inside them, built from the module specifications with a sample workspace, Lantern Bay Supply. On each signed-in page, the bar at the bottom switches its regions between data, loading, empty and error.</p>
     <p style="margin-top:var(--s-4)"><a class="btn btn-secondary" href="design-system.html">${ic("sliders")}Design system</a></p>
   </header>
   ${groups.map(([g, d, links]) => `<section class="index-group"><header><h2>${g}</h2><p>${d}</p></header><div class="index-links">${links.map(([l, h]) => `<a href="${h}">${l}</a>`).join("")}</div></section>`).join("")}
