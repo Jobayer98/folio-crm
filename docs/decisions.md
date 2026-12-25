@@ -3677,3 +3677,15 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0089 adds two tables, three views, an index and a column. If the workers are down, no email about it can go out; the status in the bar is the sign. The unattended header can only shorten a session, so a client that leaves it out gains nothing it did not have. Not yet: access decisions (C17), unassigned tickets (C16), the setting which notices exist (C18).
 
 **Status.** Accepted, except items 8 and 9 (time), which are for the owner to confirm.
+
+## D213 · Only a Super Admin acts against a Super Admin · 2026-12-25
+
+**Context.** Anyone whose role holds `admins.manage` (Security Admin, or a custom role) could suspend a Super Admin, change their role or reset their code, and so lock the owner out.
+
+**Decision** (owner). These three changes to a Super Admin, also an invited one, need the role Super Admin. The role counts, not its permissions: a custom role with every permission is refused as well. Refusals are logged as denied.
+
+**Alternatives.** Leaving it to `admins.manage`: a smaller role, or a stolen account with it, outranks the owner.
+
+**Consequences.** BR-OPS-011, §G and AC-OPS-021 say so. No migration. With a single Super Admin, only the server command recovers them, so a second one is advisable. Not changed: restoring a Super Admin, ending one of their sessions, and giving the role, which needs every permission it holds (D208 item 5).
+
+**Status.** Accepted.

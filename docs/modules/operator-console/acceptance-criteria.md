@@ -27,7 +27,7 @@ Authoritative for: `AC-OPS-*`. Tests are in specification §L. Categories as in 
 | AC-OPS-018 | Given an operator, then they can change their name, title, password and preferences and end their sessions, but not their email or role | 026 | TC-OPS-005 | S, A |
 | AC-OPS-019 | Given an invitation to an address outside the allowed domains, or to an existing operator, then 400 or 409; a valid one works once, for 72 hours | 024 | TC-OPS-005 | V, D |
 | AC-OPS-020 | Given two active Super Admins who suspend each other at the same moment, then one succeeds and one active Super Admin remains | 024 | TC-OPS-005 | C |
-| AC-OPS-021 | Given an operator, then changing their own role or status is refused, and so is giving a permission they lack | 024 | TC-OPS-005 | A |
+| AC-OPS-021 | Given an operator, then changing their own role or status is refused, and so is giving a permission they lack; without the role Super Admin, suspending a Super Admin, changing their role or resetting their code is refused | 024 | TC-OPS-005 | A |
 | AC-OPS-022 | Given a suspension or a reset of the code, then a reason is required, their sessions end, and after a reset the next sign-in enrols a new code | 024 | TC-OPS-005 | S, V |
 | AC-OPS-023 | Given a custom role, then an empty one, a used name or a change to a built-in one is refused, and one in use cannot be deleted | 024 | TC-OPS-005 | V |
 | AC-OPS-024 | Given the audit log, then filters combine, an entry shows before and after, and there is no way to change it | 003 | TC-OPS-004 | S |

@@ -6090,7 +6090,7 @@ The full suite was not run again after the fixes; the suites above cover what ch
 | SEC-1 | Medium, once deployed | The admin site passes `X-Forwarded-For` on as it comes (shown by an experiment). Not listed in `TRUSTED_PROXIES`, all administrators share one address and one sign-in limit; listed but reached directly, a visitor chooses the address | Not deployed anywhere. Rules in [deployment §4.1](architecture/deployment.md#41-operator-console); to be applied when the site joins a release stack |
 | SEC-2 | Low | Whoever knows an administrator's email can lock the account with 8 wrong passwords, by design (BR-OPS-002). A server command lets a Super Admin back in | Limit the networks at the proxy until M34-C18 |
 
-For the owner to decide: a custom role with `admins.manage` may suspend a Super Admin, change their role or reset their code, as specified; only unlocking needs a Super Admin. Recommended: ask for a Super Admin there too.
+Decided by the owner afterwards (D213): only a Super Admin suspends a Super Admin, changes their role or resets their code.
 
 Not examined: a real server, proxy and email provider; load on the sign-in; a penetration test. Read in part: the generated API types, styles, and some list pages. This is no statement that the console is secure.
 
@@ -6102,7 +6102,21 @@ Not examined: a real server, proxy and email provider; load on the sign-in; a pe
 
 | | |
 |---|---|
-| **Next** | The owner's review of phase 1, with the points to confirm in D209 to D212 and the question above |
+| **Next** | The owner's review of phase 1, with the points to confirm in D209 to D212 and the question under D213 below |
 | **Then** | Phase 2 starts with M34-C08 (plans). It needs prices and the owner's word |
 
 Watch for: a local database needs migrations 0084 to 0089. `resilience` needs the computer to itself.
+
+### 2026-12-25 · Only a Super Admin acts against a Super Admin (D213, M34-C03)
+
+Baseline: ce27299. No migration, no new dependency. The contract changes in descriptions only.
+
+| Check | Result |
+|---|---|
+| `operator-administrators` | 16 of 16. New: Security Admin and a custom role with every permission are refused on an active and an invited Super Admin, nothing changes, each refusal is logged |
+| `operator-administrators-browser` | 8 of 8. The actions are not offered in the list or on the page, and a note says why; seen at 390 and 1440 px |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, build of the admin site | pass |
+
+Changed expectation: a Security Admin who tried to suspend the last Super Admin got 409 `LAST_SUPER_ADMIN` and now gets 403. The 409 is still tested, with a Super Admin as caller.
+
+Open question: a custom role with every permission may still make someone a Super Admin, by invitation or change of role, and that person could then act against the others. Recommended: only a Super Admin gives that role.

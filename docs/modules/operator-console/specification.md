@@ -69,7 +69,7 @@ A separate website for the people who run Folio. They sign in with their own acc
 | BR-OPS-008 | **Sensitive actions** show what will happen, ask for a reason of 10 to 500 characters and some for a category or for typing a name. The server requires them too |
 | BR-OPS-009 | **Concurrent edits**: each change carries the version it was based on; an old one gets 409 and the current state |
 | BR-OPS-010 | **CSV export** has the rows and columns the operator may see, at most 10,000 rows, is recorded, and neutralizes cells that start a formula |
-| BR-OPS-011 | **Operators**: invited with name (up to 80), work email on an allowed domain (`OPERATOR_EMAIL_DOMAINS`, exact match) and a role; the invitation works once, for 72 hours. Nobody changes their own role or status. The last active Super Admin cannot be suspended or given another role, also when two operators try at once; a locked one does not count as another (D208). Reset of the code asks how identity was confirmed and ends their sessions |
+| BR-OPS-011 | **Operators**: invited with name (up to 80), work email on an allowed domain (`OPERATOR_EMAIL_DOMAINS`, exact match) and a role; the invitation works once, for 72 hours. Nobody changes their own role or status. The last active Super Admin cannot be suspended or given another role, also when two operators try at once; a locked one does not count as another (D208). Only a Super Admin suspends a Super Admin, changes their role or resets their code (D213). Reset of the code asks how identity was confirmed and ends their sessions |
 | BR-OPS-012 | **Roles**: six built-in ones that cannot be edited ([table](#operator-permissions-and-roles)) and custom ones: name unique, up to 40; description up to 120; at least one permission. A `manage` permission brings its `view`. A role in use cannot be deleted. Nobody gives a permission they don't have |
 
 ### Businesses and users
@@ -227,7 +227,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | | `replyToTicket`, `addTicketNote`, `updateTicket` | `support.manage` |
 | | `requestAccess`, `withdrawAccessRequest`, `endAccess`, `viewWithAccess` | `support.access` |
 | Administrators | `listOperators`, `exportOperators`, `getOperatorSummary`, `getOperator`, `listOperatorRoles`, `getOperatorRole`, `listOperatorSessions` | `admins.view` |
-| | `inviteOperator`, `resendOperatorInvitation`, `changeOperatorRole`, `suspendOperator`, `restoreOperator`, `unlockOperator`, `resetOperatorCode`, `revokeOperatorSession`, `createOperatorRole`, `updateOperatorRole`, `deleteOperatorRole` | `admins.manage`; `unlockOperator` also needs the role Super Admin (BR-OPS-002) |
+| | `inviteOperator`, `resendOperatorInvitation`, `changeOperatorRole`, `suspendOperator`, `restoreOperator`, `unlockOperator`, `resetOperatorCode`, `revokeOperatorSession`, `createOperatorRole`, `updateOperatorRole`, `deleteOperatorRole` | `admins.manage`; `unlockOperator` also needs the role Super Admin (BR-OPS-002), and so do `changeOperatorRole`, `suspendOperator` and `resetOperatorCode` when the other one is a Super Admin (BR-OPS-011) |
 | Audit log | `listOperatorAudit`, `getOperatorAuditEntry`, `exportOperatorAudit`, `getOperatorAuditFilters` | `audit.view` |
 | Settings | `getPlatformSettings` / `updatePlatformSettings` | `settings.view` / `settings.manage`; sensitive and destructive sections `settings.security` |
 
