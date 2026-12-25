@@ -7,7 +7,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { type SQL, and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { OperatorDatabase, apiError, notFound, outbox, textMatch, toCsv, type Transaction } from "../platform/public.js";
 import { live } from "./account.js";
-import { administer, assertMayGive, assertNotLastSuperAdmin, forbidden, lockOther, roleOf, type Administrator } from "./administration.js";
+import { administer, assertMayGive, assertMayWeaken, assertNotLastSuperAdmin, forbidden, lockOther, roleOf, type Administrator } from "./administration.js";
 import type { Source } from "./http.js";
 import { countRows, pageOf } from "./list.js";
 import { OperatorLog, writeLog, type LogEntry } from "./log.js";
@@ -162,6 +162,7 @@ export class Operators {
 
   changeRole(id: string, { version, roleId, reason }: OperatorRoleChange, actor: OperatorContext, source: Source) {
     return this.change(id, version, { actor, source, action: "operator.change-role", reason }, async (tx, target, caller) => {
+      assertMayWeaken(caller, target);
       if (target.roleId === roleId) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { roleId: "Choose a different role." });
       const role = await this.giveable(tx, caller, roleId);
       await assertNotLastSuperAdmin(tx, target);
@@ -173,7 +174,8 @@ export class Operators {
 
   /** Closes the console to someone at once: sessions and links end with the change (BR-OPS-004). */
   suspend(id: string, { version, reason }: OperatorStateChange, actor: OperatorContext, source: Source) {
-    return this.change(id, version, { actor, source, action: "operator.suspend", reason }, async (tx, target) => {
+    return this.change(id, version, { actor, source, action: "operator.suspend", reason }, async (tx, target, caller) => {
+      assertMayWeaken(caller, target);
       if (target.status === "SUSPENDED") throw wrongState("This administrator is suspended already.");
       await assertNotLastSuperAdmin(tx, target);
       await this.save(tx, target.id, { status: "SUSPENDED" });
@@ -205,7 +207,8 @@ export class Operators {
 
   /** Removes the authenticator, for someone who lost it. Their password stays, and an email tells them (BR-OPS-011). */
   resetCode(id: string, { version, reason }: OperatorStateChange, actor: OperatorContext, source: Source) {
-    return this.change(id, version, { actor, source, action: "operator.reset-code", reason }, async (tx, target) => {
+    return this.change(id, version, { actor, source, action: "operator.reset-code", reason }, async (tx, target, caller) => {
+      assertMayWeaken(caller, target);
       if (!target.totpConfirmedAt) throw apiError(409, "CODE_NOT_SET", "This administrator has no authenticator to reset.");
       await this.save(tx, target.id, NO_AUTHENTICATOR);
       await endSessions(tx, target.id);

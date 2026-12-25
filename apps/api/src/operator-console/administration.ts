@@ -10,6 +10,7 @@ import { SUPER_ADMIN, superAdminRole } from "./super-admin.js";
 export interface Administrator {
   id: string;
   superAdmin: boolean;
+  superAdminRoleId: string;
   permissions: ReadonlySet<string>;
 }
 
@@ -31,7 +32,7 @@ export async function administer(tx: Transaction, actor: OperatorContext): Promi
   if (now?.status !== "ACTIVE") throw signInAgain();
   const permissions = new Set(now.permissions);
   if (!permissions.has("admins.manage")) throw forbidden("Your role does not allow this.", { permission: "admins.manage" });
-  return { id: actor.id, superAdmin: now.roleId === superRoleId, permissions };
+  return { id: actor.id, superAdmin: now.roleId === superRoleId, superAdminRoleId: superRoleId, permissions };
 }
 
 /** Nobody gives a permission they don't have (BR-OPS-012). */
@@ -47,6 +48,11 @@ export async function lockOther(tx: Transaction, caller: Administrator, operator
   if (target.id === caller.id) throw forbidden("You cannot do this to your own account. Ask another administrator.");
   if (version !== undefined && target.version !== version) throw apiError(409, "VERSION_CONFLICT", "This administrator was changed meanwhile. Check the current state and try again.");
   return target;
+}
+
+/** Only a Super Admin takes access away from a Super Admin, whatever else a role permits (BR-OPS-011). */
+export function assertMayWeaken(caller: Administrator, target: { roleId: string }): void {
+  if (target.roleId === caller.superAdminRoleId && !caller.superAdmin) throw forbidden("Only a Super Admin can do this to a Super Admin.");
 }
 
 /** The role of an administrator as the log and the answers name it. */

@@ -255,6 +255,18 @@ test("TC-OPS-019 administrators and roles in the platform admin", async (t) => {
     assert.equal(await dialog.locator("option", { hasText: "Super Admin" }).isDisabled(), true);
     assert.equal(await dialog.locator("option", { hasText: "People lead" }).isDisabled(), false);
     await dialog.getByRole("button", { name: "Cancel" }).click();
+    // A Super Admin is out of reach, in the list and on the page.
+    await lead.getByRole("button", { name: "Actions for Amara Okafor" }).click();
+    await settled(lead.getByRole("menu"));
+    assert.deepEqual(await lead.getByRole("menuitem").allTextContents(), ["View administrator"]);
+    await lead.keyboard.press("Escape");
+    await go(lead, `/admins/${amara.id}`);
+    await lead.getByText("Only a Super Admin can suspend a Super Admin").waitFor();
+    assert.equal(await lead.getByRole("button", { name: /Suspend|Change role|Reset code/ }).count(), 0);
+    await shot(lead, "admin-super-seen-by-lead");
+    await lead.setViewportSize({ width: 390, height: 900 });
+    await shot(lead, "admin-super-seen-by-lead-390");
+    await lead.setViewportSize({ width: 1440, height: 900 });
     await go(lead, "/admins/roles/new");
     assert.equal(await lead.getByRole("checkbox", { name: "View coupons" }).isDisabled(), true);
     assert.equal(await lead.getByRole("checkbox", { name: "Invite, suspend and edit roles" }).isDisabled(), false);

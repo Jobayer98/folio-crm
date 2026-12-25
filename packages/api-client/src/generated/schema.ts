@@ -462,7 +462,7 @@ export interface paths {
         get?: never;
         /**
          * Change an administrator's role
-         * @description Works from their next request on; their sessions stay. The new role may hold no permission that the caller lacks (403). 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
+         * @description Works from their next request on; their sessions stay. The new role may hold no permission that the caller lacks (403). Only a Super Admin may do this to a Super Admin (403). 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
          */
         put: operations["changeOperatorRole"];
         post?: never;
@@ -483,7 +483,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend an administrator
-         * @description Ends their sessions and links at once. 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
+         * @description Ends their sessions and links at once. Only a Super Admin may do this to a Super Admin (403). 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
          */
         post: operations["suspendOperator"];
         delete?: never;
@@ -543,7 +543,7 @@ export interface paths {
         put?: never;
         /**
          * Remove an administrator's authenticator
-         * @description Ends their sessions; the next sign-in sets up a new authenticator. The reason says how their identity was confirmed. They are told by email. 409 CODE_NOT_SET when there is none. Nobody does this to their own account (403).
+         * @description Ends their sessions; the next sign-in sets up a new authenticator. The reason says how their identity was confirmed. They are told by email. 409 CODE_NOT_SET when there is none. Only a Super Admin may do this to a Super Admin (403). Nobody does this to their own account (403).
          */
         post: operations["resetOperatorCode"];
         delete?: never;

@@ -217,6 +217,40 @@ test("TC-OPS-005 administrators and their roles", async (t) => {
     assert.equal((await actNow(amara, reader.id, "unlock")).code, "INVALID_TRANSITION");
   });
 
+  await t.test("AC-OPS-021: only a Super Admin suspends a Super Admin, changes their role or resets their code", async () => {
+    // Every permission there is does not make a Super Admin.
+    await admin.query("insert into operator_roles (name, description, permissions) values ('Everything', 'For this test', $1)", [operatorPermissions]);
+    const all = await operator("Everything", "Ola Berg");
+    const boss = await operator("Super Admin", "Bo Lind");
+    const invited = (await amara.call("POST", "operators", { body: { name: "Una Vale", email: "una@folio.test", roleId: superRole } })).body.data;
+    const changes = [["role", { roleId: readOnly }], ["role", { roleId: superRole }], ["suspend"], ["reset-code"]];
+    const before = [await row(boss.id), await row(invited.id)];
+    const refusals = async () => (await entries("result = 'DENIED' and action in ('operator.change-role', 'operator.suspend', 'operator.reset-code')")).length;
+    const logged = await refusals();
+    for (const who of [sam, all]) {
+      for (const target of [boss, invited]) {
+        for (const [what, more] of changes) {
+          const refused = await actNow(who, target.id, what, more);
+          assert.deepEqual([refused.status, refused.code], [403, "OPERATOR_FORBIDDEN"], what);
+          assert.match(refused.body.error.message, /Only a Super Admin/);
+        }
+      }
+    }
+    assert.deepEqual([await row(boss.id), await row(invited.id)], before, "nothing changed");
+    assert.equal((await refusals()) - logged, 16, "each is in the log as denied");
+    assert.equal((await boss.call("GET", "me")).status, 200, "their session goes on");
+    // Others are managed as before, and a Super Admin does all three to another one.
+    const zoe = await operator("Support Admin", "Zoe Hart");
+    for (const [what, more] of [["role", { roleId: readOnly }], ["reset-code"], ["suspend"]]) assert.equal((await actNow(all, zoe.id, what, more)).status, 200, what);
+    for (const [what, more] of [["reset-code"], ["suspend"], ["role", { roleId: readOnly }]]) assert.equal((await actNow(amara, boss.id, what, more)).status, 200, what);
+    assert.equal((await actNow(sam, boss.id, "restore")).status, 200, "without the role they are like anyone else");
+    // The rights of the caller count at the moment of the change.
+    const [nia, max] = [await operator("Super Admin", "Nia"), await operator("Super Admin", "Max")];
+    await actNow(amara, nia.id, "role", { roleId: await roleId("Everything") });
+    assert.equal((await actNow(nia, max.id, "suspend")).code, "OPERATOR_FORBIDDEN");
+    for (const { id } of [max, invited]) assert.equal((await actNow(amara, id, "suspend")).status, 200);
+  });
+
   await t.test("AC-OPS-020: the last Super Admin stays, also when two suspend each other at the same moment", async () => {
     for (let round = 0; round < 3; round += 1) {
       const bea = await operator("Super Admin", `Bea ${round}`);
@@ -229,13 +263,16 @@ test("TC-OPS-005 administrators and their roles", async (t) => {
       const left = answers[0].status === 200 ? bea : cy;
       for (const [what, more] of [["suspend"], ["role", { roleId: await roleId("Security Admin") }]]) {
         const last = await actNow(sam, left.id, what, more);
+        assert.deepEqual([last.status, last.code], [403, "OPERATOR_FORBIDDEN"], what);
+      }
+      // Another one who is locked cannot sign in, and so does not count, not even while their session is still open.
+      await admin.query("update operators set status = 'ACTIVE', locked_at = now() where id = $1", [amara.id]);
+      for (const [what, more] of [["suspend"], ["role", { roleId: await roleId("Security Admin") }]]) {
+        const last = await actNow(amara, left.id, what, more);
         assert.deepEqual([last.status, last.code], [409, "LAST_SUPER_ADMIN"], what);
       }
-      // Another one who is locked cannot sign in, and so does not count.
-      await admin.query("update operators set status = 'ACTIVE', locked_at = now() where id = $1", [amara.id]);
-      assert.equal((await actNow(sam, left.id, "suspend")).code, "LAST_SUPER_ADMIN");
       await admin.query("update operators set locked_at = null where id = $1", [amara.id]);
-      assert.equal((await actNow(sam, left.id, "suspend")).status, 200);
+      assert.equal((await actNow(amara, left.id, "suspend")).status, 200);
     }
     // Two give each other a smaller role at once.
     const [dot, eve] = [await operator("Super Admin", "Dot"), await operator("Super Admin", "Eve")];
@@ -396,7 +433,9 @@ test("TC-OPS-005 administrators and their roles", async (t) => {
     assert.deepEqual(found.data.map((e) => e.action), ["operator.restore", "operator.suspend"]);
     const { data } = (await sam.call("GET", "audit/{entryId}", { path: `audit/${found.data[1].id}` })).body;
     assert.deepEqual([data.before, data.after, data.reason], [{ status: "ACTIVE" }, { status: "SUSPENDED" }, REASON]);
-    assert.equal((await find({ operatorId: sam.id, action: "operator.suspend", result: "DENIED" })).total, 0);
+    const denied = await find({ operatorId: sam.id, action: "operator.suspend", result: "DENIED" });
+    assert.deepEqual([denied.total, denied.data.every((e) => e.result === "DENIED" && e.action === "operator.suspend")], [5, true], "the Super Admins Sam tried to suspend");
+    assert.equal((await find({ operatorId: sam.id, action: "operator.restore", result: "DENIED" })).total, 0);
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) assert.equal((await sam.call(method, "audit/{entryId}", { path: `audit/${data.id}`, body: {}, contract: false })).status, 404, method);
     const { data: offered } = (await sam.call("GET", "audit-filters")).body;
     const used = await admin.query("select distinct action, resource_type from operator_audit_logs");
