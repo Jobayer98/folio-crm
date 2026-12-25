@@ -52,6 +52,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `OPERATOR_DB_PASSWORD` | API, worker | Optional. Role `folio_operator`, created by `infrastructure/postgres/operator-role.sql`. Empty: the operator console is off (D206) |
 | `ADMIN_ORIGIN`, `OPERATOR_API_PORT` | API (console), worker (links in emails) | `http://127.0.0.1:3003` and `3004` by default. HTTPS in production, never the same as `WEB_ORIGIN`. The console answers on this port only; the public port answers 404 for it |
 | `OPERATOR_EMAIL_DOMAINS` | API (console) | Domains administrators may be invited from, joined by commas; a subdomain is a domain of its own. Empty: any address in development, none in production (D208) |
+| `SUPPORT_EMAIL` | API | Optional. Address a member of a suspended workspace is told to write to. Empty: the page names none (D210) |
 | `WORKER_HEALTH_HOST`, `WORKER_HEALTH_PORT` | Worker | `127.0.0.1` and `3002` by default; `/health/live`, `/health/ready` and `/metrics`. Never published |
 | `METRICS_HOST`, `METRICS_PORT` | API | `127.0.0.1` and `9464` by default; `/metrics` on a port of its own. Never published |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | API, worker | Optional. The trace collector's address; without it no trace is recorded |

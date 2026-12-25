@@ -5895,3 +5895,57 @@ Manual test: README, "Platform admin"; run `pnpm db:migrate` first.
 Ready to reuse: `LineChart`, `Timeline`, `RefreshFailure`, `FieldOutline`, `Titled`; `workspaceNames` and `workspacesNamed` of Tenancy for lists that show a business.
 
 Watch for: a job handler can be cancelled only if it has `cancel`, which ends the owner's own record. The Overview (C07) becomes the first page and moves the expectation in the browser tests again. A local database needs migrations 0084 to 0086 and `.env` the two passwords `ERASURE_DB_PASSWORD` and `OPERATOR_DB_PASSWORD`.
+
+### 2026-12-25 · M34-C04 Businesses and suspension (D210)
+
+Baseline: b5f4c7e. Migration 0087. No new dependency. New optional setting `SUPPORT_EMAIL`. 12 new operations.
+
+Built: list of businesses with figures, filters and CSV; a business with seven tabs; daily statistics; suspend and reactivate; the suspended page in the CRM with the Owner's way to billing, exports and erasure.
+
+| Command | Result |
+|---|---|
+| `operator-businesses`, `operator-businesses-browser`, `workspace-suspended-browser` | 14/14, 7/7, 6/6 |
+| Console: access, account, identity, administrators, health, operations; browser: administrators, console, operations | 7/7, 7/7, 14/14, 15/15, 17/17, 19/19; 8/8, 10/10, 12/12 |
+| Work that waits or is refused: `api-keys`, `acquisition-forms`, `communication-sending`, `communication-inbound`, `automation-schedules`, `reminder-delivery`, `data-transfer-commit`, `teams-invitations` | pass |
+| 24 more suites of tenancy, billing, deals, erasure, exports, public API, signals and shell | pass; `shell-browser` failed 2 cases of its user menu beside two other suites and passed 18/18 in a rerun |
+| `foundation`, `architecture`, `workspace`, `public-compat`, `security` | pass |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:lint`, `api:check`, `docs:check` | pass |
+| `pnpm audit --audit-level high` | no high finding; 5 moderate, as before |
+| `pnpm api:diff b5f4c7e` | 2 reports, both the new value `workspace_suspended` of a reminder's `cancelReason` in answers. Intended; our own client knows it |
+| 10,000 businesses | 200 to 350 ms for the list and for the figures |
+
+**Faults found by the tests and fixed.** An Owner of a suspended workspace could not export deals. Two quick changes to a console table lost the first one, in every table since C02. After a conflict, a second try at once met the same conflict. On a phone, the exports page could scroll sideways, and the open tab could be out of view.
+
+**Existing tests changed**, for the owner to check: `operator-console-browser` lands on Businesses, the new first page; `foundation` counts the new migration and table; `operator-access` knows the new rights; `tenancy-permissions` counts one more route. Cases for suspended workspaces were added to `api-keys`, `acquisition-forms`, `teams-invitations` and the suites of waiting work.
+
+**Differences from the prototype** (D210): no MRR, invoices, add-ons, coupons, modules, support access or links to user pages yet; no count of workspaces. The usage warning starts at 80 %, as specified, not at 85 %.
+
+**For the owner to confirm** (D210): what an API key and a form answer, that late emails are marked as failed, that a daily rule lets missed days pass, what continues during a suspension, and 400 days of statistics.
+
+Looked at in Chromium against the prototype and the approved drawing at 390, 768, 1024 and 1440 px, with empty and error states.
+
+Not verified: a real email provider; Stripe in live use during a suspension; Firefox and Safari; a screen reader; a real server. Swagger was checked through the generated document, not opened by hand. The full suite runs at the end of phase 1.
+
+Manual test: README, "Platform admin"; run `pnpm db:migrate` first; sign in as Super Admin.
+
+| Step | Expected |
+|---|---|
+| Businesses, open one, "Suspend business" with a reason, a note and its name | A banner on every tab |
+| In the CRM, a member of it clicks anything | "… is suspended", without the note; their other workspaces open |
+| Its Owner opens the same page | Billing, export and erasure can be reached, nothing else |
+| Reactivate it | The CRM opens again within a minute without signing in |
+
+### 2026-12-25 · Handoff after M34-C04
+
+**State.** Everything is committed on `dev`; nothing is pushed.
+
+| | |
+|---|---|
+| **Order from the owner** | M34-C01 to C07, local commits, no push |
+| **Next** | M34-C05, users: AC-OPS-032 to 035, BR-OPS-017 and 018 |
+| **Then** | C07, overview and operator notifications, with the two suspension events |
+| **At the end of the phase** | Full suite, walk-through on desktop and phone, `code-quality-review` and `security-assessment` |
+
+Ready to reuse: the pattern of read-only views for the console role; `useBusinessActions` (menu, dialog and conflict); `isMissing`, `UsageBar`, `PageHeader` with `meta`; `suspend` and `reactivate` of the test stack.
+
+Watch for: a route that must stay open during a suspension needs `WorksWhileSuspended`, and its service must pass `actor.whileSuspended` on when it reads the caller again. A local database needs migrations 0084 to 0087. `resilience` needs the computer to itself.

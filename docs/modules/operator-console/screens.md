@@ -57,14 +57,14 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 | Part | Contents |
 |---|---|
 | Metrics | All, active, suspended, in trial (with those ending in 7 days), past due |
-| Columns | Business, owner, plan, workspaces, members, business status, subscription, registered, last activity |
+| Columns | Business, owner, plan, members, business status, subscription, registered, last activity. No count of workspaces: always one (D210) |
 | Filters | Plan, business status, subscription, registered |
-| Row actions | View, manage subscription, review activity, request support access, suspend or reactivate |
+| Row actions | View, review activity, suspend or reactivate; manage subscription with C09, request support access with C17 |
 
 | Tab of a business | Contents |
 |---|---|
 | Overview | Profile, owner, registered, last activity, ID with copy; status history; subscription; highest usage |
-| Workspaces | Name, created, members; **number** of contacts, leads and deals, with the day counted |
+| Workspaces | This business, then the others its Owners own: name, status, created, members; **number** of contacts, companies, leads and deals, with the day counted |
 | Members | Name, email, CRM role, membership, user status, last active; opens the user |
 | Subscription | Plan version, interval, period, trial end, seats, add-ons, coupon, MRR, included modules, latest invoices; actions as in [Subscriptions](#subscriptions) |
 | Usage & Limits | Each entitlement: used, limit, share; warning from 80 %, "over limit" above |
@@ -247,7 +247,7 @@ Name, job title, email (read only), role; change password; own sessions; email p
 
 ## In the CRM
 
-Not drawn yet (O10).
+Drawn in `design/mockups`, approved 2026-12-25 (O10).
 
 | Place | Contents |
 |---|---|

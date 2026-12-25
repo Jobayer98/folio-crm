@@ -66,7 +66,7 @@ Shared: BR-ENG-001 to 003 ([domain model](../../architecture/domain-model.md#5-i
 | BR-ENG-016 | Completed or Cancelled tasks can be reopened to Pending (*settled by this specification, D35*). Reopening does not restore cancelled reminders; the member adds new ones |
 | BR-ENG-017 | Reminders: at most 5 Scheduled per task; `remind_at` at least 1 minute in the future and at most 1 year ahead (*settled by this specification, D35*). Rescheduling increments the generation. Completing, cancelling or reassigning the task cancels its Scheduled reminders; reassignment then lets the new assignee add their own |
 | BR-ENG-018 | A reminder email goes to the task's assignee and contains the task title, the due time in the workspace timezone and a link. It contains no other customer data (*settled by this specification, D35*) |
-| BR-ENG-019 | Delivery re-checks, in one transaction before sending: reminder Scheduled and generation current; task Pending; assignee Active and able to see the target. A failed check cancels the reminder with a reason (`task_finished`, `assignee_inactive`, `target_not_visible`) |
+| BR-ENG-019 | Delivery re-checks, in one transaction before sending: reminder Scheduled and generation current; task Pending; assignee Active and able to see the target. A failed check cancels the reminder with a reason (`task_finished`, `assignee_inactive`, `target_not_visible`). One that came due before a suspension ended is cancelled as `workspace_suspended` (BR-OPS-015) |
 | BR-ENG-020 | Onboarding task (D06): on `EVT-sales.deal-won.v1`, create at most one task per deal with title "Onboard: {deal title}" (truncated to 200), target the deal, priority Normal, due 7 days after the close time, assigned to the deal's owner if that owner is Active, otherwise unassigned (*settled by this specification, D35*) |
 | BR-ENG-021 | Only system-created onboarding tasks may be unassigned. Unassigned tasks are visible to Owner and Admin, who assign them. They take no reminders until assigned (D89) |
 | BR-ENG-022 | Timeline composition follows W11, considering at most 500 related records per timeline; beyond that the timeline says some related history is not shown (*settled by this specification, D35*) |
@@ -101,7 +101,7 @@ All tables: `workspace_id`, unique `(workspace_id, id)`, RLS, timestamps.
 | | `remind_at` | timestamptz | no | |
 | | `generation` | integer | no | Starts at 1 |
 | | `status` | text | no | `SCHEDULED`, `SENT`, `CANCELLED`, `FAILED` |
-| | `cancel_reason` | text | yes | Set exactly when `CANCELLED`: `member`, `reassigned`, `task_finished`, `assignee_inactive`, `target_not_visible` (D85) |
+| | `cancel_reason` | text | yes | Set exactly when `CANCELLED`: `member`, `reassigned`, `task_finished`, `assignee_inactive`, `target_not_visible` (D85), `workspace_suspended` (D210) |
 | | `sent_at`, `attempts` | timestamptz, smallint | yes, no | |
 
 **Indexes.** Activities: one per target column `(workspace_id, <target>, occurred_at DESC, id) WHERE <target> IS NOT NULL AND archived_at IS NULL`. Tasks: `(workspace_id, assignee_membership_id, status, due_at)`; one per target column. Reminders: `(status, remind_at) WHERE status = 'SCHEDULED'` for reconciliation; `(workspace_id, task_id)`.

@@ -3594,3 +3594,32 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0086 only adds, apart from one unique index that is rebuilt. If the whole server is down, nothing is measured: the page shows a gap, not "down". Items 2, 6 and 8 are for the owner to confirm.
 
 **Status.** Accepted, except the numbers in items 2 and 6.
+
+## D210 · Businesses, daily statistics and suspension · 2026-12-25
+
+**Context.** M34-C04. BR-OPS-013 to 016 say what holds. What exactly stays open during a suspension, what becomes of work that was due meanwhile, and how the console reads members and subscriptions was open. The owner approved the customer-side drawings on 2026-12-25.
+
+**Decision** (agent; phase 1 ordered by the owner).
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | State | Four columns of the workspace, set together. Separate from erasure and from the subscription |
+| 2 | Who changes it | Tenancy's own command, with the operator log entry in the same transaction. The typed name and the version are checked there. The page does not offer it for a business awaiting erasure, which nobody can open anyway |
+| 3 | What the customer sees | An entry "suspended" or "reactivated" in their own audit log, without category, note or administrator |
+| 4 | What stays open | For the Owner: billing, exports, erasure and what those pages need ([Tenancy §G](modules/tenancy/specification.md#g-api-design)). Every new operation is closed unless it says otherwise |
+| 5 | API keys and public forms | A valid key gets 403 `WORKSPACE_SUSPENDED`, a wrong one 401 as always. Forms answer 404, like unknown ones |
+| 6 | Reminders | One due before the reactivation is cancelled with the reason |
+| 7 | Emails to customers | One queued before the reactivation is marked as failed; its author can send it again |
+| 8 | Automation | Waiting runs go on. A daily rule lets the missed days pass |
+| 9 | What continues | Mail about sign-in, billing and erasure; exports; a merge already running; scoring; expiry of quotes; in-app notifications |
+| 10 | Contact | An optional address, `SUPPORT_EMAIL`, until support requests exist (C16) |
+| 11 | Reading | Four views that run with the console role's rights, on named columns only |
+| 12 | Statistics (proposed) | Counted once a day in UTC, kept 400 days. "Last activity" is the last entry a member caused in their audit log, as of that count |
+| 13 | Export by the Owner | The page offers every list as a file, archived records included, up to 50 columns each |
+| 14 | First page | Businesses comes first after sign-in until the Overview (C07) |
+
+**Alternatives.** Ending the members' sessions: they may work in other workspaces (BR-OPS-014). Holding late emails back and sending them on reactivation: BR-OPS-015 forbids it.
+
+**Consequences.** Migration 0087 adds columns, a table and views, and widens one check. The two suspension events come with C07, their first consumer. Left out against the prototype, because Folio does not have them yet: MRR, invoices, add-ons, coupons, modules, support access, links to user pages.
+
+**Status.** Accepted, except item 12. Items 5, 7, 8 and 9 are for the owner to confirm.

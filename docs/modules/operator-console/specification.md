@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 to C03 and C06 are built (D206 to D209), the rest of phase 1 follows.
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 to C04 and C06 are built (D206 to D210); C05 and C07 complete phase 1.
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -161,8 +161,8 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | OPS | `announcements`, `announcement_dismissals` | BR-OPS-034; `audience`, `audience_ids` | |
 | OPS | `support_requests`, `support_messages` | number, `workspace_id`, requester, category, priority, status, assignee; author, internal, text | RLS for the members' side |
 | OPS | `support_access_requests`, `support_access_views` | BR-OPS-040; `scopes`, `decided_by`, `expires_at`; what was opened and when | RLS for the Owner's side |
-| OPS | `workspace_statistics` | `workspace_id`, `day`, counts of members, contacts, leads, deals, storage | Written by the worker once a day in the workspace's own context |
-| TEN | `workspaces` + | `suspended_at`, `suspension_category`, `suspension_note`, `suspended_by` | |
+| OPS | `workspace_statistics` | `workspace_id`, `day`; counts of members, contacts, companies, leads, deals, storage, active rules, API keys; time of the last activity | Built, 0087. Written by the worker once a day (UTC) in the workspace's own context; kept 400 days (proposed) |
+| TEN | `workspaces` + | `suspended_at`, `suspension_category`, `suspension_note`, `suspended_by`: all or none; `reactivated_at` | Built, 0087 |
 | IDN | `users` + | `disabled_at`, `disabled_reason`, `locked_at`, `failed_count`, `last_active_at` | |
 | IDN | `auth_sessions` + | `ip`, `user_agent`, `last_seen_at` | Personal data: removed with the session |
 | IDN | `user_security_events` | `user_id`, kind, IP, device, time | Retention `[OPEN]` (W10) |
@@ -187,6 +187,7 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 | `workspaces`, memberships, connections without credentials, subscriptions, usage, statistics, billing copies | Leads, contacts, companies, deals, activities, tasks, files, quotes, custom field values |
 | `users` without `password_hash`; sessions without digests | Conversations, messages, templates, automation content, API key digests, sealed secrets |
 | State, type, error code and times of webhook deliveries; name of a workspace. Jobs are read from Redis | Body and sender's ID of a delivery. The server works out names of fields and sizes in the workspace's own context |
+| Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087) | Payment provider's IDs, outside accounts |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
 
 Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables, and add OPS events to the outbox. `folio_app` can only add log entries.
@@ -201,7 +202,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | My account | `getOperatorMe`, `updateOperatorMe`, `changeOperatorPassword`, `listMySessions`, `revokeMySession`, `updateOperatorPreferences` | signed in |
 | Shell | `searchPlatform`, `getPlatformStatus`, `listOperatorNotifications`, `markNotificationsRead` | results by permission |
 | Overview | `getOverview`, `exportOverview` | sections by permission |
-| Businesses | `listBusinesses`, `getBusiness`, `listBusinessWorkspaces`, `listBusinessMembers`, `getBusinessUsage`, `listBusinessConnections`, `listBusinessActivity` | `businesses.view` |
+| Businesses | `listBusinesses`, `getBusinessSummary`, `exportBusinesses`, `getBusiness`, `listBusinessWorkspaces`, `listBusinessMembers`, `getBusinessUsage`, `listBusinessConnections`, `listBusinessActivity` | `businesses.view` |
 | | `suspendBusiness`, `reactivateBusiness` | `businesses.suspend` |
 | Users | `listPlatformUsers`, `getPlatformUser`, `listUserMemberships`, `listUserSessions`, `listUserSecurityEvents`, `listUserAudit` | `users.view` |
 | | `disableUser`, `enableUser`, `unlockUser`, `resendUserVerification`, `revokeUserSession`, `revokeUserSessions` | `users.manage` |
@@ -236,7 +237,7 @@ On the CRM's side, under `/{workspaceId}`:
 | `createSupportRequest`, `listSupportRequests`, `getSupportRequest`, `replyToSupportRequest` | The requester; Owners and Admins see all |
 | `listSupportAccess`, `approveSupportAccess`, `denySupportAccess`, `endSupportAccess` | Owner only |
 
-New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
+New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `ALREADY_SUSPENDED`, `NOT_SUSPENDED`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
 
 Limits per operator: sign-in 10 per 15 minutes per address and account; reading 300 a minute; changes 60 a minute; exports 10 an hour (proposed).
 
@@ -244,14 +245,14 @@ Limits per operator: sign-in 10 per 15 minutes per address and account; reading 
 
 | Module | Offers to OPS | Learns from OPS or Platform |
 |---|---|---|
-| TEN | Suspend, reactivate, member and owner lists | Suspension stops the request pipeline and holds background work (Platform `WorkHolds`, already built) |
+| TEN | Suspend, reactivate, member and owner lists | Suspension stops the request pipeline and holds background work through Platform's `WorkHolds` ([Tenancy §G](../tenancy/specification.md#g-api-design)) |
 | IDN | Disable, enable, unlock, sessions, security events | — |
 | BIL | Plans, versions, subscriptions, refunds, coupons, revenue | — |
 | INT | Provider state, connections, inbound ledger, replay | Provider settings from Platform |
 | PLT | Jobs, health, settings, templates, flags | `FeatureAccess.isOn(workspace, feature)`: the one place that decides BR-OPS-029 |
 | CUS, LEA, SAL, FIL | One count per workspace for the daily statistics | — |
 
-Events: `operator-console.operator-invited.v1`, `.code-reset.v1`, `.ticket-replied.v1`, `.access-requested.v1`, `.access-decided.v1`, `tenancy.workspace-suspended.v1`, `tenancy.workspace-reactivated.v1`. IDs only. OPS sends its emails through the outbox. If Stripe or a provider is down, only the screens that need it say so.
+Events: `operator-console.operator-invited.v1`, `.code-reset.v1`, `.ticket-replied.v1`, `.access-requested.v1`, `.access-decided.v1`, `tenancy.workspace-suspended.v1`, `tenancy.workspace-reactivated.v1` (the last two with C07, their first consumer). IDs only. OPS sends its emails through the outbox. If Stripe or a provider is down, only the screens that need it say so.
 
 ## I. Security
 
@@ -320,7 +321,7 @@ Chores with their criteria: [implementation plan, M34](../../implementation-plan
 
 ## N. Readiness
 
-**Accepted 2026-12-24 with every recommendation below (D205).** Two items still hold back their chores: O9 (your jurisdiction) and O10 (drawings, for your approval).
+**Accepted 2026-12-24 with every recommendation below (D205).** One item still holds back its chore: O9 (your jurisdiction). The drawings (O10) were approved on 2026-12-25.
 
 | # | Question | Answer (accepted) | Affects |
 |---|---|---|---|

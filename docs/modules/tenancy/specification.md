@@ -117,6 +117,8 @@ erDiagram
 | | `erasure_requested_at`, `erasure_due_at` | timestamptz | yes | | Both set exactly when status is `ERASURE_REQUESTED` |
 | | `erasure_requested_by` | uuid | yes | | Composite FK to a membership of this workspace |
 | | `erasure_started_at` | timestamptz | yes | | Set by the Platform erasure runner when it starts; cancellation refused afterwards (TA-4, D37) |
+| | `suspended_at`, `suspension_category`, `suspension_note`, `suspended_by` | timestamptz, text, text, uuid | yes | | All or none; set and cleared by the platform admin (BR-OPS-014, D210) |
+| | `reactivated_at` | timestamptz | yes | | End of the last suspension; work due before it is not done late |
 | | `created_by_user_id` | uuid | no | | FK `users(id)` |
 | | `version` | integer | no | 1 | Optimistic concurrency for settings |
 | `workspace_memberships` | `user_id` | uuid | no | | FK `users(id)`; unique `(workspace_id, user_id)` (BR-TEN-002) |
@@ -172,6 +174,14 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `removeTeamMember` | DELETE `/{workspaceId}/teams/{teamId}/members/{membershipId}` | `teams.manage` | — | 204 | 404 |
 | `requestErasure` | POST `/{workspaceId}/erasure` | Owner role | `{password, confirmName}` | 202 `{erasureDueAt}` | 400, 403, 409 `ALREADY_REQUESTED`, 429 |
 | `cancelErasure` | DELETE `/{workspaceId}/erasure` | Owner role | — | 204 | 404, 409 `NOT_REQUESTED`, 409 `ERASURE_STARTED` |
+| `getWorkspaceSuspension` | GET `/{workspaceId}/suspension` | Any member, only while suspended | — | 200 name, since when, own role, names of the Owners, support address; never category or note | 404 |
+
+**While a workspace is suspended** (BR-OPS-014, D210) every other operation answers 403 `WORKSPACE_SUSPENDED`, except these.
+
+| Who | Still open |
+|---|---|
+| Owner | `getWorkspace`, `getMyMembership`, billing, checkout, portal and invoices, `getFieldDescriptors`, exports, `requestErasure`, `cancelErasure` |
+| Everyone | `listMyWorkspaces` (flagged `suspended`), `getWorkspaceSuspension` |
 
 The invitation token travels in the URL fragment and is posted in the body, as verification does today. Initial rate limits, accepted with this specification (D30) and tunable from observed traffic: workspace creation 5 per hour per user; invitations 50 per hour per workspace and 50 per hour per inviting user across workspaces (BR-TEN-024); preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
 
