@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { readRuntimeEnv } from "@folio/config/env";
 import { Queue, type RedisOptions } from "bullmq";
+import { StandaloneConnector } from "ioredis/built/connectors/index.js";
 import type { EventJob } from "./consumer.js";
 import { endsWithin } from "./ends-within.js";
 
@@ -43,6 +44,47 @@ export function queueConnection(role: "producer" | "worker", stopped: () => bool
     ? { ...shared, maxRetriesPerRequest: null }
     : // A producer fails fast while Redis is away: the outbox and reconciliation queue the work again later.
       { ...shared, maxRetriesPerRequest: 1, enableOfflineQueue: false, commandTimeout: 2500 };
+}
+
+type Socket = Awaited<ReturnType<StandaloneConnector["connect"]>>;
+
+/**
+ * The connections of the queue consumers. BullMQ cuts a connection only once Redis has greeted it, so one made just
+ * before Redis stopped answering would stay open for ever and keep the process alive. Their sockets are kept here to be
+ * cut directly.
+ */
+export class ConsumerConnections {
+  private readonly sockets = new Set<Socket>();
+  private stopped = false;
+
+  options(): RedisOptions {
+    const keep = (socket: Socket) => this.keep(socket);
+    class Connector extends StandaloneConnector {
+      override async connect(...args: Parameters<StandaloneConnector["connect"]>) {
+        return keep(await super.connect(...args));
+      }
+    }
+    return { ...queueConnection("worker", () => this.stopped), Connector: Connector as RedisOptions["Connector"] };
+  }
+
+  /** From now on a connection that ends is not made again. */
+  stop(): void {
+    this.stopped = true;
+  }
+
+  /** Ends every connection, whatever state it is in. */
+  cut(): void {
+    this.stop();
+    for (const socket of this.sockets) socket.destroy();
+  }
+
+  private keep(socket: Socket): Socket {
+    // A try that had begun when the others were cut.
+    if (this.stopped) return socket.destroy();
+    this.sockets.add(socket);
+    socket.once("close", () => this.sockets.delete(socket));
+    return socket;
+  }
 }
 
 /** One piece of scheduled work. `jobId` is stable, so asking twice for the same work queues it once. */

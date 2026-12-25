@@ -12,7 +12,7 @@ import { HealthMonitor } from "./health-monitor.js";
 import { Jobs, RunLater } from "./jobs.js";
 import { log } from "./log.js";
 import { answerMetrics, handlerFailures, mailFailures } from "./metrics.js";
-import { ATTEMPTS, EVENT_QUEUE, JOB_QUEUE, JobQueues, LONG_JOB_QUEUE, RETRY_BASE_MS, queueConnection, retryDelay } from "./queues.js";
+import { ATTEMPTS, ConsumerConnections, EVENT_QUEUE, JOB_QUEUE, JobQueues, LONG_JOB_QUEUE, RETRY_BASE_MS, retryDelay } from "./queues.js";
 import { RedisConnection } from "./redis.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { runAs } from "./request-context.js";
@@ -49,12 +49,12 @@ const STOP_LIMIT_MS = 15_000;
 @Injectable()
 export class WorkerRuntime implements BeforeApplicationShutdown {
   private readonly workers: Worker[] = [];
+  private readonly connections = new ConsumerConnections();
   private readonly loops: Array<Promise<void>> = [];
   private readonly wake = new AbortController();
   private health: Server | undefined;
   private lastRelay = 0;
   private stopLimitMs = STOP_LIMIT_MS;
-  private stopped = false;
 
   constructor(
     @Inject(Database) private readonly database: Database,
@@ -74,7 +74,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     this.stopLimitMs = options.stopLimitMs ?? STOP_LIMIT_MS;
     const worker = (name: string, run: (job: Job, token?: string) => Promise<void>, concurrency = CONCURRENCY) => {
       const instance = new Worker(name, run, {
-        connection: queueConnection("worker", () => this.stopped),
+        connection: this.connections.options(),
         concurrency,
         ...(options.lockDurationMs === undefined ? {} : { lockDuration: options.lockDurationMs }),
         ...(options.stalledIntervalMs === undefined ? {} : { stalledInterval: options.stalledIntervalMs }),
@@ -230,9 +230,10 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     this.wake.abort();
     const stopped = Promise.all([...this.loops, ...this.workers.map((worker) => worker.close())]);
     const ended = await endsWithin(stopped, this.stopLimitMs);
-    this.stopped = true;
+    this.connections.stop();
     if (!ended) {
       log.warn("Stopped before all work had finished.");
+      this.connections.cut();
       await endsWithin(Promise.all(this.workers.map((worker) => worker.disconnect())), 2_000);
     }
     await new Promise<void>((resolve) => (this.health ? this.health.close(() => resolve()) : resolve()));
