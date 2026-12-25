@@ -344,6 +344,7 @@ Pipeline, in order:
 | `payload_expires_at` | timestamptz | `received_at` plus the source's retention, which is `[OPEN]` (W10; recommendation 7 days) |
 | `received_at`, `processed_at` | timestamptz | |
 | `attempts` | smallint | Processing attempts, for monitoring |
+| `replay_of` | uuid null | The first delivery, when staff had it processed again (D209). Such a row is left out of the uniqueness below |
 
 - **Uniqueness.** `UNIQUE (workspace_id, source, external_id) WHERE workspace_id IS NOT NULL` and `UNIQUE (source, external_id) WHERE workspace_id IS NULL`. Insert uses `ON CONFLICT DO NOTHING`; a conflict acknowledges and queues nothing. Per-app sources rely on provider IDs being unique per provider (to be confirmed for each provider in its verification note).
 - **Receive.** When the target was resolved by B6, the transaction sets `app.workspace_id` from the target row read under its policy (a verified source, BR-PLT-003); otherwise it sets `app.system_job = 'inbound-intake'`. In one short transaction: insert the row and add the outbox event `platform.inbound-received.v1` with `{deliveryId, source}`, then commit, then acknowledge. If the database is unavailable, answer 503 so the sender retries (BR-PLT-012).

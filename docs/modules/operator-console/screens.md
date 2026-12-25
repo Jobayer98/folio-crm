@@ -189,16 +189,18 @@ List: title, priority, status, audience, from, until. Detail: preview as in the 
 | Range | 24 hours, 7 or 30 days; "Run checks" |
 | Metrics | Availability (90 days), latency p95 and p50, error rate, waiting jobs, webhook success, email jobs done |
 | Charts | Latency; error rate |
-| Components | API, web app, PostgreSQL, Redis, workers, email delivery, webhook processing: state and 90-day strip |
+| Components | API, web app, PostgreSQL, Redis, workers, email delivery, webhook processing: state and 90-day strip. Without a recent check: unknown |
 | Incidents | Title, state (investigating, identified, monitoring, resolved), components, start, end; updates in a side panel |
 
 ## Background Jobs
 
-Counts by state and queue. Columns: job, queue, business, status (pending, running, delayed, failed, dead, completed, cancelled), attempts, error, created. Detail: timeline, last error, allowed fields of the data. Actions: retry, cancel (BR-OPS-036).
+Counts by state and queue. Columns: job, queue, business, status (pending, running, delayed, failed, dead, completed, cancelled), attempts, error, created. Detail: timeline, last error, allowed fields of the data. Actions: retry, cancel (BR-OPS-036). Not every kind can be cancelled (D209).
 
 ## Webhook Logs
 
-Metrics: deliveries, delivered, retrying, failed. Tabs: incoming, outgoing. Filters: provider, event, status, business, date. Columns: event, direction, provider or address, business, status, HTTP code, attempts, duration, time. Detail in a side panel: allowed headers and fields, answer, attempts, link to the replayed delivery. Action: replay.
+Metrics: deliveries by status. Filters: source, status, date; the search also finds businesses. Columns: source, business, status, attempts, duration, time. Detail in a side panel: names of fields and size, error, attempts, link to the first delivery. Actions: replay, CSV.
+
+Incoming only: Folio sends no webhooks, and it stores neither HTTP code nor headers (D209).
 
 ## Customer Support
 

@@ -5838,3 +5838,60 @@ Manual test: README, "Platform admin", then Administrators & Roles. Invite a col
 Ready to reuse: `requests.ts` (queries, CSV answer), `administration.ts` (one change at a time), `Metrics`, `Person`, `LinkTabs` with counts, `ConfirmDialog` with its own label for the reason, `RecentActions`.
 
 Watch for: the points of the handoff after C02 still hold. A page placed first in the menu becomes the first page after sign-in, and browser tests expect it.
+
+### 2026-12-25 · M34-C06 System health, jobs and webhook logs (D209)
+
+Baseline: bb1b4d5. Migration 0086. No new dependency, no new setting. 14 new operations.
+
+Built: measured health with availability, response times and incidents; background jobs with retry and cancel; incoming webhooks with replay and CSV.
+
+| Command | Result |
+|---|---|
+| `operator-health`, `operator-operations`, `operator-operations-browser`, `operator-console-browser` | 17/17, 19/19, 12/12, 10/10 |
+| `operator-access`, `operator-account`, `operator-identity`, `operator-administrators`, its browser suite | 7/7, 7/7, 14/14, 15/15, 8/8 |
+| Modules whose jobs can be cancelled: sending, automation, exports, imports, reassignment, reminders | pass |
+| `inbound`, `events`, `foundation`, `architecture`, `workspace`, `security`, `observability`, `public-compat` | pass |
+| `resilience` | 6/6 alone; see below |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:lint`, `api:check`, `docs:check` | pass |
+| `pnpm audit --audit-level high` | no high finding; 5 moderate, as before |
+| `pnpm api:diff bb1b4d5` | no breaking change |
+
+After most of these suites ran, only the health monitor's stop limit changed. The console's health, operations and browser suites, `resilience`, build, lint and types ran again after it.
+
+**Open fault, older than this chore.** A worker told to stop while Redis does not answer sometimes never ends, so the last case of `resilience` fails now and then. In a reproduction the baseline got stuck in 3 of 4 rounds, this version in 2 of 3. The open sockets are queue connections made just before Redis stopped answering. The test is unchanged; the fix is a task of its own.
+
+**`resilience` needs the computer to itself.** Next to two other suites, two of its load cases failed as well; alone they passed.
+
+**Existing tests changed**, for the owner to check: two cases of `operator-console-browser` now land on System Health, the new first page. `foundation` counts the new migration and tables.
+
+**Differences from the prototype** (D209): no outgoing webhooks, HTTP codes or headers, because Folio has none; no status link in the header until C07.
+
+**For the owner to confirm** (D209): the thresholds, how long measurements are kept, and which jobs cannot be cancelled.
+
+Looked at in Chromium against the prototype at 390, 768, 1024 and 1440 px, with empty and error states.
+
+Not verified: a real email provider and public web address; 90 days of real measurements; Firefox and Safari; a screen reader; a real server. Swagger was checked through the generated document, not opened by hand. The full suite runs at the end of phase 1.
+
+Manual test: README, "Platform admin"; run `pnpm db:migrate` first.
+
+| Step | Expected |
+|---|---|
+| Open System Health a few minutes after the start | States for the API, database, Redis and workers; "unknown" for the web app on a local address |
+| Stop the worker, wait two rounds (10 minutes) | Workers are down and an incident is open; it closes after the worker is back |
+| Background Jobs: cancel a delayed reminder | A reason is asked for; the job shows as cancelled and the reminder is not sent |
+| Webhook Logs: open a delivery, replay it | A new delivery that names the first; no lead is made twice |
+
+### 2026-12-25 · Handoff after M34-C06
+
+**State.** Everything is committed on `dev`; nothing is pushed.
+
+| | |
+|---|---|
+| **Order from the owner** | "draw the customer-side screens, then build phase 1": M34-C01 to C07, local commits, no push |
+| **Next** | M34-C04, businesses: AC-OPS-025 to 031. **Waits for the owner's approval** of the customer-side drawings (`design/mockups`, commit 8aed4e6). C05 and C07 follow it |
+| **Can be done meanwhile** | The worker that does not end while Redis is silent (entry above) |
+| **At the end of the phase** | Full suite, walk-through on desktop and phone, `code-quality-review` and `security-assessment` |
+
+Ready to reuse: `LineChart`, `Timeline`, `RefreshFailure`, `FieldOutline`, `Titled`; `workspaceNames` and `workspacesNamed` of Tenancy for lists that show a business.
+
+Watch for: a job handler can be cancelled only if it has `cancel`, which ends the owner's own record. The Overview (C07) becomes the first page and moves the expectation in the browser tests again. A local database needs migrations 0084 to 0086 and `.env` the two passwords `ERASURE_DB_PASSWORD` and `OPERATOR_DB_PASSWORD`.

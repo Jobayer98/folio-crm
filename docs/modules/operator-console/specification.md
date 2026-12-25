@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 to C03 are built (D206 to D208), the rest of phase 1 follows.
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 to C03 and C06 are built (D206 to D209), the rest of phase 1 follows.
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -174,7 +174,9 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | PLT | `platform_providers` | provider, status, client ID, sealed secrets, last four, `rotated_at` | |
 | PLT | `system_email_templates`, `system_email_versions` | key, subject, body, version, note | |
 | PLT | `platform_settings` | section, values, `version` | One row per section |
-| PLT | `incidents`, `incident_updates`, `health_samples` | state, services, text; one row per check | |
+| PLT | `health_samples`, `health_traffic` | component, state, duration, error code, `slot` (one row per component and round); requests, errors and durations in 11 steps | Built, 0086. Kept 91 and 35 days |
+| PLT | `incidents`, `incident_updates` | component, title, state, start, end; state and text | Built, 0086. At most one open per component |
+| PLT | `inbound_deliveries` + | `replay_of` | Built, 0086 |
 
 Indexes: every list by its default sort plus ID; `operator_audit_logs` also by operator, business and action. Migrations only add; the move of `billing_plans` to versions is done in two releases (add and copy, then switch).
 
@@ -184,10 +186,10 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 |---|---|
 | `workspaces`, memberships, connections without credentials, subscriptions, usage, statistics, billing copies | Leads, contacts, companies, deals, activities, tasks, files, quotes, custom field values |
 | `users` without `password_hash`; sessions without digests | Conversations, messages, templates, automation content, API key digests, sealed secrets |
-| State, type, error code and times of jobs and webhook deliveries | Their content; the server returns only allowlisted fields of it |
+| State, type, error code and times of webhook deliveries; name of a workspace. Jobs are read from Redis | Body and sender's ID of a delivery. The server works out names of fields and sizes in the workspace's own context |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
 
-Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS tables, and add OPS events to the outbox. `folio_app` can only add log entries.
+Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables, and add OPS events to the outbox. `folio_app` can only add log entries.
 
 ## G. API
 
@@ -216,7 +218,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | | `testProvider`, `configureProvider`, `rotateProviderSecret`, `setProviderEnabled` | `integrations.manage` |
 | Emails | `listSystemEmails`, `getSystemEmail`, `previewSystemEmail` / `saveSystemEmailDraft`, `discardSystemEmailDraft`, `publishSystemEmail`, `restoreSystemEmailVersion`, `sendTestSystemEmail` | `content.view` / `content.manage` |
 | Announcements | `listAnnouncements`, `getAnnouncement` / `createAnnouncement`, `updateAnnouncement`, `publishAnnouncement`, `archiveAnnouncement` | `content.view` / `content.manage` |
-| Operations | `getHealth`, `listIncidents`, `getIncident`, `listJobs`, `getJob`, `listWebhookDeliveries`, `getWebhookDelivery` | `operations.view` |
+| Operations | `getHealth`, `listIncidents`, `getIncident`, `listJobs`, `getJobSummary`, `getJob`, `listWebhookDeliveries`, `getWebhookDeliverySummary`, `getWebhookDelivery`, `exportWebhookDeliveries` | `operations.view` |
 | | `runHealthChecks`, `retryJob`, `cancelJob`, `replayWebhookDelivery` | `operations.manage` |
 | Support | `listSupportTickets`, `getSupportTicket`, `listAccessRequests`, `getAccessRequest` | `support.view` |
 | | `replyToTicket`, `addTicketNote`, `updateTicket` | `support.manage` |
@@ -234,7 +236,7 @@ On the CRM's side, under `/{workspaceId}`:
 | `createSupportRequest`, `listSupportRequests`, `getSupportRequest`, `replyToSupportRequest` | The requester; Owners and Admins see all |
 | `listSupportAccess`, `approveSupportAccess`, `denySupportAccess`, `endSupportAccess` | Owner only |
 
-New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
+New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
 
 Limits per operator: sign-in 10 per 15 minutes per address and account; reading 300 a minute; changes 60 a minute; exports 10 an hour (proposed).
 

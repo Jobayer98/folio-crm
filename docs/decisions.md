@@ -3566,3 +3566,31 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** No migration. Production needs the new setting before anyone can be invited. Items 3, 4 and 6 are for the owner to confirm.
 
 **Status.** Accepted.
+
+## D209 · System health, background jobs and webhook logs of the platform admin · 2026-12-25
+
+**Context.** M34-C06. BR-OPS-035 to 038 say what holds. How health is measured, where the thresholds lie and what "cancel" means for each kind of job was open.
+
+**Decision** (agent; phase 1 ordered by the owner).
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Measuring | API and workers check every 5 minutes. The first to store a round wins, so one is missing only when all are down. Rounds are kept in memory while the database is away |
+| 2 | Thresholds (proposed) | Slow: an answer over 2 seconds. Workers: a job more than 5 minutes late. Webhooks, over the last hour: more than 10 % failed, or one waiting 15 minutes, is degraded; half failed, and at least 5, is down. After 11 minutes without a check: unknown |
+| 3 | Availability | Share of checks that were not down. A slow answer counts as available. The page's figure is the API's |
+| 4 | Incidents | Opened and closed by the measurements, after two checks in a row. Nobody writes them by hand |
+| 5 | What is not measured | Shown as unknown. The email provider is checked by the workers only, the web app only at a public HTTPS address |
+| 6 | Retention (proposed) | Checks 91 days, request counts 35 days, incidents without limit |
+| 7 | Jobs | Read live from Redis: the newest 1,000 per queue and state, and the page says when there are more. Cancelled ones come from the operator log |
+| 8 | Cancel | The owning module ends its own record in the same step, so that recovery does not start the job again. Jobs without such an end cannot be cancelled: record merge, mailbox sync, file scan, quote PDF, attachments, revoking access, scoring, erasure and schedules |
+| 9 | Contents | Names of fields and sizes only. Values appear for a few of our own fields, never for what a provider sent |
+| 10 | Webhooks | Incoming only: Folio sends none. HTTP code and headers are not stored, so they are not shown. Stripe's come with C10 |
+| 11 | Replay | A new row with the sender's ID and the first one's expiry date. One waiting at a time |
+| 12 | Database role | `folio_operator` also writes the health tables, and reads names of workspaces and deliveries without body or sender's ID |
+| 13 | First page | System Health is the first page after sign-in for roles that may see it, until the Overview (C07). The status link in the header comes with C07 |
+
+**Alternatives.** An outside monitoring service: a cost and a second place to look; it is still needed to notice that the whole server is gone. A copy of all jobs in the database: a write for every job, for a page few people open.
+
+**Consequences.** Migration 0086 only adds, apart from one unique index that is rebuilt. If the whole server is down, nothing is measured: the page shows a gap, not "down". Items 2, 6 and 8 are for the owner to confirm.
+
+**Status.** Accepted, except the numbers in items 2 and 6.
