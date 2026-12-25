@@ -274,6 +274,22 @@ test("TC-OPS-019 administrators and roles in the platform admin", async (t) => {
     await lead.getByRole("heading", { name: "Theo Marsh" }).waitFor();
     assert.equal(await lead.getByRole("region", { name: "Recent actions" }).count(), 0, "the log has a permission of its own");
     await lead.context().close();
+
+    // Someone who holds every permission, and is still no Super Admin.
+    await admin.query("insert into operator_roles (name, description, permissions) select 'Everything', 'For this test', permissions from operator_roles where name = 'Super Admin'");
+    const all = await open(await operator("Everything", "Ola Berg"));
+    await go(all, "/admins");
+    const changing = await choose(all, "Theo Marsh", "Change role");
+    const superOption = changing.locator("option", { hasText: "Super Admin (only a Super Admin can give it)" });
+    await superOption.waitFor({ state: "attached" });
+    assert.equal(await superOption.isDisabled(), true);
+    assert.equal(await changing.locator("option", { hasText: "Security Admin" }).isDisabled(), false);
+    await changing.getByRole("button", { name: "Cancel" }).click();
+    await all.getByRole("button", { name: "Invite administrator" }).click();
+    const inviting = all.getByRole("dialog", { name: "Invite an administrator" });
+    await inviting.locator("option", { hasText: "Super Admin (only a Super Admin can give it)" }).waitFor({ state: "attached" });
+    await shot(all, "invite-by-everything");
+    await all.context().close();
   });
 
   await t.test("AC-OPS-014: the pages fit at every width and work with the keyboard", async () => {

@@ -289,11 +289,12 @@ export class Operators {
     return outbox.add(tx, { type: "operator-console.operator-invited", version: 1, payload: { operatorId }, actorMembershipId: null });
   }
 
-  /** A role that exists and holds nothing the caller lacks. */
+  /** A role that exists and that the caller may give (BR-OPS-012). */
   private async giveable(tx: Transaction, caller: Administrator, roleId: string) {
     const role = await roleOf(tx, roleId);
     if (!role) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { roleId: "This role no longer exists." });
     assertMayGive(caller, role.permissions);
+    if (role.id === caller.superAdminRoleId && !caller.superAdmin) throw forbidden("Only a Super Admin can give the role Super Admin.");
     return role;
   }
 

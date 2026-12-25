@@ -239,6 +239,19 @@ test("TC-OPS-005 administrators and their roles", async (t) => {
     assert.deepEqual([await row(boss.id), await row(invited.id)], before, "nothing changed");
     assert.equal((await refusals()) - logged, 16, "each is in the log as denied");
     assert.equal((await boss.call("GET", "me")).status, 200, "their session goes on");
+    // Nor do they make a Super Admin, by invitation or by a change of role; every other role they may give.
+    const pat = await operator("Support Admin", "Pat Moss");
+    const ally = { name: "Lee Ally", email: "ally@folio.test" };
+    for (const refused of [await all.call("POST", "operators", { body: { ...ally, roleId: superRole } }), await actNow(all, pat.id, "role", { roleId: superRole })]) {
+      assert.deepEqual([refused.status, refused.code], [403, "OPERATOR_FORBIDDEN"]);
+      assert.match(refused.body.error.message, /Only a Super Admin can give/);
+    }
+    assert.equal(await count("select count(*) from operators where email = 'ally@folio.test'"), 0);
+    assert.equal((await row(pat.id)).role, "Support Admin");
+    assert.equal((await entries("result = 'DENIED' and operator_id = $1 and (action = 'operator.invite' or details->>'operatorId' = $2)", [all.id, pat.id])).length, 2, "both are in the log as denied");
+    assert.equal((await actNow(all, pat.id, "role", { roleId: await roleId("Security Admin") })).status, 200);
+    assert.equal((await actNow(amara, pat.id, "role", { roleId: superRole })).status, 200, "a Super Admin gives the role");
+    assert.equal((await actNow(amara, pat.id, "suspend")).status, 200);
     // Others are managed as before, and a Super Admin does all three to another one.
     const zoe = await operator("Support Admin", "Zoe Hart");
     for (const [what, more] of [["role", { roleId: readOnly }], ["reset-code"], ["suspend"]]) assert.equal((await actNow(all, zoe.id, what, more)).status, 200, what);

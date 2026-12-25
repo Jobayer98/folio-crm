@@ -363,7 +363,7 @@ export interface paths {
         put?: never;
         /**
          * Invite an administrator
-         * @description Sends an email with a link that works once, for 72 hours. The address must belong to an allowed domain (400) and to no other administrator (409 EMAIL_IN_USE). The role may hold no permission that the caller lacks (403).
+         * @description Sends an email with a link that works once, for 72 hours. The address must belong to an allowed domain (400) and to no other administrator (409 EMAIL_IN_USE). The role may hold no permission that the caller lacks, and only a Super Admin may give the role Super Admin (403).
          */
         post: operations["inviteOperator"];
         delete?: never;
@@ -462,7 +462,7 @@ export interface paths {
         get?: never;
         /**
          * Change an administrator's role
-         * @description Works from their next request on; their sessions stay. The new role may hold no permission that the caller lacks (403). Only a Super Admin may do this to a Super Admin (403). 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
+         * @description Works from their next request on; their sessions stay. The new role may hold no permission that the caller lacks, and only a Super Admin may give the role Super Admin (403). Only a Super Admin may do this to a Super Admin (403). 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
          */
         put: operations["changeOperatorRole"];
         post?: never;
