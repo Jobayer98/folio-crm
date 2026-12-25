@@ -20,15 +20,19 @@ const actions = {
 } as const;
 export type AdminAction = keyof typeof actions;
 
+/** Only a Super Admin suspends a Super Admin, changes their role or resets their code. */
+export const outranks = (admin: Admin, me: Session["me"]) => admin.role.name === "Super Admin" && me.role !== "Super Admin";
+
 /** What the signed-in administrator may do with another one now. Nothing with their own account. */
 function possible(admin: Admin, { me, can }: Session): AdminAction[] {
   if (!can("admins.manage") || admin.id === me.id) return [];
+  const allowed = !outranks(admin, me);
   return [
     ...(admin.status === "INVITED" ? (["resend"] as const) : []),
-    "role",
+    ...(allowed ? (["role"] as const) : []),
     ...(admin.locked && me.role === "Super Admin" ? (["unlock"] as const) : []),
-    ...(admin.codeSet ? (["reset"] as const) : []),
-    admin.status === "SUSPENDED" ? "restore" : "suspend",
+    ...(allowed && admin.codeSet ? (["reset"] as const) : []),
+    ...(admin.status === "SUSPENDED" ? (["restore"] as const) : allowed ? (["suspend"] as const) : []),
   ];
 }
 

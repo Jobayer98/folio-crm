@@ -9,7 +9,7 @@ import { type Schema, api, isMissing } from "../../lib/api";
 import { date, dateTime, deviceName, plural, relative } from "../../lib/format";
 import { RecentActions } from "../audit/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
-import { EndSessionDialog, useAdminActions } from "./actions";
+import { EndSessionDialog, outranks, useAdminActions } from "./actions";
 import { CodeBadge, StatusBadges, lastActive } from "./data";
 import { permissionAreas } from "./permissions";
 
@@ -65,6 +65,7 @@ function Details({ admin }: { admin: Detail }) {
         }
       />
       {self && can("admins.manage") && <Callout tone="neutral">You cannot change your own role or status. Another administrator does that.</Callout>}
+      {!self && can("admins.manage") && outranks(admin, me) && <Callout tone="neutral">Only a Super Admin can suspend a Super Admin, change their role or reset their code.</Callout>}
       <div className="grid cols-main align-start">
         <div className="stack">
           <OpenSessions admin={admin} />
