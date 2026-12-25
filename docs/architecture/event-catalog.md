@@ -92,6 +92,18 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Consumer re-check | The state still fits the notice, the workspace is active and the member is still an Owner |
 | Milestone | M24 (D195) |
 
+### EVT-operator-console: operator-invited.v1, password-reset-requested.v1, code-reset.v1
+
+| Attribute | Value |
+|---|---|
+| Producer | MOD-OPS, with the change: an invitation is created or sent again, a new password is asked for, an administrator's code is reset |
+| Consumers | MOD-OPS delivery handlers in the worker, on the console's own database role |
+| Payload | `operatorId`. No workspace: administrators belong to none |
+| Secret handling | Same as invitations (D26): the handler makes the link when it sends |
+| Idempotency | Consumer marker. A repeated delivery sends a newer link, and the earlier one stops working |
+| Consumer re-check | Invited, or active for a new password; otherwise nothing is sent |
+| Milestone | M34 |
+
 ## 2b. Proposed post-MVP events (D132 to D136)
 
 **Proposed (written under D128; not accepted).** Each is promoted from a candidate (§3) or added with the named consumer its specification gives (D28). Envelope as §1; payloads are IDs and minimal change facts; each consumer re-reads current state. Each gets a fixture per version when its milestone starts.

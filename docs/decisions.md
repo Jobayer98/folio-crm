@@ -3544,3 +3544,25 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** A third web app to build. No server runs it yet: address, container and Caddy entry come with hosting (D08).
 
 **Status.** Accepted.
+
+## D208 · Administrators and roles of the platform admin · 2026-12-25
+
+**Context.** M34-C03. BR-OPS-007, 011 and 012 say what holds; how the server keeps it, and a few cases they leave open, were to be settled.
+
+**Decision** (agent; phase 1 ordered by the owner).
+1. **Allowed domains are a server setting**, `OPERATOR_EMAIL_DOMAINS`, matched exactly. Without it: any address in development, none in production. The server command for the first Super Admin is not bound by it.
+2. **One change at a time.** Every change of an administrator or role waits for the one before and then reads the caller again. So two Super Admins cannot suspend each other, and someone just suspended changes nothing more.
+3. **Another Super Admin must be able to sign in**: a locked one does not count. Stricter than the text.
+4. **Only a Super Admin unlocks** (BR-OPS-002), although §G named only `admins.manage`; both are needed.
+5. **Giving a permission one lacks** is refused on invitation, change of role, new role and when added to a role. What a role already holds may stay. Restoring someone is not giving.
+6. **A reason** is asked for change of role, suspend, restore, unlock and reset of the code. The prototype did not ask for it on a change of role; BR-OPS-008 does.
+7. **Reset of the code emails the person** (threat TM-210). Sending an invitation again ends the old link at once.
+8. **Someone suspended before accepting** goes back to invited and needs a new link.
+9. **Refused changes** are logged as denied, not as failed.
+10. **Added to §G's list**: export of administrators, counts for the page's figures, error `ROLE_BUILT_IN`. Sessions have no export and no location, which is not collected.
+
+**Alternatives.** Locking only the two accounts involved: more cases to get right for something that happens rarely. Domains on the settings page: that page comes with C18.
+
+**Consequences.** No migration. Production needs the new setting before anyone can be invited. Items 3, 4 and 6 are for the owner to confirm.
+
+**Status.** Accepted.

@@ -5795,3 +5795,46 @@ Watch for:
 - The audit list is built, so C03 only adds what AC-OPS-024 still asks for.
 - The local database does not have migrations 0084 and 0085 yet. `.env` lacks `ERASURE_DB_PASSWORD` and `OPERATOR_DB_PASSWORD`; the roles come first (README, Troubleshooting).
 - Lock after 8 failures is a proposal (`[OPEN]`, D206 item 6).
+
+### 2026-12-25 · M34-C03 Administrators and roles (D208)
+
+Baseline: 79f9b9d. No migration, no new dependency. 17 new operations. New setting `OPERATOR_EMAIL_DOMAINS`.
+
+Built: administrators with invitation, change of role, suspension, restoring, unlocking, reset of the code, export; everyone's sessions; roles with permission table and editor; the emails for an invitation and a reset code. The audit log now also filters by the new actions and by roles.
+
+| Command | Result |
+|---|---|
+| `operator-administrators`, `operator-access`, `operator-account`, `operator-identity` | 15/15, 7/7, 7/7, 14/14 |
+| `operator-administrators-browser`, `operator-console-browser` | 8/8, 10/10 |
+| `architecture`, `workspace`, `foundation`, `public-compat` | 7/7, 6/6, 5/5, 3/3 |
+| `mail`, `purge`, `security`, `proxy-operator`, `health` | 5/5, 10/10, 12/12, 5/5, 1/1 |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:lint`, `api:check`, `docs:check` | pass |
+| `pnpm audit --audit-level high` | no high finding; 5 moderate, as before |
+| `pnpm api:diff 79f9b9d` | no breaking change |
+
+**Faults found by the tests and fixed.** Every role showed 0 administrators. A choice in a row's menu would also have opened the row. Closing a dialog lost the keyboard focus, in the whole app. On a phone, long permission names ran over the ticks.
+
+**Existing tests changed**, for the owner to check: two cases of `operator-console-browser` land on "Administrators & Roles", which now comes first in the menu. The refusal case of `operator-access` expected refusals for one role only; it now compares the exact refusals of every role.
+
+**For the owner to confirm** (D208): a locked Super Admin does not count as the second one; only a Super Admin unlocks; a change of role asks for a reason.
+
+Looked at in Chromium against the prototype: list, roles, sessions, administrator, role editor and dialogs, at 1440 px and partly at 390 px; the automated check for sideways overflow ran at 390, 768, 1024 and 1440 px.
+
+Not verified: a real email provider; Firefox and Safari; a screen reader; a real server. Swagger was checked through the generated document, not opened by hand. The full suite runs at the end of phase 1.
+
+Manual test: README, "Platform admin", then Administrators & Roles. Invite a colleague. Expected: an email in Mailpit, and "Invited" in the list. Suspend them after they signed in. Expected: a reason is asked for, and their window asks them to sign in again. Open your own account there. Expected: no way to change your role.
+
+### 2026-12-25 · Handoff after M34-C03
+
+**State.** Everything is committed on `dev`; nothing is pushed.
+
+| | |
+|---|---|
+| **Order from the owner** | "draw the customer-side screens, then build phase 1": M34-C01 to C07, local commits, no push |
+| **Next** | M34-C06, system health, incidents, jobs, webhook logs: AC-OPS-036 to 041, BR-OPS-035 to 038 |
+| **Waits for the owner** | Approval of the customer-side drawings (`design/mockups`, commit 8aed4e6), for C04; C05 and C07 follow it |
+| **At the end of the phase** | Full suite, walk-through on desktop and phone, `code-quality-review` and `security-assessment` |
+
+Ready to reuse: `requests.ts` (queries, CSV answer), `administration.ts` (one change at a time), `Metrics`, `Person`, `LinkTabs` with counts, `ConfirmDialog` with its own label for the reason, `RecentActions`.
+
+Watch for: the points of the handoff after C02 still hold. A page placed first in the menu becomes the first page after sign-in, and browser tests expect it.

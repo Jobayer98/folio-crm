@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 is done (D206), the rest of phase 1 follows.
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 to C03 are built (D206 to D208), the rest of phase 1 follows.
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -69,7 +69,7 @@ A separate website for the people who run Folio. They sign in with their own acc
 | BR-OPS-008 | **Sensitive actions** show what will happen, ask for a reason of 10 to 500 characters and some for a category or for typing a name. The server requires them too |
 | BR-OPS-009 | **Concurrent edits**: each change carries the version it was based on; an old one gets 409 and the current state |
 | BR-OPS-010 | **CSV export** has the rows and columns the operator may see, at most 10,000 rows, is recorded, and neutralizes cells that start a formula |
-| BR-OPS-011 | **Operators**: invited with name (up to 80), work email on an allowed domain and a role; the invitation works once, for 72 hours. Nobody changes their own role or status. The last active Super Admin cannot be suspended or given another role, also when two operators try at once. Reset of the code asks how identity was confirmed and ends their sessions |
+| BR-OPS-011 | **Operators**: invited with name (up to 80), work email on an allowed domain (`OPERATOR_EMAIL_DOMAINS`, exact match) and a role; the invitation works once, for 72 hours. Nobody changes their own role or status. The last active Super Admin cannot be suspended or given another role, also when two operators try at once; a locked one does not count as another (D208). Reset of the code asks how identity was confirmed and ends their sessions |
 | BR-OPS-012 | **Roles**: six built-in ones that cannot be edited ([table](#operator-permissions-and-roles)) and custom ones: name unique, up to 40; description up to 120; at least one permission. A `manage` permission brings its `view`. A role in use cannot be deleted. Nobody gives a permission they don't have |
 
 ### Businesses and users
@@ -221,8 +221,8 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | Support | `listSupportTickets`, `getSupportTicket`, `listAccessRequests`, `getAccessRequest` | `support.view` |
 | | `replyToTicket`, `addTicketNote`, `updateTicket` | `support.manage` |
 | | `requestAccess`, `withdrawAccessRequest`, `endAccess`, `viewWithAccess` | `support.access` |
-| Administrators | `listOperators`, `getOperator`, `listOperatorRoles`, `getOperatorRole`, `listOperatorSessions` | `admins.view` |
-| | `inviteOperator`, `resendOperatorInvitation`, `changeOperatorRole`, `suspendOperator`, `restoreOperator`, `unlockOperator`, `resetOperatorCode`, `revokeOperatorSession`, `createOperatorRole`, `updateOperatorRole`, `deleteOperatorRole` | `admins.manage` |
+| Administrators | `listOperators`, `exportOperators`, `getOperatorSummary`, `getOperator`, `listOperatorRoles`, `getOperatorRole`, `listOperatorSessions` | `admins.view` |
+| | `inviteOperator`, `resendOperatorInvitation`, `changeOperatorRole`, `suspendOperator`, `restoreOperator`, `unlockOperator`, `resetOperatorCode`, `revokeOperatorSession`, `createOperatorRole`, `updateOperatorRole`, `deleteOperatorRole` | `admins.manage`; `unlockOperator` also needs the role Super Admin (BR-OPS-002) |
 | Audit log | `listOperatorAudit`, `getOperatorAuditEntry`, `exportOperatorAudit`, `getOperatorAuditFilters` | `audit.view` |
 | Settings | `getPlatformSettings` / `updatePlatformSettings` | `settings.view` / `settings.manage`; sensitive and destructive sections `settings.security` |
 
@@ -234,7 +234,7 @@ On the CRM's side, under `/{workspaceId}`:
 | `createSupportRequest`, `listSupportRequests`, `getSupportRequest`, `replyToSupportRequest` | The requester; Owners and Admins see all |
 | `listSupportAccess`, `approveSupportAccess`, `denySupportAccess`, `endSupportAccess` | Owner only |
 
-New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
+New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
 
 Limits per operator: sign-in 10 per 15 minutes per address and account; reading 300 a minute; changes 60 a minute; exports 10 an hour (proposed).
 
@@ -249,7 +249,7 @@ Limits per operator: sign-in 10 per 15 minutes per address and account; reading 
 | PLT | Jobs, health, settings, templates, flags | `FeatureAccess.isOn(workspace, feature)`: the one place that decides BR-OPS-029 |
 | CUS, LEA, SAL, FIL | One count per workspace for the daily statistics | — |
 
-Events: `operator-console.operator-invited.v1`, `.ticket-replied.v1`, `.access-requested.v1`, `.access-decided.v1`, `tenancy.workspace-suspended.v1`, `tenancy.workspace-reactivated.v1`. IDs only. OPS sends its emails through the outbox. If Stripe or a provider is down, only the screens that need it say so.
+Events: `operator-console.operator-invited.v1`, `.code-reset.v1`, `.ticket-replied.v1`, `.access-requested.v1`, `.access-decided.v1`, `tenancy.workspace-suspended.v1`, `tenancy.workspace-reactivated.v1`. IDs only. OPS sends its emails through the outbox. If Stripe or a provider is down, only the screens that need it say so.
 
 ## I. Security
 
