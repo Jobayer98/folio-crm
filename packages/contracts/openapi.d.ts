@@ -5178,6 +5178,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the state of the whole platform */
+        get: operations["getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/overview/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the overview's figures as CSV */
+        get: operations["exportOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/platform-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether the platform works */
+        get: operations["getPlatformStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find businesses and users */
+        get: operations["searchPlatform"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the signed-in operator's notices */
+        get: operations["listOperatorNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notice, or all seen ones, as read */
+        post: operations["markOperatorNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10072,6 +10174,176 @@ export interface components {
         };
         OperatorUserChangeInput: {
             reason: string;
+        };
+        OperatorOverviewDays: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: number;
+            /** Format: date */
+            comparedFrom: string;
+            /** Format: date */
+            comparedTo: string;
+        };
+        OperatorAttention: {
+            incidents?: components["schemas"]["OperatorIncidentSummary"][];
+            deadJobs?: number | null;
+            pastDue?: number;
+            trialsEnding?: number;
+        };
+        OperatorComparedFigure: {
+            value: number | null;
+            before: number | null;
+        };
+        OperatorGrowthMonth: {
+            month: string;
+            gained: number;
+            lost: number;
+        };
+        OperatorBusinessFigures: {
+            total: components["schemas"]["OperatorComparedFigure"];
+            active: components["schemas"]["OperatorComparedFigure"];
+            registered: components["schemas"]["OperatorComparedFigure"];
+            months: components["schemas"]["OperatorGrowthMonth"][];
+        };
+        OperatorPlanSubscriptions: {
+            code: string;
+            name: string;
+            active: number;
+            trialing: number;
+            pastDue: number;
+            trialsEnding: number;
+        };
+        OperatorSubscriptionFigures: {
+            active: components["schemas"]["OperatorComparedFigure"];
+            trialing: components["schemas"]["OperatorComparedFigure"];
+            pastDue: components["schemas"]["OperatorComparedFigure"];
+            plans: components["schemas"]["OperatorPlanSubscriptions"][];
+        };
+        OperatorRevenueMonth: {
+            month: string;
+            mrrMinor: number | null;
+        };
+        OperatorCurrencyRevenue: {
+            currency: string;
+            mrr: components["schemas"]["OperatorComparedFigure"];
+            pastDueMinor: number;
+            months: components["schemas"]["OperatorRevenueMonth"][];
+        };
+        OperatorPlanRevenue: {
+            code: string;
+            currency: string;
+            mrrMinor: number;
+        };
+        OperatorRevenueFigures: {
+            currencies: components["schemas"]["OperatorCurrencyRevenue"][];
+            plans: components["schemas"]["OperatorPlanRevenue"][];
+        };
+        OperatorUserFigures: {
+            total: number;
+            active: number | null;
+        };
+        OperatorComponentState: {
+            /** @enum {string} */
+            id: "api" | "web" | "postgres" | "redis" | "workers" | "email" | "webhooks";
+            /** @enum {string} */
+            state: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            availability: number | null;
+        };
+        OperatorOverviewHealth: {
+            /** @enum {string} */
+            status: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            /** Format: date-time */
+            checkedAt: string | null;
+            components: components["schemas"]["OperatorComponentState"][];
+        };
+        OperatorLatestAction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            operatorName: string;
+            action: string;
+            /** @enum {string} */
+            result: "SUCCESS" | "FAILURE" | "DENIED";
+            subject: string | null;
+        };
+        OperatorOverview: {
+            /** Format: date-time */
+            generatedAt: string;
+            range: components["schemas"]["OperatorOverviewDays"];
+            attention: components["schemas"]["OperatorAttention"];
+            businesses?: components["schemas"]["OperatorBusinessFigures"];
+            subscriptions?: components["schemas"]["OperatorSubscriptionFigures"];
+            revenue?: components["schemas"]["OperatorRevenueFigures"];
+            users?: components["schemas"]["OperatorUserFigures"];
+            health?: components["schemas"]["OperatorOverviewHealth"];
+            latestBusinesses?: components["schemas"]["OperatorBusinessSummary"][];
+            latestActions?: components["schemas"]["OperatorLatestAction"][];
+        };
+        OperatorOverviewResponse: {
+            data: components["schemas"]["OperatorOverview"];
+        };
+        OperatorPlatformStatus: {
+            /** @enum {string} */
+            status: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            /** Format: date-time */
+            checkedAt: string | null;
+            openIncidents: number;
+            deadJobs: number | null;
+        };
+        OperatorPlatformStatusResponse: {
+            data: components["schemas"]["OperatorPlatformStatus"];
+        };
+        OperatorFoundBusiness: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+            ownerEmail: string | null;
+        };
+        OperatorFoundUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
+        };
+        OperatorSearchResults: {
+            businesses?: components["schemas"]["OperatorFoundBusiness"][];
+            users?: components["schemas"]["OperatorFoundUser"][];
+        };
+        OperatorSearchResponse: {
+            data: components["schemas"]["OperatorSearchResults"];
+        };
+        OperatorNotice: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY";
+            /** Format: uuid */
+            target: string | null;
+            label: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        OperatorNotices: {
+            unread: number;
+            items: components["schemas"]["OperatorNotice"][];
+        };
+        OperatorNoticesResponse: {
+            data: components["schemas"]["OperatorNotices"];
+        };
+        OperatorNoticesReadInput: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            until?: string;
         };
     };
     responses: never;
@@ -41881,6 +42153,432 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getOverview: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOverviewResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    exportOverview: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlatformStatusResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    searchPlatform: {
+        parameters: {
+            query: {
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSearchResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listOperatorNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorNoticesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    markOperatorNotificationsRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorNoticesReadInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

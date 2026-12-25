@@ -5,7 +5,8 @@ import { workspaceMemberships as memberships, workspaces, type SuspensionCategor
 import { and, asc, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { IdentityDirectory } from "../auth/public.js";
-import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
+import { Database, apiError, notFound, outbox, type Transaction } from "../platform/public.js";
+import { workspaceReactivatedEvent, workspaceSuspendedEvent } from "./events.js";
 import type { ActorContext } from "./pipeline.js";
 import type { WorkspaceSuspensionResponse } from "./types.js";
 
@@ -50,6 +51,7 @@ export async function suspendWorkspace(tx: Transaction, change: SuspensionChange
     .where(eq(workspaces.id, workspaceId));
   // The members' own log says that it happened. Why stays with the platform.
   await append(tx, { type: "SYSTEM", workspaceId }, { action: "workspace.suspended", entityType: "workspace", entityId: workspaceId, changes: {} });
+  await outbox.add(tx, { ...workspaceSuspendedEvent, payload: { workspaceId }, actorMembershipId: null });
   return { name: row.name };
 }
 
@@ -71,6 +73,7 @@ export async function reactivateWorkspace(tx: Transaction, change: SuspensionCha
     })
     .where(eq(workspaces.id, workspaceId));
   await append(tx, { type: "SYSTEM", workspaceId }, { action: "workspace.reactivated", entityType: "workspace", entityId: workspaceId, changes: {} });
+  await outbox.add(tx, { ...workspaceReactivatedEvent, payload: { workspaceId }, actorMembershipId: null });
   return { name: row.name, category: row.category };
 }
 

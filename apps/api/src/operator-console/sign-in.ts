@@ -144,8 +144,11 @@ export class SignIn {
     return outcome;
   }
 
-  /** The operator behind a confirmed session, with the status, role and permissions of this moment (BR-OPS-004). */
-  async current(token: string | undefined): Promise<OperatorContext> {
+  /**
+   * The operator behind a confirmed session, with the status, role and permissions of this moment (BR-OPS-004). A
+   * request that a page made by itself, with nobody at it, does not keep the session alive.
+   */
+  async current(token: string | undefined, { unattended = false } = {}): Promise<OperatorContext> {
     if (!token) throw signInAgain();
     const found = await this.database.run(async (tx) => {
       const [row] = await tx
@@ -165,7 +168,7 @@ export class SignIn {
         .innerJoin(operatorRoles, eq(operatorRoles.id, operators.roleId))
         .where(eq(sessions.tokenHash, digest(token)));
       // One write a minute is exact enough for an idle time of half an hour.
-      if (row?.confirmed && !row.revoked && !row.expired && row.stale) await tx.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sessionId));
+      if (row?.confirmed && !row.revoked && !row.expired && row.stale && !unattended) await tx.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sessionId));
       return row;
     });
     if (!found || found.revoked || found.status !== "ACTIVE") throw signInAgain();

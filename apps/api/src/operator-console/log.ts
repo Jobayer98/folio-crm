@@ -44,6 +44,7 @@ export const operatorActions = [
   "operator.suspend",
   "operator.unlock",
   "operator.update",
+  "overview.export",
   "role.create",
   "role.delete",
   "role.update",

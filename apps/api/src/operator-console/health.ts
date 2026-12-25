@@ -27,12 +27,10 @@ export class SystemHealth {
       this.queues(),
     ]);
     const { components, traffic, deliveries, open } = stored;
-    const has = (state: string) => components.some((component) => component.state === state);
     return {
       data: {
         range,
-        status: has("DOWN") ? ("DOWN" as const) : has("DEGRADED") ? ("DEGRADED" as const) : has("UNKNOWN") ? ("UNKNOWN" as const) : ("OPERATIONAL" as const),
-        checkedAt: components.reduce<string | null>((last, { checkedAt }) => (checkedAt && (!last || checkedAt > last) ? checkedAt : last), null),
+        ...verdict(components),
         components,
         metrics: {
           availability: components.find(({ id }) => id === "api")?.availability ?? null,
@@ -48,6 +46,23 @@ export class SystemHealth {
         openIncidents: open.rows,
       },
     };
+  }
+
+  /** What the bar above every page shows. */
+  async status() {
+    const [stored, deadJobs] = await Promise.all([
+      this.database.run(async (tx) => ({ components: await this.records.states(tx, new Date()), open: await this.records.incidents(tx, { status: "open", offset: 0, limit: 1 }) })),
+      this.deadJobs(),
+    ]);
+    return { data: { ...verdict(stored.components), openIncidents: stored.open.total, deadJobs } };
+  }
+
+  /** Null while Redis is away. */
+  async deadJobs(): Promise<number | null> {
+    return this.board.counts().then(
+      (counts) => counts.reduce((sum, queue) => sum + queue.dead, 0),
+      () => null,
+    );
   }
 
   async incidents({ status, ...page }: OperatorIncidentsPage) {
@@ -85,4 +100,10 @@ export class SystemHealth {
       return { waitingJobs: null, deadJobs: null, emails: null, emailSuccess: null };
     }
   }
+}
+
+/** The platform is as well as its worst component; what is not measured is never called healthy. */
+export function verdict(components: ReadonlyArray<{ state: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN"; checkedAt: string | null }>) {
+  const status = (["DOWN", "DEGRADED", "UNKNOWN"] as const).find((state) => components.some((component) => component.state === state)) ?? ("OPERATIONAL" as const);
+  return { status, checkedAt: components.reduce<string | null>((last, { checkedAt }) => (checkedAt && (!last || checkedAt > last) ? checkedAt : last), null) };
 }

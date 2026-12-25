@@ -972,3 +972,200 @@ OperatorUserChangeInput:
   required: [reason]
   properties:
     reason: {type: string, minLength: 10, maxLength: 500}
+OperatorOverviewDays:
+  type: object
+  required: [from, to, days, comparedFrom, comparedTo]
+  properties:
+    from: {type: string, format: date}
+    to: {type: string, format: date}
+    days: {type: integer, minimum: 1}
+    comparedFrom: {type: string, format: date}
+    comparedTo: {type: string, format: date}
+OperatorComparedFigure:
+  type: object
+  required: [value, before]
+  properties:
+    value: {type: integer, minimum: 0, nullable: true}
+    before: {type: integer, minimum: 0, nullable: true}
+OperatorGrowthMonth:
+  type: object
+  required: [month, gained, lost]
+  properties:
+    month: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}
+    gained: {type: integer, minimum: 0}
+    lost: {type: integer, minimum: 0}
+OperatorBusinessFigures:
+  type: object
+  required: [total, active, registered, months]
+  properties:
+    total: {$ref: "#/OperatorComparedFigure"}
+    active: {$ref: "#/OperatorComparedFigure"}
+    registered: {$ref: "#/OperatorComparedFigure"}
+    months: {type: array, items: {$ref: "#/OperatorGrowthMonth"}}
+OperatorPlanSubscriptions:
+  type: object
+  required: [code, name, active, trialing, pastDue, trialsEnding]
+  properties:
+    code: {type: string}
+    name: {type: string}
+    active: {type: integer, minimum: 0}
+    trialing: {type: integer, minimum: 0}
+    pastDue: {type: integer, minimum: 0}
+    trialsEnding: {type: integer, minimum: 0}
+OperatorSubscriptionFigures:
+  type: object
+  required: [active, trialing, pastDue, plans]
+  properties:
+    active: {$ref: "#/OperatorComparedFigure"}
+    trialing: {$ref: "#/OperatorComparedFigure"}
+    pastDue: {$ref: "#/OperatorComparedFigure"}
+    plans: {type: array, items: {$ref: "#/OperatorPlanSubscriptions"}}
+OperatorRevenueMonth:
+  type: object
+  required: [month, mrrMinor]
+  properties:
+    month: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}
+    mrrMinor: {type: integer, minimum: 0, nullable: true}
+OperatorCurrencyRevenue:
+  type: object
+  required: [currency, mrr, pastDueMinor, months]
+  properties:
+    currency: {type: string}
+    mrr: {$ref: "#/OperatorComparedFigure"}
+    pastDueMinor: {type: integer, minimum: 0}
+    months: {type: array, items: {$ref: "#/OperatorRevenueMonth"}}
+OperatorPlanRevenue:
+  type: object
+  required: [code, currency, mrrMinor]
+  properties:
+    code: {type: string}
+    currency: {type: string}
+    mrrMinor: {type: integer, minimum: 0}
+OperatorRevenueFigures:
+  type: object
+  required: [currencies, plans]
+  properties:
+    currencies: {type: array, items: {$ref: "#/OperatorCurrencyRevenue"}}
+    plans: {type: array, items: {$ref: "#/OperatorPlanRevenue"}}
+OperatorUserFigures:
+  type: object
+  required: [total, active]
+  properties:
+    total: {type: integer, minimum: 0}
+    active: {type: integer, minimum: 0, nullable: true}
+OperatorAttention:
+  type: object
+  properties:
+    incidents: {type: array, items: {$ref: "#/OperatorIncidentSummary"}}
+    deadJobs: {type: integer, minimum: 0, nullable: true}
+    pastDue: {type: integer, minimum: 0}
+    trialsEnding: {type: integer, minimum: 0}
+OperatorComponentState:
+  type: object
+  required: [id, state, availability]
+  properties:
+    id: {type: string, enum: [api, web, postgres, redis, workers, email, webhooks]}
+    state: {type: string, enum: [OPERATIONAL, DEGRADED, DOWN, UNKNOWN]}
+    availability: {type: number, minimum: 0, maximum: 100, nullable: true}
+OperatorOverviewHealth:
+  type: object
+  required: [status, checkedAt, components]
+  properties:
+    status: {type: string, enum: [OPERATIONAL, DEGRADED, DOWN, UNKNOWN]}
+    checkedAt: {type: string, format: date-time, nullable: true}
+    components: {type: array, items: {$ref: "#/OperatorComponentState"}}
+OperatorLatestAction:
+  type: object
+  required: [id, occurredAt, operatorName, action, result, subject]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    operatorName: {type: string}
+    action: {type: string}
+    result: {type: string, enum: [SUCCESS, FAILURE, DENIED]}
+    subject: {type: string, nullable: true}
+OperatorOverview:
+  type: object
+  required: [generatedAt, range, attention]
+  properties:
+    generatedAt: {type: string, format: date-time}
+    range: {$ref: "#/OperatorOverviewDays"}
+    attention: {$ref: "#/OperatorAttention"}
+    businesses: {$ref: "#/OperatorBusinessFigures"}
+    subscriptions: {$ref: "#/OperatorSubscriptionFigures"}
+    revenue: {$ref: "#/OperatorRevenueFigures"}
+    users: {$ref: "#/OperatorUserFigures"}
+    health: {$ref: "#/OperatorOverviewHealth"}
+    latestBusinesses: {type: array, items: {$ref: "#/OperatorBusinessSummary"}}
+    latestActions: {type: array, items: {$ref: "#/OperatorLatestAction"}}
+OperatorOverviewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorOverview"}
+OperatorPlatformStatus:
+  type: object
+  required: [status, checkedAt, openIncidents, deadJobs]
+  properties:
+    status: {type: string, enum: [OPERATIONAL, DEGRADED, DOWN, UNKNOWN]}
+    checkedAt: {type: string, format: date-time, nullable: true}
+    openIncidents: {type: integer, minimum: 0}
+    deadJobs: {type: integer, minimum: 0, nullable: true}
+OperatorPlatformStatusResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorPlatformStatus"}
+OperatorFoundBusiness:
+  type: object
+  required: [id, name, status, ownerEmail]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    status: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    ownerEmail: {type: string, nullable: true}
+OperatorFoundUser:
+  type: object
+  required: [id, name, email, status]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string}
+    status: {type: string, enum: [ACTIVE, PENDING, DISABLED, LOCKED]}
+OperatorSearchResults:
+  type: object
+  properties:
+    businesses: {type: array, items: {$ref: "#/OperatorFoundBusiness"}}
+    users: {type: array, items: {$ref: "#/OperatorFoundUser"}}
+OperatorSearchResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorSearchResults"}
+OperatorNotice:
+  type: object
+  required: [id, kind, target, label, createdAt, readAt]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY]}
+    target: {type: string, format: uuid, nullable: true}
+    label: {type: string, nullable: true}
+    createdAt: {type: string, format: date-time}
+    readAt: {type: string, format: date-time, nullable: true}
+OperatorNotices:
+  type: object
+  required: [unread, items]
+  properties:
+    unread: {type: integer, minimum: 0}
+    items: {type: array, items: {$ref: "#/OperatorNotice"}}
+OperatorNoticesResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorNotices"}
+OperatorNoticesReadInput:
+  type: object
+  additionalProperties: false
+  properties:
+    id: {type: string, format: uuid}
+    until: {type: string, format: date-time}

@@ -43,11 +43,11 @@ export class ErasureParticipants implements OnModuleInit, ErasureTarget {
 
   async lock(tx: Transaction, workspaceId: string) {
     const [row] = await tx
-      .select({ status: workspaces.status, requestedAt: workspaces.erasureRequestedAt, due: sql<boolean>`${workspaces.erasureDueAt} <= now()` })
+      .select({ status: workspaces.status, registeredAt: workspaces.createdAt, requestedAt: workspaces.erasureRequestedAt, due: sql<boolean>`${workspaces.erasureDueAt} <= now()` })
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId))
       .for("update");
-    return row?.status === "ERASURE_REQUESTED" && row.due && row.requestedAt ? { requestedAt: row.requestedAt } : undefined;
+    return row?.status === "ERASURE_REQUESTED" && row.due && row.requestedAt ? { registeredAt: row.registeredAt, requestedAt: row.requestedAt } : undefined;
   }
 
   async begin(tx: Transaction, workspaceId: string) {
@@ -61,7 +61,7 @@ export class ErasureParticipants implements OnModuleInit, ErasureTarget {
   }
 
   async beginAgain(tx: Transaction, workspaceId: string) {
-    await tx
+    const [row] = await tx
       .update(workspaces)
       .set({
         status: "ERASURE_REQUESTED",
@@ -69,7 +69,9 @@ export class ErasureParticipants implements OnModuleInit, ErasureTarget {
         erasureDueAt: sql`coalesce(${workspaces.erasureDueAt}, now())`,
         erasureStartedAt: sql`now()`,
       })
-      .where(eq(workspaces.id, workspaceId));
+      .where(eq(workspaces.id, workspaceId))
+      .returning({ registeredAt: workspaces.createdAt });
+    return row?.registeredAt ?? null;
   }
 
   async exists(tx: Transaction, workspaceId: string) {

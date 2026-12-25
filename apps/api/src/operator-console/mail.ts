@@ -1,8 +1,10 @@
 import { operatorRoles, operators } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { eq } from "drizzle-orm";
-import { EventHandlers, OperatorDatabase, mailBody, type MailMessage, type StoredEvent } from "../platform/public.js";
+import { EventHandlers, HealthRecords, OperatorDatabase, mailBody, type MailMessage, type StoredEvent } from "../platform/public.js";
 import { adminOrigin } from "./http.js";
+import { noticeEmailDue, noticeFor } from "./notices.js";
+import { Overview, rangeOf } from "./overview.js";
 import { issueToken } from "./sign-in.js";
 
 /**
@@ -15,12 +17,49 @@ export class OperatorMail implements OnModuleInit {
   constructor(
     @Inject(EventHandlers) private readonly handlers: EventHandlers,
     @Inject(OperatorDatabase) private readonly database: OperatorDatabase,
+    @Inject(HealthRecords) private readonly records: HealthRecords,
+    @Inject(Overview) private readonly overview: Overview,
   ) {}
 
   onModuleInit() {
     this.handlers.register({ name: "operator.reset-email", type: "operator-console.password-reset-requested", version: 1, prepare: (_tx, event) => this.reset(event) });
     this.handlers.register({ name: "operator.invitation-email", type: "operator-console.operator-invited", version: 1, prepare: (_tx, event) => this.invitation(event) });
     this.handlers.register({ name: "operator.code-reset-email", type: "operator-console.code-reset", version: 1, prepare: (_tx, event) => this.codeReset(event) });
+    this.handlers.register({ name: "operator.notice-email", ...noticeEmailDue, prepare: (_tx, event) => this.notice(event) });
+  }
+
+  /** A notice by email, for operators who chose it. */
+  private async notice(event: StoredEvent): Promise<MailMessage | null> {
+    const noticeId = (event.payload as { noticeId?: unknown } | null)?.noticeId;
+    if (typeof noticeId !== "string") return null;
+    const { notice, title } = await this.database.run(async (tx) => {
+      const notice = await noticeFor(tx, noticeId);
+      return { notice, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
+    });
+    const choice = "You chose to get this by email. Change that under Account settings.";
+    if (notice?.kind === "INCIDENT" && title) {
+      return {
+        to: notice.email,
+        subject: `Incident: ${title}`,
+        ...mailBody([`${title}. Two checks in a row failed.`, { label: "Open the incident", url: `${adminOrigin()}/health?incident=${notice.subject}` }, choice]),
+      };
+    }
+    if (notice?.kind !== "WEEKLY_SUMMARY") return null;
+    const to = new Date(Date.parse(notice.subject) + 6 * 86_400_000).toISOString().slice(0, 10);
+    const { businesses, subscriptions, users } = await this.overview.figures(rangeOf({ from: notice.subject, to }), notice.permissions);
+    const line = (name: string, { value, before }: { value: number | null; before: number | null }) => (value === null ? [] : [`${name}: ${value}${before === null ? "" : ` (before: ${before})`}`]);
+    return {
+      to: notice.email,
+      subject: `Folio in the week from ${notice.subject}`,
+      ...mailBody([
+        `The week from ${notice.subject} to ${to}, in UTC, beside the week before it.`,
+        ...(businesses ? [...line("Businesses", businesses.total), ...line("New registrations", businesses.registered), ...line("Active businesses", businesses.active)] : []),
+        ...(subscriptions ? [...line("Active subscriptions", subscriptions.active), ...line("Trials", subscriptions.trialing), ...line("Past due", subscriptions.pastDue)] : []),
+        ...(users ? [`Users: ${users.total}`] : []),
+        { label: "Open the overview", url: `${adminOrigin()}/overview?date=custom&from=${notice.subject}&to=${to}` },
+        choice,
+      ]),
+    };
   }
 
   private async reset(event: StoredEvent): Promise<MailMessage | null> {

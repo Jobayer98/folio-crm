@@ -27,5 +27,8 @@ export interface Source {
 }
 export const sourceOf = (req: Request): Source => ({ ip: clientAddress(req), device: req.get("user-agent")?.slice(0, 300) || null });
 
+/** The console's pages refresh themselves, and say so when nobody has touched them for a while. */
+export const isUnattended = (req: Request) => req.method === "GET" && req.get("x-folio-unattended") === "1";
+
 export const denied = () => apiError(401, "UNAUTHORIZED", "The email or password is not correct.");
 export const signInAgain = () => apiError(401, "UNAUTHORIZED", "Sign in to continue.");

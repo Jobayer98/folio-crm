@@ -6026,6 +6026,442 @@
         }
       }
     },
+    "/api/v1/operator/overview": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getOverview",
+        "x-operator-permission": "signed-in",
+        "summary": "Read the state of the whole platform",
+        "description": "Each part is there only for a role that may see its area: without billing.view there is no revenue. from and to are whole days in UTC, by default the last 30; an end to come is today. value is the figure at the end of the range, or in it for active and registered; before is the same for as many days before it. A figure that nobody measured is null. MRR follows BR-OPS-028, per currency. Businesses active in a range are counted once a day.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figures and lists.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorOverviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/overview/export": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "exportOverview",
+        "x-operator-permission": "signed-in",
+        "summary": "Download the overview's figures as CSV",
+        "description": "The figures that getOverview gives this role. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Rows": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Complete": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/platform-status": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getPlatformStatus",
+        "x-operator-permission": "operations.view",
+        "summary": "Read whether the platform works",
+        "description": "What the bar above every page shows. deadJobs is null while the queues cannot be reached.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlatformStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/search": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "searchPlatform",
+        "x-operator-permission": "signed-in",
+        "summary": "Find businesses and users",
+        "description": "The first 5 of each by name, only among what the role includes. Looks in name and email, or for a whole ID.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The matches.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/notifications": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listOperatorNotifications",
+        "x-operator-permission": "signed-in",
+        "summary": "List the signed-in operator's notices",
+        "description": "The newest 30, and how many are unread in all; only kinds the role includes (BR-OPS-044). target is the business or incident. label is a name, an incident's title, a job's name or the Monday of the summarised week; null once the business was erased.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notices.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorNoticesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/notifications/read": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "markOperatorNotificationsRead",
+        "x-operator-permission": "signed-in",
+        "summary": "Mark one notice, or all seen ones, as read",
+        "description": "Send either id, or until with the time of the newest notice shown: one that arrived later stays unread. Marking again changes nothing.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorNoticesReadInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Marked.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/businesses/{businessId}/reactivate": {
       "post": {
         "tags": [
@@ -41708,6 +42144,682 @@
             "type": "string",
             "minLength": 10,
             "maxLength": 500
+          }
+        }
+      },
+      "OperatorOverviewDays": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "days",
+          "comparedFrom",
+          "comparedTo"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "comparedFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "comparedTo": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "OperatorAttention": {
+        "type": "object",
+        "properties": {
+          "incidents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorIncidentSummary"
+            }
+          },
+          "deadJobs": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "pastDue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialsEnding": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorComparedFigure": {
+        "type": "object",
+        "required": [
+          "value",
+          "before"
+        ],
+        "properties": {
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorGrowthMonth": {
+        "type": "object",
+        "required": [
+          "month",
+          "gained",
+          "lost"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "gained": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorBusinessFigures": {
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "registered",
+          "months"
+        ],
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "active": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "registered": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorGrowthMonth"
+            }
+          }
+        }
+      },
+      "OperatorPlanSubscriptions": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "active",
+          "trialing",
+          "pastDue",
+          "trialsEnding"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pastDue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialsEnding": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorSubscriptionFigures": {
+        "type": "object",
+        "required": [
+          "active",
+          "trialing",
+          "pastDue",
+          "plans"
+        ],
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "trialing": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "pastDue": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanSubscriptions"
+            }
+          }
+        }
+      },
+      "OperatorRevenueMonth": {
+        "type": "object",
+        "required": [
+          "month",
+          "mrrMinor"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "mrrMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorCurrencyRevenue": {
+        "type": "object",
+        "required": [
+          "currency",
+          "mrr",
+          "pastDueMinor",
+          "months"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "mrr": {
+            "$ref": "#/components/schemas/OperatorComparedFigure"
+          },
+          "pastDueMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorRevenueMonth"
+            }
+          }
+        }
+      },
+      "OperatorPlanRevenue": {
+        "type": "object",
+        "required": [
+          "code",
+          "currency",
+          "mrrMinor"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "mrrMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorRevenueFigures": {
+        "type": "object",
+        "required": [
+          "currencies",
+          "plans"
+        ],
+        "properties": {
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorCurrencyRevenue"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanRevenue"
+            }
+          }
+        }
+      },
+      "OperatorUserFigures": {
+        "type": "object",
+        "required": [
+          "total",
+          "active"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorComponentState": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "availability"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "api",
+              "web",
+              "postgres",
+              "redis",
+              "workers",
+              "email",
+              "webhooks"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OPERATIONAL",
+              "DEGRADED",
+              "DOWN",
+              "UNKNOWN"
+            ]
+          },
+          "availability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorOverviewHealth": {
+        "type": "object",
+        "required": [
+          "status",
+          "checkedAt",
+          "components"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPERATIONAL",
+              "DEGRADED",
+              "DOWN",
+              "UNKNOWN"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorComponentState"
+            }
+          }
+        }
+      },
+      "OperatorLatestAction": {
+        "type": "object",
+        "required": [
+          "id",
+          "occurredAt",
+          "operatorName",
+          "action",
+          "result",
+          "subject"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "FAILURE",
+              "DENIED"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorOverview": {
+        "type": "object",
+        "required": [
+          "generatedAt",
+          "range",
+          "attention"
+        ],
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "range": {
+            "$ref": "#/components/schemas/OperatorOverviewDays"
+          },
+          "attention": {
+            "$ref": "#/components/schemas/OperatorAttention"
+          },
+          "businesses": {
+            "$ref": "#/components/schemas/OperatorBusinessFigures"
+          },
+          "subscriptions": {
+            "$ref": "#/components/schemas/OperatorSubscriptionFigures"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/OperatorRevenueFigures"
+          },
+          "users": {
+            "$ref": "#/components/schemas/OperatorUserFigures"
+          },
+          "health": {
+            "$ref": "#/components/schemas/OperatorOverviewHealth"
+          },
+          "latestBusinesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessSummary"
+            }
+          },
+          "latestActions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorLatestAction"
+            }
+          }
+        }
+      },
+      "OperatorOverviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorOverview"
+          }
+        }
+      },
+      "OperatorPlatformStatus": {
+        "type": "object",
+        "required": [
+          "status",
+          "checkedAt",
+          "openIncidents",
+          "deadJobs"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPERATIONAL",
+              "DEGRADED",
+              "DOWN",
+              "UNKNOWN"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "openIncidents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deadJobs": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorPlatformStatusResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorPlatformStatus"
+          }
+        }
+      },
+      "OperatorFoundBusiness": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "ownerEmail"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ERASING"
+            ]
+          },
+          "ownerEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorFoundUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PENDING",
+              "DISABLED",
+              "LOCKED"
+            ]
+          }
+        }
+      },
+      "OperatorSearchResults": {
+        "type": "object",
+        "properties": {
+          "businesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFoundBusiness"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFoundUser"
+            }
+          }
+        }
+      },
+      "OperatorSearchResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorSearchResults"
+          }
+        }
+      },
+      "OperatorNotice": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "label",
+          "createdAt",
+          "readAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NEW_BUSINESS",
+              "PAYMENT_FAILED",
+              "BUSINESS_SUSPENDED",
+              "BUSINESS_REACTIVATED",
+              "INCIDENT",
+              "DEAD_JOB",
+              "WEEKLY_SUMMARY"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorNotices": {
+        "type": "object",
+        "required": [
+          "unread",
+          "items"
+        ],
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorNotice"
+            }
+          }
+        }
+      },
+      "OperatorNoticesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorNotices"
+          }
+        }
+      },
+      "OperatorNoticesReadInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

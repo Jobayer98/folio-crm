@@ -114,6 +114,7 @@ test("TC-PLT-012 workspace erasure runner", async (t) => {
     assert.equal((await requestErasure(ws)).status, 202);
     const before = await rowsOf(ws.id);
     assert.equal(Object.keys(before).length, tables.length);
+    const { rows: [{ created_at: registeredAt }] } = await admin.query("select created_at from workspaces where id = $1", [ws.id]);
     // Not due yet: nothing happens.
     await erasure.erase(ws.id);
     assert.deepEqual(await rowsOf(ws.id), before);
@@ -126,6 +127,7 @@ test("TC-PLT-012 workspace erasure runner", async (t) => {
     assert.equal(existsSync(other), true);
     const row = await entry(ws);
     assert.deepEqual([row.current_step, row.last_error_code, row.attempts, row.requested_by_user_id], [null, null, 1, ws.owner.id]);
+    assert.deepEqual(row.registered_at, registeredAt, "the console still counts when it came");
     assert.ok(row.requested_at < row.started_at && row.started_at < row.completed_at);
     const lines = listed(ws).map((line) => JSON.parse(line));
     assert.deepEqual(lines, [{ workspaceId: ws.id, requestedAt: row.requested_at.toISOString(), startedAt: row.started_at.toISOString(), completedAt: row.completed_at.toISOString() }]);

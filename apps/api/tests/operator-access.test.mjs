@@ -50,6 +50,12 @@ const rights = {
   operator_users: ["SELECT"],
   operator_user_sessions: ["SELECT"],
   operator_user_security_events: ["SELECT"],
+  erasure_ledger: ["SELECT"],
+  operator_business_lives: ["SELECT"],
+  operator_plans: ["SELECT"],
+  operator_subscriptions: ["SELECT"],
+  operator_notifications: ["DELETE", "INSERT", "SELECT", "UPDATE"],
+  subscription_statistics: ["INSERT", "SELECT", "UPDATE"],
   health_samples: ["DELETE", "INSERT", "SELECT"],
   health_traffic: ["DELETE", "INSERT", "SELECT"],
   incidents: ["INSERT", "SELECT", "UPDATE"],
@@ -190,11 +196,11 @@ test("operator permissions and the console's database role", async (t) => {
     for (const column of ["created_by_user_id", "timezone", "currency"]) await refused(console, `select ${column} from workspaces`);
     for (const [table, column] of [
       ["users", "password_hash"], ["users", "failed_count"], ["auth_sessions", "id"], ["auth_sessions", "access_hash"], ["auth_sessions", "refresh_hash"], ["workspace_memberships", "custom_role_id"], ["subscriptions", "provider_customer_id"], ["subscriptions", "provider_subscription_id"], ["billing_plans", "provider_price_id"],
-      ["integration_connections", "external_account_name"], ["integration_connections", "external_account_id"], ["integration_connections", "display_name"], ["integration_connections", "intake_public_id"], ["integration_connections", "status_reason"],
+      ["integration_connections", "external_account_name"], ["integration_connections", "external_account_id"], ["integration_connections", "display_name"], ["integration_connections", "intake_public_id"], ["integration_connections", "status_reason"], ["erasure_ledger", "requested_by_user_id"],
     ]) await refused(console, `select ${column} from ${table}`);
-    for (const statement of ["update workspaces set suspended_at = null", "update subscriptions set state = 'ACTIVE'", "delete from workspace_memberships", "update users set disabled_at = null", "update auth_sessions set revoked_at = now()", "delete from user_security_events", "insert into workspace_statistics (workspace_id, day) select id, current_date from workspaces"]) await refused(console, statement);
+    for (const statement of ["update workspaces set suspended_at = null", "update subscriptions set state = 'ACTIVE'", "delete from workspace_memberships", "update users set disabled_at = null", "update auth_sessions set revoked_at = now()", "delete from user_security_events", "insert into workspace_statistics (workspace_id, day) select id, current_date from workspaces", "delete from erasure_ledger", "update operator_notifications set subject = 'x'", "delete from subscription_statistics"]) await refused(console, statement);
     // The CRM's role reads no view of the console, in or out of a workspace's context.
-    for (const view of ["operator_businesses", "operator_business_members", "operator_business_connections", "operator_business_meters", "operator_users", "operator_user_sessions", "operator_user_security_events"]) await refused(appRole, `select * from ${view}`);
+    for (const view of ["operator_businesses", "operator_business_members", "operator_business_connections", "operator_business_meters", "operator_users", "operator_user_sessions", "operator_user_security_events", "operator_business_lives", "operator_plans", "operator_subscriptions", "operator_notifications", "subscription_statistics"]) await refused(appRole, `select * from ${view}`);
     // The CRM adds security events and can neither change nor remove one.
     for (const statement of ["update user_security_events set kind = 'ENABLED'", "delete from user_security_events", "truncate user_security_events"]) await refused(appRole, statement);
     assert.deepEqual((await console.query("select name from workspaces")).rows, [{ name: "Pat Co" }]);

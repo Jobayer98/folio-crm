@@ -4,7 +4,7 @@ import { Reflector } from "@nestjs/core";
 import { ApiExtension, ApiHeader, ApiSecurity } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { RateLimiter, apiError, errors, isPortal } from "../platform/public.js";
-import { proof, sessionToken, sourceOf } from "./http.js";
+import { isUnattended, proof, sessionToken, sourceOf } from "./http.js";
 import { OperatorLog } from "./log.js";
 import { SignIn, type OperatorContext } from "./sign-in.js";
 
@@ -49,7 +49,7 @@ export class OperatorGuard implements CanActivate {
     if (change) proof.assert(req);
     if (requirement === "none") return true;
 
-    const operator = await this.signIn.current(sessionToken(req));
+    const operator = await this.signIn.current(sessionToken(req), { unattended: isUnattended(req) });
     operatorOf.set(req, operator);
     await this.limiter.limit(res, {
       name: change ? "operator-change" : "operator-read",

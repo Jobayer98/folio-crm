@@ -165,11 +165,59 @@ export const workspaceStatistics = pgTable("workspace_statistics", {
 }, (t) => [
   primaryKey({ name: "workspace_statistics_pk", columns: [t.workspaceId, t.day] }),
   index("workspace_statistics_day").on(t.day),
+  index("workspace_statistics_activity").on(t.workspaceId, t.lastActivityAt),
   check("workspace_statistics_counts", sql`least(${t.members}, ${t.contacts}, ${t.companies}, ${t.leads}, ${t.deals}, ${t.storageBytes}, ${t.automationRules}, ${t.apiKeys}) >= 0`),
+]);
+
+/**
+ * What was subscribed on one day, per plan, and what it brings in a month. Subscriptions keep no history of their own.
+ * No business is named, so an erasure leaves the past as it was.
+ */
+export const subscriptionStatistics = pgTable("subscription_statistics", {
+  day: date("day").notNull(),
+  planCode: text("plan_code").notNull(),
+  currency: text("currency").notNull(),
+  trialing: integer("trialing").notNull(),
+  active: integer("active").notNull(),
+  pastDue: integer("past_due").notNull(),
+  mrrMinor: bigint("mrr_minor", { mode: "number" }).notNull(),
+  countedAt: instant("counted_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ name: "subscription_statistics_pk", columns: [t.day, t.planCode] }),
+  check("subscription_statistics_counts", sql`least(${t.trialing}, ${t.active}, ${t.pastDue}, ${t.mrrMinor}) >= 0`),
+]);
+
+export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY"] as const;
+export type OperatorNoticeKind = (typeof operatorNoticeKinds)[number];
+
+/**
+ * A notice to one operator (BR-OPS-044). `subject` says what happened, so that the same thing is told once however often
+ * it is found. It holds no name: names are looked up when the notice is read. `business_id` has no foreign key, because a
+ * notice may outlive its business.
+ */
+export const operatorNotifications = pgTable("operator_notifications", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  operatorId: uuid("operator_id").notNull().references(() => operators.id, { onDelete: "restrict" }),
+  kind: text("kind").$type<OperatorNoticeKind>().notNull(),
+  subject: text("subject").notNull(),
+  businessId: uuid("business_id"),
+  createdAt: instant("created_at").default(sql`statement_timestamp()`).notNull(),
+  readAt: instant("read_at"),
+}, (t) => [
+  uniqueIndex("operator_notifications_once").on(t.operatorId, t.kind, t.subject),
+  index("operator_notifications_recent").on(t.operatorId, t.createdAt.desc(), t.id.desc()),
+  index("operator_notifications_subject").on(t.kind, t.subject),
+  index("operator_notifications_age").on(t.createdAt),
+  check("operator_notifications_kind", sql`${t.kind} in (${sql.raw(operatorNoticeKinds.map((kind) => `'${kind}'`).join(", "))})`),
+  check("operator_notifications_subject_bounds", sql`char_length(${t.subject}) between 1 and 300`),
 ]);
 
 // The console lists, filters and sorts by facts of several contexts at once. These views are its only way to them. They
 // run with the rights of whoever asks, so row security and the column grants of folio_operator still decide.
+
+/** The state of subscription `s` now: a period that is over reads as locked before Billing's job has recorded it. */
+const subscriptionState = sql.raw(`case when s.trial_ends_at <= statement_timestamp() and s.state = 'TRIALING' or s.grace_ends_at <= statement_timestamp() and s.state = 'PAST_DUE'
+      or s.period_ends_at <= statement_timestamp() and s.state = 'CANCELING' then 'LOCKED' else s.state end`);
 
 /**
  * One row per business: the workspace, its longest-standing active Owner, its subscription and its latest day. A trial,
@@ -217,8 +265,7 @@ export const operatorBusinesses = pgView("operator_businesses", {
     o.id as owner_id, o.name as owner_name, o.normalized_email as owner_email,
     (select count(*)::int from workspace_memberships m where m.workspace_id = w.id and m.status = 'ACTIVE') as members,
     s.plan_code, p.name as plan_name, p.interval as plan_interval, p.price_minor, p.currency as price_currency, p.entitlements,
-    case when s.trial_ends_at <= statement_timestamp() and s.state = 'TRIALING' or s.grace_ends_at <= statement_timestamp() and s.state = 'PAST_DUE'
-      or s.period_ends_at <= statement_timestamp() and s.state = 'CANCELING' then 'LOCKED' else s.state end as subscription_state, s.seats, s.trial_ends_at, s.period_ends_at, s.grace_ends_at,
+    ${subscriptionState} as subscription_state, s.seats, s.trial_ends_at, s.period_ends_at, s.grace_ends_at,
     d.day as counted_day, d.contacts, d.companies, d.leads, d.deals, d.storage_bytes, d.automation_rules, d.api_keys, d.last_activity_at
   from workspaces w
   left join lateral (
@@ -228,6 +275,35 @@ export const operatorBusinesses = pgView("operator_businesses", {
   left join subscriptions s on s.workspace_id = w.id
   left join billing_plans p on p.code = s.plan_code
   left join lateral (select * from workspace_statistics c where c.workspace_id = w.id order by c.day desc limit 1) d on true`);
+
+/** One row per subscription with its price: what the figures of the whole platform need, without the rest of a business. */
+export const operatorSubscriptions = pgView("operator_subscriptions", {
+  businessId: uuid("business_id").notNull(),
+  planCode: text("plan_code").notNull(),
+  state: text("state").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED">().notNull(),
+  seats: integer("seats").notNull(),
+  trialEndsAt: instant("trial_ends_at"),
+  graceEndsAt: instant("grace_ends_at"),
+}).with({ securityInvoker: true }).as(sql`
+  select s.workspace_id as business_id, s.plan_code, ${subscriptionState} as state, s.seats, s.trial_ends_at, s.grace_ends_at from subscriptions s`);
+
+/** What can be subscribed to, or once could. */
+export const operatorPlans = pgView("operator_plans", {
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  interval: text("interval").$type<"MONTH" | "YEAR">().notNull(),
+  priceMinor: integer("price_minor").notNull(),
+  currency: text("currency").notNull(),
+}).with({ securityInvoker: true }).as(sql`select code, name, interval, price_minor, currency from billing_plans`);
+
+/** Every business there is or was: when it registered, and when its erasure was complete. */
+export const operatorBusinessLives = pgView("operator_business_lives", {
+  id: uuid("id").notNull(),
+  registeredAt: instant("registered_at"),
+  erasedAt: instant("erased_at"),
+}).with({ securityInvoker: true }).as(sql`
+  select w.id, w.created_at as registered_at, null::timestamptz as erased_at from workspaces w
+  union all select l.workspace_id, l.registered_at, l.completed_at from erasure_ledger l where l.completed_at is not null`);
 
 /** One row per membership, with the person behind it. */
 export const operatorBusinessMembers = pgView("operator_business_members", {

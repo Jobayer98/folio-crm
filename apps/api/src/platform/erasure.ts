@@ -40,14 +40,14 @@ export interface ErasureTarget {
   /** Workspaces whose requested erasure is due. */
   due(tx: Transaction): Promise<string[]>;
   /**
-   * Locks the workspace, so that a cancellation is either seen here or refused afterwards. Returns when its erasure was
-   * requested, or undefined when it is not requested or not due.
+   * Locks the workspace, so that a cancellation is either seen here or refused afterwards. Returns when it was
+   * created and when its erasure was requested, or undefined when that is not requested or not due.
    */
-  lock(tx: Transaction, workspaceId: string): Promise<{ requestedAt: Date } | undefined>;
+  lock(tx: Transaction, workspaceId: string): Promise<{ registeredAt: Date; requestedAt: Date } | undefined>;
   /** Marks the erasure as started; cancelling is refused from here. Returns the account to tell at the end. */
   begin(tx: Transaction, workspaceId: string): Promise<string | null>;
-  /** Marks a workspace that came back with a restored backup as being erased, whatever its state. */
-  beginAgain(tx: Transaction, workspaceId: string): Promise<void>;
+  /** Marks a workspace that came back with a restored backup as being erased, whatever its state. Returns when it was created. */
+  beginAgain(tx: Transaction, workspaceId: string): Promise<Date | null>;
   exists(tx: Transaction, workspaceId: string): Promise<boolean>;
   /** The workspace is gone: tells the account that asked. */
   completed(tx: Transaction, requestedByUserId: string): Promise<void>;
@@ -175,7 +175,9 @@ export class WorkspaceErasure implements OnModuleInit, BeforeApplicationShutdown
       const open = { requestedByUserId: null, requestedAt, startedAt, completedAt: null, currentStep: null, lastErrorCode: null };
       await tx.insert(ledger).values({ workspaceId, ...open }).onConflictDoUpdate({ target: ledger.workspaceId, set: open });
       // Shut out its members first, as the request did.
-      await this.target.beginAgain(tx, workspaceId);
+      const registeredAt = await this.target.beginAgain(tx, workspaceId);
+      // Without the workspace, what an earlier run noted stays.
+      if (registeredAt) await tx.update(ledger).set({ registeredAt }).where(eq(ledger.workspaceId, workspaceId));
     });
     await this.steps(workspaceId, null);
     await this.database.run(null, (tx) => tx.update(ledger).set({ completedAt, currentStep: null }).where(eq(ledger.workspaceId, workspaceId)));
@@ -198,7 +200,7 @@ export class WorkspaceErasure implements OnModuleInit, BeforeApplicationShutdown
       // The workspace itself may be gone already; what came after it was not finished.
       if (open) return open;
       if (!request) return undefined;
-      const entry = { requestedAt: request.requestedAt, startedAt: sql`now()`, completedAt: null, currentStep: null, attempts: 1, lastErrorCode: null };
+      const entry = { registeredAt: request.registeredAt, requestedAt: request.requestedAt, startedAt: sql`now()`, completedAt: null, currentStep: null, attempts: 1, lastErrorCode: null };
       await tx.insert(ledger).values({ workspaceId, ...entry }).onConflictDoUpdate({ target: ledger.workspaceId, set: entry });
       // Only now: the ledger's entry is what lets this role read the workspace's members.
       const requestedByUserId = await this.target.begin(tx, workspaceId);

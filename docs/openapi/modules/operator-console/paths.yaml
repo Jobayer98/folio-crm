@@ -3346,3 +3346,238 @@ operatorUserResendVerification:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorOverview:
+  get:
+    tags: [operator-console]
+    operationId: getOverview
+    x-operator-permission: signed-in
+    summary: "Read the state of the whole platform"
+    description: >-
+      Each part is there only for a role that may see its area: without billing.view there is no revenue. from and to are whole days in UTC, by default the last 30; an end to come is today. value is the figure at the end of the range, or in it for active and registered; before is the same for as many days before it. A figure that nobody measured is null. MRR follows BR-OPS-028, per currency. Businesses active in a range are counted once a day.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+    responses:
+      "200":
+        description: The figures and lists.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorOverviewResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorOverviewExport:
+  get:
+    tags: [operator-console]
+    operationId: exportOverview
+    x-operator-permission: signed-in
+    summary: "Download the overview's figures as CSV"
+    description: >-
+      The figures that getOverview gives this role. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+    responses:
+      "200":
+        description: UTF-8 CSV with a byte-order mark.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Export-Rows:
+            schema: {type: string}
+          X-Export-Complete:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorPlatformStatus:
+  get:
+    tags: [operator-console]
+    operationId: getPlatformStatus
+    x-operator-permission: operations.view
+    summary: "Read whether the platform works"
+    description: >-
+      What the bar above every page shows. deadJobs is null while the queues cannot be reached.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The state.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorPlatformStatusResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorSearch:
+  get:
+    tags: [operator-console]
+    operationId: searchPlatform
+    x-operator-permission: signed-in
+    summary: "Find businesses and users"
+    description: >-
+      The first 5 of each by name, only among what the role includes. Looks in name and email, or for a whole ID.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: true
+        schema: {type: string, minLength: 2, maxLength: 100}
+    responses:
+      "200":
+        description: The matches.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorSearchResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorNotifications:
+  get:
+    tags: [operator-console]
+    operationId: listOperatorNotifications
+    x-operator-permission: signed-in
+    summary: "List the signed-in operator's notices"
+    description: >-
+      The newest 30, and how many are unread in all; only kinds the role includes (BR-OPS-044). target is the business or incident. label is a name, an incident's title, a job's name or the Monday of the summarised week; null once the business was erased.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The notices.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorNoticesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorNotificationsRead:
+  post:
+    tags: [operator-console]
+    operationId: markOperatorNotificationsRead
+    x-operator-permission: signed-in
+    summary: "Mark one notice, or all seen ones, as read"
+    description: >-
+      Send either id, or until with the time of the newest notice shown: one that arrived later stays unread. Marking again changes nothing.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorNoticesReadInput"}
+    responses:
+      "204":
+        description: Marked.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

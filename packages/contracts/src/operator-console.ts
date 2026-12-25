@@ -217,3 +217,15 @@ export const operatorUserQuery = z.strictObject({ ...userFilters, ...pages }).re
 export type OperatorUserPage = z.output<typeof operatorUserQuery>;
 /** Disabling, enabling, unlocking and ending all sessions. */
 export const operatorUserChange = z.strictObject({ reason });
+
+/** The days the overview is about, in UTC and both included. Without them, the last 30 days; an end to come is today. */
+export const operatorOverviewQuery = z
+  .strictObject({ from: day.refine((value) => value >= "2000-01-01", "Choose a day from 2000 on.").optional(), to: day.refine((value) => value >= "2000-01-01", "Choose a day from 2000 on.").optional() })
+  .refine(inOrder, order);
+export type OperatorOverviewRange = z.output<typeof operatorOverviewQuery>;
+export const operatorSearchQuery = z.strictObject({ search: line(100, "Enter what to search for.").refine((value) => value.length >= 2, "Enter at least 2 characters.") });
+/** One notice, or every one up to the newest the operator has seen: a notice that arrives meanwhile stays unread. */
+export const operatorNoticesRead = z
+  .strictObject({ id: z.uuid().optional(), until: z.iso.datetime().optional() })
+  .refine(({ id, until }) => (id === undefined) !== (until === undefined), { path: ["id"], message: "Name one notice, or the time of the newest one seen." });
+export type OperatorNoticesRead = z.output<typeof operatorNoticesRead>;

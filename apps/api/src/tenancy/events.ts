@@ -12,6 +12,10 @@ export async function membershipDeactivated(tx: Transaction, input: { membership
   await outbox.add(tx, { ...membershipDeactivatedEvent, payload: { ...payload }, actorMembershipId: input.actorMembershipId });
 }
 
+/** EVT-tenancy.workspace-suspended.v1 and EVT-tenancy.workspace-reactivated.v1. The workspace is the event's own; why it happened is not told. */
+export const workspaceSuspendedEvent = { type: "tenancy.workspace-suspended", version: 1 } as const;
+export const workspaceReactivatedEvent = { type: "tenancy.workspace-reactivated", version: 1 } as const;
+
 /** EVT-tenancy.membership-role-changed.v1: a member holds another role from now on. */
 export const membershipRoleChangedEvent = { type: "tenancy.membership-role-changed", version: 1 } as const;
 export interface MembershipRoleChangedPayloadV1 {

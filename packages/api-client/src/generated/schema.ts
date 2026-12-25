@@ -1304,6 +1304,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the state of the whole platform
+         * @description Each part is there only for a role that may see its area: without billing.view there is no revenue. from and to are whole days in UTC, by default the last 30; an end to come is today. value is the figure at the end of the range, or in it for active and registered; before is the same for as many days before it. A figure that nobody measured is null. MRR follows BR-OPS-028, per currency. Businesses active in a range are counted once a day.
+         */
+        get: operations["getOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/overview/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the overview's figures as CSV
+         * @description The figures that getOverview gives this role. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+         */
+        get: operations["exportOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/platform-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether the platform works
+         * @description What the bar above every page shows. deadJobs is null while the queues cannot be reached.
+         */
+        get: operations["getPlatformStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find businesses and users
+         * @description The first 5 of each by name, only among what the role includes. Looks in name and email, or for a whole ID.
+         */
+        get: operations["searchPlatform"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the signed-in operator's notices
+         * @description The newest 30, and how many are unread in all; only kinds the role includes (BR-OPS-044). target is the business or incident. label is a name, an incident's title, a job's name or the Monday of the summarised week; null once the business was erased.
+         */
+        get: operations["listOperatorNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one notice, or all seen ones, as read
+         * @description Send either id, or until with the time of the newest notice shown: one that arrived later stays unread. Marking again changes nothing.
+         */
+        post: operations["markOperatorNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/businesses/{businessId}/reactivate": {
         parameters: {
             query?: never;
@@ -8713,6 +8833,176 @@ export interface components {
         OperatorUserChangeInput: {
             reason: string;
         };
+        OperatorOverviewDays: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: number;
+            /** Format: date */
+            comparedFrom: string;
+            /** Format: date */
+            comparedTo: string;
+        };
+        OperatorAttention: {
+            incidents?: components["schemas"]["OperatorIncidentSummary"][];
+            deadJobs?: number | null;
+            pastDue?: number;
+            trialsEnding?: number;
+        };
+        OperatorComparedFigure: {
+            value: number | null;
+            before: number | null;
+        };
+        OperatorGrowthMonth: {
+            month: string;
+            gained: number;
+            lost: number;
+        };
+        OperatorBusinessFigures: {
+            total: components["schemas"]["OperatorComparedFigure"];
+            active: components["schemas"]["OperatorComparedFigure"];
+            registered: components["schemas"]["OperatorComparedFigure"];
+            months: components["schemas"]["OperatorGrowthMonth"][];
+        };
+        OperatorPlanSubscriptions: {
+            code: string;
+            name: string;
+            active: number;
+            trialing: number;
+            pastDue: number;
+            trialsEnding: number;
+        };
+        OperatorSubscriptionFigures: {
+            active: components["schemas"]["OperatorComparedFigure"];
+            trialing: components["schemas"]["OperatorComparedFigure"];
+            pastDue: components["schemas"]["OperatorComparedFigure"];
+            plans: components["schemas"]["OperatorPlanSubscriptions"][];
+        };
+        OperatorRevenueMonth: {
+            month: string;
+            mrrMinor: number | null;
+        };
+        OperatorCurrencyRevenue: {
+            currency: string;
+            mrr: components["schemas"]["OperatorComparedFigure"];
+            pastDueMinor: number;
+            months: components["schemas"]["OperatorRevenueMonth"][];
+        };
+        OperatorPlanRevenue: {
+            code: string;
+            currency: string;
+            mrrMinor: number;
+        };
+        OperatorRevenueFigures: {
+            currencies: components["schemas"]["OperatorCurrencyRevenue"][];
+            plans: components["schemas"]["OperatorPlanRevenue"][];
+        };
+        OperatorUserFigures: {
+            total: number;
+            active: number | null;
+        };
+        OperatorComponentState: {
+            /** @enum {string} */
+            id: "api" | "web" | "postgres" | "redis" | "workers" | "email" | "webhooks";
+            /** @enum {string} */
+            state: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            availability: number | null;
+        };
+        OperatorOverviewHealth: {
+            /** @enum {string} */
+            status: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            /** Format: date-time */
+            checkedAt: string | null;
+            components: components["schemas"]["OperatorComponentState"][];
+        };
+        OperatorLatestAction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            operatorName: string;
+            action: string;
+            /** @enum {string} */
+            result: "SUCCESS" | "FAILURE" | "DENIED";
+            subject: string | null;
+        };
+        OperatorOverview: {
+            /** Format: date-time */
+            generatedAt: string;
+            range: components["schemas"]["OperatorOverviewDays"];
+            attention: components["schemas"]["OperatorAttention"];
+            businesses?: components["schemas"]["OperatorBusinessFigures"];
+            subscriptions?: components["schemas"]["OperatorSubscriptionFigures"];
+            revenue?: components["schemas"]["OperatorRevenueFigures"];
+            users?: components["schemas"]["OperatorUserFigures"];
+            health?: components["schemas"]["OperatorOverviewHealth"];
+            latestBusinesses?: components["schemas"]["OperatorBusinessSummary"][];
+            latestActions?: components["schemas"]["OperatorLatestAction"][];
+        };
+        OperatorOverviewResponse: {
+            data: components["schemas"]["OperatorOverview"];
+        };
+        OperatorPlatformStatus: {
+            /** @enum {string} */
+            status: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            /** Format: date-time */
+            checkedAt: string | null;
+            openIncidents: number;
+            deadJobs: number | null;
+        };
+        OperatorPlatformStatusResponse: {
+            data: components["schemas"]["OperatorPlatformStatus"];
+        };
+        OperatorFoundBusiness: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+            ownerEmail: string | null;
+        };
+        OperatorFoundUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
+        };
+        OperatorSearchResults: {
+            businesses?: components["schemas"]["OperatorFoundBusiness"][];
+            users?: components["schemas"]["OperatorFoundUser"][];
+        };
+        OperatorSearchResponse: {
+            data: components["schemas"]["OperatorSearchResults"];
+        };
+        OperatorNotice: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY";
+            /** Format: uuid */
+            target: string | null;
+            label: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        OperatorNotices: {
+            unread: number;
+            items: components["schemas"]["OperatorNotice"][];
+        };
+        OperatorNoticesResponse: {
+            data: components["schemas"]["OperatorNotices"];
+        };
+        OperatorNoticesReadInput: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            until?: string;
+        };
         OperatorBusinessReactivateInput: {
             version: number;
             reason: string;
@@ -14452,6 +14742,193 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getOverview: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures and lists. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOverviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportOverview: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlatformStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlatformStatusResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    searchPlatform: {
+        parameters: {
+            query: {
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matches. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSearchResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listOperatorNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorNoticesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    markOperatorNotificationsRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorNoticesReadInput"];
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

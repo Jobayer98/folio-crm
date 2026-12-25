@@ -197,6 +197,18 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorUserEndSessions"
   "/api/v1/operator/users/{userId}/resend-verification":
     $ref: "./modules/operator-console/paths.yaml#/operatorUserResendVerification"
+  "/api/v1/operator/overview":
+    $ref: "./modules/operator-console/paths.yaml#/operatorOverview"
+  "/api/v1/operator/overview/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorOverviewExport"
+  "/api/v1/operator/platform-status":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlatformStatus"
+  "/api/v1/operator/search":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSearch"
+  "/api/v1/operator/notifications":
+    $ref: "./modules/operator-console/paths.yaml#/operatorNotifications"
+  "/api/v1/operator/notifications/read":
+    $ref: "./modules/operator-console/paths.yaml#/operatorNotificationsRead"
   "/api/v1/operator/businesses/{businessId}/reactivate":
     $ref: "./modules/operator-console/paths.yaml#/operatorBusinessReactivate"
   "/api/v1/operator/webhook-deliveries":

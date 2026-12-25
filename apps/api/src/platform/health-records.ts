@@ -29,22 +29,31 @@ export class HealthRecords implements OnModuleInit {
     this.purges.register({ name: "platform.health-traffic", purgeExpired: (limit) => this.expire(healthTraffic, healthTraffic.measuredAt, 35, limit) });
   }
 
-  /** Each component now and over 90 days, in percent of its checks. A slow answer still counts as available. */
-  async components(tx: Transaction, now: Date) {
-    const today = Math.floor(now.getTime() / DAY_MS) * DAY_MS;
-    const from = new Date(today - (STRIP_DAYS - 1) * DAY_MS);
+  /** Each component as it was last measured. */
+  async states(tx: Transaction, now: Date) {
     const latest = await tx
       .selectDistinctOn([healthSamples.component])
       .from(healthSamples)
       .where(sql`${healthSamples.checkedAt} > ${new Date(now.getTime() - DAY_MS)}`)
       .orderBy(healthSamples.component, desc(healthSamples.checkedAt));
+    return healthComponents.map((id) => {
+      const last = latest.find((row) => row.component === id);
+      const current = last && now.getTime() - last.checkedAt.getTime() <= CURRENT_MS ? last : undefined;
+      return { id, state: current?.state ?? ("UNKNOWN" as const), checkedAt: iso(last?.checkedAt ?? null), durationMs: current?.durationMs ?? null, errorCode: current?.errorCode ?? null };
+    });
+  }
+
+  /** Each component now and over 90 days, in percent of its checks. A slow answer still counts as available. */
+  async components(tx: Transaction, now: Date) {
+    const today = Math.floor(now.getTime() / DAY_MS) * DAY_MS;
+    const from = new Date(today - (STRIP_DAYS - 1) * DAY_MS);
+    const states = await this.states(tx, now);
     const { rows } = await tx.execute<{ component: HealthComponent; day: string; checks: number; down: number; degraded: number }>(sql`
       select component, to_char(checked_at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*)::int as checks,
         count(*) filter (where state = 'DOWN')::int as down, count(*) filter (where state = 'DEGRADED')::int as degraded
       from ${healthSamples} where slot is not null and checked_at >= ${from.toISOString()}::timestamptz group by 1, 2`);
-    return healthComponents.map((id) => {
-      const last = latest.find((row) => row.component === id);
-      const current = last && now.getTime() - last.checkedAt.getTime() <= CURRENT_MS ? last : undefined;
+    return states.map((component) => {
+      const { id } = component;
       const mine = new Map(rows.filter((row) => row.component === id).map((row) => [row.day, row]));
       const days = Array.from({ length: STRIP_DAYS }, (_, index) => {
         const day = new Date(from.getTime() + index * DAY_MS).toISOString().slice(0, 10);
@@ -54,11 +63,7 @@ export class HealthRecords implements OnModuleInit {
       });
       const total = [...mine.values()].reduce((sum, row) => ({ checks: sum.checks + row.checks, down: sum.down + row.down }), { checks: 0, down: 0 });
       return {
-        id,
-        state: current?.state ?? ("UNKNOWN" as const),
-        checkedAt: iso(last?.checkedAt ?? null),
-        durationMs: current?.durationMs ?? null,
-        errorCode: current?.errorCode ?? null,
+        ...component,
         availability: share(total.checks - total.down, total.checks),
         days,
       };
@@ -102,6 +107,13 @@ export class HealthRecords implements OnModuleInit {
     const where: SQL | undefined = status === "open" ? isNull(incidents.resolvedAt) : status === "resolved" ? isNotNull(incidents.resolvedAt) : undefined;
     const rows = await tx.select().from(incidents).where(where).orderBy(desc(incidents.startedAt), desc(incidents.id)).limit(limit).offset(offset);
     return { rows: rows.map(incidentView), total: await tx.$count(incidents, where) };
+  }
+
+  /** The titles of these incidents, by ID. */
+  async titles(tx: Transaction, ids: readonly string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await tx.select({ id: incidents.id, title: incidents.title }).from(incidents).where(inArray(incidents.id, [...ids]));
+    return new Map(rows.map(({ id, title }) => [id, title]));
   }
 
   async incident(tx: Transaction, id: string) {

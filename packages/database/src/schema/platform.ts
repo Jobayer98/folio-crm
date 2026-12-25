@@ -167,6 +167,8 @@ export const erasureLedger = pgTable(
     workspaceId: uuid("workspace_id").primaryKey(),
     /** Who is told when it is done; null when an erasure is applied again after a restore. */
     requestedByUserId: uuid("requested_by_user_id"),
+    /** When the workspace was created, so that growth can still be told once it is gone. */
+    registeredAt: timestamp("registered_at", { withTimezone: true }),
     requestedAt: timestamp("requested_at", { withTimezone: true }).notNull(),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),

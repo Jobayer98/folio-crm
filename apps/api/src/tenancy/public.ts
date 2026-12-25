@@ -32,6 +32,7 @@ export {
   type PrincipalResolver,
 } from "./principal.js";
 // The platform's console closes and reopens a business; the reasons stay with it.
+export { workspaceReactivatedEvent, workspaceSuspendedEvent } from "./events.js";
 export { reactivateWorkspace, suspendWorkspace, type SuspensionChange } from "./suspension.js";
 export {
   AcceptsCommandQuery,
