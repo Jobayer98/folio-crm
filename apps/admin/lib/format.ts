@@ -19,7 +19,17 @@ export function duration(from: string, to: string | number = Date.now()): string
 /** Rounded down, so that 100% means all of them. */
 export const percent = (value: number) => `${Math.floor(value * 100 + 1e-6) / 100}%`;
 export const milliseconds = (value: number) => (value < 10_000 ? `${number(value)} ms` : value < 600_000 ? `${number(Math.round(value / 1000))} s` : `${number(Math.round(value / 60_000))} min`);
-export const bytes = (value: number) => (value < 1024 ? `${value} bytes` : `${number(Math.round(value / 102.4) / 10)} KB`);
+export function bytes(value: number): string {
+  if (value < 1024) return `${value} bytes`;
+  const units = ["KB", "MB", "GB", "TB"];
+  const step = Math.min(units.length, Math.floor(Math.log(value) / Math.log(1024)));
+  return `${number(Math.round((value / 1024 ** step) * 10) / 10)} ${units[step - 1]}`;
+}
+/** An amount in the currency's smallest unit: 2900 of USD reads "$29.00", 2900 of JPY "¥2,900". */
+export function money(minor: number, currency: string): string {
+  const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
+  return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}
 
 export function relative(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, (now - new Date(iso).getTime()) / 1000);

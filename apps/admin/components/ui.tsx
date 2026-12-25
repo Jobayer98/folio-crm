@@ -53,10 +53,10 @@ export const Badge = ({ tone = "neutral", icon, children }: { tone?: Tone; icon?
 );
 
 /** The same name always gets the same colour. */
-export function Avatar({ name, size }: { name: string; size?: "sm" | "lg" }) {
+export function Avatar({ name, size, square }: { name: string; size?: "sm" | "lg"; square?: boolean | undefined }) {
   const hue = [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 6;
   return (
-    <span className="avatar" data-hue={hue} data-size={size} aria-hidden="true">
+    <span className="avatar" data-hue={hue} data-size={size} data-square={square} aria-hidden="true">
       {initials(name)}
     </span>
   );
@@ -155,6 +155,36 @@ export const Titled = ({ title, detail, mono }: { title: string; detail: string;
     </span>
   </span>
 );
+/** How much of a limit is used. Without a limit it is only a figure; `rate` is a limit that nothing uses up. */
+export function UsageBar({ label, used, limit, format, rate = false }: { label: string; used: number | null; limit: number | null; format: (value: number) => string; rate?: boolean }) {
+  const share = limit && used !== null ? used / limit : 0;
+  const over = limit !== null && used !== null && used > limit;
+  const note = over ? "Over limit" : share >= 0.8 ? "Near limit" : undefined;
+  const known = used === null ? "Not counted yet" : format(used);
+  const text = rate ? format(limit ?? 0) : limit === null ? known : limit === 0 && !used ? "Not included" : used === null ? `${known}, up to ${format(limit)}` : `${known} of ${format(limit)}`;
+  const width = Math.min(100, Math.round((over ? 1 : share) * 100));
+  return (
+    <div className="usage">
+      <div className="top">
+        <span className="medium">{label}</span>
+        <span className="num secondary">
+          {text}
+          {note && (
+            <>
+              {" "}
+              · <strong>{note}</strong>
+            </>
+          )}
+        </span>
+      </div>
+      {!rate && Boolean(limit) && used !== null && (
+        <div className="bar" aria-hidden="true">
+          <span data-tone={over ? "danger" : note ? "warning" : "primary"} style={{ width: `${width}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
 /** What happened, newest first. */
 export const Timeline = ({ items }: { items: ReadonlyArray<{ key: string; icon: LucideIcon; tone?: Tone; title: ReactNode; meta: ReactNode }> }) => (
   <ol className="timeline">
@@ -171,10 +201,10 @@ export const Timeline = ({ items }: { items: ReadonlyArray<{ key: string; icon: 
     ))}
   </ol>
 );
-/** Someone in a list: name and a second line beside their initials. */
-export const Person = ({ name, detail, small }: { name: string; detail: string; small?: boolean }) => (
+/** Someone in a list, or with `square` something: name and a second line beside the initials. */
+export const Person = ({ name, detail, small, square }: { name: string; detail: string; small?: boolean; square?: boolean }) => (
   <span className="cell-main">
-    <Avatar name={name} {...(small && { size: "sm" as const })} />
+    <Avatar name={name} square={square} {...(small && { size: "sm" as const })} />
     <span className="t">
       <strong title={name}>{name}</strong>
       <span title={detail}>{detail}</span>
@@ -182,11 +212,17 @@ export const Person = ({ name, detail, small }: { name: string; detail: string; 
   </span>
 );
 
+/** On a phone the tabs scroll sideways: the open one is brought into view. */
+function reveal(link: HTMLAnchorElement | null) {
+  const bar = link?.parentElement;
+  if (link && bar) bar.scrollLeft += link.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - link.offsetWidth) / 2;
+}
+
 /** Tabs that are links: each has its own address, and Back works. */
 export const LinkTabs = ({ label, tabs, current }: { label: string; tabs: ReadonlyArray<{ href: string; label: string; count?: number | undefined }>; current: string }) => (
   <nav className="tabs" aria-label={label}>
     {tabs.map((tab) => (
-      <Link key={tab.href} href={tab.href} aria-current={tab.href === current ? "page" : undefined}>
+      <Link key={tab.href} href={tab.href} aria-current={tab.href === current ? "page" : undefined} ref={tab.href === current ? reveal : null}>
         {tab.label}
         {tab.count !== undefined && <span className="count">{number(tab.count)}</span>}
       </Link>
@@ -194,7 +230,7 @@ export const LinkTabs = ({ label, tabs, current }: { label: string; tabs: Readon
   </nav>
 );
 
-export const PageHeader = ({ title, description, leading, badges, actions }: { title: string; description?: string; leading?: ReactNode; badges?: ReactNode; actions?: ReactNode }) => (
+export const PageHeader = ({ title, description, leading, badges, meta, actions }: { title: string; description?: string; leading?: ReactNode; badges?: ReactNode; meta?: ReactNode; actions?: ReactNode }) => (
   <div className="page-head">
     <div className="titles">
       <div className="entity-head">
@@ -205,6 +241,7 @@ export const PageHeader = ({ title, description, leading, badges, actions }: { t
             {badges}
           </h1>
           {description && <p>{description}</p>}
+          {meta && <div className="entity-meta">{meta}</div>}
         </div>
       </div>
     </div>

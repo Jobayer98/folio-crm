@@ -1,6 +1,6 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 export const datePresets = [
   { value: "7", label: "last 7 days" },
@@ -41,6 +41,11 @@ export function useView(spec: TableSpec) {
   const query = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  // The address follows a moment after a change. A second change in that moment has to build on the first.
+  const latest = useRef(query.toString());
+  useEffect(() => {
+    latest.current = query.toString();
+  }, [query]);
   const view = useMemo((): View => {
     const list = (name: string) => (query.get(name) ?? "").split(",").filter(Boolean);
     const date = query.get("date") ?? "";
@@ -65,17 +70,18 @@ export function useView(spec: TableSpec) {
   /** Changes part of the view. Everything but the page itself and the columns starts again at the first page. */
   const change = useCallback(
     (patch: Record<string, string | readonly string[] | number | null>) => {
-      const next = new URLSearchParams(query);
+      const next = new URLSearchParams(latest.current);
       if (Object.keys(patch).some((name) => name !== "page" && name !== "columns")) next.delete("page");
       for (const [name, value] of Object.entries(patch)) {
         const text = Array.isArray(value) ? value.join(",") : String(value ?? "");
         if (text) next.set(name, text);
         else next.delete(name);
       }
-      const search = next.toString().replaceAll("%2C", ",");
+      latest.current = next.toString();
+      const search = latest.current.replaceAll("%2C", ",");
       router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
     },
-    [query, router, pathname],
+    [router, pathname],
   );
   const clear = useCallback(() => change(Object.fromEntries(["search", "date", "from", "to", ...spec.filters].map((name) => [name, null]))), [change, spec]);
   const filtered = Boolean(view.search || view.date || Object.values(view.filters).some((chosen) => chosen.length));

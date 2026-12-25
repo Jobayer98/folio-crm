@@ -1,6 +1,6 @@
 import type { OperatorPermission } from "@folio/contracts/operator-console";
 import type { LucideIcon } from "lucide-react";
-import { Activity, Cpu, ScrollText, UserCog, Webhook } from "lucide-react";
+import { Activity, Building2, Cpu, ScrollText, UserCog, Webhook } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -18,6 +18,11 @@ export interface NavGroup {
 
 /** The pages of the sidebar, the search and the shortcuts, in the sidebar's order. */
 export const navigation: readonly NavGroup[] = [
+  {
+    id: "general",
+    label: "General",
+    items: [{ href: "/businesses", label: "Businesses", icon: Building2, permission: "businesses.view", key: "b" }],
+  },
   {
     id: "operations",
     label: "Operations",

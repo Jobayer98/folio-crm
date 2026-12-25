@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Avatar, Badge, Button, Callout, ErrorState, KeyValues, LinkButton, Loading, NotFoundState, PageHeader, Panel, Skeleton, State } from "../../components/ui";
-import { type Schema, api } from "../../lib/api";
+import { type Schema, api, isMissing } from "../../lib/api";
 import { date, dateTime, deviceName, plural, relative } from "../../lib/format";
 import { RecentActions } from "../audit/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { EndSessionDialog, useAdminActions } from "./actions";
-import { CodeBadge, StatusBadges, isMissing, lastActive } from "./data";
+import { CodeBadge, StatusBadges, lastActive } from "./data";
 import { permissionAreas } from "./permissions";
 
 type Detail = Schema["Operator"];

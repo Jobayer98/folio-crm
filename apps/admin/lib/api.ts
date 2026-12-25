@@ -45,6 +45,9 @@ export function failureText(error: unknown): string {
   return "Folio could not be reached. Check your connection and try again.";
 }
 
+/** The address names nothing: there is no such thing, or the ID is not one. */
+export const isMissing = (error: unknown) => error instanceof ApiFailure && (error.status === 404 || error.status === 400);
+
 /** The reference to give when reporting a failure that is not the reader's to fix. */
 export const failureReference = (error: unknown) => (error instanceof ApiFailure && error.status >= 500 ? error.requestId : undefined);
 

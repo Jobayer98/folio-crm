@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CircleCheck, Lock, Send, ShieldCheck, ShieldOff } from "lucide-react";
 import { useCallback } from "react";
 import { Badge } from "../../components/ui";
-import { ApiFailure, type Schema, api } from "../../lib/api";
+import { type Schema, api } from "../../lib/api";
 import { relative } from "../../lib/format";
 
 export type Admin = Schema["OperatorSummary"];
@@ -39,8 +39,6 @@ export const lastActive = (at: string | null) => <span className="nowrap">{at ? 
 
 export const useSummary = () => useQuery({ queryKey: ["operators-summary"], queryFn: ({ signal }) => api<Schema["OperatorSummaryResponse"]>("GET", "operators-summary", { signal }) });
 export const useRoles = () => useQuery({ queryKey: ["operator-roles"], queryFn: ({ signal }) => api<Schema["OperatorRoleListResponse"]>("GET", "operator-roles", { signal }) });
-
-export const isMissing = (error: unknown) => error instanceof ApiFailure && (error.status === 404 || error.status === 400);
 
 /** Brings everything about administrators up to date, and what the signed-in one may do. */
 export function useRefresh() {

@@ -86,6 +86,7 @@
 .crumbs { flex: 1; min-width: 0; }
 .crumbs ol { display: flex; align-items: center; gap: var(--s-1); min-width: 0; font-size: var(--text-sm); }
 .crumbs li { display: flex; align-items: center; gap: var(--s-1); min-width: 0; color: var(--text-3); white-space: nowrap; }
+.crumbs li:not(:last-child) { flex: none; }
 .crumbs li:last-child { color: var(--text); font-weight: var(--medium); overflow: hidden; }
 .crumbs li:last-child span { overflow: hidden; text-overflow: ellipsis; }
 .crumbs a { color: var(--text-3); }

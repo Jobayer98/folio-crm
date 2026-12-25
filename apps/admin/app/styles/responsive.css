@@ -55,6 +55,9 @@
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .crumbs li:not(:last-child) { display: none; }
   .crumbs li:last-child .icon { display: none; }
+  .entity-head { align-items: flex-start; }
+  .callout { flex-wrap: wrap; }
+  .callout > .row-wrap { width: 100%; padding-left: 2rem; }
   .sys-status { padding: 0 var(--s-2); }
   .env-tag { display: none; }
   .page-actions { width: 100%; }

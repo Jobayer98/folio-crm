@@ -55,8 +55,8 @@ test("TC-OPS-019 the platform admin's shell, table and account", async (t) => {
     await page.getByText("2 attempts left").waitFor();
     await page.getByLabel("Verification code").fill(codeFor(secret));
     await page.getByRole("button", { name: "Confirm and sign in" }).click();
-    await page.getByRole("heading", { name: "System Health" }).waitFor();
-    assert.equal(new URL(page.url()).pathname, "/health");
+    await page.getByRole("heading", { name: "Businesses", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/businesses");
     // Signing out ends the session; coming back asks for the password and then for the code, and goes on to the page asked for.
     await page.getByRole("button", { name: "Account menu, Amara Okafor, Super Admin" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
@@ -108,7 +108,7 @@ test("TC-OPS-019 the platform admin's shell, table and account", async (t) => {
   await t.test("AC-OPS-013: navigation, search and pages show what the role may use", async () => {
     const page = await open(sam);
     await go(page, "/");
-    await page.getByRole("heading", { name: "System Health" }).waitFor();
+    await page.getByRole("heading", { name: "Businesses", exact: true }).waitFor();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Administrators & Roles" }).waitFor();
     await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Audit Logs" }).waitFor();
     await page.context().close();
