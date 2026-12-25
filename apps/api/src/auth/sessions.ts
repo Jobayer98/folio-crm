@@ -2,9 +2,13 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { authSessions as sessions, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { Database } from "../platform/public.js";
+import { Database, type Transaction } from "../platform/public.js";
 import { authError, unavailable } from "./http.js";
 import { hashPassword, verifyPassword } from "./password.js";
+import { recordEvent, type RequestSource } from "./security-events.js";
+
+/** Failed sign-ins in a row that lock an account (BR-OPS-017). */
+const LOCK_AFTER = 8;
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
@@ -33,15 +37,24 @@ export class Sessions {
     return this.database.db;
   }
 
-  async login(email: string, password: string) {
+  /**
+   * Wrong password, unknown address, unverified, locked and disabled all get the same refusal. The account's security
+   * events tell them apart.
+   */
+  async login(email: string, password: string, source: RequestSource) {
     return databaseCall(async () => {
       const [account] = await this.db.select().from(users).where(eq(users.normalizedEmail, email));
       this.dummyHash ??= hashPassword(secret());
       const matches = await verifyPassword(account?.passwordHash ?? (await this.dummyHash), password);
-      if (!matches || !account?.verifiedAt) throw denied();
+      if (!account) throw denied();
+      if (!matches) {
+        // Committed before the refusal, which would otherwise undo it.
+        await this.database.run({}, (tx) => this.countFailure(tx, account.id, source));
+        throw denied();
+      }
       const access = secret();
       const refresh = secret();
-      return this.database.run({}, async (tx) => {
+      const result = await this.database.run({}, async (tx) => {
         const [data] = await tx
           .select(identity)
           .from(users)
@@ -50,10 +63,12 @@ export class Sessions {
               eq(users.id, account.id),
               eq(users.passwordHash, account.passwordHash),
               isNotNull(users.verifiedAt),
+              isNull(users.disabledAt),
+              isNull(users.lockedAt),
             ),
           )
-          .for("share");
-        if (!data) throw denied();
+          .for("no key update");
+        if (!data) return recordEvent(tx, account.id, "SIGN_IN_REFUSED", source);
         const [row] = await tx
           .insert(sessions)
           .values({
@@ -62,12 +77,29 @@ export class Sessions {
             accessHash: digest(access),
             refreshHash: digest(refresh),
             expiresAt: sql`now() + interval '30 days'`,
+            ip: source.ip,
+            userAgent: source.device,
           })
           .returning({ expiresAt: sessions.expiresAt });
         if (!row) throw unavailable();
+        await tx.update(users).set({ failedCount: 0, lastActiveAt: sql`now()` }).where(eq(users.id, data.id));
+        await recordEvent(tx, data.id, "SIGNED_IN", source);
         return { access, refresh, data, expiresAt: row.expiresAt };
       });
+      if (!result) throw denied();
+      return result;
     });
+  }
+
+  /** Only an account that could sign in is counted: nobody gains by guessing at the others. */
+  private async countFailure(tx: Transaction, userId: string, source: RequestSource): Promise<void> {
+    const [counted] = await tx
+      .update(users)
+      .set({ failedCount: sql`${users.failedCount} + 1`, lockedAt: sql`case when ${users.failedCount} + 1 >= ${LOCK_AFTER} then clock_timestamp() end` })
+      .where(and(eq(users.id, userId), isNotNull(users.verifiedAt), isNull(users.disabledAt), isNull(users.lockedAt)))
+      .returning({ lockedAt: users.lockedAt });
+    await recordEvent(tx, userId, "SIGN_IN_FAILED", source);
+    if (counted?.lockedAt) await recordEvent(tx, userId, "LOCKED", source);
   }
 
   async current(access?: string) {
@@ -84,6 +116,7 @@ export class Sessions {
             gt(sessions.createdAt, sql`now() - interval '15 minutes'`),
             gt(sessions.expiresAt, sql`now()`),
             isNotNull(users.verifiedAt),
+            isNull(users.disabledAt),
           ),
         ),
     );
@@ -114,15 +147,15 @@ export class Sessions {
     return row.family;
   }
 
-  async change(refresh: string | undefined, action: "refresh" | "logout") {
+  async change(refresh: string | undefined, action: "refresh" | "logout", source: RequestSource) {
     if (!refresh) throw denied();
     const result = await databaseCall(() =>
       this.database.run({}, async (tx) => {
         const match = eq(sessions.refreshHash, digest(refresh));
         const [key] = await tx.select({ family: sessions.familyId, userId: sessions.userId }).from(sessions).where(match);
         if (!key) return;
-        // Password reset locks this account exclusively before revoking its families.
-        await tx.select({ id: users.id }).from(users).where(eq(users.id, key.userId)).for("share");
+        // A password reset and an operator's change lock the account before revoking its families.
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, key.userId)).for("no key update");
         // All rotations and revocations in this family take the same transaction lock.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key.family}, 0))`);
         const [row] = await tx
@@ -131,7 +164,7 @@ export class Sessions {
           .where(and(match, gt(sessions.expiresAt, sql`clock_timestamp()`)));
         if (!row) return;
         if (row.revokedAt || action === "logout") {
-          await tx
+          const ended = await tx
             .update(sessions)
             .set({ revokedAt: sql`clock_timestamp()` })
             .where(
@@ -141,12 +174,13 @@ export class Sessions {
                 isNull(sessions.revokedAt),
               ),
             );
+          if (ended.rowCount) await recordEvent(tx, row.userId, action === "logout" ? "SIGNED_OUT" : "SESSION_REPLAYED", source);
           return action === "logout" ? { loggedOut: true as const } : undefined;
         }
         const [data] = await tx
           .select(identity)
           .from(users)
-          .where(and(eq(users.id, row.userId), isNotNull(users.verifiedAt)));
+          .where(and(eq(users.id, row.userId), isNotNull(users.verifiedAt), isNull(users.disabledAt)));
         if (!data) return;
         const access = secret();
         const nextRefresh = secret();
@@ -158,11 +192,14 @@ export class Sessions {
           expiresAt: sql`(select ${sessions.expiresAt} from ${sessions} where ${sessions.id} = ${row.id})`,
           accessHash: digest(access),
           refreshHash: digest(nextRefresh),
+          ip: source.ip,
+          userAgent: source.device,
         });
         await tx
           .update(sessions)
           .set({ revokedAt: sql`clock_timestamp()`, replacedBy: id })
           .where(eq(sessions.id, row.id));
+        await tx.update(users).set({ lastActiveAt: sql`now()` }).where(eq(users.id, row.userId));
         return { access, refresh: nextRefresh, expiresAt: row.expiresAt, data };
       }),
     );

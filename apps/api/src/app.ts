@@ -133,7 +133,7 @@ export function openapi(app: INestApplication) {
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "CreateQuoteLinkInput", "SetTargetInput", "UpdateTargetInput",
     "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
     "OperatorProfileInput", "OperatorPasswordInput", "OperatorPreferencesInput",
-    "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput",
+    "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput", "OperatorUserChangeInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

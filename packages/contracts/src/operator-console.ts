@@ -198,3 +198,22 @@ export const operatorBusinessSuspend = z.strictObject({
 export type OperatorBusinessSuspend = z.output<typeof operatorBusinessSuspend>;
 export const operatorBusinessReactivate = z.strictObject({ version, reason });
 export type OperatorBusinessReactivate = z.output<typeof operatorBusinessReactivate>;
+
+/** Disabled comes before locked, and both before an email that is not verified. */
+export const operatorUserStatuses = ["ACTIVE", "PENDING", "DISABLED", "LOCKED"] as const;
+export type OperatorUserStatus = (typeof operatorUserStatuses)[number];
+export const operatorUserSorts = ["name", "-name", "status", "-status", "verified", "-verified", "businesses", "-businesses", "registered", "-registered", "active", "-active"] as const;
+const userFilters = {
+  search: searchText,
+  status: several(z.enum(operatorUserStatuses)),
+  verified: several(z.enum(["yes", "no"])),
+  businesses: several(z.enum(["none", "one", "several"])),
+  ...days,
+  sort: z.enum(operatorUserSorts).default("-active"),
+};
+export const operatorUserExport = z.strictObject(userFilters).refine(inOrder, order);
+export type OperatorUserFilter = z.output<typeof operatorUserExport>;
+export const operatorUserQuery = z.strictObject({ ...userFilters, ...pages }).refine(inOrder, order);
+export type OperatorUserPage = z.output<typeof operatorUserQuery>;
+/** Disabling, enabling, unlocking and ending all sessions. */
+export const operatorUserChange = z.strictObject({ reason });

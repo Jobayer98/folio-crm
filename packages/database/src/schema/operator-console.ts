@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, customType, date, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { securityEventKinds } from "./auth.js";
 import { workspaces } from "./tenancy.js";
 
 // The people who run Folio, apart from `users`. These tables belong to no workspace, so access is by database role: the
@@ -271,3 +272,48 @@ export const operatorBusinessMeters = pgView("operator_business_meters", {
   period: text("period").notNull(),
   used: bigint("used", { mode: "number" }).notNull(),
 }).with({ securityInvoker: true }).as(sql`select workspace_id as business_id, key, period, used from usage_meters`);
+
+/** One row per user, with what is open for them. Disabled comes before locked, and both before an unverified email. */
+export const operatorUsers = pgView("operator_users", {
+  id: uuid("id").notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  status: text("status").$type<"ACTIVE" | "PENDING" | "DISABLED" | "LOCKED">().notNull(),
+  verified: boolean("verified").notNull(),
+  createdAt: instant("created_at").notNull(),
+  lastActiveAt: instant("last_active_at"),
+  lockedAt: instant("locked_at"),
+  disabledAt: instant("disabled_at"),
+  disabledReason: text("disabled_reason"),
+  businesses: integer("businesses").notNull(),
+  sessions: integer("sessions").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select u.id, u.name, u.normalized_email as email,
+    case when u.disabled_at is not null then 'DISABLED' when u.locked_at is not null then 'LOCKED' when u.verified_at is null then 'PENDING' else 'ACTIVE' end as status,
+    u.verified_at is not null as verified, u.created_at, u.last_active_at, u.locked_at, u.disabled_at, u.disabled_reason,
+    (select count(*)::int from workspace_memberships m where m.user_id = u.id and m.status = 'ACTIVE') as businesses,
+    (select count(*)::int from auth_sessions s where s.user_id = u.id and s.revoked_at is null and s.expires_at > statement_timestamp()) as sessions
+  from users u`);
+
+/** A user's open sessions. Renewing one adds a row to its family, so the family is the session and the open row its last use. */
+export const operatorUserSessions = pgView("operator_user_sessions", {
+  id: uuid("id").notNull(),
+  userId: uuid("user_id").notNull(),
+  ip: inet("ip"),
+  device: text("device"),
+  startedAt: instant("started_at").notNull(),
+  lastSeenAt: instant("last_seen_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select s.family_id as id, s.user_id, s.ip, s.user_agent as device,
+    (select min(f.created_at) from auth_sessions f where f.user_id = s.user_id and f.family_id = s.family_id) as started_at, s.created_at as last_seen_at
+  from auth_sessions s where s.revoked_at is null and s.expires_at > statement_timestamp()`);
+
+/** What happened to a user's sign-in, as Identity recorded it. */
+export const operatorUserSecurityEvents = pgView("operator_user_security_events", {
+  id: uuid("id").notNull(),
+  userId: uuid("user_id").notNull(),
+  kind: text("kind").$type<(typeof securityEventKinds)[number]>().notNull(),
+  ip: inet("ip"),
+  device: text("device"),
+  occurredAt: instant("occurred_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`select id, user_id, kind, ip, device, occurred_at from user_security_events`);

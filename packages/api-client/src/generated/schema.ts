@@ -1024,6 +1024,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List users
+         * @description A user is one person, however many businesses they work in. search looks in name and email, or for a whole ID. status, verified (yes, no) and businesses (none, one, several) take several values. from and to are days of registration in UTC. lastActiveAt is their last sign-in or renewed session, at most 15 minutes behind.
+         */
+        get: operations["listPlatformUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered users as CSV
+         * @description The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+         */
+        get: operations["exportPlatformUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count users
+         * @description activeRecently counts those active in the last 30 days.
+         */
+        get: operations["getPlatformUserSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a user
+         * @description Never a password, a link or a digest of one (BR-OPS-017). disabled is null unless an administrator closed the account.
+         */
+        get: operations["getPlatformUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a user's memberships
+         * @description Active ones first, then by name of the business. Roles belong to the business and are read only here.
+         */
+        get: operations["listUserMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a user's open sessions
+         * @description Last seen first, at most 15 minutes behind. ip and device are null for a session older than their recording.
+         */
+        get: operations["listUserSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End one session of a user
+         * @description The others stay. One that is already over changes nothing.
+         */
+        delete: operations["revokeUserSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/security-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what happened to a user's sign-in
+         * @description Newest first. SIGN_IN_REFUSED is a right password on an account that is locked, disabled or not verified.
+         */
+        get: operations["listUserSecurityEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what administrators did to a user
+         * @description From the operator log, newest first, without addresses and details.
+         */
+        get: operations["listUserAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a user
+         * @description Sign-in and password reset are refused with the usual answers and all sessions end. Memberships stay (BR-OPS-017). 409 INVALID_TRANSITION when disabled already.
+         */
+        post: operations["disableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable a disabled user
+         * @description They sign in again with the password they had. 409 INVALID_TRANSITION when not disabled.
+         */
+        post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock a user
+         * @description Clears the failed sign-ins. A password reset by email does the same. 409 INVALID_TRANSITION when not locked.
+         */
+        post: operations["unlockUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/end-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End all sessions of a user
+         * @description Works within a minute, also for requests already signed in (BR-OPS-018). Without an open session nothing changes.
+         */
+        post: operations["revokeUserSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/users/{userId}/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a user the verification link again
+         * @description The new link replaces the one before and works for 24 hours. At most 5 an hour per user. 409 INVALID_TRANSITION once the email is verified or the account is disabled.
+         */
+        post: operations["resendUserVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/businesses/{businessId}/reactivate": {
         parameters: {
             query?: never;
@@ -8241,6 +8521,10 @@ export interface components {
             email: string;
             verified: boolean;
             /** @enum {string} */
+            userStatus: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            /** @enum {string} */
             role: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
             /** @enum {string} */
             status: "ACTIVE" | "DEACTIVATED";
@@ -8316,6 +8600,118 @@ export interface components {
             category: "TERMS_VIOLATION" | "PAYMENT_ABUSE" | "SECURITY_INCIDENT" | "OWNER_REQUEST" | "OTHER";
             reason: string;
             confirmName: string;
+        };
+        OperatorUserSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
+            verified: boolean;
+            businesses: number;
+            sessions: number;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+        };
+        OperatorUserListResponse: {
+            data: components["schemas"]["OperatorUserSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorUserCounts: {
+            all: number;
+            activeRecently: number;
+            locked: number;
+            disabled: number;
+            unverified: number;
+        };
+        OperatorUserCountsResponse: {
+            data: components["schemas"]["OperatorUserCounts"];
+        };
+        OperatorUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
+            verified: boolean;
+            businesses: number;
+            sessions: number;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            memberships: number;
+            /** Format: date-time */
+            lockedAt: string | null;
+            disabled: {
+                /** Format: date-time */
+                at: string;
+                reason: string;
+            } | null;
+        };
+        OperatorUserResponse: {
+            data: components["schemas"]["OperatorUser"];
+        };
+        OperatorUserBusiness: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+        };
+        OperatorUserMembership: {
+            /** Format: uuid */
+            id: string;
+            business: components["schemas"]["OperatorUserBusiness"];
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
+            /** @enum {string} */
+            status: "ACTIVE" | "DEACTIVATED";
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        OperatorUserMembershipListResponse: {
+            data: components["schemas"]["OperatorUserMembership"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorUserSession: {
+            /** Format: uuid */
+            id: string;
+            ip: string | null;
+            device: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
+        OperatorUserSessionListResponse: {
+            data: components["schemas"]["OperatorUserSession"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorUserSecurityEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "SIGNED_IN" | "SIGN_IN_FAILED" | "SIGN_IN_REFUSED" | "LOCKED" | "UNLOCKED" | "SIGNED_OUT" | "SESSION_REPLAYED" | "SESSION_ENDED" | "SESSIONS_ENDED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "EMAIL_VERIFIED" | "DISABLED" | "ENABLED";
+            ip: string | null;
+            device: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        OperatorUserSecurityEventListResponse: {
+            data: components["schemas"]["OperatorUserSecurityEvent"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorUserChangeInput: {
+            reason: string;
         };
         OperatorBusinessReactivateInput: {
             version: number;
@@ -11596,6 +11992,7 @@ export interface components {
         OperatorQueue: "events" | "jobs" | "long-jobs";
         OperatorJobId: string;
         BusinessId: string;
+        PlatformUserId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -13549,6 +13946,506 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OperatorBusinessResponse"];
                 };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPlatformUsers: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                verified?: string;
+                businesses?: string;
+                from?: string;
+                to?: string;
+                sort?: "name" | "-name" | "status" | "-status" | "verified" | "-verified" | "businesses" | "-businesses" | "registered" | "-registered" | "active" | "-active";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of users. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportPlatformUsers: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                verified?: string;
+                businesses?: string;
+                from?: string;
+                to?: string;
+                sort?: "name" | "-name" | "status" | "-status" | "verified" | "-verified" | "businesses" | "-businesses" | "registered" | "-registered" | "active" | "-active";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlatformUserSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlatformUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listUserMemberships: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of memberships. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserMembershipListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listUserSessions: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of sessions. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserSessionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeUserSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+                sessionId: components["parameters"]["OperatorSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session is over. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listUserSecurityEvents: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of events. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserSecurityEventListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listUserAudit: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of entries. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessEntryListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    disableUser: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorUserChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The user as they are now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    enableUser: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorUserChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The user as they are now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    unlockUser: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorUserChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The user as they are now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeUserSessions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorUserChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The user as they are now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resendUserVerification: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                userId: components["parameters"]["PlatformUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email is on its way. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];

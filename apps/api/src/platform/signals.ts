@@ -99,7 +99,7 @@ interface Stream extends StreamOptions {
 @Injectable()
 export class SignalHub implements BeforeApplicationShutdown, OnApplicationShutdown {
   /** Intervals, adjustable in tests. */
-  readonly timing = { heartbeatMs: 25_000, checkMs: 5 * 60_000, lifetimeMs: 30 * 60_000 };
+  readonly timing = { heartbeatMs: 25_000, checkMs: 50_000, lifetimeMs: 30 * 60_000 };
   private readonly streams = new Map<string, Stream[]>();
   private subscriber?: Redis;
   private sequence = 0;

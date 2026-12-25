@@ -18,10 +18,12 @@ import { OperatorPurge } from "./purge.js";
 import { OperatorRoles } from "./roles.js";
 import { SignIn } from "./sign-in.js";
 import { BusinessStatistics } from "./statistics.js";
+import { UsersController } from "./users-controller.js";
+import { Users } from "./users.js";
 
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users],
 })
 export class OperatorConsoleModule {}

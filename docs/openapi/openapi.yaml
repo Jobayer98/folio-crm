@@ -169,6 +169,34 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorBusinessActivity"
   "/api/v1/operator/businesses/{businessId}/suspend":
     $ref: "./modules/operator-console/paths.yaml#/operatorBusinessSuspend"
+  "/api/v1/operator/users":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUsers"
+  "/api/v1/operator/users/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUsersExport"
+  "/api/v1/operator/users-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUsersSummary"
+  "/api/v1/operator/users/{userId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUser"
+  "/api/v1/operator/users/{userId}/memberships":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserMemberships"
+  "/api/v1/operator/users/{userId}/sessions":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserSessions"
+  "/api/v1/operator/users/{userId}/sessions/{sessionId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserSession"
+  "/api/v1/operator/users/{userId}/security-events":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserSecurityEvents"
+  "/api/v1/operator/users/{userId}/audit":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserAudit"
+  "/api/v1/operator/users/{userId}/disable":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserDisable"
+  "/api/v1/operator/users/{userId}/enable":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserEnable"
+  "/api/v1/operator/users/{userId}/unlock":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserUnlock"
+  "/api/v1/operator/users/{userId}/end-sessions":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserEndSessions"
+  "/api/v1/operator/users/{userId}/resend-verification":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUserResendVerification"
   "/api/v1/operator/businesses/{businessId}/reactivate":
     $ref: "./modules/operator-console/paths.yaml#/operatorBusinessReactivate"
   "/api/v1/operator/webhook-deliveries":

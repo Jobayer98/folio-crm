@@ -617,6 +617,13 @@
       "when": 1798169390660,
       "tag": "0087_business_suspension",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798174415473,
+      "tag": "0088_platform_users",
+      "breakpoints": true
     }
   ]
 }

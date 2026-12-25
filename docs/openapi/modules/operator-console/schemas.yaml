@@ -759,13 +759,15 @@ OperatorBusinessWorkspaceListResponse:
     data: {type: array, items: {$ref: "#/OperatorBusinessWorkspace"}}
 OperatorBusinessMember:
   type: object
-  required: [id, userId, name, email, verified, role, status, joinedAt]
+  required: [id, userId, name, email, verified, userStatus, lastActiveAt, role, status, joinedAt]
   properties:
     id: {type: string, format: uuid}
     userId: {type: string, format: uuid}
     name: {type: string}
     email: {type: string}
     verified: {type: boolean}
+    userStatus: {type: string, enum: [ACTIVE, PENDING, DISABLED, LOCKED]}
+    lastActiveAt: {type: string, format: date-time, nullable: true}
     role: {type: string, enum: [OWNER, ADMIN, MANAGER, REP, CUSTOM]}
     status: {type: string, enum: [ACTIVE, DEACTIVATED]}
     joinedAt: {type: string, format: date-time}
@@ -847,4 +849,126 @@ OperatorBusinessReactivateInput:
   required: [version, reason]
   properties:
     version: {type: integer, minimum: 1}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorUserSummary:
+  type: object
+  required: [id, name, email, status, verified, businesses, sessions, registeredAt, lastActiveAt]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string}
+    status: {type: string, enum: [ACTIVE, PENDING, DISABLED, LOCKED]}
+    verified: {type: boolean}
+    businesses: {type: integer, minimum: 0}
+    sessions: {type: integer, minimum: 0}
+    registeredAt: {type: string, format: date-time}
+    lastActiveAt: {type: string, format: date-time, nullable: true}
+OperatorUserListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorUserSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorUserCounts:
+  type: object
+  required: [all, activeRecently, locked, disabled, unverified]
+  properties:
+    all: {type: integer, minimum: 0}
+    activeRecently: {type: integer, minimum: 0}
+    locked: {type: integer, minimum: 0}
+    disabled: {type: integer, minimum: 0}
+    unverified: {type: integer, minimum: 0}
+OperatorUserCountsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorUserCounts"}
+OperatorUser:
+  type: object
+  required: [id, name, email, status, verified, businesses, sessions, registeredAt, lastActiveAt, memberships, lockedAt, disabled]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string}
+    status: {type: string, enum: [ACTIVE, PENDING, DISABLED, LOCKED]}
+    verified: {type: boolean}
+    businesses: {type: integer, minimum: 0}
+    sessions: {type: integer, minimum: 0}
+    registeredAt: {type: string, format: date-time}
+    lastActiveAt: {type: string, format: date-time, nullable: true}
+    memberships: {type: integer, minimum: 0}
+    lockedAt: {type: string, format: date-time, nullable: true}
+    disabled:
+      type: object
+      nullable: true
+      required: [at, reason]
+      properties:
+        at: {type: string, format: date-time}
+        reason: {type: string}
+OperatorUserResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorUser"}
+OperatorUserMembership:
+  type: object
+  required: [id, business, role, status, joinedAt]
+  properties:
+    id: {type: string, format: uuid}
+    business: {$ref: "#/OperatorUserBusiness"}
+    role: {type: string, enum: [OWNER, ADMIN, MANAGER, REP, CUSTOM]}
+    status: {type: string, enum: [ACTIVE, DEACTIVATED]}
+    joinedAt: {type: string, format: date-time}
+OperatorUserBusiness:
+  type: object
+  required: [id, name, status]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    status: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+OperatorUserMembershipListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorUserMembership"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorUserSession:
+  type: object
+  required: [id, ip, device, startedAt, lastSeenAt]
+  properties:
+    id: {type: string, format: uuid}
+    ip: {type: string, nullable: true}
+    device: {type: string, nullable: true}
+    startedAt: {type: string, format: date-time}
+    lastSeenAt: {type: string, format: date-time}
+OperatorUserSessionListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorUserSession"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorUserSecurityEvent:
+  type: object
+  required: [id, kind, ip, device, occurredAt]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [SIGNED_IN, SIGN_IN_FAILED, SIGN_IN_REFUSED, LOCKED, UNLOCKED, SIGNED_OUT, SESSION_REPLAYED, SESSION_ENDED, SESSIONS_ENDED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET, EMAIL_VERIFIED, DISABLED, ENABLED]}
+    ip: {type: string, nullable: true}
+    device: {type: string, nullable: true}
+    occurredAt: {type: string, format: date-time}
+OperatorUserSecurityEventListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorUserSecurityEvent"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorUserChangeInput:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
     reason: {type: string, minLength: 10, maxLength: 500}

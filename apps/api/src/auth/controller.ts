@@ -31,6 +31,7 @@ import {
 import type { Request, Response } from "express";
 import { forgotInput, resetInput, loginInput, registration, sessionCommand, verification } from "@folio/contracts/auth";
 import { AuthRequests, authError, cookieName, cookieOptions, issueCsrf, sessionCookie as cookie } from "./http.js";
+import { sourceOf } from "./security-events.js";
 import { Sessions } from "./sessions.js";
 import { Registration } from "./registration.js";
 import {
@@ -143,7 +144,7 @@ export class AuthController {
     await this.requests.check(req, res, "verify");
     const result = verification.safeParse(body);
     if (!result.success) throw authError(400, "INVALID_INPUT", "Invalid verification details.");
-    return this.accounts.verify(result.data.token);
+    return this.accounts.verify(result.data.token, sourceOf(req));
   }
 
   @Post("forgot-password")
@@ -157,7 +158,7 @@ export class AuthController {
     const input = forgotInput.safeParse(body);
     if (!input.success) throw authError(400, "INVALID_INPUT", "Check the email address.");
     await this.requests.recoveryAccount(res, "forgot", input.data.email);
-    await this.accounts.forgot(input.data.email);
+    await this.accounts.forgot(input.data.email, sourceOf(req));
   }
 
   @Post("reset-password")
@@ -172,7 +173,7 @@ export class AuthController {
     if (!input.success) throw authError(400, "INVALID_INPUT", "Check the reset details.");
     const challenge = await this.accounts.findReset(input.data.token);
     await this.requests.recoveryAccount(res, "reset", challenge.userId);
-    await this.accounts.reset(challenge, input.data.password);
+    await this.accounts.reset(challenge, input.data.password, sourceOf(req));
   }
 
   @Post("login")
@@ -190,7 +191,7 @@ export class AuthController {
     const input = loginInput.safeParse(body);
     if (!input.success) throw authError(400, "INVALID_INPUT", "Check the email and password.");
     await this.requests.loginAccount(res, input.data.email);
-    const result = await this.sessions.login(input.data.email, input.data.password);
+    const result = await this.sessions.login(input.data.email, input.data.password, sourceOf(req));
     setCookies(res, result);
     return { data: result.data };
   }
@@ -205,7 +206,7 @@ export class AuthController {
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
     await this.requests.check(req, res, "refresh");
     validateCommand(body);
-    const result = await this.sessions.change(cookie(req, "refresh"), "refresh");
+    const result = await this.sessions.change(cookie(req, "refresh"), "refresh", sourceOf(req));
     if (!result.access) throw authError(503, "UNAVAILABLE", "Unable to refresh session.");
     setCookies(res, result);
     return { data: result.data };
@@ -221,7 +222,7 @@ export class AuthController {
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
     await this.requests.check(req, res, "logout");
     validateCommand(body);
-    await this.sessions.change(cookie(req, "refresh"), "logout");
+    await this.sessions.change(cookie(req, "refresh"), "logout", sourceOf(req));
     for (const kind of ["access", "refresh"] as const) res.clearCookie(cookieName(kind), cookieOptions());
   }
 

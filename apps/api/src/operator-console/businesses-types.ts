@@ -109,6 +109,8 @@ export class OperatorBusinessMember {
   @ApiProperty({ type: String }) name!: string;
   @ApiProperty({ type: String }) email!: string;
   @ApiProperty({ type: Boolean }) verified!: boolean;
+  @ApiProperty({ type: String, enum: ["ACTIVE", "PENDING", "DISABLED", "LOCKED"] }) userStatus!: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
+  @ApiProperty({ ...dateTime, nullable: true }) lastActiveAt!: string | null;
   @ApiProperty({ type: String, enum: ["OWNER", "ADMIN", "MANAGER", "REP", "CUSTOM"] }) role!: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
   @ApiProperty({ type: String, enum: ["ACTIVE", "DEACTIVATED"] }) status!: "ACTIVE" | "DEACTIVATED";
   @ApiProperty(dateTime) joinedAt!: string;

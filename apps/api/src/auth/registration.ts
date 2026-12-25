@@ -7,6 +7,7 @@ import { Database } from "../platform/public.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";
 import { requestResetMail, requestVerificationMail } from "./identity-mail.js";
+import { recordEvent, type RequestSource } from "./security-events.js";
 import type { RegisterInput } from "./types.js";
 
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -23,14 +24,16 @@ export class Registration {
     return this.database.db;
   }
 
-  /** Answers the same whether or not the account exists; only a verified one gets an email, sent by the worker. */
-  async forgot(email: string) {
+  /** Answers the same whether or not the account exists; only a verified, open one gets an email, sent by the worker. */
+  async forgot(email: string, source: RequestSource) {
     if (!mailReady(process.env)) throw unavailable();
     try {
       await this.database.run({}, async (tx) => {
         const [account] = await tx.select({ id: users.id }).from(users)
-          .where(and(eq(users.normalizedEmail, email), isNotNull(users.verifiedAt))).for("share");
-        if (account) await requestResetMail(tx, account.id);
+          .where(and(eq(users.normalizedEmail, email), isNotNull(users.verifiedAt), isNull(users.disabledAt))).for("share");
+        if (!account) return;
+        await requestResetMail(tx, account.id);
+        await recordEvent(tx, account.id, "PASSWORD_RESET_REQUESTED", source);
       });
     } catch (error) { throw unavailable(error); }
   }
@@ -47,7 +50,8 @@ export class Registration {
     }
   }
 
-  async reset(challenge: { id: string; userId: string }, password: string) {
+  /** Also unlocks: whoever reads the mailbox is not the stranger who guessed (BR-OPS-017). A disabled account stays closed. */
+  async reset(challenge: { id: string; userId: string }, password: string, source: RequestSource) {
     try {
       const active = and(eq(resets.userId, challenge.userId), isNull(resets.consumedAt),
         gt(resets.expiresAt, sql`statement_timestamp()`));
@@ -56,16 +60,18 @@ export class Registration {
       if (!valid) throw invalidReset();
       const passwordHash = await hashPassword(password);
       await this.database.run({}, async (tx) => {
-        const [account] = await tx.select({ id: users.id }).from(users)
-          .where(and(eq(users.id, challenge.userId), isNotNull(users.verifiedAt))).for("update");
+        const [account] = await tx.select({ id: users.id, lockedAt: users.lockedAt }).from(users)
+          .where(and(eq(users.id, challenge.userId), isNotNull(users.verifiedAt), isNull(users.disabledAt))).for("update");
         if (!account) throw invalidReset();
         const consume = { consumedAt: sql`statement_timestamp()` };
         const [used] = await tx.update(resets).set(consume).where(target).returning({ id: resets.id });
         if (!used) throw invalidReset();
         await tx.update(resets).set(consume).where(active);
-        await tx.update(users).set({ passwordHash }).where(eq(users.id, account.id));
+        await tx.update(users).set({ passwordHash, failedCount: 0, lockedAt: null }).where(eq(users.id, account.id));
         await tx.update(authSessions).set({ revokedAt: sql`statement_timestamp()` })
           .where(and(eq(authSessions.userId, account.id), isNull(authSessions.revokedAt)));
+        await recordEvent(tx, account.id, "PASSWORD_RESET", source);
+        if (account.lockedAt) await recordEvent(tx, account.id, "UNLOCKED", source);
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -109,7 +115,7 @@ export class Registration {
     return { data: { status: "verification_required" as const } };
   }
 
-  async verify(token: string) {
+  async verify(token: string, source: RequestSource) {
     try {
       await this.database.run({}, async (tx) => {
         const [used] = await tx
@@ -130,6 +136,7 @@ export class Registration {
           .where(and(eq(users.id, used.userId), isNull(users.verifiedAt)))
           .returning({ id: users.id });
         if (!verified.length) throw invalidLink();
+        await recordEvent(tx, used.userId, "EMAIL_VERIFIED", source);
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;

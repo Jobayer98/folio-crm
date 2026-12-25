@@ -50,9 +50,16 @@ export const operatorActions = [
   "session.end",
   "session.revoke",
   "session.start",
+  "user.disable",
+  "user.enable",
+  "user.end-session",
+  "user.end-sessions",
+  "user.export",
+  "user.resend-verification",
+  "user.unlock",
 ] as const;
 /** The kinds of things an entry can be about. */
-export const operatorResources = ["business", "delivery", "job", "operator", "role", "session"] as const;
+export const operatorResources = ["business", "delivery", "job", "operator", "role", "session", "user"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;

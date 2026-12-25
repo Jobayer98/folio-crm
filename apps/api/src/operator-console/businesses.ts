@@ -2,7 +2,7 @@ import {
   operatorListLimit, type OperatorBusinessActivityPage, type OperatorBusinessFilter, type OperatorBusinessMembersPage, type OperatorBusinessPage, type OperatorBusinessReactivate, type OperatorBusinessSuspend, type OperatorPage, type SuspensionCategory,
 } from "@folio/contracts/operator-console";
 import {
-  operatorAuditLogs as logs, operatorBusinessConnections as connections, operatorBusinessMembers as members, operatorBusinessMeters as meters, operatorBusinesses as businesses, operators,
+  operatorAuditLogs as logs, operatorBusinessConnections as connections, operatorBusinessMembers as members, operatorBusinessMeters as meters, operatorBusinesses as businesses, operatorUsers as people, operators,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable } from "@nestjs/common";
 import { type SQL, and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
@@ -10,7 +10,7 @@ import { Database, OperatorDatabase, endOfDay, notFound, startOfDay, textMatch, 
 import { reactivateWorkspace, suspendWorkspace } from "../tenancy/public.js";
 import type { OperatorBusiness, OperatorBusinessUsageItem } from "./businesses-types.js";
 import type { Source } from "./http.js";
-import { countRows, pageOf } from "./list.js";
+import { countRows, entriesOf, pageOf } from "./list.js";
 import { OperatorLog, writeLog, type LogActor, type LogEntry } from "./log.js";
 import type { OperatorContext } from "./sign-in.js";
 
@@ -193,8 +193,18 @@ export class Businesses {
       );
       const by = memberOrders[query.sort.replace("-", "") as keyof typeof memberOrders];
       const counted = await countRows(tx, sql`${members}`, where);
-      const rows = await tx.select().from(members).where(where).orderBy(query.sort.startsWith("-") ? desc(by) : asc(by), sql`lower(${members.name})`, asc(members.id)).limit(limit).offset(offset);
-      return { data: rows.map(({ businessId: _business, joinedAt, ...row }) => ({ ...row, joinedAt: joinedAt.toISOString() })), ...counted };
+      const rows = await tx
+        .select({
+          id: members.id, userId: members.userId, name: members.name, email: members.email, verified: members.verified, userStatus: people.status, lastActiveAt: people.lastActiveAt,
+          role: members.role, status: members.status, joinedAt: members.joinedAt,
+        })
+        .from(members)
+        .innerJoin(people, eq(people.id, members.userId))
+        .where(where)
+        .orderBy(query.sort.startsWith("-") ? desc(by) : asc(by), sql`lower(${members.name})`, asc(members.id))
+        .limit(limit)
+        .offset(offset);
+      return { data: rows.map((row) => ({ ...row, lastActiveAt: row.lastActiveAt?.toISOString() ?? null, joinedAt: row.joinedAt.toISOString() })), ...counted };
     });
   }
 
@@ -243,21 +253,10 @@ export class Businesses {
     });
   }
 
-  /** What administrators did to the business. Reading it needs no right to the whole log, so it leaves out addresses and details. */
   async activity(id: string, query: OperatorBusinessActivityPage) {
-    const { limit, offset } = pageOf(query);
     return this.console.run(async (tx) => {
       await this.row(tx, id);
-      const where = and(eq(logs.businessId, id), query.action ? inArray(logs.action, query.action) : undefined);
-      const counted = await countRows(tx, logs, where);
-      const rows = await tx
-        .select({ id: logs.id, occurredAt: logs.occurredAt, operatorName: logs.operatorName, action: logs.action, result: logs.result, reason: logs.reason })
-        .from(logs)
-        .where(where)
-        .orderBy(sql`${logs.occurredAt} desc nulls last`, sql`${logs.id} desc nulls last`)
-        .limit(limit)
-        .offset(offset);
-      return { data: rows.map((row) => ({ ...row, occurredAt: row.occurredAt.toISOString() })), ...counted };
+      return entriesOf(tx, and(eq(logs.businessId, id), query.action ? inArray(logs.action, query.action) : undefined), query);
     });
   }
 

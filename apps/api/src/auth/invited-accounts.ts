@@ -26,8 +26,8 @@ export class InvitedAccounts {
 
   /**
    * Creates the verified account in the caller's transaction and returns its ID. A registration nobody verified is
-   * replaced, name and password too: whoever made it never proved they own the address. A verified account is left
-   * alone and answers 409 ACCOUNT_EXISTS.
+   * replaced, name and password too: whoever made it never proved they own the address. A verified or disabled account
+   * is left alone and answers 409 ACCOUNT_EXISTS.
    */
   async claim(tx: Transaction, email: string, name: string, passwordHash: string): Promise<string> {
     const verifiedAt = sql`statement_timestamp()`;
@@ -40,7 +40,7 @@ export class InvitedAccounts {
     const [pending] = await tx
       .update(users)
       .set({ name, passwordHash, verifiedAt })
-      .where(and(eq(users.normalizedEmail, email), isNull(users.verifiedAt)))
+      .where(and(eq(users.normalizedEmail, email), isNull(users.verifiedAt), isNull(users.disabledAt)))
       .returning({ id: users.id });
     if (!pending) throw apiError(409, "ACCOUNT_EXISTS", "You already have an account. Sign in to accept.");
     await tx.update(tokens).set({ consumedAt: verifiedAt }).where(and(eq(tokens.userId, pending.id), isNull(tokens.consumedAt)));

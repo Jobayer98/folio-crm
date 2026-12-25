@@ -1,5 +1,6 @@
 // Identity's public interface for other API contexts. Import only from here.
 export { RequestAuthentication } from "./access.js";
+export { disableAccount, enableAccount, endAccountSession, endAccountSessions, resendVerification, unlockAccount } from "./administration.js";
 export { InvitedAccounts } from "./invited-accounts.js";
 export { IdentityDirectory, type UserDescription } from "./directory.js";
 export { requestWorkspaceErasedMail } from "./identity-mail.js";

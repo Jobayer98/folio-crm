@@ -47,7 +47,7 @@ export class IdentityMail implements OnModuleInit {
 
   private async verification(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const account = await lockAccount(tx, event);
-    if (!account || account.verifiedAt) return null;
+    if (!account || account.verifiedAt || account.disabledAt) return null;
     const token = await issue(tx, emailVerificationTokens, account.id, "24 hours");
     return {
       to: account.email,
@@ -62,7 +62,7 @@ export class IdentityMail implements OnModuleInit {
 
   private async reset(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const account = await lockAccount(tx, event);
-    if (!account?.verifiedAt) return null;
+    if (!account?.verifiedAt || account.disabledAt) return null;
     const token = await issue(tx, passwordResetTokens, account.id, "30 minutes");
     return {
       to: account.email,
@@ -81,7 +81,7 @@ async function lockAccount(tx: Transaction, event: StoredEvent) {
   const userId = (event.payload as { userId?: unknown } | null)?.userId;
   if (typeof userId !== "string") return undefined;
   const [account] = await tx
-    .select({ id: users.id, email: users.normalizedEmail, verifiedAt: users.verifiedAt })
+    .select({ id: users.id, email: users.normalizedEmail, verifiedAt: users.verifiedAt, disabledAt: users.disabledAt })
     .from(users)
     .where(eq(users.id, userId))
     .for("update");

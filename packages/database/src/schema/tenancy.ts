@@ -111,6 +111,7 @@ export const workspaceMemberships = pgTable(
   (t) => [
     unique("workspace_memberships_one_per_user").on(t.workspaceId, t.userId),
     unique("workspace_memberships_tenant_key").on(t.workspaceId, t.id),
+    index("workspace_memberships_user").on(t.userId),
     index("workspace_memberships_active_user").on(t.userId).where(sql`${t.status} = 'ACTIVE'`),
     check("workspace_memberships_role", sql`${t.role} in ('OWNER', 'ADMIN', 'MANAGER', 'REP', 'CUSTOM')`),
     check("workspace_memberships_custom_role", sql`(${t.role} = 'CUSTOM') = (${t.customRoleId} is not null)`),

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, foreignKey, index, inet, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 const auditTimes = () => ({
@@ -13,8 +13,19 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(),
   verifiedAt: instant("verified_at"),
+  /** Closed by an operator, and why. Memberships stay. */
+  disabledAt: instant("disabled_at"),
+  disabledReason: text("disabled_reason"),
+  /** Failed sign-ins since the last one that worked, and since when there were too many. */
+  failedCount: integer("failed_count").notNull().default(0),
+  lockedAt: instant("locked_at"),
+  /** The last sign-in or renewed session. */
+  lastActiveAt: instant("last_active_at"),
   ...auditTimes(),
 }, (t) => [
+  index("users_registered").on(t.createdAt, t.id),
+  check("users_disabled", sql`num_nonnulls(${t.disabledAt}, ${t.disabledReason}) in (0, 2) and char_length(${t.disabledReason}) between 1 and 500`),
+  check("users_failed_count", sql`${t.failedCount} >= 0`),
   check("users_email_canonical", sql`octet_length(${t.normalizedEmail}) <= 254
     and ${t.normalizedEmail} = lower(${t.normalizedEmail})
     and ${t.normalizedEmail} ~ '^[^[:space:]@]+@[^[:space:]@]+$'`),
@@ -31,6 +42,9 @@ export const authSessions = pgTable("auth_sessions", {
   expiresAt: instant("expires_at").notNull(),
   revokedAt: instant("revoked_at"),
   replacedBy: uuid("replaced_by"),
+  /** Where the browser was when it got this session. A renewed one is a new row, so its creation is when it was last seen. */
+  ip: inet("ip"),
+  userAgent: text("user_agent"),
   ...auditTimes(),
 }, (t) => [
   unique("auth_sessions_family_member").on(t.userId, t.familyId, t.id),
@@ -44,7 +58,27 @@ export const authSessions = pgTable("auth_sessions", {
   check("auth_sessions_refresh_digest", sql`${t.refreshHash} ~ '^[0-9a-f]{64}$'`),
   check("auth_sessions_expiry", sql`${t.expiresAt} > ${t.createdAt}`),
   check("auth_sessions_revocation", sql`${t.revokedAt} >= ${t.createdAt}`),
+  check("auth_sessions_user_agent", sql`char_length(${t.userAgent}) <= 300`),
   check("auth_sessions_replacement", sql`${t.replacedBy} is null or (${t.replacedBy} <> ${t.id} and ${t.revokedAt} is not null)`),
+]);
+
+export const securityEventKinds = [
+  "SIGNED_IN", "SIGN_IN_FAILED", "SIGN_IN_REFUSED", "LOCKED", "UNLOCKED", "SIGNED_OUT", "SESSION_REPLAYED", "SESSION_ENDED", "SESSIONS_ENDED",
+  "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET", "EMAIL_VERIFIED", "DISABLED", "ENABLED",
+] as const;
+/** What happened to an account's sign-in. The application adds events and cannot change one; operators read them. */
+export const userSecurityEvents = pgTable("user_security_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  kind: text("kind").$type<(typeof securityEventKinds)[number]>().notNull(),
+  /** Null for what an operator did: the operator log has their address. */
+  ip: inet("ip"),
+  device: text("device"),
+  occurredAt: instant("occurred_at").default(sql`clock_timestamp()`).notNull(),
+}, (t) => [
+  index("user_security_events_recent").on(t.userId, t.occurredAt.desc(), t.id.desc()),
+  check("user_security_events_kind", sql`${t.kind} in ('SIGNED_IN', 'SIGN_IN_FAILED', 'SIGN_IN_REFUSED', 'LOCKED', 'UNLOCKED', 'SIGNED_OUT', 'SESSION_REPLAYED', 'SESSION_ENDED', 'SESSIONS_ENDED', 'PASSWORD_RESET_REQUESTED', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'DISABLED', 'ENABLED')`),
+  check("user_security_events_device", sql`char_length(${t.device}) <= 300`),
 ]);
 
 function tokenTable<T extends string>(name: T) {
