@@ -121,6 +121,8 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | EVT-engagement.task-assigned.v1 | ENG | NTF | `taskId`, `assigneeMembershipId`, `jobId?` | Emitted and consumed from M17 (D172) |
 | EVT-engagement.task-completed.v1 | ENG | AUT | `taskId`, `targetType`, `targetId` | Emitted and consumed from M20 (D186) |
 | EVT-tenancy.membership-deactivated.v1 | TEN | INT (revokes personal connections; COM marks their accounts through the connection listener), AUT (rule authors) | `membershipId` | Emitted and consumed from M18 (D173) |
+| EVT-tenancy.workspace-suspended.v1, EVT-tenancy.workspace-reactivated.v1 | TEN | OPS (notices to operators) | `workspaceId` | Emitted and consumed from M34 (D212) |
+| EVT-operator-console.notice-email-due.v1 | OPS | OPS (its own email) | `noticeId` | Emitted and consumed from M34 (D212). No workspace |
 | EVT-tenancy.membership-role-changed.v1 | TEN | AUT (rule authors) | `membershipId`, from, to | Emitted and consumed from M20 (D186) |
 | EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | `importJobId`, `entity`, `createdByMembershipId`, created, duplicate and error counts; `exportId`, `createdByMembershipId`, `rowCount` | Emitted from M15 (D164); consumed from M17 (D172) |
 | EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` (`ERROR` or `NEEDS_REAUTH`) | Emitted and consumed from M17 (D172) |

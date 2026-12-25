@@ -3650,3 +3650,30 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0088 adds columns, a table, two indexes and three views, and fills `last_active_at` from the sessions still kept. Two-step sign-in is left out until users have it (M23). Security events are kept without an end until W10 is decided.
 
 **Status.** Accepted, except item 1. Items 1 and 2 are for the owner to confirm.
+
+## D212 · Overview, notices to administrators and search · 2026-12-25
+
+**Context.** M34-C07. BR-OPS-028 and 044 say what counts and what is told. How to compare with the past, when a notice exists and what an unattended page may do were open.
+
+**Decision** (agent; phase 1 ordered by the owner).
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | MRR | Active, past-due and canceled-but-still-paid subscriptions: price × seats, a year ÷ 12, per currency. Coupons come with C09 |
+| 2 | Its history | Nothing kept it, so the worker notes each day per plan from now on. Earlier months read "Not measured", never 0 |
+| 3 | Gained, lost | Registered; erasure completed. The erasure ledger keeps the date of registration |
+| 4 | Active | A business: activity in the daily counts. A user: last activity, so a range that ended in the past has no figure |
+| 5 | Needs attention | Past due shows monthly revenue at risk until invoices are copied (C11). Trials ending within 3 days |
+| 6 | Finding news | The worker looks every minute, up to 3 days back, so nothing is lost while it is down. Suspension and reactivation come by event |
+| 7 | One notice each | Per operator, kind and subject. Dead jobs: one per kind of job and day. Who joins later is not told old news |
+| 8 | Keeping (proposed) | 90 days |
+| 9 | Email | Only incidents and the weekly summary, by the existing preferences. Summary on Mondays from 07:00 UTC (proposed) |
+| 10 | Idle sessions | A page refreshes itself; after a minute without touch it says so (`X-Folio-Unattended`), and the server does not renew the idle time |
+| 11 | First page | The Overview, for every role; a role sees only its parts |
+| 12 | Search | Pages, businesses and users, five each, by permission. Later areas join with their chores |
+
+**Alternatives.** Working out past MRR from today's subscriptions: invented figures. A notice in the transaction of each source: every module would have to know the console. No refresh at all: the bell would be stale.
+
+**Consequences.** Migration 0089 adds two tables, three views, an index and a column. If the workers are down, no email about it can go out; the status in the bar is the sign. The unattended header can only shorten a session, so a client that leaves it out gains nothing it did not have. Not yet: access decisions (C17), unassigned tickets (C16), the setting which notices exist (C18).
+
+**Status.** Accepted, except items 8 and 9 (time), which are for the owner to confirm.

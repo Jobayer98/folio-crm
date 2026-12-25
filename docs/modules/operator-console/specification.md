@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: M34-C01 to C04 and C06 are built (D206 to D210); C05 and C07 complete phase 1.
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: phase 1, M34-C01 to C07, is built and in review (D206 to D212).
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -157,7 +157,8 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | OPS | `operator_roles` | `name` unique, `description`, `permissions` text[], `built_in`, `version` | Built, 0084. The six built-in ones are seeded; a trigger keeps them unchanged |
 | OPS | `operator_sessions`, `operator_tokens` | `token_hash`, `operator_id`, `confirmed_at` (empty until the code), `code_failures`, `ip`, `device`, `last_seen_at`, `expires_at`, `revoked_at`; token `kind` (`INVITE`, `RESET`), `consumed_at` | Built, 0084. Digests only |
 | OPS | `operator_audit_logs` | columns of BR-OPS-007; `business_id` without a foreign key, because an entry outlives its business | Built, 0084. Insert only, by grant |
-| OPS | `operator_notifications` | `operator_id`, `kind`, `subject`, `read_at` | |
+| OPS | `operator_notifications` | `operator_id`, `kind`, `subject` (one notice per operator, kind and subject), `business_id`, `created_at`, `read_at` | Built, 0089. Kept 90 days (proposed) |
+| OPS | `subscription_statistics` | `day`, plan, currency; trials, active, past due, MRR | Built, 0089. Rewritten during the day by the worker; a past day stays as it ended |
 | OPS | `announcements`, `announcement_dismissals` | BR-OPS-034; `audience`, `audience_ids` | |
 | OPS | `support_requests`, `support_messages` | number, `workspace_id`, requester, category, priority, status, assignee; author, internal, text | RLS for the members' side |
 | OPS | `support_access_requests`, `support_access_views` | BR-OPS-040; `scopes`, `decided_by`, `expires_at`; what was opened and when | RLS for the Owner's side |
@@ -177,6 +178,7 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | PLT | `health_samples`, `health_traffic` | component, state, duration, error code, `slot` (one row per component and round); requests, errors and durations in 11 steps | Built, 0086. Kept 91 and 35 days |
 | PLT | `incidents`, `incident_updates` | component, title, state, start, end; state and text | Built, 0086. At most one open per component |
 | PLT | `inbound_deliveries` + | `replay_of` | Built, 0086 |
+| PLT | `erasure_ledger` + | `registered_at` | Built, 0089. When the erased workspace was created, for "gained and lost" |
 
 Indexes: every list by its default sort plus ID; `operator_audit_logs` also by operator, business and action. Migrations only add; the move of `billing_plans` to versions is done in two releases (add and copy, then switch).
 
@@ -187,7 +189,7 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 | `workspaces`, memberships, connections without credentials, subscriptions, usage, statistics, billing copies | Leads, contacts, companies, deals, activities, tasks, files, quotes, custom field values |
 | `users` without `password_hash`; sessions without digests; security events, through three views (`operator_user…`, 0088) | Conversations, messages, templates, automation content, API key digests, sealed secrets |
 | State, type, error code and times of webhook deliveries; name of a workspace. Jobs are read from Redis | Body and sender's ID of a delivery. The server works out names of fields and sizes in the workspace's own context |
-| Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087) | Payment provider's IDs, outside accounts |
+| Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087); subscriptions and plans with prices; when each business came and went, from completed erasures only (0089) | Payment provider's IDs, outside accounts; who asked for an erasure |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
 
 Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables, and add OPS events to the outbox. `folio_app` can only add log entries.
@@ -200,7 +202,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 |---|---|---|
 | Sign-in | `getOperatorCsrf`, `operatorLogin`, `operatorVerifyCode`, `operatorEnrolCode`, `operatorForgotPassword`, `operatorResetPassword`, `operatorAcceptInvitation`, `operatorLogout` | none |
 | My account | `getOperatorMe`, `updateOperatorMe`, `changeOperatorPassword`, `listMySessions`, `revokeMySession`, `updateOperatorPreferences` | signed in |
-| Shell | `searchPlatform`, `getPlatformStatus`, `listOperatorNotifications`, `markNotificationsRead` | results by permission |
+| Shell | `searchPlatform`, `getPlatformStatus`, `listOperatorNotifications`, `markOperatorNotificationsRead` | results by permission |
 | Overview | `getOverview`, `exportOverview` | sections by permission |
 | Businesses | `listBusinesses`, `getBusinessSummary`, `exportBusinesses`, `getBusiness`, `listBusinessWorkspaces`, `listBusinessMembers`, `getBusinessUsage`, `listBusinessConnections`, `listBusinessActivity` | `businesses.view` |
 | | `suspendBusiness`, `reactivateBusiness` | `businesses.suspend` |
@@ -252,7 +254,7 @@ Limits per operator: sign-in 10 per 15 minutes per address and account; reading 
 | PLT | Jobs, health, settings, templates, flags | `FeatureAccess.isOn(workspace, feature)`: the one place that decides BR-OPS-029 |
 | CUS, LEA, SAL, FIL | One count per workspace for the daily statistics | — |
 
-Events: `operator-console.operator-invited.v1`, `.code-reset.v1`, `.ticket-replied.v1`, `.access-requested.v1`, `.access-decided.v1`, `tenancy.workspace-suspended.v1`, `tenancy.workspace-reactivated.v1` (the last two with C07, their first consumer). IDs only. OPS sends its emails through the outbox. If Stripe or a provider is down, only the screens that need it say so.
+Events: `operator-console.operator-invited.v1`, `.code-reset.v1`, `.ticket-replied.v1`, `.access-requested.v1`, `.access-decided.v1`, `tenancy.workspace-suspended.v1`, `tenancy.workspace-reactivated.v1`, `operator-console.notice-email-due.v1` (the last three built with C07). IDs only. OPS sends its emails through the outbox. If Stripe or a provider is down, only the screens that need it say so.
 
 ## I. Security
 

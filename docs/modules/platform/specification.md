@@ -174,7 +174,7 @@ Implements D25 and W10 ([WF-17](../../workflows/workspace-lifecycle.md#wf-17--wo
 
 Built in M11-C02 (D193).
 
-**Ledger.** Table `erasure_ledger` (Platform-owned, not tenant data, no RLS; readable and writable only by `folio_erasure` and the migration role): `workspace_id` (PK, no foreign key), `requested_by_user_id`, `requested_at`, `started_at`, `completed_at`, `current_step`, `attempts`, `last_error_code`. It holds no names or customer data.
+**Ledger.** Table `erasure_ledger` (Platform-owned, not tenant data, no RLS; readable and writable only by `folio_erasure` and the migration role; the operator console may read ID and times of completed entries): `workspace_id` (PK, no foreign key), `requested_by_user_id`, `registered_at` (from 0089), `requested_at`, `started_at`, `completed_at`, `current_step`, `attempts`, `last_error_code`. It holds no names or customer data.
 
 **External ledger copy.** Each completed entry (workspace ID and times only) is also added to the file `ERASURE_LEDGER_FILE`, one JSON line each, on a volume of its own outside the database. `backup.sh` copies it next to the dumps and never deletes it. Reason: a ledger restored from an old backup would lack later erasures, which would then come back. The restore uses this file (D37).
 

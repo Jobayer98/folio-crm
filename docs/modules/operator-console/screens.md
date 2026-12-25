@@ -48,9 +48,11 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 |---|---|
 | Range | 7, 30 (default), 90, 365 days or own dates; change against the period before; "Export summary" |
 | Metrics | Total businesses, active businesses, active subscriptions, trials, MRR, active users, new registrations; each opens its list |
-| Needs attention | Open incidents, dead jobs, past-due subscriptions with the unpaid sum, access requests waiting, tickets without assignee, trials ending in 3 days. Empty: "Nothing needs attention" |
+| Needs attention | Open incidents, dead jobs, past-due subscriptions with the monthly revenue at risk (the unpaid sum with C11), access requests waiting (C17), tickets without assignee (C16), trials ending in 3 days. Empty: "Nothing needs attention" |
 | Charts | MRR for 12 months; businesses gained and lost; subscriptions by plan. Each can be read as a table |
 | Lists | System health, 6 latest registrations, 6 latest administrator actions |
+| By role | Only the parts of the role's areas. A figure that nobody measured says "Not measured", never 0 |
+| Refresh | Every 5 minutes; the bell and the status every minute. This does not keep an idle session alive (D212) |
 
 ## Businesses
 

@@ -6002,3 +6002,54 @@ Manual test: README, "Platform admin"; run `pnpm db:migrate` first; sign in as S
 Ready to reuse: `entryTable` and `entriesOf` for the operator log of one thing; `useUserActions`; `UserStatusBadge`; `recordEvent` of Identity; the figures of `businesses-summary` and `users-summary` for the overview.
 
 Watch for: a test that signs in with wrong passwords 8 times locks the account. Whatever ends or starts a session locks the user row first (`FOR NO KEY UPDATE`). The Overview becomes the first page and moves that expectation in the browser tests. A local database needs migrations 0084 to 0088. `resilience` needs the computer to itself.
+
+### 2026-12-25 · M34-C07 Overview and notices to administrators (D212)
+
+Baseline: d0ca17f. Migration 0089. No new dependency or setting. 6 new operations.
+
+Built: the Overview as first page, with range, comparison, charts that read as tables, what needs attention, CSV; the bell with 7 kinds of notice; the status and the count of dead jobs on every page; search over businesses and users; two suspension events; emails for incidents and the weekly summary.
+
+| Command | Result |
+|---|---|
+| `operator-overview`, `operator-notices`, `operator-overview-browser` | 16/16, 13/13, 12/12 |
+| Console: access, identity, health | 7/7, 14/14, 17/17 |
+| Console in the browser: console, operations, businesses, users, administrators | 10/10, 12/12, 7/7, 8/8, 8/8 |
+| `foundation`, `erasure-runner`, `workspace-suspended-browser` | 5/5, 9/9, 6/6 |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:lint`, `api:check`, `docs:check` | pass |
+| `pnpm audit --audit-level high` | no high finding |
+| `pnpm api:diff d0ca17f` | no breaking change |
+| 10,000 businesses, 95 of 100 answers within | Overview 616 ms (30 days), 875 ms (a year); target 1 s. Search 420 ms, status 27 ms, notices 20 ms |
+
+One run of `operator-overview` ended with a failed clean-up while Docker's cache was being cleared; every check in it had passed, and the repeat passed as a whole.
+
+**Existing tests changed**, for the owner to check: `operator-console-browser` and `operator-businesses-browser` start at the Overview; `operator-access` knows the new rights; `foundation` counts the new migration and tables; `erasure-runner` also checks the date of registration. None was loosened.
+
+**Differences from the prototype**: MRR per currency, never added; "Not measured" where nothing was kept; the unpaid sum, tickets and access requests come with their chores.
+
+**For the owner to confirm** (D212): notices kept 90 days; the weekly summary on Mondays at 07:00 UTC.
+
+Looked at in Chromium against the prototype at 390, 768, 1024 and 1440 px, with empty, error and limited-role states.
+
+Not verified: a real email provider; Firefox and Safari; a screen reader; a real server. Swagger was checked through the generated document, not opened by hand.
+
+Manual test: README, "Platform admin"; run `pnpm db:migrate` first; sign in as Super Admin.
+
+| Step | Expected |
+|---|---|
+| Sign in | The Overview opens; past months of MRR read "Not measured" on a database without history |
+| Choose 7 days, then own dates; reload | The figures follow; the address keeps the range |
+| Suspend a business; wait a minute | The bell counts one more; the notice opens the business |
+| "Mark all as read" | The count is gone, also after a reload |
+| Ctrl K, type part of a business or user, Enter | Its page opens |
+| Sign in with a role without `billing.view` | No MRR anywhere |
+
+### 2026-12-25 · Handoff after M34-C07
+
+**State.** Everything is committed on `dev`; nothing is pushed. All chores of phase 1 are in review.
+
+| | |
+|---|---|
+| **Next** | End of phase 1: full suite, walk-through on desktop and phone, `code-quality-review`, `security-assessment` |
+| **Then** | The owner's review of phase 1. Phase 2 starts with C08 (plans), which needs prices and the owner's word |
+
+Watch for: a local database needs migrations 0084 to 0089. `.turbo/cache` grows by gigabytes with every build day and can be deleted at any time. `resilience` needs the computer to itself. A test with a simulated clock must wait for each answer before moving the clock on.
