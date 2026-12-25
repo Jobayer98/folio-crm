@@ -1,13 +1,15 @@
 "use client";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { Ban, Building2, Check, CirclePlay, History, Lock, Plug, Repeat, Trash2, User, Users, X } from "lucide-react";
+import { Ban, CirclePlay, History, Lock, Plug, Repeat, Trash2, User, Users } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
 import { DataTable, type TableConfig, specOf } from "../../components/table/data-table";
 import { Avatar, Badge, Button, Callout, ErrorState, Icon, KeyValues, LinkTabs, Loading, NotFoundState, PageHeader, Panel, Person, RefreshFailure, Skeleton, State, Timeline, type Tone, UsageBar } from "../../components/ui";
+import { UserStatusBadge } from "../../components/user-status";
 import { type Schema, api, isMissing } from "../../lib/api";
 import { actionLabel, date, dateTime, money, number, relative, sentence } from "../../lib/format";
+import { type Entry, entryResults, entrySpec, entryTable } from "../audit/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { useBusinessActions } from "./actions";
 import { type BusinessDetail, StatusBadge, SubscriptionBadge, type Usage, categories, roles, usageLabels, usageText } from "./data";
@@ -15,7 +17,6 @@ import { type BusinessTab, businessTabs } from "./tabs";
 
 type Member = Schema["OperatorBusinessMember"];
 type Connection = Schema["OperatorBusinessConnection"];
-type Entry = Schema["OperatorBusinessEntry"];
 
 const hrefOf = (id: string, tab: BusinessTab) => `/businesses/${id}${tab === "overview" ? "" : `/${tab}`}`;
 const none = <span className="muted">—</span>;
@@ -168,7 +169,7 @@ function Overview({ business }: { business: BusinessDetail }) {
         <Panel title="Business information">
           <KeyValues
             pairs={[
-              ["Owner", owner && <Contact key="owner" name={owner.name} email={owner.email} />],
+              ["Owner", owner && <Contact key="owner" {...owner} />],
               ["Members", number(business.members)],
               ["Registered", dateTime(registeredAt)],
               ["Last activity", lastActivityAt ? relative(lastActivityAt) : "None counted yet"],
@@ -201,23 +202,21 @@ function Overview({ business }: { business: BusinessDetail }) {
     </div>
   );
 }
-const Contact = ({ name, email }: { name: string; email: string }) => (
-  <>
-    {name} <span className="muted">{email}</span>
-  </>
-);
+function Contact({ id, name, email }: { id: string; name: string; email: string }) {
+  const { can } = useSession();
+  return (
+    <>
+      {can("users.view") ? <Link href={`/users/${id}`}>{name}</Link> : name} <span className="muted">{email}</span>
+    </>
+  );
+}
 
-const results: Record<Entry["result"], { tone: Tone; icon: typeof Check; label: string }> = {
-  SUCCESS: { tone: "success", icon: Check, label: "Success" },
-  FAILURE: { tone: "danger", icon: X, label: "Failed" },
-  DENIED: { tone: "warning", icon: Ban, label: "Denied" },
-};
 function entryItem({ id, action, result, operatorName, occurredAt, reason }: Entry) {
-  const mark = action === "business.suspend" && result === "SUCCESS" ? { tone: "danger" as const, icon: Ban } : results[result];
+  const mark = action === "business.suspend" && result === "SUCCESS" ? { tone: "danger" as const, icon: Ban } : entryResults[result];
   return {
     key: id,
     ...mark,
-    title: `${actionLabel(action)}${result === "SUCCESS" ? "" : ` (${results[result].label.toLowerCase()})`}`,
+    title: `${actionLabel(action)}${result === "SUCCESS" ? "" : ` (${entryResults[result].label.toLowerCase()})`}`,
     meta: `${dateTime(occurredAt)} · ${operatorName}${reason ? ` · ${reason}` : ""}`,
   };
 }
@@ -292,13 +291,19 @@ const memberColumns: TableConfig<Member>["columns"] = [
   { key: "name", label: "Member", sort: "name", render: ({ name, email }) => <Person name={name} detail={email} /> },
   { key: "role", label: "CRM role", sort: "role", render: ({ role }) => <Badge tone="plain">{roles[role]}</Badge> },
   { key: "status", label: "Membership", render: ({ status }) => (status === "ACTIVE" ? <Badge tone="success">Active</Badge> : <Badge>Deactivated</Badge>) },
-  { key: "verified", label: "Email", render: ({ verified }) => (verified ? "Verified" : "Not verified") },
+  { key: "user", label: "User", render: ({ userStatus }) => <UserStatusBadge status={userStatus} /> },
+  { key: "active", label: "Last active", render: ({ lastActiveAt }) => <span className="nowrap">{lastActiveAt ? relative(lastActiveAt) : "Never"}</span> },
   { key: "joined", label: "Joined", sort: "joined", render: ({ joinedAt }) => <span className="nowrap">{date(joinedAt)}</span> },
 ];
 const memberBase = { defaultSort: "role", defaultSize: 25, columns: memberColumns, label: "Members", path: "", rowKey: ({ id }: Member) => id, rowName: ({ name }: Member) => name, search: "Search name or email", empty: { icon: Users, title: "No members", text: "Nobody belongs to this business." } } satisfies TableConfig<Member>;
 const memberSpec = specOf<Member>(memberBase, ["role", "status"]);
 function Members({ id, name }: { id: string; name: string }) {
-  const config = useMemo(() => ({ ...memberBase, label: `Members of ${name}`, path: `businesses/${id}/members` }), [id, name]);
+  const { can } = useSession();
+  const linked = can("users.view");
+  const config = useMemo<TableConfig<Member>>(
+    () => ({ ...memberBase, label: `Members of ${name}`, path: `businesses/${id}/members`, ...(linked && { rowHref: ({ userId }: Member) => `/users/${userId}` }) }),
+    [id, name, linked],
+  );
   return (
     <DataTable
       config={config}
@@ -383,27 +388,15 @@ function Connections({ id, name }: { id: string; name: string }) {
   );
 }
 
-const activityBase = {
-  label: "Activity", path: "", defaultSort: "", defaultSize: 25, rowKey: ({ id }: Entry) => id, rowName: ({ action }: Entry) => actionLabel(action),
-  empty: { icon: Building2, title: "Nothing yet", text: "What administrators do to this business appears here." },
-  columns: [
-    { key: "action", label: "Action", render: ({ action }) => <span className="nowrap">{actionLabel(action)}</span> },
-    { key: "time", label: "Time", render: ({ occurredAt }) => <span className="nowrap">{dateTime(occurredAt)}</span> },
-    { key: "operator", label: "Administrator", render: ({ operatorName }) => <span className="nowrap">{operatorName}</span> },
-    { key: "result", label: "Result", render: ({ result }) => <Badge tone={results[result].tone} icon={results[result].icon}>{results[result].label}</Badge> },
-    { key: "reason", label: "Reason", render: ({ reason }) => reason ?? none },
-  ],
-} satisfies TableConfig<Entry>;
-const activitySpec = specOf<Entry>(activityBase, []);
 function Activity({ id, name }: { id: string; name: string }) {
   const { can } = useSession();
-  const config = useMemo(() => ({ ...activityBase, label: `What administrators did to ${name}`, path: `businesses/${id}/activity` }), [id, name]);
+  const config = useMemo(() => entryTable(`What administrators did to ${name}`, `businesses/${id}/activity`, "What administrators do to this business appears here."), [id, name]);
   return (
     <>
       <Callout tone="neutral" icon={Lock} action={can("audit.view") && <Link className="small" href={`/audit?businessId=${id}`}>Open in audit log</Link>}>
         What administrators did to this business. What its members do stays in their own audit log.
       </Callout>
-      <DataTable config={config} spec={activitySpec} filters={[]} />
+      <DataTable config={config} spec={entrySpec} filters={[]} />
     </>
   );
 }
