@@ -8,7 +8,7 @@ import { ApiFailure, type Schema, api, failureText } from "../../lib/api";
 import { deviceName, plural } from "../../lib/format";
 import { required, useForm } from "../../lib/form";
 import { type Session, useSession } from "../shell/public";
-import { type Admin, mayGive, useRefresh, useRoles } from "./data";
+import { type Admin, holdsMore, useRefresh, useRoles } from "./data";
 
 const actions = {
   resend: { label: "Resend invitation", icon: Send },
@@ -106,10 +106,14 @@ function StateDialog({ action, admin, close }: { action: "unlock" | "reset" | "r
   );
 }
 
-/** Roles that hold more than the signed-in administrator are shown and cannot be chosen. */
+/** Roles that the signed-in administrator may not give are shown with the reason and cannot be chosen. */
 function RoleSelect({ error, except }: { error: string | undefined; except?: string }) {
-  const { can } = useSession();
+  const { me, can } = useSession();
   const roles = useRoles();
+  const refusal = (role: Schema["OperatorRole"]) => {
+    if (holdsMore(role, can)) return "holds more than your role";
+    return role.builtIn && role.name === "Super Admin" && me.role !== "Super Admin" ? "only a Super Admin can give it" : undefined;
+  };
   if (roles.isError && !roles.data) return <ErrorState error={roles.error} onRetry={() => roles.refetch()} retrying={roles.isFetching} />;
   return (
     <SelectField key={roles.data ? "roles" : "loading"} label="Role" name="roleId" required defaultValue="" disabled={!roles.data} error={error} hint="Give the smallest role that covers their work.">
@@ -117,9 +121,9 @@ function RoleSelect({ error, except }: { error: string | undefined; except?: str
       {roles.data?.data
         .filter(({ id }) => id !== except)
         .map((role) => (
-          <option key={role.id} value={role.id} disabled={!mayGive(role, can)}>
+          <option key={role.id} value={role.id} disabled={refusal(role) !== undefined}>
             {role.name}
-            {mayGive(role, can) ? "" : " (holds more than your role)"}
+            {refusal(role) && ` (${refusal(role)})`}
           </option>
         ))}
     </SelectField>

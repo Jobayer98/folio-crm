@@ -47,4 +47,4 @@ export function useRefresh() {
 }
 
 /** Whether a role gives nothing that the signed-in administrator lacks; the server refuses the others. */
-export const mayGive = (role: Role, can: (permission: OperatorPermission) => boolean) => role.permissions.every(can);
+export const holdsMore = (role: Role, can: (permission: OperatorPermission) => boolean) => !role.permissions.every(can);
