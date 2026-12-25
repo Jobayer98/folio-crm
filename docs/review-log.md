@@ -6102,7 +6102,7 @@ Not examined: a real server, proxy and email provider; load on the sign-in; a pe
 
 | | |
 |---|---|
-| **Next** | The owner's review of phase 1, with the points to confirm in D209 to D212 and the question under D213 below |
+| **Next** | The owner's review of phase 1, with the points to confirm in D209 to D212 |
 | **Then** | Phase 2 starts with M34-C08 (plans). It needs prices and the owner's word |
 
 Watch for: a local database needs migrations 0084 to 0089. `resilience` needs the computer to itself.
@@ -6119,4 +6119,16 @@ Baseline: ce27299. No migration, no new dependency. The contract changes in desc
 
 Changed expectation: a Security Admin who tried to suspend the last Super Admin got 409 `LAST_SUPER_ADMIN` and now gets 403. The 409 is still tested, with a Super Admin as caller.
 
-Open question: a custom role with every permission may still make someone a Super Admin, by invitation or change of role, and that person could then act against the others. Recommended: only a Super Admin gives that role.
+The gap left open here, giving the role, is closed by D214 below.
+
+### 2026-12-25 · Only a Super Admin gives the role Super Admin (D214, M34-C03)
+
+Baseline: 07f7b1b. No migration, no new dependency. The contract changes in descriptions only.
+
+| Check | Result |
+|---|---|
+| `operator-administrators` | 16 of 16. New: a custom role with every permission is refused on invitation and change of role, nothing is stored, both are logged; a Super Admin still gives the role |
+| `operator-administrators-browser` | 8 of 8. The role is shown with the reason and cannot be chosen |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, build of the admin site | pass |
+
+The full suite was not run again.

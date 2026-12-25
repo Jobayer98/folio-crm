@@ -3689,3 +3689,13 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** BR-OPS-011, §G and AC-OPS-021 say so. No migration. With a single Super Admin, only the server command recovers them, so a second one is advisable. Not changed: restoring a Super Admin, ending one of their sessions, and giving the role, which needs every permission it holds (D208 item 5).
 
 **Status.** Accepted.
+
+## D214 · Only a Super Admin gives the role Super Admin · 2026-12-25
+
+**Context.** After D213 a custom role with every permission could still make someone a Super Admin, who could then act against the others.
+
+**Decision** (owner). Inviting someone as Super Admin, or changing someone's role to it, needs the role Super Admin. This adds to D208 item 5 and replaces the last part of D213's consequences.
+
+**Consequences.** BR-OPS-012, §G and AC-OPS-021 say so. No migration. The server commands for the first Super Admin and for recovery are not affected.
+
+**Status.** Accepted.
