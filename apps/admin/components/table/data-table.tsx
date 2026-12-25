@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CheckMenu, Menu, type MenuEntry, useToast } from "../overlays";
-import { Button, Callout, ErrorState, Icon, Skeleton, State } from "../ui";
+import { Button, ErrorState, Icon, RefreshFailure, Skeleton, State } from "../ui";
 import { api, csv, failureText } from "../../lib/api";
 import { number } from "../../lib/format";
 import { type TableSpec, datePresets, pageSizes, useView, viewQuery } from "./view";
@@ -152,9 +152,7 @@ export function DataTable<Row>({ config, spec, filters }: { config: TableConfig<
 
       {query.isError && answer && (
         <div className="panel-body">
-          <Callout tone="danger" action={<Button small onClick={() => query.refetch()} pending={query.isFetching}>Try again</Button>}>
-            This list could not be brought up to date. {failureText(query.error)}
-          </Callout>
+          <RefreshFailure what="This list" error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
         </div>
       )}
       {query.isError && !answer ? (

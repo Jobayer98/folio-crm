@@ -5,6 +5,21 @@ const time = inUtc({ hour: "2-digit", minute: "2-digit", hour12: false });
 /** Staff work in several countries, so every time is shown in UTC and says so. */
 export const dateTime = (iso: string) => `${day.format(new Date(iso))}, ${time.format(new Date(iso))} UTC`;
 export const date = (iso: string) => day.format(new Date(iso));
+export const clock = (iso: string) => time.format(new Date(iso));
+const dayMonth = inUtc({ day: "numeric", month: "short" });
+export const shortDay = (iso: string) => dayMonth.format(new Date(iso));
+
+/** How long something took or has lasted, in its two largest units. */
+export function duration(from: string, to: string | number = Date.now()): string {
+  const minutes = Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `${Math.floor(minutes / 1440)} d ${Math.floor((minutes % 1440) / 60)} h`;
+}
+/** Rounded down, so that 100% means all of them. */
+export const percent = (value: number) => `${Math.floor(value * 100 + 1e-6) / 100}%`;
+export const milliseconds = (value: number) => (value < 10_000 ? `${number(value)} ms` : value < 600_000 ? `${number(Math.round(value / 1000))} s` : `${number(Math.round(value / 60_000))} min`);
+export const bytes = (value: number) => (value < 1024 ? `${value} bytes` : `${number(Math.round(value / 102.4) / 10)} KB`);
 
 export function relative(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, (now - new Date(iso).getTime()) / 1000);

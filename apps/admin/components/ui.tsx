@@ -119,14 +119,14 @@ const KeyValue = ({ name, value }: { name: string; value: ReactNode }) => (
   </>
 );
 
-/** The figures above a list. One without a value yet keeps its place. */
-export const Metrics = ({ label, items }: { label: string; items: ReadonlyArray<{ label: string; value: number | undefined; hint?: string | undefined; href?: string }> }) => (
+/** The figures above a list. One without a value yet keeps its place; null is one that nobody measured. */
+export const Metrics = ({ label, items }: { label: string; items: ReadonlyArray<{ label: string; value: number | string | null | undefined; hint?: string | undefined; href?: string }> }) => (
   <section className="metrics" aria-label={label} aria-busy={items.some(({ value }) => value === undefined)}>
     {items.map(({ label: name, value, hint, href }) => {
       const body = (
         <>
           <span className="k">{name}</span>
-          <span className="v">{value === undefined ? <Skeleton width={32} height={20} /> : number(value)}</span>
+          <span className="v">{value === undefined ? <Skeleton width={32} height={20} /> : typeof value === "number" ? number(value) : (value ?? "—")}</span>
           <span className="d">{hint}</span>
         </>
       );
@@ -141,6 +141,35 @@ export const Metrics = ({ label, items }: { label: string; items: ReadonlyArray<
       );
     })}
   </section>
+);
+/** What a row is and, below it, what tells it apart from others like it. */
+export const Titled = ({ title, detail, mono }: { title: string; detail: string; mono?: boolean }) => (
+  <span className="cell-main">
+    <span className="t">
+      <strong title={title} className={mono ? "mono" : undefined}>
+        {title}
+      </strong>
+      <span title={detail} className="mono">
+        {detail}
+      </span>
+    </span>
+  </span>
+);
+/** What happened, newest first. */
+export const Timeline = ({ items }: { items: ReadonlyArray<{ key: string; icon: LucideIcon; tone?: Tone; title: ReactNode; meta: ReactNode }> }) => (
+  <ol className="timeline">
+    {items.map(({ key, icon, tone, title, meta }) => (
+      <li key={key}>
+        <span className="mark" data-tone={tone}>
+          <Icon of={icon} />
+        </span>
+        <div>
+          <div className="what">{title}</div>
+          <div className="meta">{meta}</div>
+        </div>
+      </li>
+    ))}
+  </ol>
 );
 /** Someone in a list: name and a second line beside their initials. */
 export const Person = ({ name, detail, small }: { name: string; detail: string; small?: boolean }) => (
@@ -224,6 +253,19 @@ export function ErrorState({ error, onRetry, retrying }: { error: unknown; onRet
     </State>
   );
 }
+/** A background refresh failed: what is on screen stays, and says that it is not the latest. */
+export const RefreshFailure = ({ what, error, onRetry, retrying }: { what: string; error: unknown; onRetry: () => void; retrying: boolean }) => (
+  <Callout
+    tone="danger"
+    action={
+      <Button small onClick={onRetry} pending={retrying}>
+        Try again
+      </Button>
+    }
+  >
+    {what} could not be brought up to date. {failureText(error)}
+  </Callout>
+);
 export const DeniedState = ({ role, permission, home }: { role: string; permission: string; home: string }) => (
   <div className="panel">
     <State icon={ShieldX} title="Access denied" action={<LinkButton href={home}>Go to your first page</LinkButton>}>

@@ -39,3 +39,13 @@
 .rules em { font-style: normal; }
 .enrol-code { display: grid; place-items: center; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; }
 .auth-steps { display: flex; flex-direction: column; gap: var(--s-1); padding-left: 1.125rem; list-style: decimal; font-size: var(--text-sm); color: var(--text-2); }
+
+/* ---------- System health ---------- */
+.components li { display: grid; grid-template-columns: minmax(12rem, 1.2fr) minmax(8rem, 2fr) 4rem 8.5rem; align-items: center; gap: var(--s-4); padding: 0.625rem var(--s-4); border-bottom: 1px solid var(--border); }
+.components li:last-child { border-bottom: 0; }
+.component-name { display: flex; align-items: center; gap: var(--s-3); min-width: 0; font-size: var(--text-sm); }
+.uptime { display: flex; gap: 1px; height: 1.5rem; min-width: 0; }
+.uptime i { flex: 1; border-radius: 1px; background: #86d9b9; }
+.uptime i[data-state="DEGRADED"] { background: var(--warning-fill); }
+.uptime i[data-state="DOWN"] { background: var(--danger-fill); }
+.uptime i[data-state="NONE"] { background: var(--border); }
