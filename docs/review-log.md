@@ -6053,3 +6053,56 @@ Manual test: README, "Platform admin"; run `pnpm db:migrate` first; sign in as S
 | **Then** | The owner's review of phase 1. Phase 2 starts with C08 (plans), which needs prices and the owner's word |
 
 Watch for: a local database needs migrations 0084 to 0089. `.turbo/cache` grows by gigabytes with every build day and can be deleted at any time. `resilience` needs the computer to itself. A test with a simulated clock must wait for each answer before moving the clock on.
+
+### 2026-12-25 · End of phase 1 of the platform admin (M34-C01 to C07)
+
+Baseline: 34e7c9c; reviewed from 8aed4e6. No migration, no new dependency, no change of the API.
+
+| Check | Result |
+|---|---|
+| Full suite on 34e7c9c, 196 suites | 193 passed. `health` (Docker could not pause a container) and `loading-states-browser` (a 1-second limit under load) passed when repeated alone. `resilience` failed on a real fault, fixed below |
+| `resilience`, alone, after the fix | 5 of 5 cases |
+| After the fixes: 6 browser suites of the console; `worker-handlers`, `events`, `reminder-delivery`, `erasure-runner`, `health`, `operator-health`, `consumer-connections` | all pass |
+| `pnpm lint`, `typecheck`, `architecture:check`, `docs:check`, builds of API, web and admin | pass |
+
+The full suite was not run again after the fixes; the suites above cover what changed.
+
+**Fixed**
+
+| Fault | Fix |
+|---|---|
+| A worker told to stop while Redis is silent sometimes never ended (older than this phase, noted with M34-C06). BullMQ cuts a connection only once Redis has greeted it | The worker keeps its own sockets and cuts them (`ConsumerConnections`). It hung in 2 of 3 tries before, in none of 6 after. New test `consumer-connections` needs no Docker |
+| An impossible day in the Overview's address (31 February) was sent to the server | It becomes the last 30 days, as other nonsense does |
+
+**Code review.** Verdict: approve with comments. No blocker or major finding open. Minor, not changed:
+
+| Where | What |
+|---|---|
+| `components/table/view.ts` | "Last 7 days" in a list covers 8 calendar days, on the Overview 7 |
+| Audit pages | Actions read "Operator: …" where the site otherwise says administrator |
+| `notices.ts` | An incident still open after 90 days is told again, because its notice was deleted |
+| `subscription-statistics.ts` | Without any plan the figures read "Not measured" instead of 0 |
+
+**Security assessment.** Method: reading the code from entry point to database, one experiment, the existing tests. All 81 operations name what they need, and the guard refuses one that does not.
+
+| ID | Severity | Finding | State |
+|---|---|---|---|
+| SEC-1 | Medium, once deployed | The admin site passes `X-Forwarded-For` on as it comes (shown by an experiment). Not listed in `TRUSTED_PROXIES`, all administrators share one address and one sign-in limit; listed but reached directly, a visitor chooses the address | Not deployed anywhere. Rules in [deployment §4.1](architecture/deployment.md#41-operator-console); to be applied when the site joins a release stack |
+| SEC-2 | Low | Whoever knows an administrator's email can lock the account with 8 wrong passwords, by design (BR-OPS-002). A server command lets a Super Admin back in | Limit the networks at the proxy until M34-C18 |
+
+For the owner to decide: a custom role with `admins.manage` may suspend a Super Admin, change their role or reset their code, as specified; only unlocking needs a Super Admin. Recommended: ask for a Super Admin there too.
+
+Not examined: a real server, proxy and email provider; load on the sign-in; a penetration test. Read in part: the generated API types, styles, and some list pages. This is no statement that the console is secure.
+
+**Walk-through.** 21 screens at 390 px and 12 at 1440 px, from the screenshots that the browser suites take in Chromium: no overflow, nothing cut off. Not verified: Firefox, Safari, a screen reader.
+
+### 2026-12-25 · Handoff after phase 1
+
+**State.** Everything is committed on `dev`; nothing is pushed. M34-C01 to C07 are in review.
+
+| | |
+|---|---|
+| **Next** | The owner's review of phase 1, with the points to confirm in D209 to D212 and the question above |
+| **Then** | Phase 2 starts with M34-C08 (plans). It needs prices and the owner's word |
+
+Watch for: a local database needs migrations 0084 to 0089. `resilience` needs the computer to itself.
