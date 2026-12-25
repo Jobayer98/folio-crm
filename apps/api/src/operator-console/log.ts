@@ -21,20 +21,30 @@ export const operatorActions = [
   "audit.export",
   "operator.accept-invitation",
   "operator.change-password",
+  "operator.change-role",
   "operator.enrol",
+  "operator.export",
   "operator.invite",
   "operator.lock",
   "operator.recover",
   "operator.request-reset",
+  "operator.resend-invitation",
+  "operator.reset-code",
   "operator.reset-password",
+  "operator.restore",
   "operator.set-preferences",
+  "operator.suspend",
+  "operator.unlock",
   "operator.update",
+  "role.create",
+  "role.delete",
+  "role.update",
   "session.end",
   "session.revoke",
   "session.start",
 ] as const;
 /** The kinds of things an entry can be about. */
-export const operatorResources = ["operator", "session"] as const;
+export const operatorResources = ["operator", "role", "session"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;
@@ -93,7 +103,8 @@ export class OperatorLog {
   }
 
   /**
-   * Runs a change that logs its own success in its transaction, and records it as failed when it is refused or breaks.
+   * Runs a change that logs its own success in its transaction, and records it as denied when the caller may not do
+   * it, or as failed when it breaks or does not fit.
    * The error passes on either way.
    */
   async attempt<T>(entry: LogEntry, change: () => Promise<T>): Promise<T> {
@@ -101,7 +112,8 @@ export class OperatorLog {
       return await change();
     } catch (error) {
       const errorCode = failureCode(error);
-      const record = this.database.run((tx) => writeLog(tx, "FAILURE", { ...entry, details: { ...entry.details, errorCode } }));
+      const result = error instanceof HttpException && error.getStatus() === 403 ? "DENIED" : "FAILURE";
+      const record = this.database.run((tx) => writeLog(tx, result, { ...entry, details: { ...entry.details, errorCode } }));
       // Without a database there is no place to write it, and the caller hears of the first failure.
       await record.catch((failure: unknown) => {
         if (!(failure instanceof HttpException)) throw failure;

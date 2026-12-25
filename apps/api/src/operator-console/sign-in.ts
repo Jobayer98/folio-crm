@@ -287,6 +287,9 @@ async function actorOf(tx: Transaction, operatorId: string) {
   return actor;
 }
 
+/** The columns of an account without an authenticator: the next sign-in sets one up. */
+export const NO_AUTHENTICATOR = { totpConfirmedAt: null, totpLastStep: null, totpKeyVersion: null, totpWrappedKey: null, totpNonce: null, totpCiphertext: null };
+
 /** Ends every session of an operator, a half-open one included. */
 export const endSessions = (tx: Transaction, operatorId: string) =>
   tx.update(sessions).set({ revokedAt: now }).where(and(eq(sessions.operatorId, operatorId), isNull(sessions.revokedAt)));

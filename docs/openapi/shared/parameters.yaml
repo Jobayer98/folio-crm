@@ -338,3 +338,13 @@ OperatorSessionId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+OperatorId:
+  name: operatorId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
+OperatorRoleId:
+  name: roleId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}

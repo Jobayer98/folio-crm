@@ -103,6 +103,34 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/auditExport"
   "/api/v1/operator/audit/{entryId}":
     $ref: "./modules/operator-console/paths.yaml#/auditEntry"
+  "/api/v1/operator/operators":
+    $ref: "./modules/operator-console/paths.yaml#/operators"
+  "/api/v1/operator/operators/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorsExport"
+  "/api/v1/operator/operators-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorsSummary"
+  "/api/v1/operator/operators/{operatorId}":
+    $ref: "./modules/operator-console/paths.yaml#/operator"
+  "/api/v1/operator/operators/{operatorId}/resend-invitation":
+    $ref: "./modules/operator-console/paths.yaml#/operatorResendInvitation"
+  "/api/v1/operator/operators/{operatorId}/role":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRole"
+  "/api/v1/operator/operators/{operatorId}/suspend":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSuspend"
+  "/api/v1/operator/operators/{operatorId}/restore":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRestore"
+  "/api/v1/operator/operators/{operatorId}/unlock":
+    $ref: "./modules/operator-console/paths.yaml#/operatorUnlock"
+  "/api/v1/operator/operators/{operatorId}/reset-code":
+    $ref: "./modules/operator-console/paths.yaml#/operatorResetCode"
+  "/api/v1/operator/operator-sessions":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSessions"
+  "/api/v1/operator/operator-sessions/{sessionId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSession"
+  "/api/v1/operator/operator-roles":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRoles"
+  "/api/v1/operator/operator-roles/{roleId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRoleItem"
   "/api/v1/health/live":
     $ref: "./modules/health/paths.yaml#/getLiveness"
   "/api/v1/health/ready":
@@ -611,6 +639,42 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditFilters"
     OperatorAuditFiltersResponse:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorAuditFiltersResponse"
+    OperatorRoleName:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleName"
+    OperatorSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSummary"
+    Operator:
+      $ref: "./modules/operator-console/schemas.yaml#/Operator"
+    OperatorListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorListResponse"
+    OperatorResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorResponse"
+    OperatorCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCounts"
+    OperatorSummaryResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSummaryResponse"
+    OperatorInviteInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInviteInput"
+    OperatorRoleChangeInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleChangeInput"
+    OperatorStateChangeInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorStateChangeInput"
+    OperatorSessionHolder:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSessionHolder"
+    OperatorSessionEntry:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSessionEntry"
+    OperatorSessionPageResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSessionPageResponse"
+    OperatorRole:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRole"
+    OperatorRoleListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleListResponse"
+    OperatorRoleResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleResponse"
+    OperatorRoleInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleInput"
+    OperatorRoleUpdateInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleUpdateInput"
     FileRights:
       $ref: "./modules/files/schemas.yaml#/FileRights"
     FileUploader:

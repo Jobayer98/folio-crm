@@ -348,6 +348,302 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List administrators
+         * @description Filters combine; a filter takes one value or several joined by commas. search looks in name and email. At most the first 10,000 can be paged through; total stops there and more says that others exist.
+         */
+        get: operations["listOperators"];
+        put?: never;
+        /**
+         * Invite an administrator
+         * @description Sends an email with a link that works once, for 72 hours. The address must belong to an allowed domain (400) and to no other administrator (409 EMAIL_IN_USE). The role may hold no permission that the caller lacks (403).
+         */
+        post: operations["inviteOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered administrators as CSV
+         * @description Takes the filters and order of listOperators. Stops at 10,000 rows; X-Export-Complete is then false. A cell that a spreadsheet would run as a formula starts with a single quote. The export is recorded in the log. Limited to 10 an hour.
+         */
+        get: operations["exportOperators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count administrators, roles and sessions
+         * @description How many administrators are in each state, how many active ones hold Super Admin or have no code yet, and how many roles and open sessions there are.
+         */
+        get: operations["getOperatorSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an administrator
+         * @description With the permissions of the role and until when an open invitation works.
+         */
+        get: operations["getOperator"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}/resend-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an invitation again
+         * @description The new link replaces the one before and works for 72 hours. 409 INVITATION_NOT_PENDING once the invitation is accepted or the administrator is suspended.
+         */
+        post: operations["resendOperatorInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an administrator's role
+         * @description Works from their next request on; their sessions stay. The new role may hold no permission that the caller lacks (403). 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
+         */
+        put: operations["changeOperatorRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an administrator
+         * @description Ends their sessions and links at once. 409 LAST_SUPER_ADMIN when no other active Super Admin who can sign in would be left. Nobody does this to their own account (403).
+         */
+        post: operations["suspendOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a suspended administrator
+         * @description They sign in as before. One who never accepted the invitation is invited again and needs a new link. Nobody does this to their own account (403).
+         */
+        post: operations["restoreOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlock an administrator after failed sign-ins
+         * @description Only a Super Admin may do this (403). Nobody does this to their own account (403).
+         */
+        post: operations["unlockOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operators/{operatorId}/reset-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an administrator's authenticator
+         * @description Ends their sessions; the next sign-in sets up a new authenticator. The reason says how their identity was confirmed. They are told by email. 409 CODE_NOT_SET when there is none. Nobody does this to their own account (403).
+         */
+        post: operations["resetOperatorCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operator-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all administrators' open sessions
+         * @description Signed in with password and code, and neither ended, idle nor too old. search looks in name and email. current marks the session of this request.
+         */
+        get: operations["listOperatorSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operator-sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End an administrator's session
+         * @description One that is already over changes nothing.
+         */
+        delete: operations["revokeOperatorSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operator-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List roles with their permissions and holders
+         * @description The built-in roles first, then the custom ones by name. holders counts administrators in every state.
+         */
+        get: operations["listOperatorRoles"];
+        put?: never;
+        /**
+         * Create a custom role
+         * @description A permission other than view brings its area's view. No permission that the caller lacks (403). 409 DUPLICATE_NAME for a name in use, also in other capitals.
+         */
+        post: operations["createOperatorRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/operator-roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a role
+         * @description With its permissions and the number of holders.
+         */
+        get: operations["getOperatorRole"];
+        /**
+         * Change a custom role
+         * @description Works for its holders from their next request on. Adds no permission that the caller lacks (403). 409 ROLE_BUILT_IN for a built-in role.
+         */
+        put: operations["updateOperatorRole"];
+        post?: never;
+        /**
+         * Delete a custom role that nobody holds
+         * @description 409 ROLE_IN_USE while an administrator in any state has it, and ROLE_BUILT_IN for a built-in role.
+         */
+        delete: operations["deleteOperatorRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -5369,6 +5665,152 @@ export interface components {
         OperatorAuditFiltersResponse: {
             data: components["schemas"]["OperatorAuditFilters"];
         };
+        OperatorRoleName: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OperatorSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+            jobTitle: string | null;
+            role: components["schemas"]["OperatorRoleName"];
+            /** @enum {string} */
+            status: "INVITED" | "ACTIVE" | "SUSPENDED";
+            /** @description After repeated failed sign-ins. */
+            locked: boolean;
+            /** @description Whether an authenticator is confirmed. */
+            codeSet: boolean;
+            /** @description Open sessions. */
+            sessions: number;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        Operator: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+            jobTitle: string | null;
+            role: components["schemas"]["OperatorRoleName"];
+            /** @enum {string} */
+            status: "INVITED" | "ACTIVE" | "SUSPENDED";
+            /** @description After repeated failed sign-ins. */
+            locked: boolean;
+            /** @description Whether an authenticator is confirmed. */
+            codeSet: boolean;
+            /** @description Open sessions. */
+            sessions: number;
+            /** Format: date-time */
+            lastActiveAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+            permissions: ("businesses.view" | "businesses.manage" | "businesses.suspend" | "users.view" | "users.manage" | "plans.view" | "plans.manage" | "plans.publish" | "subscriptions.view" | "subscriptions.manage" | "billing.view" | "billing.refund" | "coupons.view" | "coupons.manage" | "features.view" | "features.manage" | "integrations.view" | "integrations.manage" | "content.view" | "content.manage" | "operations.view" | "operations.manage" | "support.view" | "support.manage" | "support.access" | "admins.view" | "admins.manage" | "audit.view" | "settings.view" | "settings.manage" | "settings.security")[];
+            /**
+             * Format: date-time
+             * @description Until when the open invitation works, or worked. Null without one, and until its email is made.
+             */
+            invitationExpiresAt: string | null;
+        };
+        OperatorListResponse: {
+            data: components["schemas"]["OperatorSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorResponse: {
+            data: components["schemas"]["Operator"];
+        };
+        OperatorCounts: {
+            active: number;
+            invited: number;
+            suspended: number;
+            activeSuperAdmins: number;
+            activeWithoutCode: number;
+            roles: number;
+            sessions: number;
+        };
+        OperatorSummaryResponse: {
+            data: components["schemas"]["OperatorCounts"];
+        };
+        OperatorInviteInput: {
+            name: string;
+            /** Format: email */
+            email: string;
+            /** Format: uuid */
+            roleId: string;
+        };
+        OperatorRoleChangeInput: {
+            version: number;
+            /** Format: uuid */
+            roleId: string;
+            reason: string;
+        };
+        OperatorStateChangeInput: {
+            version: number;
+            reason: string;
+        };
+        OperatorSessionHolder: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+            role: string;
+        };
+        OperatorSessionEntry: {
+            /** Format: uuid */
+            id: string;
+            operator: components["schemas"]["OperatorSessionHolder"];
+            ip: string | null;
+            /** @description The browser's User-Agent. */
+            device: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            current: boolean;
+        };
+        OperatorSessionPageResponse: {
+            data: components["schemas"]["OperatorSessionEntry"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorRole: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            permissions: ("businesses.view" | "businesses.manage" | "businesses.suspend" | "users.view" | "users.manage" | "plans.view" | "plans.manage" | "plans.publish" | "subscriptions.view" | "subscriptions.manage" | "billing.view" | "billing.refund" | "coupons.view" | "coupons.manage" | "features.view" | "features.manage" | "integrations.view" | "integrations.manage" | "content.view" | "content.manage" | "operations.view" | "operations.manage" | "support.view" | "support.manage" | "support.access" | "admins.view" | "admins.manage" | "audit.view" | "settings.view" | "settings.manage" | "settings.security")[];
+            builtIn: boolean;
+            /** @description Administrators in every state. */
+            holders: number;
+            version: number;
+        };
+        OperatorRoleListResponse: {
+            data: components["schemas"]["OperatorRole"][];
+        };
+        OperatorRoleResponse: {
+            data: components["schemas"]["OperatorRole"];
+        };
+        OperatorRoleInput: {
+            name: string;
+            description: string;
+            permissions: ("businesses.view" | "businesses.manage" | "businesses.suspend" | "users.view" | "users.manage" | "plans.view" | "plans.manage" | "plans.publish" | "subscriptions.view" | "subscriptions.manage" | "billing.view" | "billing.refund" | "coupons.view" | "coupons.manage" | "features.view" | "features.manage" | "integrations.view" | "integrations.manage" | "content.view" | "content.manage" | "operations.view" | "operations.manage" | "support.view" | "support.manage" | "support.access" | "admins.view" | "admins.manage" | "audit.view" | "settings.view" | "settings.manage" | "settings.security")[];
+        };
+        OperatorRoleUpdateInput: {
+            version: number;
+            name: string;
+            description: string;
+            permissions: ("businesses.view" | "businesses.manage" | "businesses.suspend" | "users.view" | "users.manage" | "plans.view" | "plans.manage" | "plans.publish" | "subscriptions.view" | "subscriptions.manage" | "billing.view" | "billing.refund" | "coupons.view" | "coupons.manage" | "features.view" | "features.manage" | "integrations.view" | "integrations.manage" | "content.view" | "content.manage" | "operations.view" | "operations.manage" | "support.view" | "support.manage" | "support.access" | "admins.view" | "admins.manage" | "audit.view" | "settings.view" | "settings.manage" | "settings.security")[];
+        };
         /** @description What the caller may do with this file now. */
         FileRights: {
             rename: boolean;
@@ -9986,7 +10428,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS or TARGET_EXISTS. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE or ROLE_BUILT_IN. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -10156,6 +10598,8 @@ export interface components {
         OperatorCsrfHeader: string;
         OperatorSessionId: string;
         OperatorAuditEntryId: string;
+        OperatorId: string;
+        OperatorRoleId: string;
         DepartmentId: string;
         RoleId: string;
         /** @description The kind of record shared. */
@@ -10832,6 +11276,655 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listOperators: {
+        parameters: {
+            query?: {
+                search?: string;
+                roleId?: string;
+                status?: string;
+                sort?: "name" | "-name" | "role" | "-role" | "status" | "-status" | "active" | "-active";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of administrators. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    inviteOperator: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorInviteInput"];
+            };
+        };
+        responses: {
+            /** @description The invited administrator. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportOperators: {
+        parameters: {
+            query?: {
+                search?: string;
+                roleId?: string;
+                status?: string;
+                sort?: "name" | "-name" | "role" | "-role" | "status" | "-status" | "active" | "-active";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getOperatorSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSummaryResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The administrator. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resendOperatorInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email is on its way. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    changeOperatorRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRoleChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The administrator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    suspendOperator: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorStateChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The administrator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreOperator: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorStateChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The administrator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    unlockOperator: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorStateChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The administrator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resetOperatorCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                operatorId: components["parameters"]["OperatorId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorStateChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The administrator as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listOperatorSessions: {
+        parameters: {
+            query?: {
+                search?: string;
+                operatorId?: string;
+                sort?: "seen" | "-seen";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of sessions. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSessionPageResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    revokeOperatorSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                sessionId: components["parameters"]["OperatorSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session is over. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listOperatorRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All roles. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRoleListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createOperatorRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRoleInput"];
+            };
+        };
+        responses: {
+            /** @description The role. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRoleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getOperatorRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roleId: components["parameters"]["OperatorRoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRoleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateOperatorRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                roleId: components["parameters"]["OperatorRoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRoleUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The role as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRoleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteOperatorRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                roleId: components["parameters"]["OperatorRoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role is gone. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

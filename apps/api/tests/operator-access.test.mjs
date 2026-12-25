@@ -70,8 +70,12 @@ test("operator permissions and the console's database role", async (t) => {
 
   await t.test("AC-OPS-011: a refusal is logged with who, what and from where", async () => {
     const denied = await entries("result = 'DENIED'");
-    assert.equal(denied.length, operations.filter((o) => !["none", "signed-in", "coupons.view"].includes(o.needs)).length);
-    assert.ok(denied.every((e) => e.action === "access.deny" && e.operator_role === "Nothing much" && e.ip && e.request_id && e.details.permission && e.details.operation));
+    // The case before tried every operation once with every role: each role has exactly its own refusals.
+    for (const [role, held] of Object.entries({ ...roles, "Nothing much": ["coupons.view"] })) {
+      const expected = operations.filter((o) => !["none", "signed-in", ...held].includes(o.needs)).map((o) => o.needs).sort();
+      assert.deepEqual(denied.filter((e) => e.operator_role === role).map((e) => e.details.permission).sort(), expected, role);
+    }
+    assert.ok(denied.length > 0 && denied.every((e) => e.action === "access.deny" && (e.operator_role === "Nothing much" || e.operator_role in roles) && e.ip && e.request_id && e.details.permission && e.details.operation));
   });
 
   await t.test("the log is listed newest first, in pages, with filters that combine", async () => {

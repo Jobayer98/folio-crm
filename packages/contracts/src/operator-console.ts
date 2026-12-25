@@ -78,3 +78,46 @@ export const operatorAuditExport = z.strictObject(auditFilters).refine(inOrder, 
 export type OperatorAuditFilter = z.output<typeof operatorAuditExport>;
 export const operatorAuditQuery = z.strictObject({ ...auditFilters, ...pages }).refine(inOrder, order);
 export type OperatorAuditPage = z.output<typeof operatorAuditQuery>;
+
+/** The permission to see an area. Every other permission of the area brings it. */
+export const viewOf = (permission: OperatorPermission) => `${permission.split(".")[0]}.view` as OperatorPermission;
+/** The same permissions with each area's `view`, once each and in the usual order. */
+export const withViews = (permissions: readonly OperatorPermission[]): OperatorPermission[] => {
+  const held = new Set([...permissions, ...permissions.map(viewOf)]);
+  return operatorPermissions.filter((permission) => held.has(permission));
+};
+
+const version = z.int().min(1);
+/** Why a sensitive action was taken; it goes into the operator log. */
+const reason = z.string().trim().min(10, "Write at least 10 characters.").max(500, "Use up to 500 characters.").refine((value) => !/[\p{Cs}\0]/u.test(value), "Leave out control characters.");
+
+export const operatorInvite = z.strictObject({ name: operatorProfile.shape.name, email: registration.shape.email, roleId: z.uuid("Choose a role.") });
+export type OperatorInvite = z.output<typeof operatorInvite>;
+export const operatorRoleChange = z.strictObject({ version, roleId: z.uuid("Choose a role."), reason });
+export type OperatorRoleChange = z.output<typeof operatorRoleChange>;
+/** Suspending, restoring, unlocking and resetting the code. */
+export const operatorStateChange = z.strictObject({ version, reason });
+export type OperatorStateChange = z.output<typeof operatorStateChange>;
+
+const roleFields = {
+  name: line(40, "Enter a name."),
+  description: line(120, "Say what the role is for."),
+  permissions: z.array(z.enum(operatorPermissions)).min(1, "Choose at least one permission.").max(operatorPermissions.length).transform(withViews),
+};
+export const operatorRoleCreate = z.strictObject(roleFields);
+export type OperatorRoleCreate = z.output<typeof operatorRoleCreate>;
+export const operatorRoleUpdate = z.strictObject({ version, ...roleFields });
+export type OperatorRoleUpdate = z.output<typeof operatorRoleUpdate>;
+
+const operatorFilters = {
+  search: searchText,
+  roleId: several(z.uuid()),
+  status: several(z.enum(["INVITED", "ACTIVE", "SUSPENDED"])),
+  sort: z.enum(["name", "-name", "role", "-role", "status", "-status", "active", "-active"]).default("-active"),
+};
+export const operatorListExport = z.strictObject(operatorFilters);
+export type OperatorListFilter = z.output<typeof operatorListExport>;
+export const operatorListQuery = z.strictObject({ ...operatorFilters, ...pages });
+export type OperatorListPage = z.output<typeof operatorListQuery>;
+export const operatorSessionsQuery = z.strictObject({ search: searchText, operatorId: several(z.uuid()), sort: z.enum(["seen", "-seen"]).default("-seen"), ...pages });
+export type OperatorSessionsPage = z.output<typeof operatorSessionsQuery>;

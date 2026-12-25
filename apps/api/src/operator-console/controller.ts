@@ -15,11 +15,12 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Patch, Post, Put, Req,
 import { ApiAcceptedResponse, ApiBody, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { CsrfResponse } from "../auth/public.js";
-import { RateLimiter, errors, invalid, noBody, noQuery, pathId, unavailable, uuidParam } from "../platform/public.js";
+import { RateLimiter, errors, noBody, noQuery, pathId, unavailable, uuidParam } from "../platform/public.js";
 import { Requires, currentOperator } from "./access.js";
 import { OperatorAccount } from "./account.js";
 import { OperatorAudit } from "./audit.js";
 import { clearSessionCookie, proof, sessionToken, setSessionCookie, sourceOf } from "./http.js";
+import { limitExports, pageQueries, parse, sendCsv, textQuery } from "./requests.js";
 import { SignIn, type StartedSession } from "./sign-in.js";
 import {
   OperatorAuditEntryResponse,
@@ -38,19 +39,9 @@ import {
   OperatorSignInStepResponse,
 } from "./types.js";
 
-interface Schema<T> {
-  safeParse(value: unknown): { success: true; data: T } | { success: false; error: Parameters<typeof invalid>[0] };
-}
-function parse<T>(schema: Schema<T>, value: unknown): T {
-  const result = schema.safeParse(value);
-  if (!result.success) throw invalid(result.error);
-  return result.data;
-}
-
 const QUARTER = 900;
 const HOUR = 3600;
 
-const textQuery = (name: string, maxLength = 2000) => ApiQuery({ name, required: false, schema: { type: "string", maxLength } });
 const dayQuery = (name: string) => ApiQuery({ name, required: false, schema: { type: "string", format: "date" } });
 // Decorators run from the last to the first, so the contract lists these the other way round.
 const auditQueries = () =>
@@ -65,12 +56,6 @@ const auditQueries = () =>
     dayQuery("to"),
     ApiQuery({ name: "sort", required: false, schema: { type: "string", enum: ["time", "-time"], default: "-time" } }),
   );
-const pageQueries = () =>
-  applyDecorators(
-    ApiQuery({ name: "page", required: false, schema: { type: "integer", minimum: 1, maximum: 10000, default: 1 } }),
-    ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } }),
-  );
-
 @ApiTags("operator-console")
 @Controller("api/v1/operator")
 export class OperatorConsoleController {
@@ -261,7 +246,7 @@ export class OperatorConsoleController {
   async exportAudit(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<string> {
     const operator = currentOperator(req);
     const filter = parse(operatorAuditExport, req.query);
-    await this.byAccount(res, "export", operator.id, 10, HOUR);
+    await limitExports(this.limiter, res, operator.id);
     return sendCsv(res, "audit-log", await this.audit.export(filter, operator, sourceOf(req)));
   }
 
@@ -299,12 +284,4 @@ export class OperatorConsoleController {
 
 function me({ id, name, email, jobTitle, role, permissions, preferences, version }: ReturnType<typeof currentOperator>) {
   return { id, name, email, jobTitle, role, permissions: operatorPermissions.filter((permission) => permissions.has(permission)), preferences, version };
-}
-
-function sendCsv(res: Response, name: string, { csv, rows, complete }: { csv: string; rows: number; complete: boolean }): string {
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`);
-  res.setHeader("X-Export-Rows", String(rows));
-  res.setHeader("X-Export-Complete", String(complete));
-  return csv;
 }

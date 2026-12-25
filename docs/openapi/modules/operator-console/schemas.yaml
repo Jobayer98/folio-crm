@@ -194,3 +194,178 @@ OperatorAuditFiltersResponse:
   required: [data]
   properties:
     data: {$ref: "#/OperatorAuditFilters"}
+OperatorRoleName:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+OperatorSummary:
+  type: object
+  required: [id, name, email, jobTitle, role, status, locked, codeSet, sessions, lastActiveAt, createdAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string, format: email}
+    jobTitle: {type: string, nullable: true}
+    role: {$ref: "#/OperatorRoleName"}
+    status: {type: string, enum: [INVITED, ACTIVE, SUSPENDED]}
+    locked: {type: boolean, description: "After repeated failed sign-ins."}
+    codeSet: {type: boolean, description: Whether an authenticator is confirmed.}
+    sessions: {type: integer, minimum: 0, description: Open sessions.}
+    lastActiveAt: {type: string, format: date-time, nullable: true}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+Operator:
+  type: object
+  required: [id, name, email, jobTitle, role, status, locked, codeSet, sessions, lastActiveAt, createdAt, version, permissions, invitationExpiresAt]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string, format: email}
+    jobTitle: {type: string, nullable: true}
+    role: {$ref: "#/OperatorRoleName"}
+    status: {type: string, enum: [INVITED, ACTIVE, SUSPENDED]}
+    locked: {type: boolean, description: "After repeated failed sign-ins."}
+    codeSet: {type: boolean, description: Whether an authenticator is confirmed.}
+    sessions: {type: integer, minimum: 0, description: Open sessions.}
+    lastActiveAt: {type: string, format: date-time, nullable: true}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+    permissions:
+      type: array
+      items:
+        type: string
+        enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]
+    invitationExpiresAt: {type: string, format: date-time, nullable: true, description: "Until when the open invitation works, or worked. Null without one, and until its email is made."}
+OperatorListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Operator"}
+OperatorCounts:
+  type: object
+  required: [active, invited, suspended, activeSuperAdmins, activeWithoutCode, roles, sessions]
+  properties:
+    active: {type: integer, minimum: 0}
+    invited: {type: integer, minimum: 0}
+    suspended: {type: integer, minimum: 0}
+    activeSuperAdmins: {type: integer, minimum: 0}
+    activeWithoutCode: {type: integer, minimum: 0}
+    roles: {type: integer, minimum: 0}
+    sessions: {type: integer, minimum: 0}
+OperatorSummaryResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorCounts"}
+OperatorInviteInput:
+  type: object
+  additionalProperties: false
+  required: [name, email, roleId]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 80}
+    email: {type: string, format: email, maxLength: 254}
+    roleId: {type: string, format: uuid}
+OperatorRoleChangeInput:
+  type: object
+  additionalProperties: false
+  required: [version, roleId, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    roleId: {type: string, format: uuid}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorStateChangeInput:
+  type: object
+  additionalProperties: false
+  required: [version, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorSessionHolder:
+  type: object
+  required: [id, name, email, role]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string, format: email}
+    role: {type: string}
+OperatorSessionEntry:
+  type: object
+  required: [id, operator, ip, device, createdAt, lastSeenAt, current]
+  properties:
+    id: {type: string, format: uuid}
+    operator: {$ref: "#/OperatorSessionHolder"}
+    ip: {type: string, nullable: true}
+    device: {type: string, nullable: true, description: The browser's User-Agent.}
+    createdAt: {type: string, format: date-time}
+    lastSeenAt: {type: string, format: date-time}
+    current: {type: boolean}
+OperatorSessionPageResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorSessionEntry"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorRole:
+  type: object
+  required: [id, name, description, permissions, builtIn, holders, version]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    description: {type: string}
+    permissions:
+      type: array
+      items:
+        type: string
+        enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]
+    builtIn: {type: boolean}
+    holders: {type: integer, minimum: 0, description: Administrators in every state.}
+    version: {type: integer, minimum: 1}
+OperatorRoleListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorRole"}}
+OperatorRoleResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorRole"}
+OperatorRoleInput:
+  type: object
+  additionalProperties: false
+  required: [name, description, permissions]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 40}
+    description: {type: string, minLength: 1, maxLength: 120}
+    permissions:
+      type: array
+      minItems: 1
+      maxItems: 31
+      items:
+        type: string
+        enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]
+OperatorRoleUpdateInput:
+  type: object
+  additionalProperties: false
+  required: [version, name, description, permissions]
+  properties:
+    version: {type: integer, minimum: 1}
+    name: {type: string, minLength: 1, maxLength: 40}
+    description: {type: string, minLength: 1, maxLength: 120}
+    permissions:
+      type: array
+      minItems: 1
+      maxItems: 31
+      items:
+        type: string
+        enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]

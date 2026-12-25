@@ -5,7 +5,7 @@ import { hashPassword } from "../auth/public.js";
 import type { OperatorDatabase, Transaction } from "../platform/public.js";
 import { adminOrigin } from "./http.js";
 import { SERVER_COMMAND, writeLog } from "./log.js";
-import { endSessions, endTokens, issueToken, secret } from "./sign-in.js";
+import { NO_AUTHENTICATOR, endSessions, endTokens, issueToken, secret } from "./sign-in.js";
 
 export const SUPER_ADMIN = "Super Admin";
 
@@ -20,8 +20,8 @@ function read(field: "email" | "name", value: string): string {
   return parsed.data;
 }
 
-/** The role, locked: two commands at once follow each other. */
-async function superAdminRole(tx: Transaction) {
+/** The role, locked: commands and changes of administrators follow one another. */
+export async function superAdminRole(tx: Transaction) {
   const [role] = await tx.select({ id: operatorRoles.id }).from(operatorRoles).where(and(eq(operatorRoles.name, SUPER_ADMIN), operatorRoles.builtIn)).for("update");
   if (!role) throw new CommandRefused("The built-in roles are missing. Run the migrations first.");
   return role.id;
@@ -69,8 +69,7 @@ export async function recoverSuperAdmin(database: OperatorDatabase, input: { ema
     await tx
       .update(operators)
       .set({
-        status: "ACTIVE", passwordHash: unusable, lockedAt: null, failedCount: 0, totpConfirmedAt: null, totpLastStep: null,
-        totpKeyVersion: null, totpWrappedKey: null, totpNonce: null, totpCiphertext: null, version: sql`${operators.version} + 1`,
+        status: "ACTIVE", passwordHash: unusable, lockedAt: null, failedCount: 0, ...NO_AUTHENTICATOR, version: sql`${operators.version} + 1`,
       })
       .where(eq(operators.id, operator.id));
     await endSessions(tx, operator.id);

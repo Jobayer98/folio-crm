@@ -72,6 +72,18 @@ export function readOperatorConsole(env: Environment) {
 }
 
 /**
+ * The email domains administrators may be invited from, in lower case. Null, outside production only, allows every one;
+ * a production server without the setting allows none.
+ */
+export function readOperatorEmailDomains(env: Environment): readonly string[] | null {
+  const domains = (env.OPERATOR_EMAIL_DOMAINS ?? "").split(",").map((domain) => domain.trim().toLowerCase()).filter(Boolean);
+  if (domains.some((domain) => !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(domain))) {
+    throw new Error("OPERATOR_EMAIL_DOMAINS must be a comma-separated list of domains such as folio.example");
+  }
+  return domains.length || env.NODE_ENV === "production" ? domains : null;
+}
+
+/**
  * The file that lists every completed erasure outside the database, so that a restored backup cannot bring an erased
  * workspace back. An absolute path; required in production. Null elsewhere: erasures then leave no copy.
  */
