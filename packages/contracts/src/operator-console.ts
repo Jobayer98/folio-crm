@@ -121,3 +121,36 @@ export const operatorListQuery = z.strictObject({ ...operatorFilters, ...pages }
 export type OperatorListPage = z.output<typeof operatorListQuery>;
 export const operatorSessionsQuery = z.strictObject({ search: searchText, operatorId: several(z.uuid()), sort: z.enum(["seen", "-seen"]).default("-seen"), ...pages });
 export type OperatorSessionsPage = z.output<typeof operatorSessionsQuery>;
+
+export const operatorQueues = ["events", "jobs", "long-jobs"] as const;
+/** `dead` has used all its attempts; `failed` ended before that, because repeating it could not help. */
+export const operatorJobStatuses = ["pending", "running", "delayed", "failed", "dead", "completed", "cancelled"] as const;
+export type OperatorJobStatus = (typeof operatorJobStatuses)[number];
+export const operatorJobRef = z.strictObject({ queue: z.enum(operatorQueues), jobId: z.string().regex(/^[A-Za-z0-9._:-]{1,200}$/) });
+export type OperatorJobRef = z.output<typeof operatorJobRef>;
+export const operatorJobsQuery = z.strictObject({
+  search: searchText,
+  status: several(z.enum(operatorJobStatuses)),
+  queue: several(z.enum(operatorQueues)),
+  sort: z.enum(["created", "-created", "name", "-name", "attempts", "-attempts"]).default("-created"),
+  ...pages,
+});
+export type OperatorJobsPage = z.output<typeof operatorJobsQuery>;
+export const operatorJobCancel = z.strictObject({ reason });
+
+const deliveryFilters = {
+  search: searchText,
+  source: several(z.string().max(50).regex(/^[a-z]+([.-][a-z]+)*$/)),
+  status: several(z.enum(["RECEIVED", "PROCESSED", "REJECTED", "FAILED"])),
+  ...days,
+  sort: z.enum(["received", "-received"]).default("-received"),
+};
+export const operatorDeliveryExport = z.strictObject(deliveryFilters).refine(inOrder, order);
+export type OperatorDeliveryFilter = z.output<typeof operatorDeliveryExport>;
+export const operatorDeliveryQuery = z.strictObject({ ...deliveryFilters, ...pages }).refine(inOrder, order);
+export type OperatorDeliveryPage = z.output<typeof operatorDeliveryQuery>;
+
+export const operatorHealthQuery = z.strictObject({ range: z.enum(["24h", "7d", "30d"]).default("24h") });
+export type OperatorHealthRange = z.output<typeof operatorHealthQuery>["range"];
+export const operatorIncidentsQuery = z.strictObject({ status: z.enum(["open", "resolved"]).optional(), ...pages });
+export type OperatorIncidentsPage = z.output<typeof operatorIncidentsQuery>;

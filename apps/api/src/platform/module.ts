@@ -20,10 +20,14 @@ import { RedisConnection } from "./redis.js";
 import { OperatorDatabase } from "./operator-database.js";
 import { OutboxRelay, RelayDatabase } from "./relay.js";
 import { WorkerRuntime } from "./runtime.js";
+import { DeliveryLog } from "./delivery-log.js";
+import { HealthMonitor } from "./health-monitor.js";
+import { HealthRecords } from "./health-records.js";
+import { JobBoard } from "./job-board.js";
 import { SignalHub, Signals } from "./signals.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
 ];
 
 /**

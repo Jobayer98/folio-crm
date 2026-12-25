@@ -8,7 +8,7 @@ export const EVENT_QUEUE = "events";
 export const JOB_QUEUE = "jobs";
 /** Jobs that work for minutes. They have few slots of their own, so short jobs such as reminders never wait for them. */
 export const LONG_JOB_QUEUE = "long-jobs";
-type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE | typeof LONG_JOB_QUEUE;
+export type QueueName = typeof EVENT_QUEUE | typeof JOB_QUEUE | typeof LONG_JOB_QUEUE;
 const CONNECT_LIMIT_MS = 2_500;
 /** A Redis that answers says goodbye in milliseconds; past this the connection is cut instead. */
 const CLOSE_LIMIT_MS = 1_000;
@@ -99,7 +99,7 @@ export class JobQueues implements OnApplicationShutdown {
    * The queue once it is connected. BullMQ waits for a first connection without limit, so the wait is bounded here; it
    * goes on in the background and a later call finds the connection made.
    */
-  private async connected(name: QueueName): Promise<Queue> {
+  async connected(name: QueueName): Promise<Queue> {
     const queue = this.queue(name);
     let timer: NodeJS.Timeout | undefined;
     const tooLong = new Promise<never>((_resolve, reject) => {

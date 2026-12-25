@@ -33,11 +33,14 @@ export class ServiceGauges implements BeforeApplicationShutdown {
   ) {}
 
   api() {
-    this.shared(async () => {
-      await Promise.all([this.database.ping(), this.redis.client.ping()]);
-      return true;
-    });
+    this.shared(this.apiReady);
   }
+
+  /** Whether the API can serve: what it depends on answers. */
+  readonly apiReady = async () => {
+    await Promise.all([this.database.ping(), this.redis.client.ping()]);
+    return true;
+  };
 
   worker(ready: () => Promise<boolean>) {
     this.shared(ready);

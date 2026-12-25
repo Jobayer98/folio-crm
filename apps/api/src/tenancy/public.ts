@@ -1,6 +1,7 @@
 // Tenancy's public interface. Other contexts import only from here.
 export { lockCurrency } from "./currency.js";
 export { DeliveryAddresses } from "./delivery.js";
+export { workspaceNames, workspacesNamed } from "./names.js";
 export {
   MemberDirectory,
   activeMemberCount,

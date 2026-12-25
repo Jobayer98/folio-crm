@@ -38,7 +38,7 @@ export class Reassignments implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.jobs.handle({ name: REASSIGN_JOB, run: (data) => this.run(data as { workspaceId: string; jobId: string }) });
+    this.jobs.handle({ name: REASSIGN_JOB, run: (data) => this.run(data as { workspaceId: string; jobId: string }), cancel: (tx, data) => this.stop(tx, data as { workspaceId: string; jobId: string }) });
     this.jobs.every({ name: RECOVERY, everySeconds: 300, run: () => this.recover() });
     // A workspace's erasure removes its jobs before the memberships they reference.
     this.participants.register(ErasurePurgers, {
@@ -224,6 +224,12 @@ export class Reassignments implements OnModuleInit {
       }
       if (!more) return;
     }
+  }
+
+  /** Its job was cancelled by staff before it ran. Whoever started it can resume it. */
+  private async stop(tx: Transaction, { workspaceId, jobId }: { workspaceId: string; jobId: string }) {
+    const job = await lock(tx, workspaceId, jobId);
+    if (job && (job.status === "QUEUED" || job.status === "RUNNING")) await this.fail(tx, job, "INTERRUPTED");
   }
 
   /** One unit of work: rechecks who acts and for whom, moves one batch, records the cursor. False when the job is over. */

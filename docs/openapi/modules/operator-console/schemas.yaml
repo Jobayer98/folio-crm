@@ -369,3 +369,266 @@ OperatorRoleUpdateInput:
       items:
         type: string
         enum: [businesses.view, businesses.manage, businesses.suspend, users.view, users.manage, plans.view, plans.manage, plans.publish, subscriptions.view, subscriptions.manage, billing.view, billing.refund, coupons.view, coupons.manage, features.view, features.manage, integrations.view, integrations.manage, content.view, content.manage, operations.view, operations.manage, support.view, support.manage, support.access, admins.view, admins.manage, audit.view, settings.view, settings.manage, settings.security]
+OperatorBusinessRef:
+  type: object
+  nullable: true
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, nullable: true}
+OperatorFieldOutline:
+  type: object
+  required: [name, type, size, value]
+  properties:
+    name: {type: string}
+    type: {type: string, enum: [text, number, boolean, empty, list, group]}
+    size: {type: integer, minimum: 0, nullable: true, description: "Characters of a text, entries of a list, fields of a group."}
+    value: {type: string, nullable: true, description: "Only for fields on the allowlist, such as Folio's own IDs."}
+OperatorHealthDay:
+  type: object
+  required: [day, state, availability]
+  properties:
+    day: {type: string, format: date}
+    state: {type: string, enum: [OPERATIONAL, DEGRADED, DOWN], nullable: true}
+    availability: {type: number, minimum: 0, maximum: 100, nullable: true, description: "Percent of the checks that did not fail; null without checks."}
+OperatorHealthComponent:
+  type: object
+  required: [id, state, checkedAt, durationMs, errorCode, availability, days]
+  properties:
+    id: {type: string, enum: [api, web, postgres, redis, workers, email, webhooks]}
+    state: {type: string, enum: [OPERATIONAL, DEGRADED, DOWN, UNKNOWN]}
+    checkedAt: {type: string, format: date-time, nullable: true}
+    durationMs: {type: integer, minimum: 0, nullable: true}
+    errorCode: {type: string, nullable: true}
+    availability: {type: number, minimum: 0, maximum: 100, nullable: true, description: "Percent of the checks that did not fail; null without checks."}
+    days: {type: array, items: {$ref: "#/OperatorHealthDay"}}
+OperatorHealthPoint:
+  type: object
+  required: [at, requests, p50, p95, errorRate]
+  properties:
+    at: {type: string, format: date-time}
+    requests: {type: integer, minimum: 0}
+    p50: {type: integer, minimum: 0, nullable: true}
+    p95: {type: integer, minimum: 0, nullable: true}
+    errorRate: {type: number, minimum: 0, maximum: 100, nullable: true, description: "Percent of requests answered with a server error."}
+OperatorHealthMetrics:
+  type: object
+  required: [availability, requests, latencyP50, latencyP95, errorRate, deliveries, deliverySuccess, waitingJobs, deadJobs, emails, emailSuccess]
+  properties:
+    availability: {type: number, minimum: 0, maximum: 100, nullable: true, description: "Percent of the checks that did not fail; null without checks."}
+    requests: {type: integer, minimum: 0}
+    latencyP50: {type: integer, minimum: 0, nullable: true}
+    latencyP95: {type: integer, minimum: 0, nullable: true}
+    errorRate: {type: number, minimum: 0, maximum: 100, nullable: true, description: "Percent of requests answered with a server error."}
+    deliveries: {type: integer, minimum: 0}
+    deliverySuccess: {type: number, minimum: 0, maximum: 100, nullable: true}
+    waitingJobs: {type: integer, minimum: 0, nullable: true}
+    deadJobs: {type: integer, minimum: 0, nullable: true}
+    emails: {type: integer, minimum: 0, nullable: true}
+    emailSuccess: {type: number, minimum: 0, maximum: 100, nullable: true}
+OperatorIncidentSummary:
+  type: object
+  required: [id, title, component, status, startedAt, resolvedAt]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string}
+    component: {type: string, enum: [api, web, postgres, redis, workers, email, webhooks]}
+    status: {type: string, enum: [INVESTIGATING, IDENTIFIED, MONITORING, RESOLVED]}
+    startedAt: {type: string, format: date-time}
+    resolvedAt: {type: string, format: date-time, nullable: true}
+OperatorIncidentUpdate:
+  type: object
+  required: [status, message, createdAt]
+  properties:
+    status: {type: string, enum: [INVESTIGATING, IDENTIFIED, MONITORING, RESOLVED]}
+    message: {type: string}
+    createdAt: {type: string, format: date-time}
+OperatorIncident:
+  type: object
+  required: [id, title, component, status, startedAt, resolvedAt, updates]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string}
+    component: {type: string, enum: [api, web, postgres, redis, workers, email, webhooks]}
+    status: {type: string, enum: [INVESTIGATING, IDENTIFIED, MONITORING, RESOLVED]}
+    startedAt: {type: string, format: date-time}
+    resolvedAt: {type: string, format: date-time, nullable: true}
+    updates: {type: array, items: {$ref: "#/OperatorIncidentUpdate"}}
+OperatorIncidentListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorIncidentSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorIncidentResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorIncident"}
+OperatorHealth:
+  type: object
+  required: [range, status, checkedAt, components, metrics, series, openIncidents]
+  properties:
+    range: {type: string, enum: ["24h", "7d", "30d"]}
+    status: {type: string, enum: [OPERATIONAL, DEGRADED, DOWN, UNKNOWN]}
+    checkedAt: {type: string, format: date-time, nullable: true}
+    components: {type: array, items: {$ref: "#/OperatorHealthComponent"}}
+    metrics: {$ref: "#/OperatorHealthMetrics"}
+    series: {type: array, items: {$ref: "#/OperatorHealthPoint"}}
+    openIncidents: {type: array, items: {$ref: "#/OperatorIncidentSummary"}}
+OperatorHealthResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorHealth"}
+OperatorJobSummary:
+  type: object
+  required: [queue, id, name, status, business, attempts, maxAttempts, errorCode, createdAt, canRetry, canCancel]
+  properties:
+    queue: {type: string, enum: [events, jobs, long-jobs]}
+    id: {type: string}
+    name: {type: string}
+    status: {type: string, enum: [pending, running, delayed, failed, dead, completed, cancelled]}
+    business: {$ref: "#/OperatorBusinessRef"}
+    attempts: {type: integer, minimum: 0}
+    maxAttempts: {type: integer, minimum: 0}
+    errorCode: {type: string, nullable: true}
+    createdAt: {type: string, format: date-time}
+    canRetry: {type: boolean}
+    canCancel: {type: boolean}
+OperatorJobListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorJobSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorJobChange:
+  type: object
+  required: [action, at, by, reason]
+  properties:
+    action: {type: string, enum: [retry, cancel]}
+    at: {type: string, format: date-time}
+    by: {type: string}
+    reason: {type: string, nullable: true}
+OperatorJob:
+  type: object
+  required: [queue, id, name, status, business, attempts, maxAttempts, errorCode, createdAt, canRetry, canCancel, runAt, startedAt, finishedAt, fields, changes]
+  properties:
+    queue: {type: string, enum: [events, jobs, long-jobs]}
+    id: {type: string}
+    name: {type: string}
+    status: {type: string, enum: [pending, running, delayed, failed, dead, completed, cancelled]}
+    business: {$ref: "#/OperatorBusinessRef"}
+    attempts: {type: integer, minimum: 0}
+    maxAttempts: {type: integer, minimum: 0}
+    errorCode: {type: string, nullable: true}
+    createdAt: {type: string, format: date-time}
+    canRetry: {type: boolean}
+    canCancel: {type: boolean}
+    runAt: {type: string, format: date-time, nullable: true}
+    startedAt: {type: string, format: date-time, nullable: true}
+    finishedAt: {type: string, format: date-time, nullable: true}
+    fields: {type: array, items: {$ref: "#/OperatorFieldOutline"}, nullable: true}
+    changes: {type: array, items: {$ref: "#/OperatorJobChange"}}
+OperatorJobResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorJob"}
+OperatorQueueCounts:
+  type: object
+  required: [queue, pending, running, delayed, failed, dead, completed]
+  properties:
+    queue: {type: string, enum: [events, jobs, long-jobs]}
+    pending: {type: integer, minimum: 0}
+    running: {type: integer, minimum: 0}
+    delayed: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+    dead: {type: integer, minimum: 0}
+    completed: {type: integer, minimum: 0}
+OperatorJobCounts:
+  type: object
+  required: [queues]
+  properties:
+    queues: {type: array, items: {$ref: "#/OperatorQueueCounts"}}
+OperatorJobCountsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorJobCounts"}
+OperatorJobCancelInput:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorDeliverySummary:
+  type: object
+  required: [id, source, business, status, errorCode, attempts, receivedAt, processedAt, durationMs, replayOf]
+  properties:
+    id: {type: string, format: uuid}
+    source: {type: string}
+    business: {$ref: "#/OperatorBusinessRef"}
+    status: {type: string, enum: [RECEIVED, PROCESSED, REJECTED, FAILED]}
+    errorCode: {type: string, nullable: true}
+    attempts: {type: integer, minimum: 0}
+    receivedAt: {type: string, format: date-time}
+    processedAt: {type: string, format: date-time, nullable: true}
+    durationMs: {type: integer, minimum: 0, nullable: true}
+    replayOf: {type: string, format: uuid, nullable: true}
+OperatorDeliveryListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorDeliverySummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorDeliveryContent:
+  type: object
+  nullable: true
+  required: [bytes, fields]
+  properties:
+    bytes: {type: integer, minimum: 0}
+    fields: {type: array, items: {$ref: "#/OperatorFieldOutline"}}
+OperatorDelivery:
+  type: object
+  required: [id, source, business, status, errorCode, attempts, receivedAt, processedAt, durationMs, replayOf, content, contentExpiresAt]
+  properties:
+    id: {type: string, format: uuid}
+    source: {type: string}
+    business: {$ref: "#/OperatorBusinessRef"}
+    status: {type: string, enum: [RECEIVED, PROCESSED, REJECTED, FAILED]}
+    errorCode: {type: string, nullable: true}
+    attempts: {type: integer, minimum: 0}
+    receivedAt: {type: string, format: date-time}
+    processedAt: {type: string, format: date-time, nullable: true}
+    durationMs: {type: integer, minimum: 0, nullable: true}
+    replayOf: {type: string, format: uuid, nullable: true}
+    content: {$ref: "#/OperatorDeliveryContent"}
+    contentExpiresAt: {type: string, format: date-time, nullable: true}
+OperatorDeliveryResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorDelivery"}
+OperatorDeliveryStatusCounts:
+  type: object
+  required: [RECEIVED, PROCESSED, REJECTED, FAILED]
+  properties:
+    RECEIVED: {type: integer, minimum: 0}
+    PROCESSED: {type: integer, minimum: 0}
+    REJECTED: {type: integer, minimum: 0}
+    FAILED: {type: integer, minimum: 0}
+OperatorDeliveryCounts:
+  type: object
+  required: [statuses, sources]
+  properties:
+    statuses: {$ref: "#/OperatorDeliveryStatusCounts"}
+    sources: {type: array, items: {type: string}}
+OperatorDeliveryCountsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorDeliveryCounts"}

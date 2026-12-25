@@ -103,6 +103,7 @@ const sendFailures: Record<string, string> = {
   REFUSED: "The mail provider refused this email. Check its recipients.",
   NO_ADAPTER: "Sending is not supported for this mailbox yet.",
   BOUNCED: "It came back: the recipient's mail server refused it.",
+  SEND_CANCELLED: "Folio's support team stopped this email before it was sent. You can send it again.",
   ATTACHMENT_MISSING: "One of its files was deleted or blocked. Write it again and attach the file once more.",
 };
 /** Where an email's file is; nothing is said of one that is ready. */

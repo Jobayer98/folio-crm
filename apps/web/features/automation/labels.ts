@@ -52,6 +52,7 @@ const codes: Record<string, string> = {
   NOT_FOUND: "Something the step needs is gone.",
   VERSION_CONFLICT: "Someone kept changing the record at the same time.",
   GAVE_UP: "It failed several times for a technical reason.",
+  RUN_CANCELLED: "Folio's support team cancelled this run.",
   INVALID_INPUT: "A value of the step is no longer accepted.",
 };
 export const codeText = (code: string) => codes[code] ?? `It was refused (${code}).`;

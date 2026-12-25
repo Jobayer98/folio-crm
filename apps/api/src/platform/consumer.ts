@@ -75,6 +75,27 @@ export class EventConsumer {
     });
   }
 
+  /**
+   * Marks a handler's work on an event as over without doing it, for a job that staff cancelled. False when it was done
+   * already. `alongside` commits with it.
+   */
+  async abandon(job: EventJob, alongside: (tx: Transaction) => Promise<void>): Promise<boolean> {
+    const handler = this.handlers.named(job.handler);
+    if (!handler) return false;
+    return this.database.run(contextOf(job), async (tx) => {
+      const event = await this.read(tx, job, handler).catch((error: unknown) => {
+        if (error instanceof EventNotFound) return undefined;
+        throw error;
+      });
+      if (event) {
+        if (!(await this.mark(tx, event, handler.name))) return false;
+        if ("onGiveUp" in handler && handler.onGiveUp) await handler.onGiveUp(tx, event);
+      }
+      await alongside(tx);
+      return true;
+    });
+  }
+
   private async read(tx: Transaction, job: EventJob, handler: EventHandler): Promise<StoredEvent & { correlationId: string | null }> {
     const [event] = await tx
       .select({

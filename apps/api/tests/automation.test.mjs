@@ -7,7 +7,7 @@ import { createApp } from "../dist/app.js";
 import { RuleDispatcher } from "../dist/automation/dispatcher.js";
 import { RunExecutor } from "../dist/automation/executor.js";
 import { AUTOMATION_ERASURE } from "../dist/automation/participants.js";
-import { Database, ErasurePurgers, EventConsumer, EventHandlers, Participants, PurgeParticipants } from "../dist/platform/public.js";
+import { Database, ErasurePurgers, EventConsumer, EventHandlers, Jobs, Participants, PurgeParticipants } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -302,6 +302,20 @@ test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs",
     assert.deepEqual([listed.runsLastDay, listed.failuresLastDay], [1, 0]);
     await disable(rule);
     ok(await send("POST", `${W}/custom-fields/{fieldId}/archive`, { ids: { fieldId: score.id }, body: { expectedVersion: score.version } }));
+  });
+
+  await t.test("AC-OPS-039 a run whose job staff cancelled fails with that reason and does nothing", async () => {
+    const rule = await active();
+    const record = await lead();
+    await deliver();
+    const { id } = await runOf(rule, record);
+    const cancel = () => database.run({ workspaceId: ws.id }, (tx) => app.get(Jobs).handlers.get("automation.run").cancel(tx, { workspaceId: ws.id, runId: id }));
+    await cancel();
+    await cancel();
+    await executor.execute(ws.id, id);
+    const run = await runOf(rule, record);
+    assert.deepEqual([run.status, run.steps.map((step) => [step.status, step.code])], ["FAILED", [["FAILED", "RUN_CANCELLED"]]]);
+    await disable(rule);
   });
 
   await t.test("AC-AUT-007 a failed step stops the run; a retry does only what is not done", async () => {

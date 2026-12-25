@@ -41,6 +41,11 @@ export class RunExecutor implements OnModuleInit {
         if (typeof workspaceId !== "string" || typeof runId !== "string" || !uuid.test(workspaceId) || !uuid.test(runId)) return;
         await this.execute(workspaceId, runId);
       },
+      cancel: async (tx, data) => {
+        const { workspaceId, runId } = data as { workspaceId: string; runId: string };
+        const run = await lock(tx, workspaceId, runId);
+        if (run && (run.status === "QUEUED" || run.status === "RUNNING")) await this.recordFailure(tx, run, "RUN_CANCELLED");
+      },
     });
   }
 

@@ -56,7 +56,18 @@ export class ReminderDelivery implements OnModuleInit {
 
   onModuleInit() {
     mailFailures.inc({ purpose: JOB }, 0);
-    this.jobs.handle({ name: JOB, run: (data) => this.deliver(data) });
+    this.jobs.handle({
+      name: JOB,
+      run: (data) => this.deliver(data),
+      sendsMail: true,
+      cancel: async (tx, data) => {
+        const { reminderId, workspaceId, generation } = data as { reminderId: string; workspaceId: string; generation: number };
+        await tx
+          .update(reminders)
+          .set({ status: "FAILED", updatedAt: sql`statement_timestamp()` })
+          .where(and(eq(reminders.workspaceId, workspaceId), eq(reminders.id, reminderId), eq(reminders.generation, generation), eq(reminders.status, "SCHEDULED")));
+      },
+    });
     this.jobs.every({ name: "engagement.reminder-reconciliation", everySeconds: RECONCILE_SECONDS, run: () => this.reconcile() });
   }
 

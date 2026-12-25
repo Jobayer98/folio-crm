@@ -644,6 +644,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the platform's health
+         * @description From measurements only. A component whose last check is older than 11 minutes is UNKNOWN, and so is the whole when nothing is worse. Steps and days without measurements hold null.
+         */
+        get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/health/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the components now
+         * @description The email provider is checked by the workers alone, every five minutes.
+         */
+        post: operations["runHealthChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List incidents
+         * @description Newest first. Two failed checks in a row open an incident; two good ones close it.
+         */
+        get: operations["listIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/incidents/{incidentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an incident with its updates
+         * @description Updates are oldest first.
+         */
+        get: operations["getIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List background jobs
+         * @description Read from the queues as they are now, the newest 1,000 of each queue and status; more says that others were left out. search looks in job ID, name and business. status and queue take several values joined by commas.
+         */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/jobs-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count jobs by queue and status
+         * @description completed covers the last 24 hours.
+         */
+        get: operations["getJobSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/jobs/{queue}/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a job without its content
+         * @description fields names what the job holds; it is null for a cancelled job, which only the log remembers.
+         */
+        get: operations["getJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/jobs/{queue}/{jobId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a failed or delayed job now
+         * @description The same data; its handler skips what was done. 409 JOB_RUNNING while it runs, INVALID_TRANSITION when it moved on, also because somebody else was first.
+         */
+        post: operations["retryJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/jobs/{queue}/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending or delayed job
+         * @description It never runs. 409 JOB_RUNNING while it runs, INVALID_TRANSITION when it ended or belongs to a schedule or a module that would queue it again.
+         */
+        post: operations["cancelJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/webhook-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List webhook deliveries
+         * @description What other systems sent; Folio sends none. search looks in delivery ID, source and business. from and to are whole days in UTC.
+         */
+        get: operations["listWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/webhook-deliveries/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered deliveries as CSV
+         * @description The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+         */
+        get: operations["exportWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/webhook-deliveries-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count deliveries by status, and name their sources
+         * @description Over the 30 days deliveries are kept.
+         */
+        get: operations["getWebhookDeliverySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/webhook-deliveries/{deliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a delivery without its content
+         * @description content names the fields of the stored body; it is null once the body is deleted.
+         */
+        get: operations["getWebhookDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/webhook-deliveries/{deliveryId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Process a delivery again
+         * @description As a new delivery that names the first; what was applied before is ignored. 409 CONTENT_EXPIRED once the body is deleted, DELIVERY_NOT_REPLAYABLE while it waits or without a business.
+         */
+        post: operations["replayWebhookDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -5811,6 +6091,259 @@ export interface components {
             description: string;
             permissions: ("businesses.view" | "businesses.manage" | "businesses.suspend" | "users.view" | "users.manage" | "plans.view" | "plans.manage" | "plans.publish" | "subscriptions.view" | "subscriptions.manage" | "billing.view" | "billing.refund" | "coupons.view" | "coupons.manage" | "features.view" | "features.manage" | "integrations.view" | "integrations.manage" | "content.view" | "content.manage" | "operations.view" | "operations.manage" | "support.view" | "support.manage" | "support.access" | "admins.view" | "admins.manage" | "audit.view" | "settings.view" | "settings.manage" | "settings.security")[];
         };
+        OperatorBusinessRef: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+        } | null;
+        OperatorFieldOutline: {
+            name: string;
+            /** @enum {string} */
+            type: "text" | "number" | "boolean" | "empty" | "list" | "group";
+            /** @description Characters of a text, entries of a list, fields of a group. */
+            size: number | null;
+            /** @description Only for fields on the allowlist, such as Folio's own IDs. */
+            value: string | null;
+        };
+        OperatorHealthDay: {
+            /** Format: date */
+            day: string;
+            /** @enum {string|null} */
+            state: "OPERATIONAL" | "DEGRADED" | "DOWN" | null;
+            /** @description Percent of the checks that did not fail; null without checks. */
+            availability: number | null;
+        };
+        OperatorHealthComponent: {
+            /** @enum {string} */
+            id: "api" | "web" | "postgres" | "redis" | "workers" | "email" | "webhooks";
+            /** @enum {string} */
+            state: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            /** Format: date-time */
+            checkedAt: string | null;
+            durationMs: number | null;
+            errorCode: string | null;
+            /** @description Percent of the checks that did not fail; null without checks. */
+            availability: number | null;
+            days: components["schemas"]["OperatorHealthDay"][];
+        };
+        OperatorHealthPoint: {
+            /** Format: date-time */
+            at: string;
+            requests: number;
+            p50: number | null;
+            p95: number | null;
+            /** @description Percent of requests answered with a server error. */
+            errorRate: number | null;
+        };
+        OperatorHealthMetrics: {
+            /** @description Percent of the checks that did not fail; null without checks. */
+            availability: number | null;
+            requests: number;
+            latencyP50: number | null;
+            latencyP95: number | null;
+            /** @description Percent of requests answered with a server error. */
+            errorRate: number | null;
+            deliveries: number;
+            deliverySuccess: number | null;
+            waitingJobs: number | null;
+            deadJobs: number | null;
+            emails: number | null;
+            emailSuccess: number | null;
+        };
+        OperatorIncidentSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            component: "api" | "web" | "postgres" | "redis" | "workers" | "email" | "webhooks";
+            /** @enum {string} */
+            status: "INVESTIGATING" | "IDENTIFIED" | "MONITORING" | "RESOLVED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+        };
+        OperatorIncidentUpdate: {
+            /** @enum {string} */
+            status: "INVESTIGATING" | "IDENTIFIED" | "MONITORING" | "RESOLVED";
+            message: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OperatorIncident: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            component: "api" | "web" | "postgres" | "redis" | "workers" | "email" | "webhooks";
+            /** @enum {string} */
+            status: "INVESTIGATING" | "IDENTIFIED" | "MONITORING" | "RESOLVED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            updates: components["schemas"]["OperatorIncidentUpdate"][];
+        };
+        OperatorIncidentListResponse: {
+            data: components["schemas"]["OperatorIncidentSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorIncidentResponse: {
+            data: components["schemas"]["OperatorIncident"];
+        };
+        OperatorHealth: {
+            /** @enum {string} */
+            range: "24h" | "7d" | "30d";
+            /** @enum {string} */
+            status: "OPERATIONAL" | "DEGRADED" | "DOWN" | "UNKNOWN";
+            /** Format: date-time */
+            checkedAt: string | null;
+            components: components["schemas"]["OperatorHealthComponent"][];
+            metrics: components["schemas"]["OperatorHealthMetrics"];
+            series: components["schemas"]["OperatorHealthPoint"][];
+            openIncidents: components["schemas"]["OperatorIncidentSummary"][];
+        };
+        OperatorHealthResponse: {
+            data: components["schemas"]["OperatorHealth"];
+        };
+        OperatorJobSummary: {
+            /** @enum {string} */
+            queue: "events" | "jobs" | "long-jobs";
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "delayed" | "failed" | "dead" | "completed" | "cancelled";
+            business: components["schemas"]["OperatorBusinessRef"];
+            attempts: number;
+            maxAttempts: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            canRetry: boolean;
+            canCancel: boolean;
+        };
+        OperatorJobListResponse: {
+            data: components["schemas"]["OperatorJobSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorJobChange: {
+            /** @enum {string} */
+            action: "retry" | "cancel";
+            /** Format: date-time */
+            at: string;
+            by: string;
+            reason: string | null;
+        };
+        OperatorJob: {
+            /** @enum {string} */
+            queue: "events" | "jobs" | "long-jobs";
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "delayed" | "failed" | "dead" | "completed" | "cancelled";
+            business: components["schemas"]["OperatorBusinessRef"];
+            attempts: number;
+            maxAttempts: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            canRetry: boolean;
+            canCancel: boolean;
+            /** Format: date-time */
+            runAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            fields: components["schemas"]["OperatorFieldOutline"][] | null;
+            changes: components["schemas"]["OperatorJobChange"][];
+        };
+        OperatorJobResponse: {
+            data: components["schemas"]["OperatorJob"];
+        };
+        OperatorQueueCounts: {
+            /** @enum {string} */
+            queue: "events" | "jobs" | "long-jobs";
+            pending: number;
+            running: number;
+            delayed: number;
+            failed: number;
+            dead: number;
+            completed: number;
+        };
+        OperatorJobCounts: {
+            queues: components["schemas"]["OperatorQueueCounts"][];
+        };
+        OperatorJobCountsResponse: {
+            data: components["schemas"]["OperatorJobCounts"];
+        };
+        OperatorJobCancelInput: {
+            reason: string;
+        };
+        OperatorDeliverySummary: {
+            /** Format: uuid */
+            id: string;
+            source: string;
+            business: components["schemas"]["OperatorBusinessRef"];
+            /** @enum {string} */
+            status: "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+            errorCode: string | null;
+            attempts: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            processedAt: string | null;
+            durationMs: number | null;
+            /** Format: uuid */
+            replayOf: string | null;
+        };
+        OperatorDeliveryListResponse: {
+            data: components["schemas"]["OperatorDeliverySummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorDeliveryContent: {
+            bytes: number;
+            fields: components["schemas"]["OperatorFieldOutline"][];
+        } | null;
+        OperatorDelivery: {
+            /** Format: uuid */
+            id: string;
+            source: string;
+            business: components["schemas"]["OperatorBusinessRef"];
+            /** @enum {string} */
+            status: "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+            errorCode: string | null;
+            attempts: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            processedAt: string | null;
+            durationMs: number | null;
+            /** Format: uuid */
+            replayOf: string | null;
+            content: components["schemas"]["OperatorDeliveryContent"];
+            /** Format: date-time */
+            contentExpiresAt: string | null;
+        };
+        OperatorDeliveryResponse: {
+            data: components["schemas"]["OperatorDelivery"];
+        };
+        OperatorDeliveryStatusCounts: {
+            RECEIVED: number;
+            PROCESSED: number;
+            REJECTED: number;
+            FAILED: number;
+        };
+        OperatorDeliveryCounts: {
+            statuses: components["schemas"]["OperatorDeliveryStatusCounts"];
+            sources: string[];
+        };
+        OperatorDeliveryCountsResponse: {
+            data: components["schemas"]["OperatorDeliveryCounts"];
+        };
         /** @description What the caller may do with this file now. */
         FileRights: {
             rename: boolean;
@@ -10428,7 +10961,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE or ROLE_BUILT_IN. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, JOB_RUNNING or CONTENT_EXPIRED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -10600,6 +11133,10 @@ export interface components {
         OperatorAuditEntryId: string;
         OperatorId: string;
         OperatorRoleId: string;
+        OperatorIncidentId: string;
+        OperatorQueue: "events" | "jobs" | "long-jobs";
+        OperatorJobId: string;
+        WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
         /** @description The kind of record shared. */
@@ -11918,6 +12455,470 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getHealth: {
+        parameters: {
+            query?: {
+                range?: "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The components, figures and open incidents. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorHealthResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    runHealthChecks: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The components were checked. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listIncidents: {
+        parameters: {
+            query?: {
+                status?: "open" | "resolved";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of incidents. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorIncidentListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incidentId: components["parameters"]["OperatorIncidentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The incident. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorIncidentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listJobs: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                queue?: string;
+                sort?: "created" | "-created" | "name" | "-name" | "attempts" | "-attempts";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of jobs. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorJobListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getJobSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorJobCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                queue: components["parameters"]["OperatorQueue"];
+                jobId: components["parameters"]["OperatorJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorJobResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    retryJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                queue: components["parameters"]["OperatorQueue"];
+                jobId: components["parameters"]["OperatorJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job is queued. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                queue: components["parameters"]["OperatorQueue"];
+                jobId: components["parameters"]["OperatorJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorJobCancelInput"];
+            };
+        };
+        responses: {
+            /** @description The job is cancelled. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listWebhookDeliveries: {
+        parameters: {
+            query?: {
+                search?: string;
+                source?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "received" | "-received";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of deliveries. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorDeliveryListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportWebhookDeliveries: {
+        parameters: {
+            query?: {
+                search?: string;
+                source?: string;
+                status?: string;
+                from?: string;
+                to?: string;
+                sort?: "received" | "-received";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getWebhookDeliverySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorDeliveryCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getWebhookDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deliveryId: components["parameters"]["WebhookDeliveryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorDeliveryResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    replayWebhookDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                deliveryId: components["parameters"]["WebhookDeliveryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new delivery. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorDeliveryResponse"];
+                };
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];

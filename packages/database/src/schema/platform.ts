@@ -134,14 +134,17 @@ export const inboundDeliveries = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().default(sql`statement_timestamp()`),
     processedAt: timestamp("processed_at", { withTimezone: true }),
     attempts: smallint("attempts").notNull().default(0),
+    /** The delivery an operator had processed again as this one. It has the same external ID, so the source knows it. */
+    replayOf: uuid("replay_of"),
   },
   (t) => [
     // Two connections of one workspace may well be sent the same ID. A source without targets has the zero ID here.
     uniqueIndex("inbound_deliveries_resolved_key")
       .on(t.workspaceId, t.source, sql`(coalesce(${t.targetId}, '00000000-0000-0000-0000-000000000000'::uuid))`, t.externalId)
-      .where(sql`${t.workspaceId} is not null`),
+      .where(sql`${t.workspaceId} is not null and ${t.replayOf} is null`),
     uniqueIndex("inbound_deliveries_unresolved_key").on(t.source, t.externalId).where(sql`${t.workspaceId} is null`),
     index("inbound_deliveries_status").on(t.status, t.receivedAt),
+    index("inbound_deliveries_recent").on(t.receivedAt, t.id),
     index("inbound_deliveries_payload_expiry").on(t.payloadExpiresAt).where(sql`${t.payload} is not null`),
     check("inbound_deliveries_source", sql`${t.source} ~ '^[a-z]+([.-][a-z]+)*$' and char_length(${t.source}) <= 50`),
     check("inbound_deliveries_external_id", sql`char_length(${t.externalId}) between 1 and 200`),
@@ -177,5 +180,96 @@ export const erasureLedger = pgTable(
     check("erasure_ledger_step", sql`char_length(${t.currentStep}) between 1 and 100`),
     check("erasure_ledger_attempts", sql`${t.attempts} >= 0`),
     check("erasure_ledger_code", sql`${t.lastErrorCode} ~ '^[A-Za-z0-9_]{1,64}$'`),
+  ],
+);
+
+const instant = (name: string) => timestamp(name, { withTimezone: true });
+
+/** The parts of the platform whose health is measured. */
+export const healthComponents = ["api", "web", "postgres", "redis", "workers", "email", "webhooks"] as const;
+export type HealthComponent = (typeof healthComponents)[number];
+export type HealthState = "OPERATIONAL" | "DEGRADED" | "DOWN";
+const componentNames = sql.raw(healthComponents.map((name) => `'${name}'`).join(", "));
+
+/**
+ * One check of one component. `slot` is the start of the interval a scheduled check belongs to: every process checks,
+ * and the first to write wins. A check an administrator asked for has none. Written and read by the console's role only.
+ */
+export const healthSamples = pgTable(
+  "health_samples",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    component: text("component").$type<HealthComponent>().notNull(),
+    state: text("state").$type<HealthState>().notNull(),
+    checkedAt: instant("checked_at").notNull(),
+    slot: instant("slot"),
+    durationMs: integer("duration_ms"),
+    errorCode: text("error_code"),
+  },
+  (t) => [
+    unique("health_samples_slot").on(t.component, t.slot),
+    index("health_samples_recent").on(t.component, t.checkedAt),
+    index("health_samples_checked_at").on(t.checkedAt),
+    check("health_samples_component", sql`${t.component} in (${componentNames})`),
+    check("health_samples_state", sql`${t.state} in ('OPERATIONAL', 'DEGRADED', 'DOWN')`),
+    check("health_samples_duration", sql`${t.durationMs} >= 0`),
+    check("health_samples_code", sql`${t.errorCode} ~ '^[A-Za-z0-9_]{1,64}$'`),
+  ],
+);
+
+/** Requests one API process answered in about a minute: counts and durations only, nothing of any request. */
+export const healthTraffic = pgTable(
+  "health_traffic",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    measuredAt: instant("measured_at").notNull(),
+    requests: integer("requests").notNull(),
+    /** Answered with a 5xx status. */
+    errors: integer("errors").notNull(),
+    /** Requests per duration; the bounds are in code, and the last bucket has none. */
+    durations: integer("durations").array().notNull(),
+  },
+  (t) => [
+    index("health_traffic_measured_at").on(t.measuredAt),
+    check("health_traffic_counts", sql`${t.requests} > 0 and ${t.errors} between 0 and ${t.requests}`),
+    check("health_traffic_durations", sql`cardinality(${t.durations}) = 11`),
+  ],
+);
+
+/** An outage of one component, opened and closed by its checks. At most one is open per component. */
+export const incidents = pgTable(
+  "incidents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    component: text("component").$type<HealthComponent>().notNull(),
+    title: text("title").notNull(),
+    status: text("status").$type<IncidentStatus>().notNull(),
+    startedAt: instant("started_at").notNull(),
+    resolvedAt: instant("resolved_at"),
+  },
+  (t) => [
+    uniqueIndex("incidents_open").on(t.component).where(sql`${t.resolvedAt} is null`),
+    index("incidents_recent").on(t.startedAt, t.id),
+    check("incidents_component", sql`${t.component} in (${componentNames})`),
+    check("incidents_status", sql`${t.status} in ('INVESTIGATING', 'IDENTIFIED', 'MONITORING', 'RESOLVED')`),
+    check("incidents_resolved", sql`(${t.status} = 'RESOLVED') = (${t.resolvedAt} is not null)`),
+    check("incidents_title", sql`char_length(${t.title}) between 1 and 120`),
+  ],
+);
+export type IncidentStatus = "INVESTIGATING" | "IDENTIFIED" | "MONITORING" | "RESOLVED";
+
+export const incidentUpdates = pgTable(
+  "incident_updates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    incidentId: uuid("incident_id").notNull().references(() => incidents.id, { onDelete: "restrict" }),
+    status: text("status").$type<IncidentStatus>().notNull(),
+    message: text("message").notNull(),
+    createdAt: instant("created_at").notNull(),
+  },
+  (t) => [
+    index("incident_updates_incident").on(t.incidentId, t.createdAt),
+    check("incident_updates_status", sql`${t.status} in ('INVESTIGATING', 'IDENTIFIED', 'MONITORING', 'RESOLVED')`),
+    check("incident_updates_message", sql`char_length(${t.message}) between 1 and 500`),
   ],
 );

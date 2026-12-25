@@ -42,10 +42,27 @@ export class MailSender {
       throw error;
     }
   }
+
+  /** Reaches the transport and signs in to it without sending anything. Throws when it does not answer or refuses. */
+  async verify(): Promise<void> {
+    const settings = readMailEnv(process.env);
+    if (settings.transport === "smtp") {
+      const transport = smtp(settings);
+      try {
+        await transport.verify();
+      } finally {
+        transport.close();
+      }
+      return;
+    }
+    const response = await fetch(`http://127.0.0.1:${settings.port}/readyz`, { redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    await response.body?.cancel();
+    if (!response.ok) throw new MailFailed("The mail catcher is not ready.");
+  }
 }
 
-async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, message: MailMessage) {
-  const transport = createTransport({
+function smtp(settings: Extract<MailSettings, { transport: "smtp" }>) {
+  return createTransport({
     host: settings.host,
     port: settings.port,
     secure: settings.tls === "implicit",
@@ -58,6 +75,10 @@ async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, 
     disableFileAccess: true,
     disableUrlAccess: true,
   });
+}
+
+async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, message: MailMessage) {
+  const transport = smtp(settings);
   let timer: NodeJS.Timeout | undefined;
   try {
     const sending = transport.sendMail({

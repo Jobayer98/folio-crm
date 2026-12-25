@@ -6,6 +6,7 @@ import { log } from "./log.js";
 import { authFailures, httpDuration, httpRequests } from "./metrics.js";
 import { currentContext, describeRequest, errorReference, inContext } from "./request-context.js";
 import { SpanStatusCode, tracer } from "./tracing.js";
+import { countRequest } from "./traffic.js";
 import { context as traceContext, trace } from "@opentelemetry/api";
 
 /** Commands whose refusal says something about attacks. Reading one's own session without one is ordinary. */
@@ -28,6 +29,7 @@ export const observeRequests: RequestHandler = (req, res, next) => {
     const labels = { route, method: req.method, status_class: aborted ? "aborted" : `${Math.floor(status / 100)}xx` };
     httpRequests.inc(labels);
     httpDuration.observe(labels, durationMs / 1000);
+    if (!aborted) countRequest(route, status, durationMs);
     const errorCode = aborted ? "CLIENT_CLOSED" : context?.errorCode;
     if (credentialRoutes.has(route) && status >= 400 && status < 500 && status !== 429) {
       authFailures.inc({ reason: (errorCode ?? "refused").toLowerCase() });

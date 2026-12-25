@@ -1578,3 +1578,610 @@ operatorRoleItem:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorHealth:
+  get:
+    tags: [operator-console]
+    operationId: getHealth
+    x-operator-permission: operations.view
+    summary: "Read the platform's health"
+    description: >-
+      From measurements only. A component whose last check is older than 11 minutes is UNKNOWN, and so is the whole when nothing is worse. Steps and days without measurements hold null.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: range
+        in: query
+        required: false
+        schema: {type: string, enum: ["24h", "7d", "30d"], default: "24h"}
+    responses:
+      "200":
+        description: The components, figures and open incidents.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorHealthResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorHealthChecks:
+  post:
+    tags: [operator-console]
+    operationId: runHealthChecks
+    x-operator-permission: operations.manage
+    summary: "Check the components now"
+    description: >-
+      The email provider is checked by the workers alone, every five minutes.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "204":
+        description: The components were checked.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorIncidents:
+  get:
+    tags: [operator-console]
+    operationId: listIncidents
+    x-operator-permission: operations.view
+    summary: "List incidents"
+    description: >-
+      Newest first. Two failed checks in a row open an incident; two good ones close it.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [open, resolved]}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of incidents.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorIncidentListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorIncident:
+  get:
+    tags: [operator-console]
+    operationId: getIncident
+    x-operator-permission: operations.view
+    summary: "Read an incident with its updates"
+    description: >-
+      Updates are oldest first.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorIncidentId"
+    responses:
+      "200":
+        description: The incident.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorIncidentResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorJobs:
+  get:
+    tags: [operator-console]
+    operationId: listJobs
+    x-operator-permission: operations.view
+    summary: "List background jobs"
+    description: >-
+      Read from the queues as they are now, the newest 1,000 of each queue and status; more says that others were left out. search looks in job ID, name and business. status and queue take several values joined by commas.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: queue
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [created, -created, name, -name, attempts, -attempts], default: -created}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of jobs.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorJobListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorJobsSummary:
+  get:
+    tags: [operator-console]
+    operationId: getJobSummary
+    x-operator-permission: operations.view
+    summary: "Count jobs by queue and status"
+    description: >-
+      completed covers the last 24 hours.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The counts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorJobCountsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorJob:
+  get:
+    tags: [operator-console]
+    operationId: getJob
+    x-operator-permission: operations.view
+    summary: "Read a job without its content"
+    description: >-
+      fields names what the job holds; it is null for a cancelled job, which only the log remembers.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorQueue"
+      - $ref: "../../shared/parameters.yaml#/OperatorJobId"
+    responses:
+      "200":
+        description: The job.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorJobResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorJobRetry:
+  post:
+    tags: [operator-console]
+    operationId: retryJob
+    x-operator-permission: operations.manage
+    summary: "Run a failed or delayed job now"
+    description: >-
+      The same data; its handler skips what was done. 409 JOB_RUNNING while it runs, INVALID_TRANSITION when it moved on, also because somebody else was first.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorQueue"
+      - $ref: "../../shared/parameters.yaml#/OperatorJobId"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "204":
+        description: The job is queued.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorJobCancel:
+  post:
+    tags: [operator-console]
+    operationId: cancelJob
+    x-operator-permission: operations.manage
+    summary: "Cancel a pending or delayed job"
+    description: >-
+      It never runs. 409 JOB_RUNNING while it runs, INVALID_TRANSITION when it ended or belongs to a schedule or a module that would queue it again.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorQueue"
+      - $ref: "../../shared/parameters.yaml#/OperatorJobId"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorJobCancelInput"}
+    responses:
+      "204":
+        description: The job is cancelled.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhookDeliveries:
+  get:
+    tags: [operator-console]
+    operationId: listWebhookDeliveries
+    x-operator-permission: operations.view
+    summary: "List webhook deliveries"
+    description: >-
+      What other systems sent; Folio sends none. search looks in delivery ID, source and business. from and to are whole days in UTC.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: source
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [received, -received], default: -received}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of deliveries.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorDeliveryListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhookDeliveriesExport:
+  get:
+    tags: [operator-console]
+    operationId: exportWebhookDeliveries
+    x-operator-permission: operations.view
+    summary: "Download the filtered deliveries as CSV"
+    description: >-
+      The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: source
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [received, -received], default: -received}
+    responses:
+      "200":
+        description: UTF-8 CSV with a byte-order mark.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Export-Rows:
+            schema: {type: string}
+          X-Export-Complete:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhookDeliveriesSummary:
+  get:
+    tags: [operator-console]
+    operationId: getWebhookDeliverySummary
+    x-operator-permission: operations.view
+    summary: "Count deliveries by status, and name their sources"
+    description: >-
+      Over the 30 days deliveries are kept.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The counts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorDeliveryCountsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhookDelivery:
+  get:
+    tags: [operator-console]
+    operationId: getWebhookDelivery
+    x-operator-permission: operations.view
+    summary: "Read a delivery without its content"
+    description: >-
+      content names the fields of the stored body; it is null once the body is deleted.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WebhookDeliveryId"
+    responses:
+      "200":
+        description: The delivery.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorDeliveryResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhookDeliveryReplay:
+  post:
+    tags: [operator-console]
+    operationId: replayWebhookDelivery
+    x-operator-permission: operations.manage
+    summary: "Process a delivery again"
+    description: >-
+      As a new delivery that names the first; what was applied before is ignored. 409 CONTENT_EXPIRED once the body is deleted, DELIVERY_NOT_REPLAYABLE while it waits or without a business.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WebhookDeliveryId"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "201":
+        description: The new delivery.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorDeliveryResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

@@ -71,7 +71,7 @@ export class Exports implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.jobs.handle({ name: EXPORT_JOB, run: (data) => this.run(data as { workspaceId: string; exportId: string }) });
+    this.jobs.handle({ name: EXPORT_JOB, run: (data) => this.run(data as { workspaceId: string; exportId: string }), cancel: (tx, data) => this.stop(tx, data as { workspaceId: string; exportId: string }) });
     this.purges.register({ name: "data-transfer.export-files", purgeExpired: (limit) => this.purgeFiles(limit) });
   }
 
@@ -263,14 +263,22 @@ export class Exports implements OnModuleInit {
     return actor;
   }
 
+  /** Its job was cancelled before it ran: the member sees that no file will come. */
+  private stop(tx: Transaction, { workspaceId, exportId }: { workspaceId: string; exportId: string }) {
+    return this.markFailed(tx, workspaceId, exportId, "INTERRUPTED");
+  }
+
   private async fail(row: JobRow, code: "EXPORTER_INACTIVE" | "INTERRUPTED") {
-    await this.database.run({ workspaceId: row.workspaceId }, async (tx) => {
-      await tx
-        .update(exportJobs)
-        .set({ status: "FAILED", failureCode: code, blobKey: null, finishedAt: sql`statement_timestamp()` })
-        .where(and(eq(exportJobs.workspaceId, row.workspaceId), eq(exportJobs.id, row.id), eq(exportJobs.status, "RUNNING")));
-      this.signals.publish(row.workspaceId, [row.createdByMembershipId], { topic: "export", ids: [row.id] });
-    });
+    await this.database.run({ workspaceId: row.workspaceId }, (tx) => this.markFailed(tx, row.workspaceId, row.id, code));
+  }
+
+  private async markFailed(tx: Transaction, workspaceId: string, exportId: string, code: "EXPORTER_INACTIVE" | "INTERRUPTED") {
+    const [failed] = await tx
+      .update(exportJobs)
+      .set({ status: "FAILED", failureCode: code, blobKey: null, finishedAt: sql`statement_timestamp()` })
+      .where(and(eq(exportJobs.workspaceId, workspaceId), eq(exportJobs.id, exportId), eq(exportJobs.status, "RUNNING")))
+      .returning({ createdBy: exportJobs.createdByMembershipId });
+    if (failed) this.signals.publish(workspaceId, [failed.createdBy], { topic: "export", ids: [exportId] });
   }
 
   private participant(entity: ExportEntity): ExportParticipant {

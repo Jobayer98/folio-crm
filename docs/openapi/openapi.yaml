@@ -131,6 +131,34 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorRoles"
   "/api/v1/operator/operator-roles/{roleId}":
     $ref: "./modules/operator-console/paths.yaml#/operatorRoleItem"
+  "/api/v1/operator/health":
+    $ref: "./modules/operator-console/paths.yaml#/operatorHealth"
+  "/api/v1/operator/health/checks":
+    $ref: "./modules/operator-console/paths.yaml#/operatorHealthChecks"
+  "/api/v1/operator/incidents":
+    $ref: "./modules/operator-console/paths.yaml#/operatorIncidents"
+  "/api/v1/operator/incidents/{incidentId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorIncident"
+  "/api/v1/operator/jobs":
+    $ref: "./modules/operator-console/paths.yaml#/operatorJobs"
+  "/api/v1/operator/jobs-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorJobsSummary"
+  "/api/v1/operator/jobs/{queue}/{jobId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorJob"
+  "/api/v1/operator/jobs/{queue}/{jobId}/retry":
+    $ref: "./modules/operator-console/paths.yaml#/operatorJobRetry"
+  "/api/v1/operator/jobs/{queue}/{jobId}/cancel":
+    $ref: "./modules/operator-console/paths.yaml#/operatorJobCancel"
+  "/api/v1/operator/webhook-deliveries":
+    $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
+  "/api/v1/operator/webhook-deliveries/export":
+    $ref: "./modules/operator-console/paths.yaml#/webhookDeliveriesExport"
+  "/api/v1/operator/webhook-deliveries-summary":
+    $ref: "./modules/operator-console/paths.yaml#/webhookDeliveriesSummary"
+  "/api/v1/operator/webhook-deliveries/{deliveryId}":
+    $ref: "./modules/operator-console/paths.yaml#/webhookDelivery"
+  "/api/v1/operator/webhook-deliveries/{deliveryId}/replay":
+    $ref: "./modules/operator-console/paths.yaml#/webhookDeliveryReplay"
   "/api/v1/health/live":
     $ref: "./modules/health/paths.yaml#/getLiveness"
   "/api/v1/health/ready":
@@ -675,6 +703,66 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleInput"
     OperatorRoleUpdateInput:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorRoleUpdateInput"
+    OperatorBusinessRef:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorBusinessRef"
+    OperatorFieldOutline:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorFieldOutline"
+    OperatorHealthDay:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorHealthDay"
+    OperatorHealthComponent:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorHealthComponent"
+    OperatorHealthPoint:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorHealthPoint"
+    OperatorHealthMetrics:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorHealthMetrics"
+    OperatorIncidentSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorIncidentSummary"
+    OperatorIncidentUpdate:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorIncidentUpdate"
+    OperatorIncident:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorIncident"
+    OperatorIncidentListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorIncidentListResponse"
+    OperatorIncidentResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorIncidentResponse"
+    OperatorHealth:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorHealth"
+    OperatorHealthResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorHealthResponse"
+    OperatorJobSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobSummary"
+    OperatorJobListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobListResponse"
+    OperatorJobChange:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobChange"
+    OperatorJob:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJob"
+    OperatorJobResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobResponse"
+    OperatorQueueCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorQueueCounts"
+    OperatorJobCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobCounts"
+    OperatorJobCountsResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobCountsResponse"
+    OperatorJobCancelInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorJobCancelInput"
+    OperatorDeliverySummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliverySummary"
+    OperatorDeliveryListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryListResponse"
+    OperatorDeliveryContent:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryContent"
+    OperatorDelivery:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDelivery"
+    OperatorDeliveryResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryResponse"
+    OperatorDeliveryStatusCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryStatusCounts"
+    OperatorDeliveryCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryCounts"
+    OperatorDeliveryCountsResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryCountsResponse"
     FileRights:
       $ref: "./modules/files/schemas.yaml#/FileRights"
     FileUploader:

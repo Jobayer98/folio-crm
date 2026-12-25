@@ -8,6 +8,7 @@ import { EventHandlers } from "./events.js";
 import { endsWithin } from "./ends-within.js";
 import { failureCode } from "./failure.js";
 import { ServiceGauges } from "./gauges.js";
+import { HealthMonitor } from "./health-monitor.js";
 import { Jobs, RunLater } from "./jobs.js";
 import { log } from "./log.js";
 import { answerMetrics, handlerFailures, mailFailures } from "./metrics.js";
@@ -65,6 +66,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     @Inject(Jobs) private readonly jobs: Jobs,
     @Inject(EventHandlers) private readonly handlers: EventHandlers,
     @Inject(ServiceGauges) private readonly gauges: ServiceGauges,
+    @Inject(HealthMonitor) private readonly monitor: HealthMonitor,
   ) {}
 
   async start(options: RuntimeOptions = {}) {
@@ -86,6 +88,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     worker(JOB_QUEUE, jobs);
     worker(LONG_JOB_QUEUE, jobs, LONG_CONCURRENCY);
     this.gauges.worker(() => this.ready());
+    this.monitor.start("worker", () => this.ready());
     // A counter that appears with its first failure shows no increase, so every one starts at zero.
     for (const handler of this.handlers.all()) {
       handlerFailures.inc({ handler: handler.name }, 0);

@@ -100,7 +100,7 @@ export class ImportRunner implements OnModuleInit {
   }
 
   onModuleInit() {
-    this.jobs.handle({ name: IMPORT_JOB, run: (data) => this.run(data as { workspaceId: string; jobId: string }) });
+    this.jobs.handle({ name: IMPORT_JOB, run: (data) => this.run(data as { workspaceId: string; jobId: string }), cancel: (tx, data) => this.stop(tx, data as { workspaceId: string; jobId: string }) });
     this.jobs.every({ name: RECOVERY, everySeconds: 300, run: () => this.recover() });
     this.purges.register({ name: "data-transfer.validated-jobs", purgeExpired: (limit) => this.sweepValidated(limit) });
     this.purges.register({ name: "data-transfer.staged-cells", after: ["data-transfer.validated-jobs"], purgeExpired: (limit) => this.purgeCells(limit) });
@@ -134,6 +134,14 @@ export class ImportRunner implements OnModuleInit {
         await this.fail(job, "INTERRUPTED");
       }
     }
+  }
+
+  /** Its job was cancelled before it ran. A check of the file ends; a commit stops and can be continued by its importer. */
+  private async stop(tx: Transaction, { workspaceId, jobId }: { workspaceId: string; jobId: string }) {
+    const [job] = await tx.select().from(importJobs).where(and(eq(importJobs.workspaceId, workspaceId), eq(importJobs.id, jobId)));
+    // Both run in this transaction: a unit of work inside one joins it.
+    if (job?.status === "VALIDATING") await this.cancelForInactive(job);
+    else if (job?.status === "COMMITTING") await this.fail(job, "INTERRUPTED");
   }
 
   private load(workspaceId: string, jobId: string) {

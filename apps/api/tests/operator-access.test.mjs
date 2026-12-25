@@ -31,6 +31,13 @@ const rights = {
   operator_tokens: ["DELETE", "INSERT", "SELECT", "UPDATE"],
   operators: ["INSERT", "SELECT", "UPDATE"],
   outbox_events: ["INSERT"],
+  // Names of businesses, and deliveries without body and sender ID: the columns are checked below.
+  inbound_deliveries: ["SELECT"],
+  workspaces: ["SELECT"],
+  health_samples: ["DELETE", "INSERT", "SELECT"],
+  health_traffic: ["DELETE", "INSERT", "SELECT"],
+  incidents: ["INSERT", "SELECT", "UPDATE"],
+  incident_updates: ["INSERT", "SELECT"],
 };
 
 test("operator permissions and the console's database role", async (t) => {
@@ -163,6 +170,11 @@ test("operator permissions and the console's database role", async (t) => {
       await refused(console, `select * from ${table}`);
     }
     await refused(console, "update workspaces set name = 'x'");
+    for (const column of ["payload", "external_id", "*"]) await refused(console, `select ${column} from inbound_deliveries`);
+    for (const column of ["created_by_user_id", "timezone", "currency"]) await refused(console, `select ${column} from workspaces`);
+    assert.deepEqual((await console.query("select name from workspaces")).rows, [{ name: "Pat Co" }]);
+    await refused(console, "update incidents set title = 'x'");
+    await refused(console, "delete from incidents");
     await refused(console, "update users set password_hash = null");
     await refused(console, "create table public.mine (id integer)");
     await refused(console, "set role folio_app");

@@ -7,7 +7,7 @@ import { SendRefused } from "../dist/communication/adapters.js";
 import { Sending, recordDelivery } from "../dist/communication/sending.js";
 import { MailboxSync } from "../dist/communication/sync.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
-import { EventConsumer } from "../dist/platform/public.js";
+import { Database, EventConsumer, Jobs } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
@@ -214,6 +214,21 @@ test("TC-COM-005, TC-COM-006 sending and templates", async (t) => {
     assert.equal(calls.at(-1).mail.key, queued.id);
     const events = (await admin.query("select event, code from message_delivery_events where message_id = $1 order by at", [queued.id])).rows;
     assert.deepEqual(events.map((entry) => entry.code ?? entry.event), ["PROVIDER_UNAVAILABLE", "REFUSED", "SEND_FAILED", "SENT"]);
+  });
+
+  await t.test("AC-OPS-039: an email whose job staff cancelled fails with that reason, is not sent, and can be retried", async () => {
+    const { id } = ok(await post(rae, T.reply, { conversationId }, body), 202).message;
+    const before = calls.length;
+    const cancel = () => app.get(Database).run({ workspaceId: ws.id }, (tx) => app.get(Jobs).handlers.get("communication.mail-send").cancel(tx, { workspaceId: ws.id, messageId: id }));
+    await cancel();
+    assert.deepEqual([(await row(id)).status, (await row(id)).failure_code], ["FAILED", "SEND_CANCELLED"]);
+    await send(id);
+    assert.equal(calls.length, before, "a job that comes late sends nothing");
+    ok(await post(rae, T.retry, { messageId: id }, null, null), 202);
+    await send(id);
+    assert.equal(calls.length, before + 1);
+    await cancel();
+    assert.equal((await row(id)).status, "SENT", "what was sent stays sent");
   });
 
   await t.test("the status only moves forward: a late SENT changes nothing, a bounce fails an undelivered email", async () => {

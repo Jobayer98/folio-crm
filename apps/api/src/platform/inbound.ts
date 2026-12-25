@@ -69,7 +69,7 @@ export class InboundRejected extends Error {
   }
 }
 
-const received = { type: "platform.inbound-received", version: 1 } as const;
+export const received = { type: "platform.inbound-received", version: 1 } as const;
 /** Rows go 30 days after receipt, like outbox events. */
 const ROW_DAYS = 30;
 

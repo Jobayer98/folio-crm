@@ -98,7 +98,7 @@ export class Sending implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.jobs.handle({ name: SEND_JOB, run: (data) => this.send(data as SendRequest) });
+    this.jobs.handle({ name: SEND_JOB, run: (data) => this.send(data as SendRequest), cancel: (_tx, data) => this.failed((data as SendRequest).workspaceId, (data as SendRequest).messageId, "SEND_CANCELLED") });
     this.jobs.every({ name: SWEEP, everySeconds: 60, run: () => this.sweep() });
   }
 

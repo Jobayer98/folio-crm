@@ -348,3 +348,23 @@ OperatorRoleId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+OperatorIncidentId:
+  name: incidentId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
+OperatorQueue:
+  name: queue
+  in: path
+  required: true
+  schema: {type: string, enum: [events, jobs, long-jobs]}
+OperatorJobId:
+  name: jobId
+  in: path
+  required: true
+  schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,200}$"}
+WebhookDeliveryId:
+  name: deliveryId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import type { Transaction } from "./database.js";
 
 /**
  * Thrown by a handler whose work cannot begin yet: the job gives up its slot and runs again after `seconds`. It is not a
@@ -14,6 +15,13 @@ export class RunLater extends Error {
 export interface JobHandler {
   name: string;
   run(data: unknown): Promise<void>;
+  /**
+   * Ends what the job was for, in the transaction of its workspace, once staff cancelled it before it ran. Without this
+   * the job cannot be cancelled: its owner would queue it again.
+   */
+  cancel?(tx: Transaction, data: unknown): Promise<void>;
+  /** Its work is to send an email. */
+  sendsMail?: boolean;
 }
 
 /** Work the worker repeats by itself every `everySeconds`, such as an owner's reconciliation. */

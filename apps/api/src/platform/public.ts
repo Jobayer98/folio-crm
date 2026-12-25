@@ -101,6 +101,10 @@ export {
   type ConditionTarget,
 } from "./conditions.js";
 export { startTracing } from "./trace-export.js";
+export { JobBoard, queueNames, type JobRef, type JobView, type LiveJobStatus } from "./job-board.js";
+export { HealthMonitor } from "./health-monitor.js";
+export { HealthRecords } from "./health-records.js";
+export { DeliveryLog, type DeliveryFilter } from "./delivery-log.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
 export { OutboxRelay, RelayDatabase } from "./relay.js";
 export { WorkerRuntime, type RuntimeOptions } from "./runtime.js";

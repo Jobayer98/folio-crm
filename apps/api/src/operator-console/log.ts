@@ -19,6 +19,11 @@ type Facts = Record<string, unknown>;
 export const operatorActions = [
   "access.deny",
   "audit.export",
+  "delivery.export",
+  "delivery.replay",
+  "health.check",
+  "job.cancel",
+  "job.retry",
   "operator.accept-invitation",
   "operator.change-password",
   "operator.change-role",
@@ -44,7 +49,7 @@ export const operatorActions = [
   "session.start",
 ] as const;
 /** The kinds of things an entry can be about. */
-export const operatorResources = ["operator", "role", "session"] as const;
+export const operatorResources = ["delivery", "job", "operator", "role", "session"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;
