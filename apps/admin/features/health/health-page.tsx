@@ -1,15 +1,17 @@
 "use client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartLine, ChevronRight, CircleCheck, CircleHelp, RotateCw, Table2 } from "lucide-react";
+import { ChevronRight, CircleCheck, CircleHelp, RotateCw } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { LineChart, type Series } from "../../components/line-chart";
+import type { Series } from "../../components/chart";
+import { ChartPanel } from "../../components/chart-panel";
+import { components, incidentStates, states } from "../../components/health-state";
 import { Drawer, useToast } from "../../components/overlays";
 import { Badge, Button, Callout, ErrorState, Icon, KeyValues, Loading, Metrics, NotFoundState, PageHeader, Panel, RefreshFailure, Skeleton, State, Timeline } from "../../components/ui";
 import { ApiFailure, type Schema, api, failureText } from "../../lib/api";
 import { clock, date, dateTime, duration, milliseconds, number, percent, plural, relative, shortDay } from "../../lib/format";
 import { Page, useSession } from "../shell/public";
-import { type Component, type Health, type Incident, components, incidentStates, reasonText, states } from "./data";
+import { type Component, type Health, type Incident, reasonText } from "./data";
 
 const ranges = [
   { value: "24h", label: "24 hours" },
@@ -98,7 +100,7 @@ function RunChecks() {
     setPending(true);
     try {
       await api("POST", "health/checks");
-      await Promise.all([client.invalidateQueries({ queryKey: ["health"] }), client.invalidateQueries({ queryKey: ["incidents"] })]);
+      await Promise.all([client.invalidateQueries({ queryKey: ["health"] }), client.invalidateQueries({ queryKey: ["platform-status"] }), client.invalidateQueries({ queryKey: ["incidents"] })]);
       toast("Checks finished", { detail: "Email delivery is checked by the workers every five minutes." });
     } catch (error) {
       toast("The checks did not run", { tone: "danger", detail: failureText(error) });
@@ -164,104 +166,36 @@ function Figures({ metrics }: { metrics: Health["metrics"] | undefined }) {
 const timesOf = (health: Health) => health.series.map(({ at }) => ({ short: health.range === "24h" ? clock(at) : shortDay(at), long: dateTime(at) }));
 const inWords = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days" };
 
-function Latency({ health }: { health: Health | undefined }) {
-  return (
-    <ChartPanel
-      title="API latency"
-      description="How long answers took. p95: 95 of 100 were faster."
-      health={health}
-      series={(points) => [
-        { label: "p50", values: points.map(({ p50 }) => p50) },
-        { label: "p95", values: points.map(({ p95 }) => p95) },
-      ]}
-      format={(value) => `${number(value)} ms`}
-      atLeast={100}
-    />
-  );
-}
-function ErrorRate({ health }: { health: Health | undefined }) {
-  return (
-    <ChartPanel title="Error rate" description="Share of requests answered with a server error." health={health} series={(points) => [{ label: "Error rate", values: points.map(({ errorRate }) => errorRate) }]} format={percent} atLeast={1} />
-  );
-}
+/** What both charts of this page have in common. */
+const chartOf = (health: Health | undefined, read: (points: Health["series"]) => Series[]) => ({
+  series: health && read(health.series),
+  times: health ? timesOf(health) : [],
+  period: health ? inWords[health.range] : "",
+  timeLabel: "From (UTC)",
+  empty: { title: "No requests measured", text: "The chart fills as the CRM is used." },
+});
 
-function ChartPanel({ title, description, health, series: read, format, atLeast }: { title: string; description: string; health: Health | undefined; series: (points: Health["series"]) => Series[]; format: (value: number) => string; atLeast: number }) {
-  const [table, setTable] = useState(false);
-  const series = health && read(health.series);
-  const empty = series?.every(({ values }) => values.every((value) => value === null));
-  const times = health ? timesOf(health) : [];
-  return (
-    <Panel
-      title={title}
-      description={description}
-      {...(series &&
-        !empty && {
-          actions: (
-            <Button small variant="ghost" icon={table ? ChartLine : Table2} onClick={() => setTable(!table)}>
-              {table ? "Show chart" : "Show table"}
-            </Button>
-          ),
-        })}
-    >
-      {!series || !health ? (
-        <Loading>
-          <Skeleton height={240} />
-        </Loading>
-      ) : empty ? (
-        <State icon={ChartLine} title="No requests measured">
-          The chart fills as the CRM is used.
-        </State>
-      ) : (
-        <div className="stack-sm">
-          {series.length > 1 && !table && (
-            <div className="legend">
-              {series.map(({ label }, index) => (
-                <span key={label}>
-                  <i data-line="" data-c={index + 1} />
-                  {label}
-                </span>
-              ))}
-            </div>
-          )}
-          {table ? (
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: the table scrolls, and the keyboard must be able to.
-            <section className="chart-table" tabIndex={0} aria-label={`${title}, ${inWords[health.range]}`}>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">From (UTC)</th>
-                    {series.map(({ label }) => (
-                      <th key={label} scope="col" className="col-num">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {times.map(({ long }, index) => (
-                    <tr key={long}>
-                      <td>{long.replace(" UTC", "")}</td>
-                      {series.map(({ label, values }) => {
-                        const value = values[index] ?? null;
-                        return (
-                          <td key={label} className="col-num">
-                            {value === null ? <span className="muted">—</span> : format(value)}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          ) : (
-            <LineChart label={`${title}, ${inWords[health.range]}`} series={series} times={times} format={format} atLeast={atLeast} />
-          )}
-        </div>
-      )}
-    </Panel>
-  );
-}
+const Latency = ({ health }: { health: Health | undefined }) => (
+  <ChartPanel
+    title="API latency"
+    description="How long answers took. p95: 95 of 100 were faster."
+    {...chartOf(health, (points) => [
+      { label: "p50", values: points.map(({ p50 }) => p50) },
+      { label: "p95", values: points.map(({ p95 }) => p95) },
+    ])}
+    format={(value) => `${number(value)} ms`}
+    atLeast={100}
+  />
+);
+const ErrorRate = ({ health }: { health: Health | undefined }) => (
+  <ChartPanel
+    title="Error rate"
+    description="Share of requests answered with a server error."
+    {...chartOf(health, (points) => [{ label: "Error rate", values: points.map(({ errorRate }) => errorRate) }])}
+    format={percent}
+    atLeast={1}
+  />
+);
 
 function Components({ list }: { list: readonly Component[] | undefined }) {
   return (

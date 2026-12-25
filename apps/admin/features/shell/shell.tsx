@@ -6,15 +6,19 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Menu, type MenuEntry, Tip, useToast } from "../../components/overlays";
 import { Avatar, Crumb, Icon } from "../../components/ui";
 import { api, failureText } from "../../lib/api";
-import { allowedNavigation } from "./navigation";
+import { number, plural } from "../../lib/format";
+import { allowedNavigation, home } from "./navigation";
+import { Notifications } from "./notifications";
+import { StatusLink, usePlatformStatus } from "./platform-status";
 import { useMedia, useStored } from "./preferences";
-import { SearchDialog } from "./search";
+import { SearchDialog, searchWords } from "./search";
 import { usePageInfo, useSession } from "./session";
 import { ShortcutsDialog, useShortcuts } from "./shortcuts";
 
 /** The frame around every page behind the sign-in: sidebar, bar, search, shortcuts and account menu. */
 export function Shell({ children }: { children: ReactNode }) {
-  const { me, can, home } = useSession();
+  const { me, can } = useSession();
+  const deadJobs = usePlatformStatus().data?.data.deadJobs ?? 0;
   const pathname = usePathname();
   const phone = useMedia("(max-width: 899.98px)");
   const narrow = useMedia("(max-width: 1199.98px)");
@@ -112,17 +116,30 @@ export function Shell({ children }: { children: ReactNode }) {
                     <Icon of={ChevronDown} />
                   </button>
                   <ul className="sb-items" id={`sb-${group.id}`} hidden={!expanded && !collapsed}>
-                    {group.items.map((item) => (
-                      <li key={item.href}>
-                        {named(
-                          item.label,
-                          <Link className="sb-link" href={item.href} aria-current={isCurrent(item.href, pathname) ? "page" : undefined} aria-label={collapsed ? item.label : undefined}>
-                            <Icon of={item.icon} />
-                            <span className="label">{item.label}</span>
-                          </Link>,
-                        )}
-                      </li>
-                    ))}
+                    {group.items.map((item) => {
+                      const count = item.href === "/jobs" && deadJobs > 0 ? { value: deadJobs, text: plural(deadJobs, "dead job") } : undefined;
+                      return (
+                        <li key={item.href}>
+                          {named(
+                            count ? `${item.label}, ${count.text}` : item.label,
+                            <Link
+                              className="sb-link"
+                              href={item.href}
+                              aria-current={isCurrent(item.href, pathname) ? "page" : undefined}
+                              aria-label={count ? `${item.label}, ${count.text}` : collapsed ? item.label : undefined}
+                            >
+                              <Icon of={item.icon} />
+                              <span className="label">{item.label}</span>
+                              {count && (
+                                <span className="sb-count" data-tone="danger">
+                                  {number(count.value)}
+                                </span>
+                              )}
+                            </Link>,
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               );
@@ -163,9 +180,10 @@ export function Shell({ children }: { children: ReactNode }) {
             <Crumbs />
             <button type="button" className="search-trigger" aria-label="Search" aria-haspopup="dialog" onClick={() => setSearching(true)}>
               <Icon of={Search} />
-              <span>Search pages…</span>
+              <span>{searchWords(can)}</span>
               <kbd className="kbd">Ctrl K</kbd>
             </button>
+            <StatusLink />
             <Tip text="Actions here can affect every business.">
               {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard reaches the explanation too. */}
               <span className="env-tag" tabIndex={0}>
@@ -173,6 +191,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span>Privileged</span>
               </span>
             </Tip>
+            <Notifications />
             <Menu
               label="Account"
               header={accountHeader}

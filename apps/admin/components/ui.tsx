@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight, CircleCheck, CloudOff, Info, SearchX, ShieldX, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleCheck, CloudOff, Info, SearchX, ShieldX, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { failureReference, failureText } from "../lib/api";
@@ -119,15 +119,30 @@ const KeyValue = ({ name, value }: { name: string; value: ReactNode }) => (
   </>
 );
 
+export interface Metric {
+  label: string;
+  value: number | string | null | undefined;
+  hint?: string | undefined;
+  /** How it changed. Read before the hint, as in "+3 in period". */
+  trend?: { up: boolean; text: string } | undefined;
+  href?: string | undefined;
+}
 /** The figures above a list. One without a value yet keeps its place; null is one that nobody measured. */
-export const Metrics = ({ label, items }: { label: string; items: ReadonlyArray<{ label: string; value: number | string | null | undefined; hint?: string | undefined; href?: string }> }) => (
+export const Metrics = ({ label, items }: { label: string; items: readonly Metric[] }) => (
   <section className="metrics" aria-label={label} aria-busy={items.some(({ value }) => value === undefined)}>
-    {items.map(({ label: name, value, hint, href }) => {
+    {items.map(({ label: name, value, hint, trend, href }) => {
       const body = (
         <>
           <span className="k">{name}</span>
           <span className="v">{value === undefined ? <Skeleton width={32} height={20} /> : typeof value === "number" ? number(value) : (value ?? "—")}</span>
-          <span className="d">{hint}</span>
+          <span className="d">
+            {trend && (
+              <span className={trend.up ? "up" : "down"}>
+                <Icon of={trend.up ? ArrowUpRight : ArrowDownRight} /> {trend.text}
+              </span>
+            )}
+            {hint}
+          </span>
         </>
       );
       return href ? (
@@ -305,7 +320,7 @@ export const RefreshFailure = ({ what, error, onRetry, retrying }: { what: strin
 );
 export const DeniedState = ({ role, permission, home }: { role: string; permission: string; home: string }) => (
   <div className="panel">
-    <State icon={ShieldX} title="Access denied" action={<LinkButton href={home}>Go to your first page</LinkButton>}>
+    <State icon={ShieldX} title="Access denied" action={<LinkButton href={home}>Go to the overview</LinkButton>}>
       The role {role} does not include <span className="mono">{permission}</span>. A Super Admin can change that.
     </State>
   </div>

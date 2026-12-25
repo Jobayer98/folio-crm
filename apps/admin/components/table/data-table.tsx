@@ -316,7 +316,8 @@ function Pager<Row>({ answer, page, pages, size, onChange }: { answer: Answer<Ro
   );
 }
 
-function ExportButton({ path, name, query, disabled }: { path: string; name: string; query: URLSearchParams; disabled: boolean }) {
+/** Downloads what the page shows as CSV and says how much there was. */
+export function ExportButton({ path, name, query, disabled, label = "Export", small = true }: { path: string; name: string; query: URLSearchParams; disabled: boolean; label?: string; small?: boolean }) {
   const [pending, setPending] = useState(false);
   const toast = useToast();
   async function download() {
@@ -338,8 +339,8 @@ function ExportButton({ path, name, query, disabled }: { path: string; name: str
     }
   }
   return (
-    <Button small icon={Download} pending={pending} pendingLabel="Exporting…" disabled={disabled} onClick={download}>
-      Export
+    <Button small={small} icon={Download} pending={pending} pendingLabel="Exporting…" disabled={disabled} onClick={download}>
+      {label}
     </Button>
   );
 }

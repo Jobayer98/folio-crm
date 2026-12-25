@@ -67,6 +67,17 @@ function csrfToken(): Promise<string> {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+const LEFT_ALONE_MS = 60_000;
+let lastTouch = Date.now();
+if (typeof window !== "undefined") {
+  const touched = () => {
+    lastTouch = Date.now();
+  };
+  for (const event of ["pointerdown", "pointermove", "keydown", "wheel"]) window.addEventListener(event, touched, { passive: true, capture: true });
+}
+/** A page that refreshes itself while nobody is there must not keep the session alive. */
+const unattended = (): Record<string, string> => (Date.now() - lastTouch > LEFT_ALONE_MS ? { "X-Folio-Unattended": "1" } : {});
+
 /** Calls an operation of the console and returns the whole answer; `undefined` for one without a body. */
 export async function api<T = void>(method: Method, path: string, { body, signal }: { body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const send = async () =>
@@ -75,7 +86,7 @@ export async function api<T = void>(method: Method, path: string, { body, signal
       cache: "no-store",
       signal: signal ?? null,
       ...(method === "GET"
-        ? {}
+        ? { headers: unattended() }
         : {
             headers: { "X-CSRF-Token": await csrfToken(), "Content-Type": "application/json" },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),

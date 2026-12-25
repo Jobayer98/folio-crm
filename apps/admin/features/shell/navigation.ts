@@ -1,12 +1,13 @@
 import type { OperatorPermission } from "@folio/contracts/operator-console";
 import type { LucideIcon } from "lucide-react";
-import { Activity, Building2, Cpu, ScrollText, UserCog, Users, Webhook } from "lucide-react";
+import { Activity, Building2, Cpu, LayoutDashboard, ScrollText, UserCog, Users, Webhook } from "lucide-react";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  permission: OperatorPermission;
+  /** Without one the page is there for everyone, and shows what the role may see. */
+  permission?: OperatorPermission;
   /** `G` and then this letter opens the page. */
   key?: string;
 }
@@ -22,6 +23,7 @@ export const navigation: readonly NavGroup[] = [
     id: "general",
     label: "General",
     items: [
+      { href: "/overview", label: "Overview", icon: LayoutDashboard, key: "o" },
       { href: "/businesses", label: "Businesses", icon: Building2, permission: "businesses.view", key: "b" },
       { href: "/users", label: "Users", icon: Users, permission: "users.view", key: "u" },
     ],
@@ -46,7 +48,7 @@ export const navigation: readonly NavGroup[] = [
 ];
 
 export const allowedNavigation = (can: (permission: OperatorPermission) => boolean): NavGroup[] =>
-  navigation.map((group) => ({ ...group, items: group.items.filter((item) => can(item.permission)) })).filter((group) => group.items.length > 0);
+  navigation.map((group) => ({ ...group, items: group.items.filter(({ permission }) => !permission || can(permission)) })).filter((group) => group.items.length > 0);
 
-/** Where an operator starts: the first page their role opens, or their own account. */
-export const homeOf = (can: (permission: OperatorPermission) => boolean) => allowedNavigation(can)[0]?.items[0]?.href ?? "/account";
+/** Where everyone starts. */
+export const home = "/overview";

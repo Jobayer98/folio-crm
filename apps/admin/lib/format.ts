@@ -30,6 +30,15 @@ export function money(minor: number, currency: string): string {
   const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
   return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }
+/** The same for an axis: "$2.5K". */
+export function moneyShort(minor: number, currency: string): string {
+  const digits = new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(minor / 10 ** digits);
+}
+const monthOfYear = inUtc({ month: "long", year: "numeric" });
+const monthOnly = inUtc({ month: "short" });
+/** Of a month written "2026-12": "December 2026", and "Dec" for an axis. */
+export const monthName = (month: string) => ({ long: monthOfYear.format(new Date(`${month}-01`)), short: monthOnly.format(new Date(`${month}-01`)) });
 
 export function relative(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, (now - new Date(iso).getTime()) / 1000);

@@ -72,6 +72,8 @@ test("TC-OPS-006 businesses in the platform admin", async (t) => {
   await t.test("AC-OPS-025 the list shows, searches, filters, sorts and exports, and keeps its state in the address", async () => {
     const page = await open(viewer);
     await go(page, "/");
+    await page.waitForURL(/\/overview$/);
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Businesses" }).click();
     await page.waitForURL(/\/businesses$/);
     await row(page, "Northwind Studio").waitFor();
     assert.equal(await metric(page, "All businesses").locator(".v").textContent(), "32");

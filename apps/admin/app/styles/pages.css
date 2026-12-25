@@ -49,3 +49,11 @@
 .uptime i[data-state="DEGRADED"] { background: var(--warning-fill); }
 .uptime i[data-state="DOWN"] { background: var(--danger-fill); }
 .uptime i[data-state="NONE"] { background: var(--border); }
+
+/* ---------- Overview ---------- */
+.alert-icon { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: var(--r-sm); background: var(--neutral-tint); color: var(--neutral); }
+.alert-icon[data-tone="danger"] { background: var(--danger-tint); color: var(--danger); }
+.alert-icon[data-tone="warning"] { background: var(--warning-tint); color: var(--warning); }
+.alert-icon[data-tone="info"] { background: var(--info-tint); color: var(--info); }
+.plan-name { width: 45%; }
+.plan-name .bar { margin-top: 0.25rem; max-width: 9rem; }

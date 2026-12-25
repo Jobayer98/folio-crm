@@ -1,10 +1,14 @@
 "use client";
-import { CircleUser, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { LucideIcon } from "lucide-react";
+import { Building2, CircleUser, Search, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog as RadixDialog } from "radix-ui";
-import { type KeyboardEvent, useState } from "react";
-import { Icon } from "../../components/ui";
+import { type KeyboardEvent, useEffect, useState } from "react";
+import { Button, Icon, Spinner } from "../../components/ui";
+import { type Schema, api } from "../../lib/api";
 import type { NavGroup } from "./navigation";
+import { type Session, useSession } from "./session";
 
 interface Props {
   open: boolean;
@@ -26,17 +30,60 @@ export const SearchDialog = ({ open, onOpenChange, groups }: Props) => (
   </RadixDialog.Root>
 );
 
+/** Names only what the operator may find. */
+export function searchWords(can: Session["can"]): string {
+  const [businesses, users] = [can("businesses.view"), can("users.view")];
+  if (businesses && users) return "Search pages, businesses, users…";
+  return businesses ? "Search pages and businesses…" : users ? "Search pages and users…" : "Search pages…";
+}
+
+interface Entry {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  sub: string;
+}
+const SHORTEST = 2;
+
+/** Businesses and users by name, email or ID, once the typing pauses. */
+function useRecords(text: string) {
+  const { can } = useSession();
+  const [settled, setSettled] = useState("");
+  const wanted = text.trim();
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(wanted), 250);
+    return () => clearTimeout(timer);
+  }, [wanted]);
+  const searchable = wanted.length >= SHORTEST && (can("businesses.view") || can("users.view"));
+  const query = useQuery({
+    queryKey: ["search", settled],
+    queryFn: ({ signal }) => api<Schema["OperatorSearchResponse"]>("GET", `search?search=${encodeURIComponent(settled)}`, { signal }),
+    enabled: searchable && settled.length >= SHORTEST,
+  });
+  // An answer to what was typed before is no answer to this.
+  const current = searchable && settled === wanted;
+  return { found: current ? query.data?.data : undefined, pending: searchable && (!current || query.isPending), failed: current && query.isError && !query.data, retry: query.refetch };
+}
+
 function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => void }) {
   const router = useRouter();
+  const { can } = useSession();
   const [text, setText] = useState("");
   const [selected, setSelected] = useState(0);
-  const pages = [
+  const { found, pending, failed, retry } = useRecords(text);
+  const pages: Entry[] = [
     ...groups.flatMap((group) => group.items.map(({ href, label, icon }) => ({ href, label, icon, sub: group.label }))),
     { href: "/account", label: "My profile", icon: CircleUser, sub: "Account" },
     { href: "/account/preferences", label: "Account settings", icon: CircleUser, sub: "Account" },
   ];
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const found = pages.filter(({ label, sub }) => words.every((word) => `${label} ${sub}`.toLowerCase().includes(word)));
+  const sections = [
+    { title: "Pages", entries: pages.filter(({ label, sub }) => words.every((word) => `${label} ${sub}`.toLowerCase().includes(word))) },
+    { title: "Businesses", entries: (found?.businesses ?? []).map(({ id, name, ownerEmail, status }): Entry => ({ href: `/businesses/${id}`, label: name, icon: Building2, sub: status === "ACTIVE" ? (ownerEmail ?? "") : status === "SUSPENDED" ? "Suspended" : "Being erased" })) },
+    { title: "Users", entries: (found?.users ?? []).map(({ id, name, email }): Entry => ({ href: `/users/${id}`, label: name, icon: User, sub: email })) },
+  ].filter(({ entries }) => entries.length > 0);
+  const results = sections.flatMap(({ entries }) => entries);
+  const chosen = Math.min(selected, results.length - 1);
   const go = (href: string) => {
     close();
     router.push(href);
@@ -44,10 +91,10 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (found.length) setSelected((selected + (event.key === "ArrowDown" ? 1 : -1) + found.length) % found.length);
+      if (results.length) setSelected((chosen + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const choice = found[selected];
+      const choice = results[chosen];
       if (choice) go(choice.href);
     }
   };
@@ -62,10 +109,11 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
           aria-expanded="true"
           aria-controls="palette-results"
           aria-autocomplete="list"
-          aria-activedescendant={found.length ? `palette-${selected}` : undefined}
+          aria-activedescendant={results.length ? `palette-${chosen}` : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Search pages…"
+          maxLength={100}
+          placeholder={searchWords(can)}
           value={text}
           onChange={(event) => {
             setText(event.target.value);
@@ -75,17 +123,40 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
         />
         <kbd className="kbd">Esc</kbd>
       </div>
-      <div className="palette-results" id="palette-results" role="listbox" aria-label="Results">
-        {found.length > 0 && <div className="menu-label">Pages</div>}
-        {found.map(({ href, label, icon, sub }, index) => (
-          // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: the field above holds the focus and handles the keys.
-          <div key={href} id={`palette-${index}`} className="palette-item" role="option" aria-selected={index === selected} onClick={() => go(href)}>
-            <Icon of={icon} />
-            <span className="truncate">{label}</span>
-            <span className="sub">{sub}</span>
+      <div className="palette-results" id="palette-results" role="listbox" aria-label="Results" aria-busy={pending}>
+        {sections.map(({ title, entries }) => (
+          // biome-ignore lint/a11y/useSemanticElements: a group of options in a list box, not of fields.
+          <div key={title} role="group" aria-label={title}>
+            <div className="menu-label" aria-hidden="true">
+              {title}
+            </div>
+            {entries.map((entry) => {
+              const index = results.indexOf(entry);
+              return (
+                // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/useFocusableInteractive: the field above holds the focus and handles the keys.
+                <div key={entry.href} id={`palette-${index}`} className="palette-item" role="option" aria-selected={index === chosen} onClick={() => go(entry.href)} ref={index === chosen ? intoView : null}>
+                  <Icon of={entry.icon} />
+                  <span className="truncate">{entry.label}</span>
+                  <span className="sub">{entry.sub}</span>
+                </div>
+              );
+            })}
           </div>
         ))}
-        {found.length === 0 && (
+        {pending && (
+          <div className="palette-item muted" role="status">
+            <Spinner /> Searching…
+          </div>
+        )}
+        {failed && (
+          <div className="palette-item" role="alert">
+            <span>Businesses and users could not be searched.</span>
+            <Button small onClick={() => retry()}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {results.length === 0 && !pending && !failed && (
           <div className="state" role="status">
             <p>No results for “{text}”.</p>
           </div>
@@ -98,3 +169,5 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
     </>
   );
 }
+
+const intoView = (option: HTMLElement | null) => option?.scrollIntoView({ block: "nearest" });

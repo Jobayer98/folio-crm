@@ -140,6 +140,8 @@ a.metric:hover { background: var(--surface-2); text-decoration: none; }
 .metric .v { font-size: var(--text-2xl); font-weight: var(--semibold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }
 .metric .d { display: flex; align-items: center; flex-wrap: wrap; column-gap: 0.25rem; font-size: var(--text-xs); color: var(--text-3); }
 .metric .d .icon { width: 0.75rem; height: 0.75rem; }
+.metric .up, .metric .down { display: inline-flex; align-items: center; gap: 0.125rem; white-space: nowrap; }
+.metrics:has(> :nth-child(8)) > .metric { flex-basis: 22%; }
 .metric .up { color: var(--success); }
 .metric .down { color: var(--danger); }
 
@@ -229,6 +231,7 @@ th[aria-sort="ascending"] .th-sort .icon, th[aria-sort="descending"] .th-sort .i
 .notif:hover { background: var(--hover); text-decoration: none; }
 .notif[data-unread="true"] { background: var(--primary-tint); }
 .notif .icon { margin-top: 0.125rem; color: var(--text-3); }
+.notif .icon > .icon { margin-top: 0; color: inherit; }
 .notif .icon[data-tone="danger"] { color: var(--danger); }
 .notif .icon[data-tone="warning"] { color: var(--warning); }
 .tooltip { z-index: var(--z-tooltip); max-width: 18rem; padding: 0.3125rem 0.5rem; border-radius: var(--r-sm); background: #0f172a; color: #fff; font-size: var(--text-xs); line-height: 1.4; pointer-events: none; box-shadow: var(--shadow-pop); }
@@ -322,6 +325,7 @@ th[aria-sort="ascending"] .th-sort .icon, th[aria-sort="descending"] .th-sort .i
 .copy-field code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.375rem var(--s-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); font-size: var(--text-xs); }
 
 /* ---------- Date range ---------- */
+.daterange > .select, .daterange > .input { width: auto; }
 .daterange { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; min-width: 0; max-width: 100%; }
 
 /* ---------- Command palette ---------- */
@@ -344,6 +348,9 @@ th[aria-sort="ascending"] .th-sort .icon, th[aria-sort="descending"] .th-sort .i
 .chart-cursor { stroke: var(--border-strong); }
 .chart-tick { fill: var(--text-3); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 .chart-line { fill: none; stroke: var(--chart-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-bar { fill: var(--chart-1); }
+[data-c="2"] > .chart-bar { fill: var(--chart-2); }
+.chart-band { fill: var(--hover); }
 .chart-dot { fill: var(--chart-1); stroke: var(--surface); stroke-width: 2; }
 [data-c="2"] > .chart-line { stroke: var(--chart-2); }
 [data-c="2"] > .chart-dot { fill: var(--chart-2); }

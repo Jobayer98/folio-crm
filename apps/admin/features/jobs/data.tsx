@@ -28,7 +28,7 @@ export const jobPath = ({ queue, id }: Pick<Job, "queue" | "id">) => `${queue}/$
 export const useJobCounts = () => useQuery({ queryKey: ["jobs-summary"], queryFn: ({ signal }) => api<Schema["OperatorJobCountsResponse"]>("GET", "jobs-summary", { signal }) });
 export function useRefreshJobs() {
   const client = useQueryClient();
-  return useCallback(() => Promise.all([["table", "jobs"], ["job"], ["jobs-summary"], ["health"]].map((queryKey) => client.invalidateQueries({ queryKey }))), [client]);
+  return useCallback(() => Promise.all([["table", "jobs"], ["job"], ["jobs-summary"], ["health"], ["platform-status"], ["overview"]].map((queryKey) => client.invalidateQueries({ queryKey }))), [client]);
 }
 
 /** What the administrator may do with a job now, and the dialog that asks first (BR-OPS-036). */

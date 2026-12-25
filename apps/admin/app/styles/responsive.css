@@ -66,7 +66,7 @@
   .kv { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .kv dt { margin-top: var(--s-2); font-size: var(--text-xs); }
   .kv dt:first-child { margin-top: 0; }
-  .metric { flex-basis: 40%; }
+  .metric, .metrics:has(> :nth-child(8)) > .metric { flex-basis: 40%; }
   .metric .v { font-size: var(--text-xl); }
   .toolbar .search { flex-basis: 100%; max-width: none; }
   .toolbar .tools { margin-left: 0; }

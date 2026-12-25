@@ -4,14 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { DeniedState, ErrorState, Loading, Skeleton } from "../../components/ui";
 import { type Schema, api } from "../../lib/api";
-import { homeOf } from "./navigation";
+import { home } from "./navigation";
 
 export interface Session {
   me: Schema["OperatorMe"];
   /** Decides what is shown. The server decides again what is allowed. */
   can: (permission: OperatorPermission) => boolean;
-  /** Path of the first page this operator may open. */
-  home: string;
 }
 const SessionContext = createContext<Session | null>(null);
 export function useSession(): Session {
@@ -28,8 +26,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const session = useMemo(() => {
     if (!me) return null;
     const held = new Set<string>(me.permissions);
-    const can = (permission: OperatorPermission) => held.has(permission);
-    return { me, can, home: homeOf(can) };
+    return { me, can: (permission: OperatorPermission) => held.has(permission) };
   }, [me]);
   if (session) return <SessionContext value={session}>{children}</SessionContext>;
   if (query.isError) {
@@ -89,7 +86,7 @@ export const usePageInfo = () => useContext(PageContext).page;
  */
 export function Page({ title, parent, permission, children }: { title: string; parent?: { label: string; href: string }; permission?: OperatorPermission; children: ReactNode }) {
   const { setPage } = useContext(PageContext);
-  const { me, can, home } = useSession();
+  const { me, can } = useSession();
   const { label, href } = parent ?? {};
   useEffect(() => {
     setPage({ title, crumbs: [...(label && href ? [{ label, href }] : []), { label: title }] });

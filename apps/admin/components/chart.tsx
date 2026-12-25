@@ -6,7 +6,7 @@ export interface Series {
   /** Null where nothing was measured: the line has a gap there, never a zero. */
   values: ReadonlyArray<number | null>;
 }
-interface LineChartProps {
+interface ChartProps {
   /** What the chart shows, for those who cannot see it; the page offers the same numbers as a table. */
   label: string;
   series: readonly Series[];
@@ -15,20 +15,26 @@ interface LineChartProps {
   format: (value: number) => string;
   /** The axis reaches at least this far, so that noise near zero looks small. */
   atLeast: number;
+  /** Shorter words for the axis, where a full value does not fit. */
+  axis?: ((value: number) => string) | undefined;
+  /** Bars stand for what happened within a time, a line for how something stood at one. */
+  kind?: "line" | "bar" | undefined;
 }
 const HEIGHT = 240;
 const MARGIN = { top: 12, right: 12, bottom: 24, left: 48 };
 const TICKS = 4;
+const BAR = { width: 14, gap: 2, corner: 4 };
 
-/** A round step so that the ticks read well. */
-function stepFor(max: number): number {
+/** A round step so that the ticks read well. Bars count things, and there is no half of one. */
+function stepFor(max: number, whole: boolean): number {
   const rough = max / TICKS;
   const power = 10 ** Math.floor(Math.log10(rough));
-  return ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= rough) ?? 10) * power;
+  return ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= rough && (!whole || Number.isInteger(factor * power))) ?? 10) * power;
 }
 
-/** Lines over time on one axis from zero, with a crosshair that names every value at the pointer. */
-export function LineChart({ label, series, times, format, atLeast }: LineChartProps) {
+/** Values over time on one axis from zero. The pointer brings up every value of a time, by name. */
+export function Chart({ label, series, times, format, atLeast, axis = format, kind = "line" }: ChartProps) {
+  const bars = kind === "bar";
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number>();
@@ -39,18 +45,22 @@ export function LineChart({ label, series, times, format, atLeast }: LineChartPr
     return () => observer.disconnect();
   }, []);
 
-  const step = stepFor(Math.max(atLeast, ...series.flatMap(({ values }) => values.map((value) => value ?? 0))));
+  const step = stepFor(Math.max(atLeast, ...series.flatMap(({ values }) => values.map((value) => value ?? 0))), bars);
   const top = step * TICKS;
   const inner = { width: Math.max(0, width - MARGIN.left - MARGIN.right), height: HEIGHT - MARGIN.top - MARGIN.bottom };
-  const x = (index: number) => MARGIN.left + (times.length > 1 ? (index / (times.length - 1)) * inner.width : inner.width / 2);
+  const band = inner.width / Math.max(1, times.length);
+  const x = (index: number) => MARGIN.left + (bars ? (index + 0.5) * band : times.length > 1 ? (index / (times.length - 1)) * inner.width : inner.width / 2);
   const y = (value: number) => MARGIN.top + inner.height * (1 - value / top);
   const every = Math.max(1, Math.ceil(times.length / Math.max(2, Math.floor(inner.width / 72))));
 
   const point = (event: PointerEvent<HTMLDivElement>) => {
     const left = event.clientX - event.currentTarget.getBoundingClientRect().left - MARGIN.left;
-    setAt(Math.min(times.length - 1, Math.max(0, Math.round((left / Math.max(1, inner.width)) * (times.length - 1)))));
+    const index = bars ? Math.floor(left / Math.max(1, band)) : Math.round((left / Math.max(1, inner.width)) * (times.length - 1));
+    setAt(Math.min(times.length - 1, Math.max(0, index)));
   };
   const shown = at === undefined ? undefined : times[at];
+  const barWidth = Math.max(2, Math.min(BAR.width, (band * 0.7) / series.length - BAR.gap));
+  const barLeft = (index: number, place: number) => x(index) - (series.length * (barWidth + BAR.gap) - BAR.gap) / 2 + place * (barWidth + BAR.gap);
   return (
     <div className="chart" ref={frame} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(undefined)}>
       {width > 0 && (
@@ -59,19 +69,26 @@ export function LineChart({ label, series, times, format, atLeast }: LineChartPr
             <g key={value}>
               <line className="chart-grid" x1={MARGIN.left} x2={width - MARGIN.right} y1={y(value)} y2={y(value)} />
               <text className="chart-tick" x={MARGIN.left - 8} y={y(value)} dy="0.32em" textAnchor="end">
-                {format(Number(value.toPrecision(6)))}
+                {axis(Number(value.toPrecision(6)))}
               </text>
             </g>
           ))}
           {times.map(({ short, long }, index) =>
             index % every === 0 && x(index) <= width - MARGIN.right - 12 ? (
-              <text key={long} className="chart-tick" x={x(index)} y={HEIGHT - 6} textAnchor={index === 0 ? "start" : "middle"}>
+              <text key={long} className="chart-tick" x={x(index)} y={HEIGHT - 6} textAnchor={index === 0 && !bars ? "start" : "middle"}>
                 {short}
               </text>
             ) : null,
           )}
-          {at !== undefined && <line className="chart-cursor" x1={x(at)} x2={x(at)} y1={MARGIN.top} y2={MARGIN.top + inner.height} />}
-          {series.map(({ label: name, values }, index) => (
+          {at !== undefined && bars && <rect className="chart-band" x={x(at) - band / 2} y={MARGIN.top} width={band} height={inner.height} />}
+          {at !== undefined && !bars && <line className="chart-cursor" x1={x(at)} x2={x(at)} y1={MARGIN.top} y2={MARGIN.top + inner.height} />}
+          {bars &&
+            series.map(({ label: name, values }, place) => (
+              <g key={name} data-c={place + 1}>
+                {values.map((value, index) => (value ? <path key={times[index]?.long} className="chart-bar" d={barOf(barLeft(index, place), y(value), barWidth, y(0))} /> : null))}
+              </g>
+            ))}
+          {!bars && series.map(({ label: name, values }, index) => (
             <g key={name} data-c={index + 1}>
               <path className="chart-line" d={pathOf(values, x, y)} />
               {values.map((value, position) => {
@@ -90,7 +107,7 @@ export function LineChart({ label, series, times, format, atLeast }: LineChartPr
             return (
               <span key={name} className="legend">
                 <span>
-                  <i data-line="" data-c={index + 1} />
+                  <i data-line={bars ? undefined : ""} data-c={index + 1} />
                   {name}
                 </span>
                 <strong>{value === null ? "Not measured" : format(value)}</strong>
@@ -101,6 +118,13 @@ export function LineChart({ label, series, times, format, atLeast }: LineChartPr
       )}
     </div>
   );
+}
+
+/** Rounded at the value, square on the axis. */
+function barOf(left: number, top: number, width: number, bottom: number): string {
+  const corner = Math.min(BAR.corner, width / 2, bottom - top);
+  const right = left + width;
+  return `M${left} ${bottom}V${top + corner}Q${left} ${top} ${left + corner} ${top}H${right - corner}Q${right} ${top} ${right} ${top + corner}V${bottom}Z`;
 }
 
 function pathOf(values: ReadonlyArray<number | null>, x: (index: number) => number, y: (value: number) => number): string {
