@@ -3623,3 +3623,30 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0087 adds columns, a table and views, and widens one check. The two suspension events come with C07, their first consumer. Left out against the prototype, because Folio does not have them yet: MRR, invoices, add-ons, coupons, modules, support access, links to user pages.
 
 **Status.** Accepted, except item 12. Items 5, 7, 8 and 9 are for the owner to confirm.
+
+## D211 · Users: locking, disabling and security events · 2026-12-25
+
+**Context.** M34-C05. BR-OPS-017 and 018 say what holds. The number of failures, what locking does to open sessions, and how quickly a live stream notices the end of a session were open.
+
+**Decision** (agent; phase 1 ordered by the owner).
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Lock (proposed) | After 8 wrong passwords in a row, as for administrators. A successful sign-in starts the count again. It does not end by itself |
+| 2 | Open sessions of a locked user | They stay: a stranger's guesses must not sign anyone out |
+| 3 | Answers | Locked, disabled and not verified get the 401 of a wrong password. A reset of a disabled account is accepted and no email is sent; an old link reads as invalid |
+| 4 | Reset by email | Unlocks. It does not enable |
+| 5 | Order of states | Disabled, locked, pending, active: the first that applies is shown |
+| 6 | Who changes it | Identity's own commands, with the operator log entry in the same transaction. They lock the user, as sign-in and renewal do, so that no session slips past |
+| 7 | Conflicts | Judged by the user's state, not a version: a second "disable" gets 409 |
+| 8 | Reasons | For disabling, enabling, unlocking and ending all sessions. Ending one session and sending the verification link again need none |
+| 9 | A session on screen | The whole chain of renewals. "Last seen" and "last active" are the last renewal, at most 15 minutes behind, which saves a write on every request. No column `last_seen_at` |
+| 10 | Live streams | Check the session every 50 seconds instead of every 5 minutes |
+| 11 | Security events | 14 kinds with address and device. An operator's own address is only in the operator log |
+| 12 | Verification link | At most 5 an hour per user, like password resets |
+
+**Alternatives.** An automatic unlock after some time: the rule names two ways out only. A lock per address: rate limits do that already.
+
+**Consequences.** Migration 0088 adds columns, a table, two indexes and three views, and fills `last_active_at` from the sessions still kept. Two-step sign-in is left out until users have it (M23). Security events are kept without an end until W10 is decided.
+
+**Status.** Accepted, except item 1. Items 1 and 2 are for the owner to confirm.

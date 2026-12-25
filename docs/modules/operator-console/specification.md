@@ -80,8 +80,8 @@ A separate website for the people who run Folio. They sign in with their own acc
 | BR-OPS-014 | **Suspend** needs a category (Terms of service violation, Payment abuse, Security incident, Owner request, Other), a note and the typed name. From then on members see a "suspended" page, API keys and public forms are refused, automations, reminders, imports, sync and outgoing mail wait. Members' sessions stay, since they may belong to other workspaces. Data, subscription and billing stay as they are. An Owner can still open Billing, Contact support and export or erase the workspace |
 | BR-OPS-015 | **Reactivate** needs a note. Waiting work continues; reminders and emails whose time has passed are not sent late |
 | BR-OPS-016 | Suspension, subscription state and user status are three separate things; changing one never changes another |
-| BR-OPS-017 | **Users**: `active`, `pending` (email not verified), `disabled` (by an operator), `locked` (after failed sign-ins). Disabling needs a reason and ends all sessions; memberships stay. Unlocking clears the failures; a password reset by email unlocks too, so that a stranger's failures cannot keep someone out. Operators cannot see, set or change a user's password or email |
-| BR-OPS-018 | Ending a user's sessions works within a minute, also for a request already signed in |
+| BR-OPS-017 | **Users**: `active`, `pending` (email not verified), `disabled` (by an operator), `locked` (after failed sign-ins). Eight wrong passwords in a row lock (proposed); sessions already open stay. Every refused sign-in gets the same answer. Disabling needs a reason and ends all sessions; memberships stay. Unlocking clears the failures; a password reset by email unlocks too, so that a stranger's failures cannot keep someone out. Operators cannot see, set or change a user's password or email |
+| BR-OPS-018 | Ending a user's sessions works within a minute, also for a request already signed in. Ordinary requests notice it at once, live streams within 50 seconds |
 
 ### Plans, subscriptions and money
 
@@ -163,9 +163,9 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | OPS | `support_access_requests`, `support_access_views` | BR-OPS-040; `scopes`, `decided_by`, `expires_at`; what was opened and when | RLS for the Owner's side |
 | OPS | `workspace_statistics` | `workspace_id`, `day`; counts of members, contacts, companies, leads, deals, storage, active rules, API keys; time of the last activity | Built, 0087. Written by the worker once a day (UTC) in the workspace's own context; kept 400 days (proposed) |
 | TEN | `workspaces` + | `suspended_at`, `suspension_category`, `suspension_note`, `suspended_by`: all or none; `reactivated_at` | Built, 0087 |
-| IDN | `users` + | `disabled_at`, `disabled_reason`, `locked_at`, `failed_count`, `last_active_at` | |
-| IDN | `auth_sessions` + | `ip`, `user_agent`, `last_seen_at` | Personal data: removed with the session |
-| IDN | `user_security_events` | `user_id`, kind, IP, device, time | Retention `[OPEN]` (W10) |
+| IDN | `users` + | `disabled_at`, `disabled_reason`, `locked_at`, `failed_count`, `last_active_at` | Built, 0088 |
+| IDN | `auth_sessions` + | `ip`, `user_agent` | Built, 0088. Personal data: removed with the session. A renewed session is a new row, so its creation is "last seen" (at most 15 minutes behind) |
+| IDN | `user_security_events` | `user_id`, kind, IP, device, time | Built, 0088. The application may only add. Retention `[OPEN]` (W10): nothing is removed yet |
 | BIL | `billing_plans`, `billing_plan_versions`, `billing_addons` | version number, status, prices, `modules`, `entitlements`, trial days, note, provider price IDs | Today's plan rows become version 1 |
 | BIL | `billing_coupons`, `billing_coupon_plans`, `billing_redemptions` | BR-OPS-026 | |
 | BIL | `billing_invoices`, `billing_payments`, `billing_refunds` | provider ID unique, workspace, amounts, status, failure code | Copy of what Stripe reports, for lists and sums; no card data beyond brand and last four |
@@ -185,7 +185,7 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 | May read | Never |
 |---|---|
 | `workspaces`, memberships, connections without credentials, subscriptions, usage, statistics, billing copies | Leads, contacts, companies, deals, activities, tasks, files, quotes, custom field values |
-| `users` without `password_hash`; sessions without digests | Conversations, messages, templates, automation content, API key digests, sealed secrets |
+| `users` without `password_hash`; sessions without digests; security events, through three views (`operator_user…`, 0088) | Conversations, messages, templates, automation content, API key digests, sealed secrets |
 | State, type, error code and times of webhook deliveries; name of a workspace. Jobs are read from Redis | Body and sender's ID of a delivery. The server works out names of fields and sizes in the workspace's own context |
 | Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087) | Payment provider's IDs, outside accounts |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
@@ -204,7 +204,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | Overview | `getOverview`, `exportOverview` | sections by permission |
 | Businesses | `listBusinesses`, `getBusinessSummary`, `exportBusinesses`, `getBusiness`, `listBusinessWorkspaces`, `listBusinessMembers`, `getBusinessUsage`, `listBusinessConnections`, `listBusinessActivity` | `businesses.view` |
 | | `suspendBusiness`, `reactivateBusiness` | `businesses.suspend` |
-| Users | `listPlatformUsers`, `getPlatformUser`, `listUserMemberships`, `listUserSessions`, `listUserSecurityEvents`, `listUserAudit` | `users.view` |
+| Users | `listPlatformUsers`, `exportPlatformUsers`, `getPlatformUserSummary`, `getPlatformUser`, `listUserMemberships`, `listUserSessions`, `listUserSecurityEvents`, `listUserAudit` | `users.view` |
 | | `disableUser`, `enableUser`, `unlockUser`, `resendUserVerification`, `revokeUserSession`, `revokeUserSessions` | `users.manage` |
 | Plans | `listPlatformPlans`, `comparePlans`, `getPlatformPlan`, `listPlanVersions`, `listPlanSubscribers` | `plans.view` |
 | | `createPlan`, `savePlanDraft`, `discardPlanDraft`, `checkPlanDraft` / `publishPlan`, `archivePlan` | `plans.manage` / `plans.publish` |

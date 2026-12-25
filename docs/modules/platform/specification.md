@@ -404,7 +404,7 @@ Status: **Proposed 2026-12-21 (D132, session S6, written under D128).** Accepted
 
 ```ts
 signals.publish(workspaceId, membershipIds, { topic: "notifications" | "conversation" | "import" | "export", ids?: string[] }); // after commit, through Redis pub/sub
-// GET /{workspaceId}/signals (text/event-stream): authenticated as a normal request; active membership checked at open and every 5 minutes
+// GET /{workspaceId}/signals (text/event-stream): authenticated as a normal request; session and active membership checked at open and every 50 seconds (BR-OPS-018)
 ```
 
 | ID | Rule |

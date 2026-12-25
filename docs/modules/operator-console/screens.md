@@ -77,9 +77,9 @@ A suspended business shows a banner on every tab: date, category, note, by whom,
 
 | Part | Contents |
 |---|---|
-| Metrics | All, active in 30 days, share with two-step sign-in, locked, not verified |
-| Columns | User, status, email verified, two-step sign-in, businesses, registered, last active |
-| Filters | Status, verified, two-step sign-in, one or several businesses, registered |
+| Metrics | All, active in 30 days, locked, disabled, not verified; share with two-step sign-in once users have it (M23) |
+| Columns | User, status, email verified, businesses, last active, registered; two-step sign-in with M23 |
+| Filters | Status, verified, no, one or several businesses, registered; two-step sign-in with M23 |
 | Actions | Disable or enable, unlock, resend verification, end all sessions |
 
 | Tab of a user | Contents |

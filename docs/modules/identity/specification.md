@@ -21,7 +21,7 @@ Identity lets a person create one Folio account, prove their email, sign in and 
 | In scope | Registration, email verification, sign-in, session refresh and rotation, sign-out, current identity, password recovery, CSRF tokens, auth rate limits; planned: request authentication for the pipeline (D27), user lookup for Tenancy, event-based email at M07 (D26) |
 | Out of scope | Profile editing, email change, password change while signed in, account deletion (`[OPEN]`, domain model §8), MFA, SSO (CAP-122), API keys (CAP-062) |
 | Depends on | PLT (database, Redis, mail delivery) |
-| Owned data | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens` |
+| Owned data | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events` |
 
 ## B. Functional requirements
 
@@ -84,17 +84,21 @@ Planned criteria for REQ-IDN-011 to 013 are written in the chores that build the
 | BR-IDN-005 | Only verified users can sign in. Access tokens last 15 minutes; a session family lasts at most 30 days from sign-in |
 | BR-IDN-006 | Recovery responses never reveal whether an address has an account |
 
+Locked and disabled accounts, and what operators may do to them: [BR-OPS-017 and 018](../operator-console/specification.md) (D211). Both get the same 401 as a wrong password.
+
 ## F. Database design (as built)
 
 Schema: `packages/database/src/schema/auth.ts`; migrations `0000_auth_identity.sql`, `0001_short_vanisher.sql`. Global tables: no `workspace_id`, no RLS.
 
 | Table | Key columns | Notable constraints |
 |---|---|---|
-| `users` | `normalized_email` unique, `name`, `password_hash`, `verified_at` | Canonical email check, name bounds, Argon2id encoding check |
-| `auth_sessions` | `user_id`, `family_id`, `access_hash` unique, `refresh_hash` unique, `expires_at`, `revoked_at`, `replaced_by` | Replacement stays in the same family; one predecessor; digest format checks |
+| `users` | `normalized_email` unique, `name`, `password_hash`, `verified_at`, `disabled_at` with `disabled_reason`, `failed_count`, `locked_at`, `last_active_at` | Canonical email check, name bounds, Argon2id encoding check; time and reason of disabling together |
+| `auth_sessions` | `user_id`, `family_id`, `access_hash` unique, `refresh_hash` unique, `expires_at`, `revoked_at`, `replaced_by`, `ip`, `user_agent` | Replacement stays in the same family; one predecessor; digest format checks |
 | `password_reset_tokens`, `email_verification_tokens` | `user_id`, `token_hash` unique, `expires_at`, `consumed_at` | Consumption before expiry; digest format |
 
-Concurrency: row locks on the user (`FOR SHARE` or `FOR UPDATE`) and a per-family advisory lock serialize refresh, logout and reset. Retention: expired, revoked and consumed rows are removed after 30 days by the daily purge (Platform §9, D35).
+`user_security_events` (`user_id`, `kind`, `ip`, `device`, `occurred_at`) records sign-ins, failures, locks, resets and what operators did. Rows can only be added.
+
+Concurrency: row locks on the user (`FOR NO KEY UPDATE` or `FOR UPDATE`) and a per-family advisory lock serialize refresh, logout and reset. Retention: expired, revoked and consumed rows are removed after 30 days by the daily purge (Platform §9, D35).
 
 ## G. API design (as built)
 

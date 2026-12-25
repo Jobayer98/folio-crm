@@ -5949,3 +5949,56 @@ Manual test: README, "Platform admin"; run `pnpm db:migrate` first; sign in as S
 Ready to reuse: the pattern of read-only views for the console role; `useBusinessActions` (menu, dialog and conflict); `isMissing`, `UsageBar`, `PageHeader` with `meta`; `suspend` and `reactivate` of the test stack.
 
 Watch for: a route that must stay open during a suspension needs `WorksWhileSuspended`, and its service must pass `actor.whileSuspended` on when it reads the caller again. A local database needs migrations 0084 to 0087. `resilience` needs the computer to itself.
+
+### 2026-12-25 · M34-C05 Users (D211)
+
+Baseline: e29495e. Migration 0088. No new dependency or setting. 14 new operations.
+
+Built: list of users with figures, filters and CSV; a user with five tabs; disable, enable, unlock, end one or all sessions, send the verification link again. In the CRM: a lock after 8 wrong passwords, disabled accounts, address and device of sessions, security events. Members of a business now show their user status and lead to the user.
+
+| Command | Result |
+|---|---|
+| `operator-users`, `operator-users-browser` | 12/12, 8/8 |
+| Console: access, identity, administrators, health, operations, businesses; browser: administrators, console, operations, businesses | 7/7, 14/14, 15/15, 17/17, 19/19, 14/14; 8/8, 10/10, 12/12, 7/7 |
+| Sign-in and sessions: `registration`, `auth-ui-browser`, `session-loading-browser`, `signals`, `signals-browser`, `teams-invitations`, `integrations-oauth`, `security`, `purge` | pass |
+| 20 more suites of tenancy, erasure, public API, notifications, shell and platform | pass |
+| `foundation`, `architecture`, `workspace` | pass |
+| `pnpm build`, `lint`, `typecheck`, `architecture:check`, `api:lint`, `api:check`, `docs:check` | pass |
+| `pnpm audit --audit-level high` | no high finding; 5 moderate, as before |
+| `pnpm api:diff e29495e` | no breaking change |
+| 10,000 users | 17 to 61 ms for lists, search and figures |
+
+**Fault found and fixed.** A live stream checked its session only every 5 minutes, so an ended session could go on receiving signals for longer than the minute of BR-OPS-018. It now checks every 50 seconds.
+
+**Existing tests changed**, for the owner to check: `foundation` counts the new migration and table; `operator-access` knows the new rights and refuses the digests of sessions. None was loosened.
+
+**Differences from the prototype** (D211): no two-step sign-in (M23); the number of businesses instead of their names in the list; security events as a table with address and device instead of a timeline; "Disabled" among the figures.
+
+**For the owner to confirm** (D211): 8 failures, and that a lock leaves open sessions alone. How long security events are kept waits for W10; until then they are kept.
+
+Looked at in Chromium against the prototype at 390, 768, 1024 and 1440 px, with empty, error, locked and disabled states.
+
+Not verified: a real email provider; Firefox and Safari; a screen reader; a real server. Swagger was checked through the generated document, not opened by hand. The full suite runs at the end of phase 1.
+
+Manual test: README, "Platform admin"; run `pnpm db:migrate` first; sign in as Super Admin.
+
+| Step | Expected |
+|---|---|
+| In the CRM, sign in 8 times with a wrong password, then with the right one | Refused each time with the same message; the user is "Locked" in the console |
+| Unlock with a reason, or reset the password by email | Sign-in works |
+| Users, open one who is signed in, "Disable user" with a reason | Their next click in the CRM leads to sign-in, which is refused; memberships are still listed |
+| Enable them; sign in on two browsers; end one session | Only that browser is signed out |
+
+### 2026-12-25 · Handoff after M34-C05
+
+**State.** Everything is committed on `dev`; nothing is pushed.
+
+| | |
+|---|---|
+| **Order from the owner** | M34-C01 to C07, local commits, no push |
+| **Next** | M34-C07, overview and operator notifications, with the two suspension events. The last chore of phase 1 |
+| **At the end of the phase** | Full suite, walk-through on desktop and phone, `code-quality-review` and `security-assessment` |
+
+Ready to reuse: `entryTable` and `entriesOf` for the operator log of one thing; `useUserActions`; `UserStatusBadge`; `recordEvent` of Identity; the figures of `businesses-summary` and `users-summary` for the overview.
+
+Watch for: a test that signs in with wrong passwords 8 times locks the account. Whatever ends or starts a session locks the user row first (`FOR NO KEY UPDATE`). The Overview becomes the first page and moves that expectation in the browser tests. A local database needs migrations 0084 to 0088. `resilience` needs the computer to itself.

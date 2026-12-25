@@ -15,6 +15,7 @@ Status: Proposed. 4 of 26 tables built (Identity, M02). The rest are added in th
 |---|---|---|---|---|
 | Identity | `users` | Accounts: email, password hash, name, verified date | M02 | ✅ |
 | Identity | `auth_sessions` | Sign-in sessions and refresh-token chains | M02 | ✅ |
+| Identity | `user_security_events` | What happened to an account's sign-in; only added to | M34 | ✅ |
 | Identity | `password_reset_tokens`, `email_verification_tokens` | Single-use, expiring links (stored only as hashes) | M02 | ✅ |
 | Tenancy | `workspaces` | A customer's CRM space: name, currency, timezone | M03 | — |
 | Tenancy | `workspace_memberships` | Who belongs to which workspace, with which role | M03 | — |
@@ -40,7 +41,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 
 | Owner | Owned tables |
 |---|---|
-| Identity | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens` |
+| Identity | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events` |
 | Tenancy | `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations` |
 | Customers | `companies`, `contacts` |
 | Leads | `leads` |
