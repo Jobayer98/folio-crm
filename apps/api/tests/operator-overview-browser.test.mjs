@@ -169,9 +169,11 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     assert.equal(await metric(page, "New registrations").locator(".v").textContent(), "4", "a reload keeps the days");
     await go(page, `/overview?date=custom&from=2026-12-20&to=2026-12-01`);
     await page.getByRole("alert").filter({ hasText: "The first day comes after the last one." }).waitFor();
-    await go(page, "/overview?date=custom&from=<script>&to=x");
-    await ready(page);
-    assert.equal(await choice.inputValue(), "30", "nonsense is the usual range");
+    for (const nonsense of ["from=<script>&to=x", "from=2026-02-31&to=2026-03-10"]) {
+      await go(page, `/overview?date=custom&${nonsense}`);
+      await ready(page);
+      assert.equal(await choice.inputValue(), "30", "nonsense is the usual range");
+    }
     // The past: who was active then is not known, and nothing pretends it is.
     await go(page, `/overview?date=custom&from=${dayOf(Date.now() - 60 * DAY)}&to=${dayOf(Date.now() - 50 * DAY)}`);
     await ready(page);
