@@ -15,6 +15,8 @@ export function relative(iso: string, now = Date.now()): string {
   return date(iso);
 }
 
+/** "1 session", "2 sessions". */
+export const plural = (count: number, one: string, many = `${one}s`) => `${number(count)} ${count === 1 ? one : many}`;
 export const number = (value: number) => new Intl.NumberFormat("en-US").format(value);
 
 export const initials = (name: string) =>

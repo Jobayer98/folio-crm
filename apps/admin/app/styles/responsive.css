@@ -94,7 +94,7 @@
   .save-bar .grow { flex-basis: 100%; }
   .save-bar .btn { flex: 1 1 8rem; }
   .matrix th, .matrix td { min-width: 6.5rem; }
-  .matrix th:first-child { min-width: 8.5rem; max-width: 9.5rem; }
+  .matrix th:first-child { min-width: 8.5rem; max-width: 9.5rem; white-space: normal; }
   .auth-card { padding: var(--s-5); }
 }
 

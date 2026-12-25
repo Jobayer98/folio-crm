@@ -1,2 +1,2 @@
 /** What other features may use of the shell. */
-export { Page, useSession } from "./session";
+export { Page, PageSkeleton, type Session, useSession } from "./session";

@@ -74,6 +74,26 @@ export function CheckMenu({ trigger, title, options, chosen, onChange }: { trigg
   );
 }
 
+/**
+ * Gives the focus back to what opened a dialog. The dialogs here have no trigger of their own, and without one Radix
+ * leaves the focus on nothing. For a choice in a menu, which is gone by then, that is the button of the menu.
+ */
+function useFocusReturn() {
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      const active = document.activeElement;
+      const menu = active?.closest('[role="menu"]');
+      opener.current = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : active instanceof HTMLElement ? active : null;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      // What opened it may be gone with the change it made.
+      (opener.current?.isConnected ? opener.current : document.getElementById("page"))?.focus();
+    },
+  };
+}
+
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -82,42 +102,48 @@ interface DialogProps {
   size?: "lg" | "xl";
   children: ReactNode;
 }
-export const Dialog = ({ open, onOpenChange, title, description, size, children }: DialogProps) => (
-  <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-    <RadixDialog.Portal>
-      <RadixDialog.Overlay className="overlay">
-        <RadixDialog.Content className="modal" data-size={size} {...(description ? {} : { "aria-describedby": undefined })}>
-          <header className="modal-head">
-            <div className="grow">
-              <RadixDialog.Title>{title}</RadixDialog.Title>
-              {description && <RadixDialog.Description>{description}</RadixDialog.Description>}
-            </div>
-            <CloseButton />
-          </header>
-          {children}
-        </RadixDialog.Content>
-      </RadixDialog.Overlay>
-    </RadixDialog.Portal>
-  </RadixDialog.Root>
-);
-export const Drawer = ({ open, onOpenChange, title, description, children }: DialogProps) => (
-  <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-    <RadixDialog.Portal>
-      <RadixDialog.Overlay className="overlay is-drawer">
-        <RadixDialog.Content className="drawer" {...(description ? {} : { "aria-describedby": undefined })}>
-          <header className="drawer-head">
-            <div className="grow">
-              <RadixDialog.Title>{title}</RadixDialog.Title>
-              {description && <RadixDialog.Description className="small muted">{description}</RadixDialog.Description>}
-            </div>
-            <CloseButton />
-          </header>
-          <div className="drawer-body">{children}</div>
-        </RadixDialog.Content>
-      </RadixDialog.Overlay>
-    </RadixDialog.Portal>
-  </RadixDialog.Root>
-);
+export const Dialog = ({ open, onOpenChange, title, description, size, children }: DialogProps) => {
+  const focus = useFocusReturn();
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="overlay">
+          <RadixDialog.Content {...focus} className="modal" data-size={size} {...(description ? {} : { "aria-describedby": undefined })}>
+            <header className="modal-head">
+              <div className="grow">
+                <RadixDialog.Title>{title}</RadixDialog.Title>
+                {description && <RadixDialog.Description>{description}</RadixDialog.Description>}
+              </div>
+              <CloseButton />
+            </header>
+            {children}
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+};
+export const Drawer = ({ open, onOpenChange, title, description, children }: DialogProps) => {
+  const focus = useFocusReturn();
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="overlay is-drawer">
+          <RadixDialog.Content {...focus} className="drawer" {...(description ? {} : { "aria-describedby": undefined })}>
+            <header className="drawer-head">
+              <div className="grow">
+                <RadixDialog.Title>{title}</RadixDialog.Title>
+                {description && <RadixDialog.Description className="small muted">{description}</RadixDialog.Description>}
+              </div>
+              <CloseButton />
+            </header>
+            <div className="drawer-body">{children}</div>
+          </RadixDialog.Content>
+        </RadixDialog.Overlay>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+};
 const CloseButton = () => (
   <RadixDialog.Close className="btn btn-ghost btn-icon btn-sm" aria-label="Close">
     <Icon of={X} />
@@ -140,6 +166,8 @@ export interface ConfirmProps {
   categories?: ReadonlyArray<{ value: string; label: string }>;
   /** Asks for a reason of 10 to 500 characters for the operator log. */
   reason?: boolean;
+  /** What the reason has to say, where it is more than why. */
+  reasonLabel?: string;
   /** Asks for this text to be typed. */
   type?: string;
   /** The dialog closes when it succeeds, and keeps what was typed when it fails. */
@@ -154,7 +182,7 @@ export function ConfirmDialog(props: ConfirmProps) {
     </Dialog>
   );
 }
-function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, type, onConfirm }: ConfirmProps) {
+function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, reasonLabel, type, onConfirm }: ConfirmProps) {
   const [errors, setErrors] = useState<Confirmed>({});
   const [failed, setFailed] = useState<unknown>();
   const [pending, setPending] = useState(false);
@@ -208,7 +236,7 @@ function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, r
             ))}
           </SelectField>
         )}
-        {reason && <TextArea label={categories ? "Details" : "Reason"} name="reason" required maxLength={500} hint="At least 10 characters. Saved to the audit log." error={errors.reason} />}
+        {reason && <TextArea label={reasonLabel ?? (categories ? "Details" : "Reason")} name="reason" required maxLength={500} hint="At least 10 characters. Saved to the audit log." error={errors.reason} />}
         {type && <TextField label={`Type ${type} to confirm`} name="typed" required autoComplete="off" error={errors.typed} />}
       </div>
       <footer className="modal-foot">

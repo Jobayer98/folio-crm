@@ -205,6 +205,8 @@ export function DataTable<Row>({ config, spec, filters }: { config: TableConfig<
                           key={config.rowKey(row)}
                           data-href={href}
                           onClick={(event) => {
+                            // React also reports clicks in the row's open menu, which lies outside the row.
+                            if (!event.currentTarget.contains(event.target as Element)) return;
                             if (href && !(event.target as Element).closest("a, button, input, label, select") && !window.getSelection()?.toString()) router.push(href);
                           }}
                         >

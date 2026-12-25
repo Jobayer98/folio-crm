@@ -3,7 +3,7 @@ import { ChevronRight, CircleCheck, CloudOff, Info, SearchX, ShieldX, TriangleAl
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { failureReference, failureText } from "../lib/api";
-import { initials } from "../lib/format";
+import { initials, number } from "../lib/format";
 
 export type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "violet" | "plain";
 const classes = (...names: Array<string | false | undefined>) => names.filter(Boolean).join(" ");
@@ -119,12 +119,47 @@ const KeyValue = ({ name, value }: { name: string; value: ReactNode }) => (
   </>
 );
 
+/** The figures above a list. One without a value yet keeps its place. */
+export const Metrics = ({ label, items }: { label: string; items: ReadonlyArray<{ label: string; value: number | undefined; hint?: string | undefined; href?: string }> }) => (
+  <section className="metrics" aria-label={label} aria-busy={items.some(({ value }) => value === undefined)}>
+    {items.map(({ label: name, value, hint, href }) => {
+      const body = (
+        <>
+          <span className="k">{name}</span>
+          <span className="v">{value === undefined ? <Skeleton width={32} height={20} /> : number(value)}</span>
+          <span className="d">{hint}</span>
+        </>
+      );
+      return href ? (
+        <Link key={name} className="metric" href={href}>
+          {body}
+        </Link>
+      ) : (
+        <div key={name} className="metric">
+          {body}
+        </div>
+      );
+    })}
+  </section>
+);
+/** Someone in a list: name and a second line beside their initials. */
+export const Person = ({ name, detail, small }: { name: string; detail: string; small?: boolean }) => (
+  <span className="cell-main">
+    <Avatar name={name} {...(small && { size: "sm" as const })} />
+    <span className="t">
+      <strong title={name}>{name}</strong>
+      <span title={detail}>{detail}</span>
+    </span>
+  </span>
+);
+
 /** Tabs that are links: each has its own address, and Back works. */
-export const LinkTabs = ({ label, tabs, current }: { label: string; tabs: ReadonlyArray<{ href: string; label: string }>; current: string }) => (
+export const LinkTabs = ({ label, tabs, current }: { label: string; tabs: ReadonlyArray<{ href: string; label: string; count?: number | undefined }>; current: string }) => (
   <nav className="tabs" aria-label={label}>
     {tabs.map((tab) => (
       <Link key={tab.href} href={tab.href} aria-current={tab.href === current ? "page" : undefined}>
         {tab.label}
+        {tab.count !== undefined && <span className="count">{number(tab.count)}</span>}
       </Link>
     ))}
   </nav>

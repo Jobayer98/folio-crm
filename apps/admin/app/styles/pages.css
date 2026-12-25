@@ -1,5 +1,22 @@
-/* ---------- Audit ---------- */
+/* ---------- Tables of the log and of roles ---------- */
 .diff th, .diff td { overflow-wrap: anywhere; vertical-align: top; }
+.matrix th, .matrix td { text-align: center; min-width: 8.5rem; }
+.matrix thead th { color: var(--text); font-size: var(--text-sm); vertical-align: bottom; }
+.matrix tbody th { font-weight: var(--regular); color: var(--text-2); font-size: var(--text-sm); background: var(--surface); }
+.matrix th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; min-width: 13rem; background: var(--surface); }
+.matrix .matrix-section th { border-top: 1px solid var(--border); text-align: left; background: var(--surface-2); color: var(--text-3); font-size: 0.6875rem; font-weight: var(--semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+.matrix thead th:first-child { background: var(--surface-2); }
+/* Every area is a table body of its own: the line between two belongs to the heading of the next. */
+.matrix tr:last-child th { border-bottom: 0; }
+.tick { display: inline-flex; color: var(--success); }
+.sensitive { display: inline-flex; vertical-align: -0.125rem; color: var(--warning); }
+.sensitive .icon { width: 0.875rem; height: 0.875rem; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1px; overflow: hidden; }
+.perm-area { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); box-shadow: 0 0 0 1px var(--border); }
+.perm-area h3 { font-size: var(--text-sm); }
+.form-page { display: flex; flex-direction: column; gap: var(--s-4); }
+
+/* ---------- Audit ---------- */
 .diff tr[data-changed="true"] td:last-child { background: var(--success-tint); }
 .diff tr[data-changed="true"] td:nth-child(2) { background: var(--danger-tint); }
 

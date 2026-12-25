@@ -1,14 +1,15 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { PasswordField, Switch, TextField } from "../../components/fields";
 import { ConfirmDialog, Dialog, useToast } from "../../components/overlays";
-import { Avatar, Badge, Button, ErrorState, FailureCallout, KeyValues, LinkTabs, Loading, PageHeader, Panel, Skeleton, State } from "../../components/ui";
+import { Avatar, Badge, Button, ErrorState, FailureCallout, KeyValues, LinkTabs, Loading, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { type Schema, api } from "../../lib/api";
-import { actionLabel, dateTime, deviceName, relative } from "../../lib/format";
+import { deviceName, relative } from "../../lib/format";
 import { required, useForm } from "../../lib/form";
 import { PasswordRules, newPasswordErrors } from "../../components/password-rules";
+import { RecentActions } from "../audit/public";
 import { Page, useSession } from "../shell/public";
 
 type Me = Schema["OperatorMe"];
@@ -40,7 +41,7 @@ function Profile({ me }: { me: Me }) {
       <div className="stack">
         {/* A saved change arrives with a new version, and the fields start again from it. */}
         <ProfileForm key={me.version} me={me} />
-        {can("audit.view") && <RecentActions operatorId={me.id} />}
+        {can("audit.view") && <RecentActions operatorId={me.id} title="My recent actions" />}
       </div>
       <div className="stack">
         <Security me={me} />
@@ -81,39 +82,6 @@ function ProfileForm({ me }: { me: Me }) {
         </div>
       </Panel>
     </form>
-  );
-}
-
-function RecentActions({ operatorId }: { operatorId: string }) {
-  const query = useQuery({
-    queryKey: ["my-actions", operatorId],
-    queryFn: ({ signal }) => api<Schema["OperatorAuditListResponse"]>("GET", `audit?operatorId=${operatorId}&limit=8`, { signal }),
-  });
-  return (
-    <Panel title="My recent actions">
-      {query.isError && !query.data ? (
-        <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
-      ) : !query.data ? (
-        <Loading>
-          {[60, 48, 66].map((width) => (
-            <Skeleton key={width} width={`${width}%`} />
-          ))}
-        </Loading>
-      ) : query.data.data.length === 0 ? (
-        <State icon={History} title="Nothing yet">
-          What you do appears here.
-        </State>
-      ) : (
-        <ul className="stack-sm">
-          {query.data.data.map((entry) => (
-            <li key={entry.id} className="row between small">
-              <span className="grow">{actionLabel(entry.action)}</span>
-              <span className="xsmall muted">{dateTime(entry.occurredAt)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
   );
 }
 
