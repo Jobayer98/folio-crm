@@ -8,8 +8,9 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import { formatInZone } from "../engagement/public";
-import { failureMessage, failureReference, failureScope, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useSuspended, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { dataTransferApi, type ExportJob } from "./api";
+import { ExportEverything } from "./export-everything";
 import { useExports } from "./queries";
 
 const types: Record<ExportJob["entity"], string> = { LEAD: "Leads", CONTACT: "Contacts", COMPANY: "Companies", DEAL: "Deals" };
@@ -27,8 +28,12 @@ export function ExportsList() {
   const workspaceId = useWorkspaceId();
   const settings = useWorkspaceSettings(workspaceId);
   const query = useExports(workspaceId);
+  const suspended = useSuspended(workspaceId);
   const header = (
-    <PageHeader title="Exports" description="Lists you exported. Large exports are kept here for a few days; only you can download them." />
+    <>
+      <PageHeader title="Exports" description="Lists you exported. Large exports are kept here for a few days; only you can download them." />
+      {suspended && <ExportEverything workspaceId={workspaceId} />}
+    </>
   );
   const failed = [query, settings].find((item) => failureScope(item) === "load");
   if (failed) {
@@ -61,10 +66,12 @@ export function ExportsList() {
       {jobs.length === 0 ? (
         <div className="grid justify-items-start gap-2 rounded-control border border-border-subtle bg-surface p-6">
           <h2 className="m-0 text-base font-semibold">No exports yet</h2>
-          <p className="m-0 text-sm text-ink-muted">Export a list of leads, contacts, companies or deals from its Export button.</p>
+          <p className="m-0 text-sm text-ink-muted">
+            {suspended ? "Files that take longer to prepare appear here." : "Export a list of leads, contacts, companies or deals from its Export button."}
+          </p>
         </div>
       ) : (
-        <div className="min-w-0 overflow-x-auto rounded-control border border-border-subtle">
+        <div className="relative min-w-0 overflow-x-auto rounded-control border border-border-subtle">
           <table className="w-full border-collapse text-left text-sm" aria-label="Exports">
             <thead className="bg-surface-subtle text-xs text-ink-subtle">
               <tr>

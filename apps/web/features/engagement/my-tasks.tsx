@@ -395,7 +395,7 @@ function TaskDetail({
   );
   // Reminders a member removed, or that ended with the task, say nothing the status does not.
   const reminders = task.reminders.filter(
-    (reminder) => reminder.status !== "CANCELLED" || reminder.cancelReason === "assignee_inactive" || reminder.cancelReason === "target_not_visible",
+    (reminder) => reminder.status !== "CANCELLED" || reminder.cancelReason === "assignee_inactive" || reminder.cancelReason === "target_not_visible" || reminder.cancelReason === "workspace_suspended",
   );
   const kind = { lead: "lead", contact: "contact", company: "company", deal: "deal" }[task.target.type];
   return (

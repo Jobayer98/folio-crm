@@ -172,6 +172,8 @@ export const actionLabel: Record<string, string> = {
   "workspace.erasure-cancelled": "Cancelled erasure of the workspace",
   "workspace.erasure-requested": "Requested erasure of the workspace",
   "workspace.quote-numbers-changed": "Changed how quotes are numbered",
+  "workspace.reactivated": "Folio reactivated the workspace",
+  "workspace.suspended": "Folio suspended the workspace",
   "workspace.updated": "Changed the workspace settings",
 };
 

@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   INVALID_INPUT: "Check the highlighted fields and try again.",
   UNAUTHORIZED: "Your session has ended. Sign in again to continue.",
   FORBIDDEN: "You do not have permission to do this.",
+  WORKSPACE_SUSPENDED: "Folio suspended this workspace. Its Owner can sort this out with Folio.",
   WORKSPACE_LOCKED: "This workspace is read-only until its subscription is paid. Nothing is lost, and you can still read and export.",
   SEAT_LIMIT: "Every seat of your plan is taken. Remove a member or choose a larger plan, then try again.",
   PLAN_LIMIT: "Your plan has no room for more of these. Remove or pause one, or choose a larger plan.",
@@ -226,6 +227,8 @@ export const tenancyApi = {
     request<Schema["WorkspaceResponse"]>(`/api/v1/workspaces/${id}`, { method: "PATCH", body: input }).then(
       (r) => r.data,
     ),
+  getSuspension: (id: string, signal?: AbortSignal) =>
+    request<Schema["WorkspaceSuspensionResponse"]>(`/api/v1/workspaces/${id}/suspension`, { signal }).then((r) => r.data),
   getMyMembership: (id: string, signal?: AbortSignal) =>
     request<Schema["MyMembershipResponse"]>(`/api/v1/workspaces/${id}/me`, { signal }).then((r) => r.data),
   listMembers: (id: string, cursor: string | null, signal?: AbortSignal) =>

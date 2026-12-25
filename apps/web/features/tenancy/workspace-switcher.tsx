@@ -172,6 +172,10 @@ export function WorkspaceSwitcher({
                       <Badge tone="warning" className="mt-0.5 justify-self-start">
                         Erasure scheduled
                       </Badge>
+                    ) : workspace.suspended ? (
+                      <Badge tone="warning" className="mt-0.5 justify-self-start">
+                        Suspended
+                      </Badge>
                     ) : (
                       <span className="text-xs text-ink-muted">{roleLabel[workspace.role]}</span>
                     )}

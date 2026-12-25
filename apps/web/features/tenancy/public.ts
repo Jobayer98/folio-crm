@@ -4,7 +4,7 @@ export { ApiFailure, failureMessage, failureReference, failureScope, request, re
 export { useWorkspaceId } from "./app-shell";
 export { permissionLabel, roleLabel } from "./labels";
 export { regions } from "./options";
-export { useInvitations, useMembers, useMembership, useTeams, useWorkspaceSettings } from "./queries";
+export { useInvitations, useMembers, useMembership, useSuspended, useTeams, useWorkspaceSettings } from "./queries";
 export { useSession } from "./session";
 export { ShareDialog } from "./share-dialog";
 export { useSignal, type SignalTopic } from "./signals";

@@ -22,6 +22,16 @@ function lastWorkspace(userId: string) {
   }
 }
 
+/** Whether a workspace opens at all: one that waits for its erasure or was suspended shows only a page about that. */
+export const canOpen = (workspace: WorkspaceList[number]) => !workspace.erasureRequested && !workspace.suspended;
+
+/** The workspace to go to without asking: the only one that opens, or the only one there is, which then says that it is suspended. */
+export function onlyChoice(list: WorkspaceList): WorkspaceList[number] | undefined {
+  const open = list.filter(canOpen);
+  if (open.length === 1) return open[0];
+  return list.length === 1 && !list[0]?.erasureRequested ? list[0] : undefined;
+}
+
 // The list fetched to choose the destination, kept for the page it leads to so it is not requested twice.
 let handedOver: { userId: string; list: WorkspaceList; at: number } | null = null;
 
@@ -34,16 +44,16 @@ export function takeWorkspaceList(userId: string) {
 
 /**
  * Where a signed-in user starts: onboarding when they have no workspace, otherwise the one last opened on this device,
- * or the first that can be opened. The workspace page lists the choices only when none can be opened (all awaiting
- * erasure) or the list cannot be loaded, where it offers a retry. The API authorizes the workspace again.
+ * or the first that can be opened. The workspace page lists the choices only when several exist and none can be opened
+ * (suspended or awaiting erasure) or the list cannot be loaded, where it offers a retry. The API authorizes the workspace again.
  */
 export async function signedInPath(userId: string, signal: AbortSignal): Promise<string> {
   try {
     const list = await tenancyApi.listWorkspaces(signal);
     handedOver = { userId, list, at: Date.now() };
     if (list.length === 0) return "/onboarding";
-    const open = list.filter((w) => !w.erasureRequested);
-    const target = open.find((w) => w.id === lastWorkspace(userId)) ?? open[0];
+    const open = list.filter(canOpen);
+    const target = open.find((w) => w.id === lastWorkspace(userId)) ?? open[0] ?? onlyChoice(list);
     return target ? `/w/${target.id}` : "/workspaces";
   } catch {
     return "/workspaces";

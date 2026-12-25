@@ -14,6 +14,7 @@ import { failureReference } from "../tenancy/public";
 import { dataTransferApi, type ExportEntity, type ExportedList } from "./api";
 import { importFailure } from "./labels";
 import { useExportsChanged } from "./queries";
+import { saveFile } from "./save-file";
 
 const lists = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals" } as const;
 /** Rows up to which the file downloads at once (BR-DAT-012); more are prepared in the background. */
@@ -45,18 +46,6 @@ export function ExportButton(props: ExportButtonProps) {
       {open && <ExportDialog {...props} onClose={() => setOpen(false)} />}
     </>
   );
-}
-
-/** Saves a file the browser already holds, under the server's name. */
-function save(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function ExportDialog({ workspaceId, entity, list, total = 0, shown, viewName, onDone, onClose }: ExportButtonProps & { onClose: () => void }) {
@@ -103,7 +92,7 @@ function ExportDialog({ workspaceId, entity, list, total = 0, shown, viewName, o
       const result = await dataTransferApi.createExport(workspaceId, entity, list, columns);
       changed();
       if (result.kind === "file") {
-        save(result.blob, result.fileName);
+        saveFile(result.blob, result.fileName);
         onDone(`${result.fileName} downloaded.`);
         onClose();
         return;

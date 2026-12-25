@@ -7,6 +7,7 @@ import { ErrorState, RefreshFailure } from "../../components/shared/error-state"
 import { Badge } from "../../components/ui/badge";
 import { AuthLayout } from "../auth/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
+import { canOpen, onlyChoice } from "./entry";
 import { roleLabel } from "./labels";
 import { useWorkspaces } from "./queries";
 import { WorkspaceMark } from "./workspace-switcher";
@@ -15,7 +16,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 
 /**
  * Workspace selection, the landing page after sign-in. No memberships: onboarding. Exactly one workspace that can be
- * opened: go there, even if others are awaiting erasure (they cannot be opened, and the switcher still lists them).
+ * opened: go there, even if others are suspended or awaiting erasure (the switcher still lists them).
  * Otherwise the user chooses. The list comes from the API, which returns only the caller's active memberships, and each
  * workspace page authorizes again.
  */
@@ -23,12 +24,12 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
  * Workspace entry while it loads. Also the session gate's fallback on /workspaces, so checking the session and loading
  * the list read as one state.
  */
-export function WorkspacesLoading() {
+export function WorkspacesLoading({ label = "Loading your workspaces…" }: { label?: string }) {
   return (
     <AuthLayout>
       <div className="auth-actions">
         <p role="status" className="sr-only">
-          Loading your workspaces…
+          {label}
         </p>
         <div className="auth-loading" aria-hidden="true">
           <span />
@@ -43,8 +44,7 @@ export function WorkspaceEntry() {
   const router = useRouter();
   const workspaces = useWorkspaces();
   const list = workspaces.data;
-  const open = list?.filter((w) => !w.erasureRequested) ?? [];
-  const only = open.length === 1 ? open[0] : undefined;
+  const only = list && onlyChoice(list);
 
   useEffect(() => {
     if (!list) return;
@@ -103,11 +103,11 @@ export function WorkspaceEntry() {
                 href={`/w/${workspace.id}`}
                 className="flex min-h-14 w-full items-center gap-3 rounded-control border border-border-subtle bg-surface px-3 py-2 text-ink no-underline hover:border-border hover:bg-surface-subtle hover:text-ink"
               >
-                <WorkspaceMark name={workspace.name} />
+                <WorkspaceMark name={workspace.name} className={canOpen(workspace) ? undefined : "opacity-60"} />
                 <span className="min-w-0 flex-1 truncate font-semibold" title={workspace.name}>
                   {workspace.name}
                 </span>
-                <Badge>{roleLabel[workspace.role]}</Badge>
+                {workspace.suspended ? <Badge tone="warning">Suspended</Badge> : <Badge>{roleLabel[workspace.role]}</Badge>}
                 <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
               </Link>
             )}

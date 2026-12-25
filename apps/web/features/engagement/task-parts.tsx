@@ -100,9 +100,11 @@ export function ReminderLine({ reminder, zone }: { reminder: Reminder; zone: str
       ? "The assignee is no longer active."
       : reminder.cancelReason === "target_not_visible"
         ? "The assignee can't see the record."
-        : reminder.status === "FAILED"
-          ? "The email could not be delivered."
-          : null;
+        : reminder.cancelReason === "workspace_suspended"
+          ? "The workspace was suspended when it was due."
+          : reminder.status === "FAILED"
+            ? "The email could not be delivered."
+            : null;
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
       {state}

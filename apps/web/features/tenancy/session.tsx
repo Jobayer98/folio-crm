@@ -1,5 +1,5 @@
 "use client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ErrorState } from "../../components/shared/error-state";
@@ -27,7 +27,14 @@ export function useSession() {
 }
 
 function makeClient() {
-  return new QueryClient({
+  // Whatever was refused because the workspace is suspended: the list says it too, and the shell then shows the notice.
+  const onError = (error: unknown) => {
+    if (error instanceof ApiFailure && error.code === "WORKSPACE_SUSPENDED")
+      void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[2] === "workspaces" }, { cancelRefetch: false });
+  };
+  const client = new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: {
         // API failures are answers (404, 403); only network failures are worth one silent retry.
@@ -41,6 +48,7 @@ function makeClient() {
       mutations: { retry: false, networkMode: "always" },
     },
   });
+  return client;
 }
 
 /**

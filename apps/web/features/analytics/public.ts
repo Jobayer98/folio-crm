@@ -2,6 +2,7 @@
 export { queryRecords } from "./api";
 export { describeFilter } from "./describe";
 export { parseFilter } from "./draft";
+export { fieldsApi as fieldsOf } from "./api";
 export { useFields } from "./queries";
 export { ConditionEditor, FilterButton, UnusableFilter, isUnusableFilter, type CompanyChoice } from "./filter-builder";
 export { GlobalSearch } from "./global-search";

@@ -47,8 +47,9 @@ import { isRecordId } from "../../lib/record-id";
 import { authReference } from "../auth/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
 import { rememberWorkspace } from "./entry";
-import { useMembership } from "./queries";
+import { useMembership, useSuspended } from "./queries";
 import { useSession } from "./session";
+import { SuspendedWorkspace } from "./suspended";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 import { TextSkeleton } from "../../components/shared/skeletons";
 
@@ -408,6 +409,7 @@ export function AppShell({ search, actions, banner, children }: { search?: React
   const pathname = usePathname();
   const client = useQueryClient();
   const membership = useMembership(workspaceId);
+  const suspended = useSuspended(workspaceId);
   const [collapsed, toggleCollapsed] = useCollapsedPreference();
   // The width animates only after the user toggles it, so a remembered collapsed state is not replayed on load.
   const [animated, setAnimated] = useState(false);
@@ -420,7 +422,7 @@ export function AppShell({ search, actions, banner, children }: { search?: React
 
   // Only a workspace the user could actually open is remembered for the next sign-in.
   const { identity } = useSession();
-  const opened = Boolean(membership.data);
+  const opened = Boolean(membership.data) && !suspended;
   useEffect(() => {
     if (opened) rememberWorkspace(identity.id, workspaceId);
   }, [opened, identity.id, workspaceId]);
@@ -447,6 +449,14 @@ export function AppShell({ search, actions, banner, children }: { search?: React
           </div>
         </div>
       </main>
+    );
+  }
+
+  if (suspended) {
+    return (
+      <SuspendedWorkspace key={workspaceId} workspaceId={workspaceId}>
+        {children}
+      </SuspendedWorkspace>
     );
   }
 

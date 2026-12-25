@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "../../lib/cn";
 import { settingsPages, useWorkspaceId } from "./app-shell";
-import { useMembership } from "./queries";
+import { useMembership, useSuspended } from "./queries";
 
 /** The settings heading and its sections as tabs under it. The tabs scroll sideways on narrow screens. */
 export function SettingsNav() {
@@ -24,6 +24,8 @@ export function SettingsNav() {
   useEffect(() => {
     row.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname, shown]);
+  // Of a suspended workspace only single pages are open, and the frame around them leads back.
+  if (useSuspended(workspaceId)) return null;
   return (
     <div className="mb-6 grid max-w-work gap-4">
       <h1 className="m-0 text-xl font-semibold tracking-tight text-ink">Settings</h1>

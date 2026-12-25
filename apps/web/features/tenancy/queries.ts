@@ -1,6 +1,6 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { tenancyApi, type Reassignment, type Schema, type ShareEntity, type Workspace } from "./api";
+import { ApiFailure, tenancyApi, type Reassignment, type Schema, type ShareEntity, type Workspace } from "./api";
 import { takeWorkspaceList } from "./entry";
 import { useSession } from "./session";
 
@@ -10,6 +10,7 @@ export const keys = {
   workspaces: (userId: string) => ["identity", userId, "workspaces"] as const,
   workspace: (userId: string, id: string) => ["identity", userId, "workspace", id] as const,
   settings: (userId: string, id: string) => ["identity", userId, "workspace", id, "settings"] as const,
+  suspension: (userId: string, id: string) => ["identity", userId, "workspace", id, "suspension"] as const,
   membership: (userId: string, id: string) => ["identity", userId, "workspace", id, "membership"] as const,
   members: (userId: string, id: string) => ["identity", userId, "workspace", id, "members"] as const,
   invitations: (userId: string, id: string) => ["identity", userId, "workspace", id, "invitations"] as const,
@@ -47,6 +48,28 @@ export function useMembership(id: string) {
   return useQuery({
     queryKey: keys.membership(identity.id, id),
     queryFn: ({ signal }) => tenancyApi.getMyMembership(id, signal),
+  });
+}
+
+/**
+ * Whether Folio suspended the workspace: the list says so, and to anyone but an Owner so does their membership. When
+ * another request of the page is refused for it, the session reads the list again.
+ */
+export function useSuspended(id: string): boolean {
+  const listed = useWorkspaces().data?.find((workspace) => workspace.id === id);
+  const { error } = useMembership(id);
+  return Boolean(listed?.suspended && !listed.erasureRequested) || (error instanceof ApiFailure && error.code === "WORKSPACE_SUSPENDED");
+}
+
+/** Since when, and who can help. Asked again now and then, so that the workspace opens once it is reactivated. */
+export function useSuspension(id: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: keys.suspension(identity.id, id),
+    queryFn: ({ signal }) => tenancyApi.getSuspension(id, signal),
+    staleTime: 0,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 }
 
