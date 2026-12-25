@@ -7,7 +7,7 @@ import { CompanyListResponse, ContactListResponse, CustomerQueries } from "../cu
 import { LeadListResponse, LeadQueries } from "../leads/public.js";
 import { apiError, commandOperation, errors, noQuery, notFound, readOperation, uuidParam } from "../platform/public.js";
 import { DealListResponse, SalesQueries } from "../sales/public.js";
-import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "../tenancy/public.js";
 import { FieldDescriptorsResponse, FilterInnerGroup, FilterLeaf, FilterMiddleGroup, RecordQueryInput, SearchInput, SearchResponse } from "./types.js";
 
 /**
@@ -27,6 +27,7 @@ export class AnalyticsController {
   ) {}
 
   @Get("metadata/:entity/fields")
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
   @readOperation()
   @ApiParam({ name: "entity", required: true, schema: { type: "string", enum: [...filterableEntities] } })

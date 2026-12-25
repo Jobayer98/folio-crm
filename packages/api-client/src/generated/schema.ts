@@ -824,6 +824,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/businesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List businesses
+         * @description A business is one workspace with its members and its subscription. search looks in its name and its owner's name and email, or for a whole ID. plan, status and subscription take several values. from and to are days of registration in UTC. lastActivityAt is counted once a day.
+         */
+        get: operations["listBusinesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered businesses as CSV
+         * @description The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+         */
+        get: operations["exportBusinesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count businesses, and name their plans
+         * @description Business status and subscription are counted apart (BR-OPS-016). trialsEndingSoon end within 7 days.
+         */
+        get: operations["getBusinessSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a business
+         * @description suspension is null while the business is open; billing is null when it has no subscription.
+         */
+        get: operations["getBusiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a business's workspaces with record counts
+         * @description The business itself first, then the others that its active Owners own, by name, up to 100. Counts only, never records. They are from countedDay; null until the first count.
+         */
+        get: operations["listBusinessWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a business's members
+         * @description search looks in name and email. role and status take several values.
+         */
+        get: operations["listBusinessMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a business uses of its plan
+         * @description limit is null when no plan applies and 0 when the plan does not include it. used is null for what has no count.
+         */
+        get: operations["getBusinessUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a business connected
+         * @description Newest first. No credential and no name of an outside account.
+         */
+        get: operations["listBusinessConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what administrators did to a business
+         * @description From the operator log, newest first, without addresses and details. The business's own audit log is never read.
+         */
+        get: operations["listBusinessActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a business
+         * @description Members are shown that it is suspended, API keys and public forms are refused, background work waits. Data, sessions and subscription stay (BR-OPS-014). confirmName is its name, exactly. 409 VERSION_CONFLICT or ALREADY_SUSPENDED.
+         */
+        post: operations["suspendBusiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/businesses/{businessId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reactivate a suspended business
+         * @description Waiting work continues; reminders and emails whose time has passed are not sent late (BR-OPS-015). 409 VERSION_CONFLICT or NOT_SUSPENDED.
+         */
+        post: operations["reactivateBusiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -1153,7 +1373,7 @@ export interface paths {
         };
         /**
          * List the signed-in user's workspaces
-         * @description Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time. Deactivated memberships are omitted. Not paginated. Reject query parameters.
+         * @description Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time; a suspended one appears for all its members, flagged. Deactivated memberships are omitted. Not paginated. Reject query parameters.
          */
         get: operations["listMyWorkspaces"];
         put?: never;
@@ -1190,6 +1410,26 @@ export interface paths {
          * @description Workspace-scoped command. Requires workspace.settings.update (Owner and Admin; other roles get 403), the configured Origin and CSRF proof. Optimistic concurrency on expectedVersion: a stale version returns 409 VERSION_CONFLICT and changes nothing. Changing the currency after it is locked returns 409 CURRENCY_LOCKED; sending the current currency is allowed. An omitted field is unchanged and null clears defaultPhoneRegion; a request that changes nothing returns the settings without a new version or audit entry. Changes are audited as workspace.updated. Hidden workspaces return 404. JSON only, no query parameters.
          */
         patch: operations["updateWorkspace"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read since when the workspace is suspended and who can help
+         * @description For every active member of a suspended workspace (BR-OPS-014): since when, the Owners' names and Folio's support address. The category and the note stay with Folio's administrators. 404 while the workspace is not suspended. Until it is reactivated every other route answers 403 WORKSPACE_SUSPENDED, except, for an Owner, getWorkspace, getMyMembership, billing, exports with their field descriptions, and requestErasure. Reject query parameters.
+         */
+        get: operations["getWorkspaceSuspension"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/erasure": {
@@ -6914,6 +7154,8 @@ export interface components {
             erasureRequested: boolean;
             /** Format: date-time */
             erasureDueAt: string | null;
+            /** @description Closed by Folio (BR-OPS-014): its routes answer 403 WORKSPACE_SUSPENDED. */
+            suspended: boolean;
         };
         WorkspaceListResponse: {
             data: components["schemas"]["WorkspaceSummary"][];
@@ -7853,7 +8095,7 @@ export interface components {
         TaskTransitionInput: {
             expectedVersion: number;
         };
-        /** @description An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled: member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019). sentAt is set exactly while Sent. */
+        /** @description An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled: member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019), workspace_suspended (its time passed while the workspace was suspended, BR-OPS-015). sentAt is set exactly while Sent. */
         Reminder: {
             /** Format: uuid */
             id: string;
@@ -7862,7 +8104,7 @@ export interface components {
             /** @enum {string} */
             status: "SCHEDULED" | "SENT" | "CANCELLED" | "FAILED";
             /** @enum {string|null} */
-            cancelReason: "member" | "reassigned" | "task_finished" | "assignee_inactive" | "target_not_visible" | null;
+            cancelReason: "member" | "reassigned" | "task_finished" | "assignee_inactive" | "target_not_visible" | "workspace_suspended" | null;
             /** Format: date-time */
             sentAt: string | null;
         };
@@ -7874,6 +8116,223 @@ export interface components {
              * @description An ISO 8601 instant with its offset, at least 1 minute and at most 1 year ahead (BR-ENG-017).
              */
             remindAt: string;
+        };
+        OperatorBusinessOwner: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+        } | null;
+        OperatorBusinessSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+            owner: components["schemas"]["OperatorBusinessOwner"];
+            members: number;
+            planCode: string | null;
+            planName: string | null;
+            /** @enum {string|null} */
+            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED" | null;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            lastActivityAt: string | null;
+            version: number;
+        };
+        OperatorBusinessListResponse: {
+            data: components["schemas"]["OperatorBusinessSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorBusinessPlan: {
+            code: string;
+            name: string;
+        };
+        OperatorBusinessCounts: {
+            all: number;
+            active: number;
+            suspended: number;
+            erasing: number;
+            trialing: number;
+            trialsEndingSoon: number;
+            pastDue: number;
+            plans: components["schemas"]["OperatorBusinessPlan"][];
+        };
+        OperatorBusinessCountsResponse: {
+            data: components["schemas"]["OperatorBusinessCounts"];
+        };
+        OperatorBusinessSuspension: {
+            /** Format: date-time */
+            suspendedAt: string;
+            /** @enum {string} */
+            category: "TERMS_VIOLATION" | "PAYMENT_ABUSE" | "SECURITY_INCIDENT" | "OWNER_REQUEST" | "OTHER";
+            note: string;
+            by: string | null;
+        } | null;
+        OperatorBusinessSubscription: {
+            planCode: string;
+            planName: string;
+            /** @enum {string} */
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            priceMinor: number;
+            currency: string;
+            seats: number;
+            /** Format: date-time */
+            trialEndsAt: string | null;
+            /** Format: date-time */
+            periodEndsAt: string | null;
+            /** Format: date-time */
+            graceEndsAt: string | null;
+        } | null;
+        OperatorBusiness: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+            owner: components["schemas"]["OperatorBusinessOwner"];
+            members: number;
+            planCode: string | null;
+            planName: string | null;
+            /** @enum {string|null} */
+            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED" | null;
+            /** Format: date-time */
+            registeredAt: string;
+            /** Format: date-time */
+            lastActivityAt: string | null;
+            version: number;
+            /** Format: date-time */
+            erasureDueAt: string | null;
+            suspension: components["schemas"]["OperatorBusinessSuspension"];
+            billing: components["schemas"]["OperatorBusinessSubscription"];
+        };
+        OperatorBusinessResponse: {
+            data: components["schemas"]["OperatorBusiness"];
+        };
+        OperatorBusinessWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+            /** Format: date-time */
+            createdAt: string;
+            members: number;
+            /** Format: date */
+            countedDay: string | null;
+            contacts: number | null;
+            companies: number | null;
+            leads: number | null;
+            deals: number | null;
+        };
+        OperatorBusinessWorkspaceListResponse: {
+            data: components["schemas"]["OperatorBusinessWorkspace"][];
+        };
+        OperatorBusinessMember: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string;
+            verified: boolean;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
+            /** @enum {string} */
+            status: "ACTIVE" | "DEACTIVATED";
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        OperatorBusinessMemberListResponse: {
+            data: components["schemas"]["OperatorBusinessMember"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorBusinessUsageItem: {
+            /** @enum {string} */
+            key: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "automation_history_days" | "api_keys";
+            used: number | null;
+            limit: number | null;
+        };
+        OperatorBusinessUsage: {
+            /** Format: date */
+            countedDay: string | null;
+            planName: string | null;
+            items: components["schemas"]["OperatorBusinessUsageItem"][];
+        };
+        OperatorBusinessUsageResponse: {
+            data: components["schemas"]["OperatorBusinessUsage"];
+        };
+        OperatorBusinessPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OperatorBusinessConnection: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            /** @enum {string} */
+            scope: "WORKSPACE" | "PERSONAL";
+            /** @enum {string} */
+            status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
+            connectedBy: components["schemas"]["OperatorBusinessPerson"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCode: string | null;
+        };
+        OperatorBusinessConnectionListResponse: {
+            data: components["schemas"]["OperatorBusinessConnection"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorBusinessEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            operatorName: string;
+            action: string;
+            /** @enum {string} */
+            result: "SUCCESS" | "FAILURE" | "DENIED";
+            reason: string | null;
+        };
+        OperatorBusinessEntryListResponse: {
+            data: components["schemas"]["OperatorBusinessEntry"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorBusinessSuspendInput: {
+            version: number;
+            /** @enum {string} */
+            category: "TERMS_VIOLATION" | "PAYMENT_ABUSE" | "SECURITY_INCIDENT" | "OWNER_REQUEST" | "OTHER";
+            reason: string;
+            confirmName: string;
+        };
+        OperatorBusinessReactivateInput: {
+            version: number;
+            reason: string;
+        };
+        WorkspaceSuspension: {
+            name: string;
+            /** Format: date-time */
+            suspendedAt: string;
+            role: components["schemas"]["WorkspaceRole"];
+            /** @description Names of the active Owners. */
+            owners: string[];
+            /** @description Folio's support address, when one is set. */
+            supportEmail: string | null;
+        };
+        WorkspaceSuspensionResponse: {
+            data: components["schemas"]["WorkspaceSuspension"];
         };
         JoinInvitationInput: {
             token: string;
@@ -11136,6 +11595,7 @@ export interface components {
         OperatorIncidentId: string;
         OperatorQueue: "events" | "jobs" | "long-jobs";
         OperatorJobId: string;
+        BusinessId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -12760,6 +13220,387 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    listBusinesses: {
+        parameters: {
+            query?: {
+                search?: string;
+                plan?: string;
+                status?: string;
+                subscription?: string;
+                from?: string;
+                to?: string;
+                sort?: "name" | "-name" | "owner" | "-owner" | "plan" | "-plan" | "members" | "-members" | "status" | "-status" | "subscription" | "-subscription" | "registered" | "-registered" | "activity" | "-activity";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of businesses. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportBusinesses: {
+        parameters: {
+            query?: {
+                search?: string;
+                plan?: string;
+                status?: string;
+                subscription?: string;
+                from?: string;
+                to?: string;
+                sort?: "name" | "-name" | "owner" | "-owner" | "plan" | "-plan" | "members" | "-members" | "status" | "-status" | "subscription" | "-subscription" | "registered" | "-registered" | "activity" | "-activity";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBusinessSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBusiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The business. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBusinessWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its workspaces. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessWorkspaceListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBusinessMembers: {
+        parameters: {
+            query?: {
+                search?: string;
+                role?: string;
+                status?: string;
+                sort?: "name" | "-name" | "role" | "-role" | "joined" | "-joined";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of members. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessMemberListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBusinessUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Use and limits. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessUsageResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBusinessConnections: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of connections. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBusinessActivity: {
+        parameters: {
+            query?: {
+                action?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of entries. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessEntryListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    suspendBusiness: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorBusinessSuspendInput"];
+            };
+        };
+        responses: {
+            /** @description The business as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reactivateBusiness: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorBusinessReactivateInput"];
+            };
+        };
+        responses: {
+            /** @description The business as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBusinessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listWebhookDeliveries: {
         parameters: {
             query?: {
@@ -13362,7 +14203,8 @@ export interface operations {
                      *           "name": "Northwind Studio",
                      *           "role": "OWNER",
                      *           "erasureRequested": false,
-                     *           "erasureDueAt": null
+                     *           "erasureDueAt": null,
+                     *           "suspended": false
                      *         }
                      *       ]
                      *     }
@@ -13510,6 +14352,48 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getWorkspaceSuspension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suspension. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "name": "Northwind Studio",
+                     *         "suspendedAt": "2026-12-24T09:30:00.000Z",
+                     *         "role": "REP",
+                     *         "owners": [
+                     *           "Ada Park"
+                     *         ],
+                     *         "supportEmail": null
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceSuspensionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

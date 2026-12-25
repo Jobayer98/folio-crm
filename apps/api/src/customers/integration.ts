@@ -72,3 +72,11 @@ export async function customerNames(tx: Transaction, workspaceId: string, ids: {
   const [contact] = ids.contactId ? await tx.select({ firstName: contacts.firstName, lastName: contacts.lastName }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, ids.contactId))) : [];
   return { company: company?.name ?? null, contact: (contact && contactName(contact)) || null };
 }
+
+/** `recordCounts`: how many active contacts and companies the workspace has, for the platform's daily statistics. */
+export async function recordCounts(tx: Transaction, workspaceId: string): Promise<{ contacts: number; companies: number }> {
+  return {
+    contacts: await tx.$count(contacts, and(eq(contacts.workspaceId, workspaceId), isNull(contacts.archivedAt))),
+    companies: await tx.$count(companies, and(eq(companies.workspaceId, workspaceId), isNull(companies.archivedAt))),
+  };
+}

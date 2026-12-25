@@ -2,7 +2,7 @@ import {
   operatorDeliveryExport, operatorDeliveryQuery, operatorHealthQuery, operatorIncidentsQuery, operatorJobCancel, operatorJobRef, operatorJobsQuery, operatorQueues,
 } from "@folio/contracts/operator-console";
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, applyDecorators } from "@nestjs/common";
-import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { RateLimiter, errors, noBody, noQuery, pathId, uuidParam } from "../platform/public.js";
 import { Requires, currentOperator } from "./access.js";
@@ -10,14 +10,12 @@ import { BackgroundJobs } from "./background-jobs.js";
 import { Deliveries } from "./deliveries.js";
 import { SystemHealth } from "./health.js";
 import { sourceOf } from "./http.js";
-import { limitExports, pageQueries, parse, sendCsv, textQuery } from "./requests.js";
+import { dayQuery, enumQuery, limitExports, pageQueries, parse, sendCsv, textQuery } from "./requests.js";
 import {
   OperatorDeliveryCountsResponse, OperatorDeliveryListResponse, OperatorDeliveryResponse, OperatorHealthResponse, OperatorIncidentListResponse, OperatorIncidentResponse,
   OperatorJobCancelInput, OperatorJobCountsResponse, OperatorJobListResponse, OperatorJobResponse,
 } from "./operations-types.js";
 
-const enumQuery = (name: string, values: string[], preset?: string) => ApiQuery({ name, required: false, schema: { type: "string", enum: values, ...(preset && { default: preset }) } });
-const dayQuery = (name: string) => ApiQuery({ name, required: false, schema: { type: "string", format: "date" } });
 const rangeQuery = () => enumQuery("range", ["24h", "7d", "30d"], "24h");
 const jobQueries = () => applyDecorators(textQuery("search", 100), textQuery("status"), textQuery("queue"), enumQuery("sort", ["created", "-created", "name", "-name", "attempts", "-attempts"], "-created"));
 const deliveryQueries = () => applyDecorators(textQuery("search", 100), textQuery("source"), textQuery("status"), dayQuery("from"), dayQuery("to"), enumQuery("sort", ["received", "-received"], "-received"));

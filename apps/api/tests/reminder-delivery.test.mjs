@@ -9,7 +9,7 @@ import { formatDue } from "../dist/engagement/when.js";
 import { Database, JobQueues, MailSender } from "../dist/platform/public.js";
 import { metrics } from "../dist/platform/metrics.js";
 import { startWorker } from "../dist/worker.js";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -281,6 +281,27 @@ test("TC-ENG-005 reminder delivery", async (t) => {
     }
     await deliver();
     assert.equal((await stored(id)).status, "SENT");
+  });
+
+  await t.test("AC-OPS-030: a suspended workspace sends no reminder, and none late once it is open again", async () => {
+    const [passed, ahead] = [await create({ title: "Passed meanwhile" }), await create({ title: "Still ahead" })];
+    const id = await makeDue(passed);
+    const deliver = (reminderId) => worker.get(ReminderDelivery).deliver({ reminderId, workspaceId: ws.id, generation: 1 });
+    await suspend(admin, ws.id);
+    try {
+      await deliver(id);
+      assert.equal((await stored(id)).status, "SCHEDULED", "it waits");
+    } finally {
+      await reactivate(admin, ws.id);
+    }
+    await deliver(id);
+    assert.deepEqual([(await stored(id)).status, (await stored(id)).cancel_reason], ["CANCELLED", "workspace_suspended"]);
+    assert.equal((await mailFor("Passed meanwhile")).length, 0);
+    const later = ahead.reminders[0].id;
+    await admin.query("update reminders set remind_at = clock_timestamp() where id = $1", [later]);
+    await deliver(later);
+    assert.equal((await stored(later)).status, "SENT", "one that came due after it is sent");
+    await admin.query("update workspaces set reactivated_at = null where id = $1", [ws.id]);
   });
 
   await t.test("the reconciliation setting shows due Scheduled reminders only, and changes nothing", async () => {

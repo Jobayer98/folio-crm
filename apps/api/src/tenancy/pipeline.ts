@@ -24,7 +24,15 @@ export interface ActorContext {
   role: WorkspaceRole;
   /** Present for a `CUSTOM` role: its grants as of this transaction. Without them a custom role holds nothing. */
   grants?: Grants | undefined;
+  /** What the route lets a caller do while the workspace is suspended; the operation passes it on when it reads the caller again. */
+  whileSuspended?: SuspendedAccess | undefined;
 }
+
+/** Who may still use a route of a suspended workspace (BR-OPS-014). */
+export type SuspendedAccess = "OWNER" | "MEMBER";
+
+/** Told only to an active member of the workspace, or to the holder of its key: for everyone else it does not exist. */
+export const workspaceSuspended = () => apiError(403, "WORKSPACE_SUSPENDED", "This workspace is suspended. Its Owner can sort this out with Folio.");
 
 /**
  * A custom role's grants, read in the caller's unit of work so an edit applies on the holder's next request
@@ -41,18 +49,20 @@ export async function grantsOf(tx: Transaction, workspaceId: string, customRoleI
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERMISSION = "folio:permission";
+const WHILE_SUSPENDED = "folio:while-suspended";
 const COMMAND_QUERY = "folio:command-query";
 const MULTIPART = "folio:multipart";
 const WORKS_WHEN_LOCKED = "folio:works-when-locked";
 const SAFE = new Set(["GET", "HEAD"]);
 
 /**
- * Active membership in an active workspace, or 404 (BR-TEN-023: hidden looks missing). `tx` must carry the
- * workspace's context, so RLS limits every read to that workspace.
+ * Active membership in an active workspace, or 404 (BR-TEN-023: hidden looks missing); 403 while the workspace is
+ * suspended, except for those `whileSuspended` names. `tx` must carry the workspace's context, so RLS limits every read
+ * to that workspace.
  */
-export async function resolveActor(tx: Transaction, userId: string, workspaceId: string): Promise<ActorContext> {
+export async function resolveActor(tx: Transaction, userId: string, workspaceId: string, whileSuspended?: SuspendedAccess): Promise<ActorContext> {
   const [row] = await tx
-    .select({ membershipId: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId })
+    .select({ membershipId: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId, suspendedAt: workspaces.suspendedAt })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
     .where(
@@ -64,8 +74,10 @@ export async function resolveActor(tx: Transaction, userId: string, workspaceId:
       ),
     );
   if (!row) throw notFound();
+  if (row.suspendedAt && whileSuspended !== "MEMBER" && !(whileSuspended === "OWNER" && row.role === "OWNER")) throw workspaceSuspended();
   const actor: ActorContext = { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
   if (row.role === "CUSTOM") actor.grants = await grantsOf(tx, workspaceId, row.customRoleId);
+  if (whileSuspended) actor.whileSuspended = whileSuspended;
   return actor;
 }
 
@@ -75,7 +87,7 @@ export async function resolveActor(tx: Transaction, userId: string, workspaceId:
  * actor with the current role, or 404 when the membership or workspace is no longer active.
  */
 export async function reconfirmActor(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-  const current = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const current = await resolveActor(tx, actor.userId, actor.workspaceId, actor.whileSuspended);
   if (current.membershipId !== actor.membershipId) throw notFound();
   return current;
 }
@@ -89,7 +101,7 @@ export function actorOf(req: Request): ActorContext {
 
 /**
  * Request pipeline for workspace routes: a well-formed workspace ID (400), Origin and CSRF on unsafe methods (403),
- * authentication (401), an active membership (404), the role permission (403), then, for a change, a workspace that is
+ * authentication (401), an active membership (404), a workspace that is not suspended (403), the role permission (403), then, for a change, a workspace that is
  * not locked for payment (402). Runs before the controller, so a refused request never reaches it. Membership is re-read on every request, never cached.
  */
 @Injectable()
@@ -118,7 +130,7 @@ export class WorkspacePipeline implements CanActivate {
     const id = workspaceId.toLowerCase();
     const changes = !SAFE.has(req.method) && !worksWhenLocked(context.getHandler());
     const { actor, locked } = await this.database.run({ workspaceId: id }, async (tx) => ({
-      actor: await resolveActor(tx, userId, id),
+      actor: await resolveActor(tx, userId, id, worksWhileSuspended(context.getHandler())),
       locked: changes && (await this.entitlements.isLocked(id)),
     }));
     describeRequest({ workspaceId: actor.workspaceId, membershipId: actor.membershipId });
@@ -166,6 +178,19 @@ export function WorksWhenLocked() {
 /** Whether the route runs while the workspace is locked. */
 export function worksWhenLocked(handler: object): boolean {
   return Reflect.getMetadata(WORKS_WHEN_LOCKED, handler) === true;
+}
+
+/**
+ * Keeps a workspace route open while the workspace is suspended (BR-OPS-014): to its Owners, who may still see to the
+ * subscription, take their data and erase the workspace, or to every member, who may learn that it is suspended.
+ */
+export function WorksWhileSuspended(access: SuspendedAccess) {
+  return SetMetadata(WHILE_SUSPENDED, access);
+}
+
+/** Who may use the route while the workspace is suspended; undefined for nobody. */
+export function worksWhileSuspended(handler: object): SuspendedAccess | undefined {
+  return Reflect.getMetadata(WHILE_SUSPENDED, handler);
 }
 
 /** The query parameters a command route accepts, for the route check. */

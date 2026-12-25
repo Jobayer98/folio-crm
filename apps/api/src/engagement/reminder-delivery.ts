@@ -153,14 +153,16 @@ export class ReminderDelivery implements OnModuleInit {
     // The queue's clock can run slightly ahead of the database's. Trying again in a few seconds keeps the time.
     if (!reminder.due) throw new ReminderNotDue("The reminder is not due yet.");
     const settings = await workspaceSettings(tx, workspaceId);
-    // Nobody can open a workspace that waits for erasure. The reminder stays scheduled in case the request is withdrawn.
-    if (settings.status !== "ACTIVE") return null;
+    // Nobody can open a workspace that is suspended or waits for erasure. The reminder stays scheduled until it opens.
+    if (settings.status !== "ACTIVE" || settings.suspended) return null;
 
     const cancel = async (reason: ReminderCancelReason) => {
       await cancelScheduled(tx, { type: "SYSTEM", workspaceId }, task.id, reason, reminderId);
       return null;
     };
     if (task.status !== "PENDING") return cancel("task_finished");
+    // BR-OPS-015: its time passed while the workspace was suspended.
+    if (settings.reactivatedAt && reminder.remindAt < settings.reactivatedAt) return cancel("workspace_suspended");
     const assignee = task.assigneeMembershipId ? await memberActor(tx, { workspaceId }, task.assigneeMembershipId) : null;
     if (!assignee) return cancel("assignee_inactive");
     const target = targetOf(task);

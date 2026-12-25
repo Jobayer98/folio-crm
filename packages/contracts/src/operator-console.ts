@@ -154,3 +154,47 @@ export const operatorHealthQuery = z.strictObject({ range: z.enum(["24h", "7d", 
 export type OperatorHealthRange = z.output<typeof operatorHealthQuery>["range"];
 export const operatorIncidentsQuery = z.strictObject({ status: z.enum(["open", "resolved"]).optional(), ...pages });
 export type OperatorIncidentsPage = z.output<typeof operatorIncidentsQuery>;
+
+export const operatorBusinessStatuses = ["ACTIVE", "SUSPENDED", "ERASING"] as const;
+export type OperatorBusinessStatus = (typeof operatorBusinessStatuses)[number];
+export const operatorSubscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] as const;
+/** BR-OPS-014: why a business is suspended. */
+export const suspensionCategories = ["TERMS_VIOLATION", "PAYMENT_ABUSE", "SECURITY_INCIDENT", "OWNER_REQUEST", "OTHER"] as const;
+export type SuspensionCategory = (typeof suspensionCategories)[number];
+export const operatorBusinessSorts = [
+  "name", "-name", "owner", "-owner", "plan", "-plan", "members", "-members", "status", "-status", "subscription", "-subscription", "registered", "-registered", "activity", "-activity",
+] as const;
+const businessFilters = {
+  search: searchText,
+  plan: several(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/)),
+  status: several(z.enum(operatorBusinessStatuses)),
+  subscription: several(z.enum(operatorSubscriptionStates)),
+  ...days,
+  sort: z.enum(operatorBusinessSorts).default("-registered"),
+};
+export const operatorBusinessExport = z.strictObject(businessFilters).refine(inOrder, order);
+export type OperatorBusinessFilter = z.output<typeof operatorBusinessExport>;
+export const operatorBusinessQuery = z.strictObject({ ...businessFilters, ...pages }).refine(inOrder, order);
+export type OperatorBusinessPage = z.output<typeof operatorBusinessQuery>;
+export const operatorBusinessMembersQuery = z.strictObject({
+  search: searchText,
+  role: several(z.enum(["OWNER", "ADMIN", "MANAGER", "REP", "CUSTOM"])),
+  status: several(z.enum(["ACTIVE", "DEACTIVATED"])),
+  sort: z.enum(["name", "-name", "role", "-role", "joined", "-joined"]).default("role"),
+  ...pages,
+});
+export type OperatorBusinessMembersPage = z.output<typeof operatorBusinessMembersQuery>;
+export const operatorPageQuery = z.strictObject(pages);
+export type OperatorPage = z.output<typeof operatorPageQuery>;
+export const operatorBusinessActivityQuery = z.strictObject({ action: auditFilters.action, ...pages });
+export type OperatorBusinessActivityPage = z.output<typeof operatorBusinessActivityQuery>;
+/** The typed name is compared as it is: a name never begins or ends with a space. */
+export const operatorBusinessSuspend = z.strictObject({
+  version,
+  category: z.enum(suspensionCategories, "Choose a category."),
+  reason,
+  confirmName: z.string().min(1, "Type the name of the business.").max(200, "Use up to 200 characters."),
+});
+export type OperatorBusinessSuspend = z.output<typeof operatorBusinessSuspend>;
+export const operatorBusinessReactivate = z.strictObject({ version, reason });
+export type OperatorBusinessReactivate = z.output<typeof operatorBusinessReactivate>;

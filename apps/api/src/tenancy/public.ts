@@ -31,16 +31,21 @@ export {
   type Principal,
   type PrincipalResolver,
 } from "./principal.js";
+// The platform's console closes and reopens a business; the reasons stay with it.
+export { reactivateWorkspace, suspendWorkspace, type SuspensionChange } from "./suspension.js";
 export {
   AcceptsCommandQuery,
   AcceptsMultipart,
   RequirePermission,
   WorksWhenLocked,
+  WorksWhileSuspended,
   actorOf,
   declaredCommandQuery,
   declaredPermissions,
   resolveActor,
+  workspaceSuspended,
   worksWhenLocked,
+  worksWhileSuspended,
   type ActorContext,
 } from "./pipeline.js";
 // The scope classes are types only here: no other context can construct one (BR-TEN-038).

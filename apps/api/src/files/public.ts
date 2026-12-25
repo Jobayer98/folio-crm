@@ -7,3 +7,5 @@ export { Files, statusOf, type FileStatusView } from "./files.js";
 // Reads the one file of a multipart request on its way to `FileIntake.store`.
 export { expectedBytes, receiveFile } from "./upload.js";
 export { UploadFileForm } from "./types.js";
+// The platform's console counts what a business has, never what it is.
+export { storedBytes } from "./intake.js";

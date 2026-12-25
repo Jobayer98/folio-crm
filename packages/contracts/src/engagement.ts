@@ -115,7 +115,7 @@ const assigneeMembershipId = uuid("Choose an assignee.");
 
 export const reminderStatuses = ["SCHEDULED", "SENT", "CANCELLED", "FAILED"] as const;
 export type ReminderStatus = (typeof reminderStatuses)[number];
-export const reminderCancelReasons = ["member", "reassigned", "task_finished", "assignee_inactive", "target_not_visible"] as const;
+export const reminderCancelReasons = ["member", "reassigned", "task_finished", "assignee_inactive", "target_not_visible", "workspace_suspended"] as const;
 export type ReminderCancelReason = (typeof reminderCancelReasons)[number];
 /** BR-ENG-017: a task holds at most this many Scheduled reminders. */
 export const maxReminders = 5;

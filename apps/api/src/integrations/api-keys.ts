@@ -12,6 +12,7 @@ import {
   delegablePermissions,
   isAdministrator,
   resolveActor,
+  workspaceSuspended,
   workspaceSettings,
   type ActorContext,
   type DelegatedPrincipal,
@@ -37,6 +38,9 @@ const ceilingNotAllowed = (message: string) => apiError(400, "CEILING_NOT_ALLOWE
 type Row = typeof keys.$inferSelect;
 const offered: ReadonlySet<string> = new Set(apiKeyPermissions);
 const usable = () => and(isNull(keys.revokedAt), gt(keys.expiresAt, sql`now()`));
+
+/** How many keys of the workspace work now. */
+export const activeKeyCount = (tx: Transaction, workspaceId: string): Promise<number> => tx.$count(keys, and(eq(keys.workspaceId, workspaceId), usable()));
 
 /** Re-reads the caller inside the unit of work: a role taken away since the request began stops the change. */
 async function manager(tx: Transaction, actor: ActorContext) {
@@ -134,7 +138,7 @@ export class ApiKeys implements OnModuleInit {
         }
         // Counting and adding happen one at a time per workspace, or two requests could both take the last place.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`integrations:api-keys:${caller.workspaceId}`}, 0))`);
-        const active = () => tx.$count(keys, and(eq(keys.workspaceId, caller.workspaceId), usable()));
+        const active = () => activeKeyCount(tx, caller.workspaceId);
         const planned = await this.entitlements.check(tx, caller.workspaceId, "api_keys", active);
         if (!planned && (await active()) >= MAX_ACTIVE_KEYS) {
           throw apiError(409, "KEY_LIMIT", `A workspace can have ${MAX_ACTIVE_KEYS} active keys. Revoke one you no longer use.`);
@@ -197,7 +201,8 @@ export class ApiKeys implements OnModuleInit {
 
   /**
    * The principal of the key in an `Authorization` header, or the same 401 for a missing, malformed, unknown, wrong,
-   * expired or revoked key and for a workspace that is not active (BR-INT-013, BR-INT-015). Commands check the key
+   * expired or revoked key and for a workspace that is not active (BR-INT-013, BR-INT-015). The holder of a good key of
+   * a suspended workspace is told so (BR-OPS-014). Commands check the key
    * again in their own unit of work through `PrincipalResolvers.reconfirm`.
    */
   async authenticate(authorization: string | undefined): Promise<DelegatedPrincipal> {
@@ -208,7 +213,9 @@ export class ApiKeys implements OnModuleInit {
     if (!row || !timingSafeEqual(row.secretHash, hashOf(secret))) throw unauthorized();
     if (row.revokedAt || row.expiresAt.getTime() <= Date.now()) throw unauthorized();
     await this.database.run({ workspaceId: row.workspaceId }, async (tx) => {
-      if ((await workspaceSettings(tx, row.workspaceId)).status !== "ACTIVE") throw unauthorized();
+      const { status, suspended } = await workspaceSettings(tx, row.workspaceId);
+      if (status !== "ACTIVE") throw unauthorized();
+      if (suspended) throw workspaceSuspended();
       if (row.lastUsedAt && Date.now() - row.lastUsedAt.getTime() < 60_000) return;
       await tx
         .update(keys)

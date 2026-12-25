@@ -296,7 +296,7 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
 
   /** Re-reads the caller inside the unit of work: a role taken away since the request began stops it. */
   private async authorize(tx: Transaction, actor: ActorContext, permission: Permission) {
-    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    const caller = await resolveActor(tx, actor.userId, actor.workspaceId, actor.whileSuspended);
     if (caller.membershipId !== actor.membershipId) throw notFound();
     if (!can(caller, permission)) throw forbidden();
   }

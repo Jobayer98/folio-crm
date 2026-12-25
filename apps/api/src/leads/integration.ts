@@ -179,3 +179,6 @@ async function customValuesFor(tx: Transaction, workspaceId: string, input: Reco
 function withoutEmpty(input: IntegrationLeadInput) {
   return Object.fromEntries(Object.entries(input).filter(([, value]) => (typeof value === "string" ? value.trim() !== "" : value !== undefined)));
 }
+
+/** `leadCount`: how many active leads the workspace has, for the platform's daily statistics. */
+export const leadCount = (tx: Transaction, workspaceId: string): Promise<number> => tx.$count(leads, and(eq(leads.workspaceId, workspaceId), isNull(leads.archivedAt)));

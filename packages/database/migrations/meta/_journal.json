@@ -610,6 +610,13 @@
       "when": 1798159526629,
       "tag": "0086_health_and_replays",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798169390660,
+      "tag": "0087_business_suspension",
+      "breakpoints": true
     }
   ]
 }

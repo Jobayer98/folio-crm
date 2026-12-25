@@ -62,6 +62,17 @@ export class WorkspaceSummary {
   @ApiProperty(role) role!: WorkspaceRole;
   @ApiProperty({ type: Boolean }) erasureRequested!: boolean;
   @ApiProperty({ type: String, format: "date-time", nullable: true }) erasureDueAt!: string | null;
+  @ApiProperty({ type: Boolean, description: "Closed by Folio (BR-OPS-014): its routes answer 403 WORKSPACE_SUSPENDED." }) suspended!: boolean;
+}
+export class WorkspaceSuspension {
+  @ApiProperty({ type: String, maxLength: 200 }) name!: string;
+  @ApiProperty({ type: String, format: "date-time" }) suspendedAt!: string;
+  @ApiProperty(role) role!: WorkspaceRole;
+  @ApiProperty({ type: [String], description: "Names of the active Owners." }) owners!: string[];
+  @ApiProperty({ type: String, nullable: true, description: "Folio's support address, when one is set." }) supportEmail!: string | null;
+}
+export class WorkspaceSuspensionResponse {
+  @ApiProperty({ type: WorkspaceSuspension }) data!: WorkspaceSuspension;
 }
 export class WorkspaceListResponse {
   @ApiProperty({ type: [WorkspaceSummary] }) data!: WorkspaceSummary[];

@@ -32,6 +32,10 @@ export type WorkspaceRole = (typeof workspaceRoles)[number];
 export const grantScopes = ["OWN", "TEAM", "DEPARTMENT", "ALL"] as const;
 export type GrantScope = (typeof grantScopes)[number];
 
+/** Why the platform closed a business (BR-OPS-014). Kept for administrators; the workspace only learns that it is closed. */
+export const suspensionCategories = ["TERMS_VIOLATION", "PAYMENT_ABUSE", "SECURITY_INCIDENT", "OWNER_REQUEST", "OTHER"] as const;
+export type SuspensionCategory = (typeof suspensionCategories)[number];
+
 export const workspaces = pgTable(
   "workspaces",
   {
@@ -46,6 +50,13 @@ export const workspaces = pgTable(
     erasureDueAt: instant("erasure_due_at"),
     erasureRequestedBy: uuid("erasure_requested_by"),
     erasureStartedAt: instant("erasure_started_at"),
+    suspendedAt: instant("suspended_at"),
+    suspensionCategory: text("suspension_category").$type<SuspensionCategory>(),
+    suspensionNote: text("suspension_note"),
+    // An administrator of the platform. No foreign key: the console's tables stand above this one.
+    suspendedBy: uuid("suspended_by"),
+    // When the last suspension ended. What was due before it is not sent late (BR-OPS-015).
+    reactivatedAt: instant("reactivated_at"),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -68,6 +79,14 @@ export const workspaces = pgTable(
         or (${t.status} = 'ERASURE_REQUESTED' and ${t.erasureRequestedAt} is not null and ${t.erasureDueAt} is not null)`,
     ),
     check("workspaces_version", sql`${t.version} >= 1`),
+    check(
+      "workspaces_suspension",
+      sql`num_nonnulls(${t.suspendedAt}, ${t.suspensionCategory}, ${t.suspensionNote}, ${t.suspendedBy}) in (0, 4)`,
+    ),
+    check("workspaces_suspension_category", sql`${t.suspensionCategory} in ('TERMS_VIOLATION', 'PAYMENT_ABUSE', 'SECURITY_INCIDENT', 'OWNER_REQUEST', 'OTHER')`),
+    check("workspaces_suspension_note", sql`char_length(${t.suspensionNote}) between 1 and 500`),
+    // The platform's list of businesses, newest first.
+    index("workspaces_registered").on(t.createdAt, t.id),
   ],
 );
 

@@ -389,17 +389,17 @@ export class Invitations {
     return row.workspaceId;
   }
 
-  /** Pending, unexpired, in an active workspace, and still carrying this hash; otherwise the generic 400. */
+  /** Pending, unexpired, in a workspace that is open, and still carrying this hash; otherwise the generic 400. */
   private async usable(tx: Transaction, workspaceId: string, hash: string, forUpdate: boolean) {
     const query = tx
-      .select({ ...columns, workspaceStatus: workspaces.status })
+      .select({ ...columns, workspaceStatus: workspaces.status, suspendedAt: workspaces.suspendedAt })
       .from(invitations)
       .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
       .where(and(eq(invitations.workspaceId, workspaceId), eq(invitations.tokenHash, hash)));
     const [row] = (await (forUpdate ? query.for("update", { of: invitations }) : query)) as Array<
-      InvitationRow & { workspaceStatus: string }
+      InvitationRow & { workspaceStatus: string; suspendedAt: Date | null }
     >;
-    if (row?.status !== "PENDING" || row.expired || row.workspaceStatus !== "ACTIVE") throw invalidLink();
+    if (row?.status !== "PENDING" || row.expired || row.workspaceStatus !== "ACTIVE" || row.suspendedAt) throw invalidLink();
     return row;
   }
 

@@ -6,7 +6,7 @@ import { startWorker } from "../dist/worker.js";
 import { Database } from "../dist/platform/database.js";
 import { maskEmail } from "../dist/tenancy/invitations.js";
 import { recordScope } from "../dist/tenancy/scope.js";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const T = {
@@ -679,6 +679,13 @@ test("Teams, invitations and scope against PostgreSQL, Redis and Mailpit", async
     } finally {
       await admin.query(
         "update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+    }
+    // AC-OPS-028: neither can a suspended one, and its name is not told.
+    await suspend(admin, ws.id);
+    try {
+      for (const answer of [await preview(target, link), await accept(target, link)]) assert.equal(answer.body.error.code, "INVITATION_INVALID");
+    } finally {
+      await reactivate(admin, ws.id);
     }
     assert.equal((await accept(target, link)).status, 200, "the same link works once the workspace is active again");
   });

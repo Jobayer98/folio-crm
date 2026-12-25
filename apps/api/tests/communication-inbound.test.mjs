@@ -13,7 +13,7 @@ import { GrantRefused, ProviderUnavailable } from "../dist/integrations/ports.js
 import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { Database, ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
 import { resolveActor } from "../dist/tenancy/public.js";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -562,6 +562,16 @@ test("TC-COM-002 inbound mail", async (t) => {
     requested.length = 0;
     ok(await call("POST", T.resume, { path: path(T.resume, { accountId: shared.id }), as: owner, body: { expectedVersion: paused.version } }));
     assert.deepEqual(requested, [shared.id], "resuming asks for a sync");
+  });
+
+  await t.test("AC-OPS-028: a suspended workspace has no mail read", async () => {
+    await suspend(admin, ws.id);
+    const calls = inbound.calls.length;
+    await run(shared);
+    assert.equal(inbound.calls.length, calls);
+    await reactivate(admin, ws.id);
+    await run(shared);
+    assert.ok(inbound.calls.length > calls, "and has again once it is open");
   });
 
   await t.test("a workspace that waits for its erasure has no mail read", async () => {

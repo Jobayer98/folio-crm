@@ -3,7 +3,7 @@ workspaces:
     tags: [tenancy]
     operationId: listMyWorkspaces
     summary: List the signed-in user's workspaces
-    description: Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time. Deactivated memberships are omitted. Not paginated. Reject query parameters.
+    description: Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time; a suspended one appears for all its members, flagged. Deactivated memberships are omitted. Not paginated. Reject query parameters.
     security:
       - accessCookie: []
     responses:
@@ -17,7 +17,7 @@ workspaces:
             schema: {$ref: "./schemas.yaml#/WorkspaceListResponse"}
             example:
               data:
-                - {id: "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c", name: "Northwind Studio", role: OWNER, erasureRequested: false, erasureDueAt: null}
+                - {id: "7f0c8a2e-3b1d-4c5e-9a6f-0d1e2f3a4b5c", name: "Northwind Studio", role: OWNER, erasureRequested: false, erasureDueAt: null, suspended: false}
       "400":
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
@@ -154,6 +154,42 @@ workspace:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+workspaceSuspension:
+  get:
+    tags: [tenancy]
+    operationId: getWorkspaceSuspension
+    summary: Read since when the workspace is suspended and who can help
+    description: >-
+      For every active member of a suspended workspace (BR-OPS-014): since when, the Owners' names and Folio's support
+      address. The category and the note stay with Folio's administrators. 404 while the workspace is not suspended.
+      Until it is reactivated every other route answers 403 WORKSPACE_SUSPENDED, except, for an Owner, getWorkspace,
+      getMyMembership, billing, exports with their field descriptions, and requestErasure. Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The suspension.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceSuspensionResponse"}
+            example: {data: {name: "Northwind Studio", suspendedAt: "2026-12-24T09:30:00.000Z", role: REP, owners: ["Ada Park"], supportEmail: null}}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":

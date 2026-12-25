@@ -15,7 +15,7 @@ import { createExportInput, importVersionInput, listExportsQuery, listImportRows
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { apiError, commandOperation, errors, failureCode, idempotencyKeyRequired, invalid, log, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { AcceptsMultipart, RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
+import { AcceptsMultipart, RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "../tenancy/public.js";
 import { Exports } from "./exports.js";
 import { Imports } from "./imports.js";
 import {
@@ -213,6 +213,7 @@ export class ExportsController {
 
   @Post()
   @WorksWhenLocked()
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("data.export")
   @HttpCode(200)
   @commandOperation()
@@ -248,6 +249,7 @@ export class ExportsController {
   }
 
   @Get()
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("data.export")
   @readOperation()
   @ApiQuery({ name: "cursor", required: false, schema: { type: "string", minLength: 1, maxLength: 1024 } })
@@ -263,6 +265,7 @@ export class ExportsController {
   }
 
   @Get(":exportId/file")
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("data.export")
   @readOperation()
   @uuidParam("exportId")

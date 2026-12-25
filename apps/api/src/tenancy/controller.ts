@@ -42,11 +42,13 @@ import {
   UpdateWorkspaceInput,
   WorkspaceListResponse,
   WorkspaceResponse,
+  WorkspaceSuspensionResponse,
 } from "./types.js";
 import { Erasure } from "./erasure.js";
 import { Memberships } from "./memberships.js";
-import { RequirePermission, WorksWhenLocked, actorOf } from "./pipeline.js";
+import { RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "./pipeline.js";
 import { errors, invalid, noQuery } from "../platform/public.js";
+import { Suspensions } from "./suspension.js";
 import { Workspaces } from "./workspaces.js";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -83,6 +85,7 @@ export class TenancyController {
     @Inject(Workspaces) private readonly workspaces: Workspaces,
     @Inject(Memberships) private readonly memberships: Memberships,
     @Inject(Erasure) private readonly erasure: Erasure,
+    @Inject(Suspensions) private readonly suspensions: Suspensions,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
 
@@ -120,6 +123,7 @@ export class TenancyController {
   }
 
   @Get(":workspaceId")
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("workspace.settings.read")
   @read()
   @inWorkspace()
@@ -150,6 +154,7 @@ export class TenancyController {
   }
 
   @Get(":workspaceId/me")
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("members.read")
   @read()
   @inWorkspace()
@@ -162,6 +167,20 @@ export class TenancyController {
     const actor = actorOf(req);
     const { applies } = this.entitlements;
     return { data: { ...this.workspaces.myMembership(actor), billingEnabled: applies, readOnly: applies && (await this.entitlements.isLocked(actor.workspaceId)) } };
+  }
+
+  @Get(":workspaceId/suspension")
+  @WorksWhileSuspended("MEMBER")
+  @RequirePermission("members.read")
+  @read()
+  @inWorkspace()
+  @ApiOperation({ operationId: "getWorkspaceSuspension", summary: "Read since when the workspace is suspended and who can help" })
+  @ApiOkResponse({ type: WorkspaceSuspensionResponse })
+  @ApiForbiddenResponse({ type: ApiError })
+  @ApiNotFoundResponse({ type: ApiError })
+  async suspension(@Req() req: Request): Promise<WorkspaceSuspensionResponse> {
+    noQuery(req);
+    return this.suspensions.get(actorOf(req));
   }
 
   @Get(":workspaceId/memberships")
@@ -208,6 +227,7 @@ export class TenancyController {
   }
 
   @Post(":workspaceId/erasure")
+  @WorksWhileSuspended("OWNER")
   @WorksWhenLocked()
   @RequirePermission("workspace.erase")
   @HttpCode(202)

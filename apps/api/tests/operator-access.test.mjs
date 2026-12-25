@@ -31,9 +31,20 @@ const rights = {
   operator_tokens: ["DELETE", "INSERT", "SELECT", "UPDATE"],
   operators: ["INSERT", "SELECT", "UPDATE"],
   outbox_events: ["INSERT"],
-  // Names of businesses, and deliveries without body and sender ID: the columns are checked below.
+  // Of these only the columns that a grant names, and never a customer's record: checked below.
   inbound_deliveries: ["SELECT"],
   workspaces: ["SELECT"],
+  workspace_memberships: ["SELECT"],
+  users: ["SELECT"],
+  subscriptions: ["SELECT"],
+  billing_plans: ["SELECT"],
+  usage_meters: ["SELECT"],
+  integration_connections: ["SELECT"],
+  workspace_statistics: ["DELETE", "SELECT"],
+  operator_businesses: ["SELECT"],
+  operator_business_members: ["SELECT"],
+  operator_business_connections: ["SELECT"],
+  operator_business_meters: ["SELECT"],
   health_samples: ["DELETE", "INSERT", "SELECT"],
   health_traffic: ["DELETE", "INSERT", "SELECT"],
   incidents: ["INSERT", "SELECT", "UPDATE"],
@@ -172,6 +183,13 @@ test("operator permissions and the console's database role", async (t) => {
     await refused(console, "update workspaces set name = 'x'");
     for (const column of ["payload", "external_id", "*"]) await refused(console, `select ${column} from inbound_deliveries`);
     for (const column of ["created_by_user_id", "timezone", "currency"]) await refused(console, `select ${column} from workspaces`);
+    for (const [table, column] of [
+      ["users", "password_hash"], ["workspace_memberships", "custom_role_id"], ["subscriptions", "provider_customer_id"], ["subscriptions", "provider_subscription_id"], ["billing_plans", "provider_price_id"],
+      ["integration_connections", "external_account_name"], ["integration_connections", "external_account_id"], ["integration_connections", "display_name"], ["integration_connections", "intake_public_id"], ["integration_connections", "status_reason"],
+    ]) await refused(console, `select ${column} from ${table}`);
+    for (const statement of ["update workspaces set suspended_at = null", "update subscriptions set state = 'ACTIVE'", "delete from workspace_memberships", "insert into workspace_statistics (workspace_id, day) select id, current_date from workspaces"]) await refused(console, statement);
+    // The CRM's role reads no view of the console, in or out of a workspace's context.
+    for (const view of ["operator_businesses", "operator_business_members", "operator_business_connections", "operator_business_meters"]) await refused(appRole, `select * from ${view}`);
     assert.deepEqual((await console.query("select name from workspaces")).rows, [{ name: "Pat Co" }]);
     await refused(console, "update incidents set title = 'x'");
     await refused(console, "delete from incidents");

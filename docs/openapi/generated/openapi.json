@@ -3791,6 +3791,1063 @@
         }
       }
     },
+    "/api/v1/operator/businesses": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listBusinesses",
+        "x-operator-permission": "businesses.view",
+        "summary": "List businesses",
+        "description": "A business is one workspace with its members and its subscription. search looks in its name and its owner's name and email, or for a whole ID. plan, status and subscription take several values. from and to are days of registration in UTC. lastActivityAt is counted once a day.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "subscription",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "owner",
+                "-owner",
+                "plan",
+                "-plan",
+                "members",
+                "-members",
+                "status",
+                "-status",
+                "subscription",
+                "-subscription",
+                "registered",
+                "-registered",
+                "activity",
+                "-activity"
+              ],
+              "default": "-registered"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of businesses.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/export": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "exportBusinesses",
+        "x-operator-permission": "businesses.view",
+        "summary": "Download the filtered businesses as CSV",
+        "description": "The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "subscription",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "owner",
+                "-owner",
+                "plan",
+                "-plan",
+                "members",
+                "-members",
+                "status",
+                "-status",
+                "subscription",
+                "-subscription",
+                "registered",
+                "-registered",
+                "activity",
+                "-activity"
+              ],
+              "default": "-registered"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Rows": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Complete": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses-summary": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getBusinessSummary",
+        "x-operator-permission": "businesses.view",
+        "summary": "Count businesses, and name their plans",
+        "description": "Business status and subscription are counted apart (BR-OPS-016). trialsEndingSoon end within 7 days.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessCountsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getBusiness",
+        "x-operator-permission": "businesses.view",
+        "summary": "Read a business",
+        "description": "suspension is null while the business is open; billing is null when it has no subscription.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The business.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/workspaces": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listBusinessWorkspaces",
+        "x-operator-permission": "businesses.view",
+        "summary": "List a business's workspaces with record counts",
+        "description": "The business itself first, then the others that its active Owners own, by name, up to 100. Counts only, never records. They are from countedDay; null until the first count.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its workspaces.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessWorkspaceListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/members": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listBusinessMembers",
+        "x-operator-permission": "businesses.view",
+        "summary": "List a business's members",
+        "description": "search looks in name and email. role and status take several values.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "role",
+                "-role",
+                "joined",
+                "-joined"
+              ],
+              "default": "role"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of members.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessMemberListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/usage": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getBusinessUsage",
+        "x-operator-permission": "businesses.view",
+        "summary": "Read what a business uses of its plan",
+        "description": "limit is null when no plan applies and 0 when the plan does not include it. used is null for what has no count.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Use and limits.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessUsageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/connections": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listBusinessConnections",
+        "x-operator-permission": "businesses.view",
+        "summary": "List what a business connected",
+        "description": "Newest first. No credential and no name of an outside account.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of connections.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessConnectionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/activity": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listBusinessActivity",
+        "x-operator-permission": "businesses.view",
+        "summary": "List what administrators did to a business",
+        "description": "From the operator log, newest first, without addresses and details. The business's own audit log is never read.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of entries.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessEntryListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/suspend": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "suspendBusiness",
+        "x-operator-permission": "businesses.suspend",
+        "summary": "Suspend a business",
+        "description": "Members are shown that it is suspended, API keys and public forms are refused, background work waits. Data, sessions and subscription stay (BR-OPS-014). confirmName is its name, exactly. 409 VERSION_CONFLICT or ALREADY_SUSPENDED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorBusinessSuspendInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The business as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/businesses/{businessId}/reactivate": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "reactivateBusiness",
+        "x-operator-permission": "businesses.suspend",
+        "summary": "Reactivate a suspended business",
+        "description": "Waiting work continues; reminders and emails whose time has passed are not sent late (BR-OPS-015). 409 VERSION_CONFLICT or NOT_SUSPENDED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorBusinessReactivateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The business as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorBusinessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/webhook-deliveries": {
       "get": {
         "tags": [
@@ -4983,7 +6040,7 @@
         ],
         "operationId": "listMyWorkspaces",
         "summary": "List the signed-in user's workspaces",
-        "description": "Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time. Deactivated memberships are omitted. Not paginated. Reject query parameters.",
+        "description": "Pre-membership read under the user's own context (D31). Returns workspaces where the user has an Active membership, with their role. A workspace awaiting erasure appears only for its Owners, flagged with its due time; a suspended one appears for all its members, flagged. Deactivated memberships are omitted. Not paginated. Reject query parameters.",
         "security": [
           {
             "accessCookie": []
@@ -5014,7 +6071,8 @@
                       "name": "Northwind Studio",
                       "role": "OWNER",
                       "erasureRequested": false,
-                      "erasureDueAt": null
+                      "erasureDueAt": null,
+                      "suspended": false
                     }
                   ]
                 }
@@ -5271,6 +6329,77 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/suspension": {
+      "get": {
+        "tags": [
+          "tenancy"
+        ],
+        "operationId": "getWorkspaceSuspension",
+        "summary": "Read since when the workspace is suspended and who can help",
+        "description": "For every active member of a suspended workspace (BR-OPS-014): since when, the Owners' names and Folio's support address. The category and the note stay with Folio's administrators. 404 while the workspace is not suspended. Until it is reactivated every other route answers 403 WORKSPACE_SUSPENDED, except, for an Owner, getWorkspace, getMyMembership, billing, exports with their field descriptions, and requestErasure. Reject query parameters.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The suspension.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSuspensionResponse"
+                },
+                "example": {
+                  "data": {
+                    "name": "Northwind Studio",
+                    "suspendedAt": "2026-12-24T09:30:00.000Z",
+                    "role": "REP",
+                    "owners": [
+                      "Ada Park"
+                    ],
+                    "supportEmail": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -34619,7 +35748,8 @@
           "name",
           "role",
           "erasureRequested",
-          "erasureDueAt"
+          "erasureDueAt",
+          "suspended"
         ],
         "properties": {
           "id": {
@@ -34644,6 +35774,10 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "suspended": {
+            "type": "boolean",
+            "description": "Closed by Folio (BR-OPS-014): its routes answer 403 WORKSPACE_SUSPENDED."
           }
         }
       },
@@ -37964,7 +39098,7 @@
       },
       "Reminder": {
         "type": "object",
-        "description": "An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled: member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019). sentAt is set exactly while Sent.",
+        "description": "An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled: member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019), workspace_suspended (its time passed while the workspace was suspended, BR-OPS-015). sentAt is set exactly while Sent.",
         "required": [
           "id",
           "remindAt",
@@ -37999,6 +39133,7 @@
               "task_finished",
               "assignee_inactive",
               "target_not_visible",
+              "workspace_suspended",
               null
             ]
           },
@@ -38027,6 +39162,893 @@
             "type": "string",
             "format": "date-time",
             "description": "An ISO 8601 instant with its offset, at least 1 minute and at most 1 year ahead (BR-ENG-017)."
+          }
+        }
+      },
+      "OperatorBusinessOwner": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorBusinessSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "owner",
+          "members",
+          "planCode",
+          "planName",
+          "subscription",
+          "registeredAt",
+          "lastActivityAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ERASING"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/OperatorBusinessOwner"
+          },
+          "members": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "planCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "planName": {
+            "type": "string",
+            "nullable": true
+          },
+          "subscription": {
+            "type": "string",
+            "enum": [
+              "TRIALING",
+              "ACTIVE",
+              "PAST_DUE",
+              "CANCELING",
+              "LOCKED",
+              null
+            ],
+            "nullable": true
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorBusinessListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorBusinessPlan": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorBusinessCounts": {
+        "type": "object",
+        "required": [
+          "all",
+          "active",
+          "suspended",
+          "erasing",
+          "trialing",
+          "trialsEndingSoon",
+          "pastDue",
+          "plans"
+        ],
+        "properties": {
+          "all": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suspended": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "erasing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialsEndingSoon": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pastDue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessPlan"
+            }
+          }
+        }
+      },
+      "OperatorBusinessCountsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorBusinessCounts"
+          }
+        }
+      },
+      "OperatorBusinessSuspension": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "suspendedAt",
+          "category",
+          "note",
+          "by"
+        ],
+        "properties": {
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "TERMS_VIOLATION",
+              "PAYMENT_ABUSE",
+              "SECURITY_INCIDENT",
+              "OWNER_REQUEST",
+              "OTHER"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorBusinessSubscription": {
+        "type": "object",
+        "nullable": true,
+        "required": [
+          "planCode",
+          "planName",
+          "state",
+          "interval",
+          "priceMinor",
+          "currency",
+          "seats",
+          "trialEndsAt",
+          "periodEndsAt",
+          "graceEndsAt"
+        ],
+        "properties": {
+          "planCode": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "TRIALING",
+              "ACTIVE",
+              "PAST_DUE",
+              "CANCELING",
+              "LOCKED"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "currency": {
+            "type": "string"
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialEndsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "periodEndsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "graceEndsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorBusiness": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "owner",
+          "members",
+          "planCode",
+          "planName",
+          "subscription",
+          "registeredAt",
+          "lastActivityAt",
+          "version",
+          "erasureDueAt",
+          "suspension",
+          "billing"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ERASING"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/OperatorBusinessOwner"
+          },
+          "members": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "planCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "planName": {
+            "type": "string",
+            "nullable": true
+          },
+          "subscription": {
+            "type": "string",
+            "enum": [
+              "TRIALING",
+              "ACTIVE",
+              "PAST_DUE",
+              "CANCELING",
+              "LOCKED",
+              null
+            ],
+            "nullable": true
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "erasureDueAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "suspension": {
+            "$ref": "#/components/schemas/OperatorBusinessSuspension"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/OperatorBusinessSubscription"
+          }
+        }
+      },
+      "OperatorBusinessResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorBusiness"
+          }
+        }
+      },
+      "OperatorBusinessWorkspace": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "createdAt",
+          "members",
+          "countedDay",
+          "contacts",
+          "companies",
+          "leads",
+          "deals"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ERASING"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "members": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "countedDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "contacts": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "companies": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "leads": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "deals": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorBusinessWorkspaceListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessWorkspace"
+            }
+          }
+        }
+      },
+      "OperatorBusinessMember": {
+        "type": "object",
+        "required": [
+          "id",
+          "userId",
+          "name",
+          "email",
+          "verified",
+          "role",
+          "status",
+          "joinedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "MANAGER",
+              "REP",
+              "CUSTOM"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DEACTIVATED"
+            ]
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OperatorBusinessMemberListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessMember"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorBusinessUsageItem": {
+        "type": "object",
+        "required": [
+          "key",
+          "used",
+          "limit"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "seats",
+              "storage_bytes",
+              "campaign_emails_month",
+              "whatsapp_conversations_month",
+              "ai_credits_month",
+              "sites",
+              "automation_rules",
+              "automation_runs_hour",
+              "automation_history_days",
+              "api_keys"
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorBusinessUsage": {
+        "type": "object",
+        "required": [
+          "countedDay",
+          "planName",
+          "items"
+        ],
+        "properties": {
+          "countedDay": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "planName": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessUsageItem"
+            }
+          }
+        }
+      },
+      "OperatorBusinessUsageResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorBusinessUsage"
+          }
+        }
+      },
+      "OperatorBusinessPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorBusinessConnection": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "scope",
+          "status",
+          "connectedBy",
+          "createdAt",
+          "lastSuccessAt",
+          "lastErrorAt",
+          "lastErrorCode"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "WORKSPACE",
+              "PERSONAL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ERROR",
+              "NEEDS_REAUTH",
+              "SUSPENDED",
+              "REVOKED"
+            ]
+          },
+          "connectedBy": {
+            "$ref": "#/components/schemas/OperatorBusinessPerson"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorBusinessConnectionListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessConnection"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorBusinessEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "occurredAt",
+          "operatorName",
+          "action",
+          "result",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "FAILURE",
+              "DENIED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorBusinessEntryListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorBusinessEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorBusinessSuspendInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "category",
+          "reason",
+          "confirmName"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "TERMS_VIOLATION",
+              "PAYMENT_ABUSE",
+              "SECURITY_INCIDENT",
+              "OWNER_REQUEST",
+              "OTHER"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          },
+          "confirmName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "OperatorBusinessReactivateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "WorkspaceSuspension": {
+        "type": "object",
+        "required": [
+          "name",
+          "suspendedAt",
+          "role",
+          "owners",
+          "supportEmail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceRole"
+              }
+            ]
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the active Owners."
+          },
+          "supportEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "Folio's support address, when one is set."
+          }
+        }
+      },
+      "WorkspaceSuspensionResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkspaceSuspension"
           }
         }
       },
@@ -48906,6 +50928,15 @@
         "schema": {
           "type": "string",
           "pattern": "^[A-Za-z0-9._:-]{1,200}$"
+        }
+      },
+      "BusinessId": {
+        "name": "businessId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "WebhookDeliveryId": {

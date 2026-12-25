@@ -1,5 +1,5 @@
 import { dealContacts, dealHistory, deals } from "@folio/database/schema/sales";
-import { and, asc, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import { apiError, notFound, type Transaction } from "../platform/public.js";
 import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
@@ -196,3 +196,6 @@ export async function dealAccess(tx: Transaction, actor: ActorContext, id: strin
   if (!row) throw notFound();
   return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
 }
+
+/** `dealCount`: how many active deals the workspace has, for the platform's daily statistics. */
+export const dealCount = (tx: Transaction, workspaceId: string): Promise<number> => tx.$count(deals, and(eq(deals.workspaceId, workspaceId), isNull(deals.archivedAt)));

@@ -368,3 +368,8 @@ WebhookDeliveryId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+BusinessId:
+  name: businessId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}

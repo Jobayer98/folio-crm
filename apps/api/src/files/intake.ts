@@ -215,3 +215,6 @@ async function used(tx: Transaction, workspaceId: string, except: Array<"UPLOADI
     .where(and(eq(files.workspaceId, workspaceId), notInArray(files.scanStatus, ["INFECTED", "PENDING_DELETE", ...except])));
   return Number(row?.bytes ?? 0);
 }
+
+/** `storedBytes`: how much of the workspace's storage is taken, for the platform's daily statistics. */
+export const storedBytes = (tx: Transaction, workspaceId: string): Promise<number> => used(tx, workspaceId, []);

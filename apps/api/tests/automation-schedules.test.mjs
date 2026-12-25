@@ -6,7 +6,7 @@ import { createApp } from "../dist/app.js";
 import { RuleDispatcher } from "../dist/automation/dispatcher.js";
 import { RuleSchedules } from "../dist/automation/schedules.js";
 import { Database } from "../dist/platform/public.js";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -209,6 +209,15 @@ test("TC-AUT-005 rules that start by the clock", async (t) => {
     assert.equal((await runsOf(rule)).length, 1);
     assert.equal((await mark(rule)).local.slice(0, 10), await day(1));
     await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
+
+    // AC-OPS-028, AC-OPS-030: a suspended workspace lets the day pass as well, and does not make up for it.
+    await suspend(admin, ws.id);
+    await due(rule);
+    await schedules.round();
+    assert.deepEqual([(await runsOf(rule)).length, (await mark(rule)).local.slice(0, 10)], [1, await day(1)]);
+    await reactivate(admin, ws.id);
+    await schedules.round();
+    assert.equal((await runsOf(rule)).length, 1);
 
     await act("pause", rule);
     await due(rule);

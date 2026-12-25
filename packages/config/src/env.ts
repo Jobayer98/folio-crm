@@ -227,6 +227,14 @@ export function readPublicApiRateLimit(env: Environment) {
   return integer(env, "PUBLIC_API_RATE_LIMIT_PER_MINUTE", 100_000, 600);
 }
 
+/** Where a customer reaches Folio's support by email; null when it is not set, and then no page offers it. */
+export function readSupportEmail(env: Environment): string | null {
+  const address = env.SUPPORT_EMAIL?.trim();
+  if (!address) return null;
+  if (address.length > 254 || !/^[^\s@<>,;"?&]+@[^\s@<>,;"?&]+$/.test(address)) throw new Error("SUPPORT_EMAIL must be one email address");
+  return address;
+}
+
 /**
  * Days between an Owner's erasure request and the start of erasure. The default is provisional
  * until the owner sets the waiting period.

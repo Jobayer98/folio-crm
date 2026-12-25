@@ -14,6 +14,8 @@ export function parse<T>(schema: Schema<T>, value: unknown): T {
 }
 
 export const textQuery = (name: string, maxLength = 2000) => ApiQuery({ name, required: false, schema: { type: "string", maxLength } });
+export const enumQuery = (name: string, values: string[], preset?: string) => ApiQuery({ name, required: false, schema: { type: "string", enum: values, ...(preset && { default: preset }) } });
+export const dayQuery = (name: string) => ApiQuery({ name, required: false, schema: { type: "string", format: "date" } });
 /** Comes above the other queries of an operation: decorators run from the last to the first. */
 export const pageQueries = () =>
   applyDecorators(

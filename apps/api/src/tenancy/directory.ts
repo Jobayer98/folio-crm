@@ -25,6 +25,10 @@ export interface WorkspaceSettings {
   timezone: string;
   defaultPhoneRegion: string | null;
   status: string;
+  /** Closed by the platform: nobody works in it, and nothing goes out for it. */
+  suspended: boolean;
+  /** When its last suspension ended. What was due before it is not sent late (BR-OPS-015). */
+  reactivatedAt: Date | null;
 }
 
 /**
@@ -145,6 +149,8 @@ export async function workspaceSettings(tx: Transaction, workspaceId: string): P
       timezone: workspaces.timezone,
       defaultPhoneRegion: workspaces.defaultPhoneRegion,
       status: workspaces.status,
+      suspendedAt: workspaces.suspendedAt,
+      reactivatedAt: workspaces.reactivatedAt,
     })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId));
@@ -156,6 +162,8 @@ export async function workspaceSettings(tx: Transaction, workspaceId: string): P
     timezone: row.timezone,
     defaultPhoneRegion: row.defaultPhoneRegion,
     status: row.status,
+    suspended: row.suspendedAt !== null,
+    reactivatedAt: row.reactivatedAt,
   };
 }
 

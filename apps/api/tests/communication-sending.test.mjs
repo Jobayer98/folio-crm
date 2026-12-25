@@ -9,7 +9,7 @@ import { MailboxSync } from "../dist/communication/sync.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
 import { Database, EventConsumer, Jobs } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -295,6 +295,26 @@ test("TC-COM-005, TC-COM-006 sending and templates", async (t) => {
     await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [ws.id]);
     await send(id);
     assert.equal((await row(id)).status, "SENT");
+  });
+
+  await t.test("AC-OPS-030: a suspended workspace sends nothing; what waited is not sent late, and can be sent again by hand", async () => {
+    const write = async (text) => ok(await post(rae, T.reply, { conversationId }, { ...body, body: text }), 202).message.id;
+    const waiting = await write("Before the suspension");
+    await suspend(admin, ws.id);
+    const before = calls.length;
+    await send(waiting);
+    assert.deepEqual([calls.length, (await row(waiting)).status], [before, "QUEUED"]);
+    await reactivate(admin, ws.id);
+    await send(waiting);
+    await send(waiting);
+    assert.deepEqual([calls.length, (await row(waiting)).status, (await row(waiting)).failure_code], [before, "FAILED", "WORKSPACE_SUSPENDED"]);
+    ok(await post(rae, T.retry, { messageId: waiting }, undefined, null), 202);
+    await send(waiting);
+    assert.deepEqual([calls.length, (await row(waiting)).status], [before + 1, "SENT"], "its author decided to send it");
+    const fresh = await write("After it");
+    await send(fresh);
+    assert.equal((await row(fresh)).status, "SENT");
+    await admin.query("update workspaces set reactivated_at = null where id = $1", [ws.id]);
   });
 
   await t.test("a new email starts a conversation with its sender, its record and the people it names", async () => {

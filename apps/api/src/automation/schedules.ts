@@ -109,13 +109,13 @@ export class RuleSchedules implements OnModuleInit {
         await this.pausing.pause(tx, workspaceId, ruleId, "AUTHOR_INACTIVE");
         return false;
       }
-      const { timezone, status } = await workspaceSettings(tx, workspaceId);
+      const { timezone, status, suspended } = await workspaceSettings(tx, workspaceId);
       const period = mark.period ?? (await latestDay(tx, schedule.time, timezone));
       let found: { ids: string[]; next?: string } = { ids: [] };
       try {
-        // A workspace that waits for its erasure lets the day pass; the rule goes on if the erasure is called off.
+        // A workspace that is suspended or waits for its erasure lets the day pass; the rule goes on once it is open again.
         const target = await entities[schedule.record].target(tx, author);
-        if (status === "ACTIVE") found = await conditionSelect(tx, await onDay(tx, target, schedule, period), version.condition, mark.cursor ?? undefined, MAX_CONDITION_BATCH);
+        if (status === "ACTIVE" && !suspended) found = await conditionSelect(tx, await onDay(tx, target, schedule, period), version.condition, mark.cursor ?? undefined, MAX_CONDITION_BATCH);
       } catch (error) {
         if (!(error instanceof ConditionInvalid)) throw error;
         await this.pausing.pause(tx, workspaceId, ruleId, "CONDITION_INVALID", mark.ruleVersion);

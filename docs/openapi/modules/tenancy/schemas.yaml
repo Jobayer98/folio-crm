@@ -75,7 +75,7 @@ WorkspaceResponse:
     data: {$ref: "./schemas.yaml#/Workspace"}
 WorkspaceSummary:
   type: object
-  required: [id, name, role, erasureRequested, erasureDueAt]
+  required: [id, name, role, erasureRequested, erasureDueAt, suspended]
   properties:
     id: {type: string, format: uuid}
     name: {type: string, maxLength: 200}
@@ -83,6 +83,22 @@ WorkspaceSummary:
       allOf: [{$ref: "./schemas.yaml#/WorkspaceRole"}]
     erasureRequested: {type: boolean}
     erasureDueAt: {type: string, format: date-time, nullable: true}
+    suspended: {type: boolean, description: "Closed by Folio (BR-OPS-014): its routes answer 403 WORKSPACE_SUSPENDED."}
+WorkspaceSuspension:
+  type: object
+  required: [name, suspendedAt, role, owners, supportEmail]
+  properties:
+    name: {type: string, maxLength: 200}
+    suspendedAt: {type: string, format: date-time}
+    role:
+      allOf: [{$ref: "./schemas.yaml#/WorkspaceRole"}]
+    owners: {type: array, items: {type: string}, description: Names of the active Owners.}
+    supportEmail: {type: string, nullable: true, description: "Folio's support address, when one is set."}
+WorkspaceSuspensionResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/WorkspaceSuspension"}
 WorkspaceListResponse:
   type: object
   required: [data]

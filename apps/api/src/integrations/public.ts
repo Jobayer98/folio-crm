@@ -21,3 +21,5 @@ export { Disconnections } from "./disconnect.js";
 export { OAuthConnections, type ConnectionScope } from "./oauth.js";
 // The public API authenticates its callers with keys and acts as the key's principal.
 export { API_KEY_RESOLVER, ApiKeys } from "./api-keys.js";
+// The platform's console counts what a business has, never what it is.
+export { activeKeyCount } from "./api-keys.js";

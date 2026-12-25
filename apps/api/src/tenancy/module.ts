@@ -23,7 +23,8 @@ import { SharesController } from "./shares-controller.js";
 import { SignalsController } from "./signals-controller.js";
 import { Teams } from "./teams.js";
 import { TeamsController } from "./teams-controller.js";
-import { ErasureHold } from "./work-hold.js";
+import { Suspensions } from "./suspension.js";
+import { ClosedWorkspaceHold } from "./work-hold.js";
 import { Workspaces } from "./workspaces.js";
 import { ReassignmentsController } from "./reassignments-controller.js";
 import { Reassignments } from "./reassignments.js";
@@ -31,7 +32,7 @@ import { Reassignments } from "./reassignments.js";
 @Module({
   imports: [AuthModule],
   controllers: [TenancyController, InvitationsController, InvitationAcceptanceController, TeamsController, DepartmentsController, RolesController, SharesController, SignalsController, AuditController, ReassignmentsController],
-  providers: [Workspaces, ErasureHold, Memberships, Erasure, ErasureMail, ErasureParticipants, Invitations, InvitationMail, Teams, Departments, Roles, Shares, AuditLog, Reassignments, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
+  providers: [Workspaces, Suspensions, ClosedWorkspaceHold, Memberships, Erasure, ErasureMail, ErasureParticipants, Invitations, InvitationMail, Teams, Departments, Roles, Shares, AuditLog, Reassignments, WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
   exports: [WorkspacePipeline, MemberDirectory, DeliveryAddresses, PrincipalResolvers],
 })
 export class TenancyModule {}

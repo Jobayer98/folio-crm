@@ -7,7 +7,7 @@ import { IntegrationsErasure } from "../dist/integrations/erasure.js";
 import { API_KEY_RESOLVER, ApiKeys } from "../dist/integrations/public.js";
 import { Database } from "../dist/platform/database.js";
 import { PrincipalResolvers, principalCan, principalScope } from "../dist/tenancy/public.js";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const T = {
@@ -214,6 +214,14 @@ test("TC-INT-010 API keys", async (t) => {
     for (const answer of answers) assert.deepEqual(answer, answers[0]);
     assert.equal(answers[0].status, 401);
     await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null where id = $1", [other.id]);
+
+    // AC-OPS-028: a good key of a suspended workspace is told why; a bad one learns nothing. Afterwards the key works again.
+    await suspend(admin, ws.id);
+    const shut = await refusal(`Bearer ${first.secret}`);
+    assert.deepEqual([shut.status, shut.error.code], [403, "WORKSPACE_SUSPENDED"]);
+    assert.deepEqual(await refusal(`Bearer ${revoked.secret}`), answers[0]);
+    await reactivate(admin, ws.id);
+    assert.ok(await service.authenticate(`Bearer ${first.secret}`));
 
     const listed = (await list()).body.data;
     assert.equal(listed.find((key) => key.id === expired.key.id).status, "EXPIRED");

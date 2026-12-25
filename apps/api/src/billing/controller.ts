@@ -4,7 +4,7 @@ import { createCheckoutInput } from "@folio/contracts/billing";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
 import { MAX_PUBLIC_BODY, RateLimiter, apiError, commandOperation, errors, invalid, noBody, noQuery, readCapped, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
+import { RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "../tenancy/public.js";
 import { Payments } from "./payments.js";
 import { BillingInvoiceListResponse, BillingPlanListResponse, BillingRedirectResponse, BillingResponse, CreateCheckoutInput } from "./types.js";
 
@@ -15,6 +15,7 @@ export class BillingController {
   constructor(@Inject(Payments) private readonly payments: Payments) {}
 
   @Get()
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("billing.read")
   @readOperation()
   @uuidParam("workspaceId")
@@ -27,6 +28,7 @@ export class BillingController {
   }
 
   @Post("checkout")
+  @WorksWhileSuspended("OWNER")
   @WorksWhenLocked()
   @RequirePermission("billing.manage")
   @HttpCode(200)
@@ -44,6 +46,7 @@ export class BillingController {
   }
 
   @Post("portal")
+  @WorksWhileSuspended("OWNER")
   @WorksWhenLocked()
   @RequirePermission("billing.manage")
   @HttpCode(200)
@@ -59,6 +62,7 @@ export class BillingController {
   }
 
   @Get("invoices")
+  @WorksWhileSuspended("OWNER")
   @RequirePermission("billing.read")
   @readOperation()
   @uuidParam("workspaceId")

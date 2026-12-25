@@ -17,7 +17,7 @@ import { assertVisible as assertCustomersVisible } from "../customers/public.js"
 import { AccessTokens, ConnectionHealth, GrantRefused, ProviderUnavailable, connectionStates } from "../integrations/public.js";
 import { assertVisible as assertLeadsVisible } from "../leads/public.js";
 import { Database, Entitlements, JobQueues, Jobs, Participants, apiError, failureCode, idempotent, log, notFound, type Transaction } from "../platform/public.js";
-import { MemberDirectory, can, memberActor, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, can, memberActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 import { MailboxAdapters, SendRefused, type OutboundMail } from "./adapters.js";
 import { recordAssignment } from "./assignment.js";
 import { Attachments } from "./attachments.js";
@@ -186,7 +186,7 @@ export class Sending implements OnModuleInit {
       const [row] = await tx.select().from(messages).where(where).for("update");
       if (row?.status !== "FAILED" || row.failureCode === "BOUNCED") throw apiError(409, "MESSAGE_NOT_FAILED", "This email can't be sent again.");
       if (!mayRetry(actor, row)) throw apiError(403, "FORBIDDEN", "Only its author, an owner or an admin can send this email again.");
-      await tx.update(messages).set({ status: "QUEUED", failureCode: null }).where(where);
+      await tx.update(messages).set({ status: "QUEUED", failureCode: null, queuedAt: sql`statement_timestamp()` }).where(where);
       this.database.afterCommit(() => this.request({ workspaceId: actor.workspaceId, messageId }));
       await this.audience.announce(tx, actor.workspaceId, [found.conversationId]);
       return found.conversationId;
@@ -328,7 +328,7 @@ export class Sending implements OnModuleInit {
   /** Takes the message for one attempt, or records why it can't be sent. Undefined when there is nothing to do. */
   private claim(workspaceId: string, messageId: string) {
     return this.database.run({ workspaceId }, async (tx) => {
-      // The message waits, unchanged, until the workspace is paid for; the sweep then asks again.
+      // The message waits, unchanged, until the workspace is paid for or open again; the sweep then asks again.
       if (await this.entitlements.isHeld(workspaceId, tx)) return undefined;
       const where = and(eq(messages.workspaceId, workspaceId), eq(messages.id, messageId));
       const [row] = await tx.select({ message: messages, abandoned: sql<boolean>`coalesce(${stale}, false)` }).from(messages).where(where).for("update");
@@ -339,6 +339,9 @@ export class Sending implements OnModuleInit {
         return undefined;
       }
       if (message.status !== "QUEUED" && !(message.status === "SENDING" && abandoned)) return undefined;
+      // BR-OPS-015: written before a suspension that is over now. Its author decides whether it still fits.
+      const { reactivatedAt } = await workspaceSettings(tx, workspaceId);
+      if (reactivatedAt && message.queuedAt < reactivatedAt) return this.fail(tx, workspaceId, message, "WORKSPACE_SUSPENDED");
       const author = message.authorMembershipId ? await memberActor(tx, { workspaceId }, message.authorMembershipId) : null;
       if (!author || !can(author, "conversations.reply")) return this.fail(tx, workspaceId, message, "NOT_ALLOWED");
       const [account] = await tx

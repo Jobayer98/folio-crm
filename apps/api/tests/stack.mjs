@@ -208,3 +208,9 @@ export async function client(base) {
     return { status: res.status, body: json, headers: res.headers };
   };
 }
+
+/** Closes a workspace as the platform's console does, and opens it again, for suites that have no console. */
+export const suspend = (admin, id) =>
+  admin.query("update workspaces set suspended_at = now(), suspension_category = 'OTHER', suspension_note = 'For a test.', suspended_by = gen_random_uuid() where id = $1", [id]);
+export const reactivate = (admin, id) =>
+  admin.query("update workspaces set suspended_at = null, suspension_category = null, suspension_note = null, suspended_by = null, reactivated_at = now() where id = $1", [id]);

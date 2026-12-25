@@ -8,7 +8,7 @@ import { RequirePermission, actorOf, resolveActor } from "./pipeline.js";
 /**
  * The member's signal stream (Platform §20, BR-PLT-015 to 017): Server-Sent Events with topics and IDs only, opened
  * through the workspace pipeline like any read. Every check re-reads the session and the membership; a member who left
- * or signed out loses the stream at the next check.
+ * or signed out, or whose workspace was suspended, loses the stream at the next check.
  */
 @ApiTags("tenancy")
 @Controller("api/v1/workspaces/:workspaceId/signals")
@@ -40,7 +40,7 @@ export class SignalsController {
       } catch (error) {
         // A refused session or membership ends the stream; an outage does not.
         const status = (error as { getStatus?: () => number }).getStatus?.();
-        if (status === 401 || status === 404) return false;
+        if (status === 401 || status === 403 || status === 404) return false;
         throw error;
       }
     };

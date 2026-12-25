@@ -77,3 +77,5 @@ export { dealFacts } from "./references.js";
 export { Deals } from "./deals.js";
 // Files lets a member attach a file to a deal as they may change it.
 export { dealAccess } from "./references.js";
+/** The platform's console counts what a business has, never what it is. */
+export { dealCount } from "./references.js";

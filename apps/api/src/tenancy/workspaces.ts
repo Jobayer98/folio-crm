@@ -145,6 +145,7 @@ export class Workspaces {
           role: memberships.role,
           status: workspaces.status,
           erasureDueAt: workspaces.erasureDueAt,
+          suspendedAt: workspaces.suspendedAt,
         })
         .from(memberships)
         .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
@@ -164,6 +165,7 @@ export class Workspaces {
         role: row.role,
         erasureRequested: row.status === "ERASURE_REQUESTED",
         erasureDueAt: row.erasureDueAt?.toISOString() ?? null,
+        suspended: row.suspendedAt !== null,
       })),
     };
   }

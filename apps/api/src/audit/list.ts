@@ -57,3 +57,15 @@ export async function listEntries(tx: Transaction, workspaceId: string, filter: 
   const last = page.at(-1);
   return { rows: page, next: rows.length > limit && last ? { at: last.at, id: last.id } : null };
 }
+
+/** When a member last changed something in the workspace: a time only, for the platform's daily statistics. */
+export async function lastMemberEntryAt(tx: Transaction, workspaceId: string): Promise<Date | null> {
+  const [row] = await tx
+    .select({ at: auditLogs.occurredAt })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.workspaceId, workspaceId), eq(auditLogs.actorType, "MEMBER")))
+    // Word for word the order of the index.
+    .orderBy(sql`${auditLogs.occurredAt} desc nulls last`, sql`${auditLogs.id} desc nulls last`)
+    .limit(1);
+  return row?.at ?? null;
+}

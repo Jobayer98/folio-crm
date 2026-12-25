@@ -169,14 +169,15 @@ Reminder:
   description: >-
     An email to the task's assignee at remindAt (BR-ENG-017, BR-ENG-018). cancelReason is set exactly while Cancelled:
     member (a member removed it), reassigned (the task moved to someone else), task_finished (the task was completed or
-    cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019).
+    cancelled), assignee_inactive or target_not_visible (found when the reminder was about to be sent, BR-ENG-019),
+    workspace_suspended (its time passed while the workspace was suspended, BR-OPS-015).
     sentAt is set exactly while Sent.
   required: [id, remindAt, status, cancelReason, sentAt]
   properties:
     id: {type: string, format: uuid}
     remindAt: {type: string, format: date-time}
     status: {type: string, enum: [SCHEDULED, SENT, CANCELLED, FAILED]}
-    cancelReason: {type: string, nullable: true, enum: [member, reassigned, task_finished, assignee_inactive, target_not_visible, null]}
+    cancelReason: {type: string, nullable: true, enum: [member, reassigned, task_finished, assignee_inactive, target_not_visible, workspace_suspended, null]}
     sentAt: {type: string, format: date-time, nullable: true}
 TaskResponse:
   type: object

@@ -327,6 +327,8 @@ export const messages = pgTable(
     idempotencyKey: text("idempotency_key"),
     /** Why the latest attempt to send it failed; set exactly while it is FAILED. */
     failureCode: text("failure_code"),
+    /** When it was last put in the queue: at first, and again by each retry. */
+    queuedAt: instant("queued_at").defaultNow().notNull(),
     /** When the latest attempt to send it began; a later attempt first asks the provider whether it already went out. */
     attemptedAt: instant("attempted_at"),
     /** The words of the subject and the start of the text, for search. No language rules: customers write in any. */

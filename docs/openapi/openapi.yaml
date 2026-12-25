@@ -149,6 +149,28 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorJobRetry"
   "/api/v1/operator/jobs/{queue}/{jobId}/cancel":
     $ref: "./modules/operator-console/paths.yaml#/operatorJobCancel"
+  "/api/v1/operator/businesses":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinesses"
+  "/api/v1/operator/businesses/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessesExport"
+  "/api/v1/operator/businesses-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessesSummary"
+  "/api/v1/operator/businesses/{businessId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusiness"
+  "/api/v1/operator/businesses/{businessId}/workspaces":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessWorkspaces"
+  "/api/v1/operator/businesses/{businessId}/members":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessMembers"
+  "/api/v1/operator/businesses/{businessId}/usage":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessUsage"
+  "/api/v1/operator/businesses/{businessId}/connections":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessConnections"
+  "/api/v1/operator/businesses/{businessId}/activity":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessActivity"
+  "/api/v1/operator/businesses/{businessId}/suspend":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessSuspend"
+  "/api/v1/operator/businesses/{businessId}/reactivate":
+    $ref: "./modules/operator-console/paths.yaml#/operatorBusinessReactivate"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -185,6 +207,8 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/workspaces"
   "/api/v1/workspaces/{workspaceId}":
     $ref: "./modules/tenancy/paths.yaml#/workspace"
+  "/api/v1/workspaces/{workspaceId}/suspension":
+    $ref: "./modules/tenancy/paths.yaml#/workspaceSuspension"
   "/api/v1/workspaces/{workspaceId}/erasure":
     $ref: "./modules/tenancy/paths.yaml#/workspaceErasure"
   "/api/v1/workspaces/{workspaceId}/me":

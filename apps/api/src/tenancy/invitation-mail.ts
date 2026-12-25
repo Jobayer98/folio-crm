@@ -26,15 +26,15 @@ export class InvitationMail implements OnModuleInit {
     this.handlers.register({ name: "tenancy.invitation-email", ...invitationIssued, prepare: (tx, event) => this.prepare(tx, event) });
   }
 
-  /** Null when the invitation was accepted, revoked or has expired since, or its workspace closed. */
+  /** Null when the invitation was accepted, revoked or has expired since, or its workspace is closed. */
   private async prepare(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const invitationId = (event.payload as { invitationId?: unknown } | null)?.invitationId;
     if (typeof invitationId !== "string" || !event.workspaceId) return null;
     const [workspace] = await tx
-      .select({ name: workspaces.name, status: workspaces.status })
+      .select({ name: workspaces.name, status: workspaces.status, suspendedAt: workspaces.suspendedAt })
       .from(workspaces)
       .where(eq(workspaces.id, event.workspaceId));
-    if (workspace?.status !== "ACTIVE") return null;
+    if (workspace?.status !== "ACTIVE" || workspace.suspendedAt) return null;
     const token = randomBytes(32).toString("base64url");
     const [row] = await tx
       .update(invitations)

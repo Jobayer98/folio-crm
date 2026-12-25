@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createApp } from "../dist/app.js";
 import { BATCH, ImportRunner } from "../dist/data-transfer/process.js";
 import { Purges, RunLater } from "../dist/platform/public.js";
-import { client, startStack } from "./stack.mjs";
+import { client, reactivate, startStack, suspend } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -386,6 +386,19 @@ test("TC-DAT-003 import dry run and commit", async (t) => {
     } finally {
       await become(false);
     }
+  });
+
+  await t.test("AC-OPS-030: a suspended workspace imports nothing; the import then goes on, once", async () => {
+    const job = await validated(await map(await upload(owner, "LEAD", "Last name,Email\nPaused,paused@example.com\n"), owner), owner);
+    assert.equal((await step("commit", job, owner)).status, 202);
+    const made = () => count("select count(*) from leads where email = 'paused@example.com'");
+    await suspend(admin, ws.id);
+    await run(job);
+    assert.equal(await made(), 0);
+    await reactivate(admin, ws.id);
+    await run(job);
+    await run(job);
+    assert.deepEqual([(await get(job)).status, await made()], ["COMPLETED", 1]);
   });
 
   await t.test("a workspace that waits for its erasure imports nothing until that is called off", async () => {

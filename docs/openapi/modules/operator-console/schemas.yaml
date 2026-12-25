@@ -632,3 +632,219 @@ OperatorDeliveryCountsResponse:
   required: [data]
   properties:
     data: {$ref: "#/OperatorDeliveryCounts"}
+OperatorBusinessOwner:
+  type: object
+  nullable: true
+  required: [id, name, email]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string}
+OperatorBusinessPerson:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+OperatorBusinessSuspension:
+  type: object
+  nullable: true
+  required: [suspendedAt, category, note, by]
+  properties:
+    suspendedAt: {type: string, format: date-time}
+    category: {type: string, enum: [TERMS_VIOLATION, PAYMENT_ABUSE, SECURITY_INCIDENT, OWNER_REQUEST, OTHER]}
+    note: {type: string}
+    by: {type: string, nullable: true}
+OperatorBusinessSubscription:
+  type: object
+  nullable: true
+  required: [planCode, planName, state, interval, priceMinor, currency, seats, trialEndsAt, periodEndsAt, graceEndsAt]
+  properties:
+    planCode: {type: string}
+    planName: {type: string}
+    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED]}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    priceMinor: {type: integer, minimum: 0}
+    currency: {type: string}
+    seats: {type: integer, minimum: 0}
+    trialEndsAt: {type: string, format: date-time, nullable: true}
+    periodEndsAt: {type: string, format: date-time, nullable: true}
+    graceEndsAt: {type: string, format: date-time, nullable: true}
+OperatorBusinessSummary:
+  type: object
+  required: [id, name, status, owner, members, planCode, planName, subscription, registeredAt, lastActivityAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    status: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    owner: {$ref: "#/OperatorBusinessOwner"}
+    members: {type: integer, minimum: 0}
+    planCode: {type: string, nullable: true}
+    planName: {type: string, nullable: true}
+    subscription: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED, null], nullable: true}
+    registeredAt: {type: string, format: date-time}
+    lastActivityAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+OperatorBusinessListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorBusinessSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorBusiness:
+  type: object
+  required: [id, name, status, owner, members, planCode, planName, subscription, registeredAt, lastActivityAt, version, erasureDueAt, suspension, billing]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    status: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    owner: {$ref: "#/OperatorBusinessOwner"}
+    members: {type: integer, minimum: 0}
+    planCode: {type: string, nullable: true}
+    planName: {type: string, nullable: true}
+    subscription: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED, null], nullable: true}
+    registeredAt: {type: string, format: date-time}
+    lastActivityAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    erasureDueAt: {type: string, format: date-time, nullable: true}
+    suspension: {$ref: "#/OperatorBusinessSuspension"}
+    billing: {$ref: "#/OperatorBusinessSubscription"}
+OperatorBusinessResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorBusiness"}
+OperatorBusinessPlan:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string}
+    name: {type: string}
+OperatorBusinessCounts:
+  type: object
+  required: [all, active, suspended, erasing, trialing, trialsEndingSoon, pastDue, plans]
+  properties:
+    all: {type: integer, minimum: 0}
+    active: {type: integer, minimum: 0}
+    suspended: {type: integer, minimum: 0}
+    erasing: {type: integer, minimum: 0}
+    trialing: {type: integer, minimum: 0}
+    trialsEndingSoon: {type: integer, minimum: 0}
+    pastDue: {type: integer, minimum: 0}
+    plans: {type: array, items: {$ref: "#/OperatorBusinessPlan"}}
+OperatorBusinessCountsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorBusinessCounts"}
+OperatorBusinessWorkspace:
+  type: object
+  required: [id, name, status, createdAt, members, countedDay, contacts, companies, leads, deals]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    status: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    createdAt: {type: string, format: date-time}
+    members: {type: integer, minimum: 0}
+    countedDay: {type: string, format: date, nullable: true}
+    contacts: {type: integer, minimum: 0, nullable: true}
+    companies: {type: integer, minimum: 0, nullable: true}
+    leads: {type: integer, minimum: 0, nullable: true}
+    deals: {type: integer, minimum: 0, nullable: true}
+OperatorBusinessWorkspaceListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorBusinessWorkspace"}}
+OperatorBusinessMember:
+  type: object
+  required: [id, userId, name, email, verified, role, status, joinedAt]
+  properties:
+    id: {type: string, format: uuid}
+    userId: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string}
+    verified: {type: boolean}
+    role: {type: string, enum: [OWNER, ADMIN, MANAGER, REP, CUSTOM]}
+    status: {type: string, enum: [ACTIVE, DEACTIVATED]}
+    joinedAt: {type: string, format: date-time}
+OperatorBusinessMemberListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorBusinessMember"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorBusinessUsageItem:
+  type: object
+  required: [key, used, limit]
+  properties:
+    key: {type: string, enum: [seats, storage_bytes, campaign_emails_month, whatsapp_conversations_month, ai_credits_month, sites, automation_rules, automation_runs_hour, automation_history_days, api_keys]}
+    used: {type: integer, minimum: 0, nullable: true}
+    limit: {type: integer, minimum: 0, nullable: true}
+OperatorBusinessUsage:
+  type: object
+  required: [countedDay, planName, items]
+  properties:
+    countedDay: {type: string, format: date, nullable: true}
+    planName: {type: string, nullable: true}
+    items: {type: array, items: {$ref: "#/OperatorBusinessUsageItem"}}
+OperatorBusinessUsageResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorBusinessUsage"}
+OperatorBusinessConnection:
+  type: object
+  required: [id, provider, scope, status, connectedBy, createdAt, lastSuccessAt, lastErrorAt, lastErrorCode]
+  properties:
+    id: {type: string, format: uuid}
+    provider: {type: string}
+    scope: {type: string, enum: [WORKSPACE, PERSONAL]}
+    status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
+    connectedBy: {$ref: "#/OperatorBusinessPerson"}
+    createdAt: {type: string, format: date-time}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true}
+OperatorBusinessConnectionListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorBusinessConnection"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorBusinessEntry:
+  type: object
+  required: [id, occurredAt, operatorName, action, result, reason]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    operatorName: {type: string}
+    action: {type: string}
+    result: {type: string, enum: [SUCCESS, FAILURE, DENIED]}
+    reason: {type: string, nullable: true}
+OperatorBusinessEntryListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorBusinessEntry"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorBusinessSuspendInput:
+  type: object
+  additionalProperties: false
+  required: [version, category, reason, confirmName]
+  properties:
+    version: {type: integer, minimum: 1}
+    category: {type: string, enum: [TERMS_VIOLATION, PAYMENT_ABUSE, SECURITY_INCIDENT, OWNER_REQUEST, OTHER]}
+    reason: {type: string, minLength: 10, maxLength: 500}
+    confirmName: {type: string, minLength: 1, maxLength: 200}
+OperatorBusinessReactivateInput:
+  type: object
+  additionalProperties: false
+  required: [version, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    reason: {type: string, minLength: 10, maxLength: 500}

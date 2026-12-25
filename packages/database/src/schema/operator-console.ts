@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, index, inet, integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, date, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { workspaces } from "./tenancy.js";
 
 // The people who run Folio, apart from `users`. These tables belong to no workspace, so access is by database role: the
 // console's own role works with them, the application's role may only add log entries. The grants, the built-in roles and
@@ -142,3 +143,131 @@ export const operatorAuditLogs = pgTable("operator_audit_logs", {
   check("operator_audit_logs_reason", sql`char_length(${t.reason}) <= 500`),
   check("operator_audit_logs_size", sql`octet_length(coalesce(${t.before}::text, '') || coalesce(${t.after}::text, '') || coalesce(${t.details}::text, '')) <= 32768`),
 ]);
+
+/**
+ * What a business had on one day, counted in its own context by the worker (BR-OPS-012). Counts only: the console never
+ * reads the records.
+ */
+export const workspaceStatistics = pgTable("workspace_statistics", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  day: date("day").notNull(),
+  members: integer("members").notNull(),
+  contacts: integer("contacts").notNull(),
+  companies: integer("companies").notNull(),
+  leads: integer("leads").notNull(),
+  deals: integer("deals").notNull(),
+  storageBytes: bigint("storage_bytes", { mode: "number" }).notNull(),
+  automationRules: integer("automation_rules").notNull(),
+  apiKeys: integer("api_keys").notNull(),
+  lastActivityAt: instant("last_activity_at"),
+  countedAt: instant("counted_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ name: "workspace_statistics_pk", columns: [t.workspaceId, t.day] }),
+  index("workspace_statistics_day").on(t.day),
+  check("workspace_statistics_counts", sql`least(${t.members}, ${t.contacts}, ${t.companies}, ${t.leads}, ${t.deals}, ${t.storageBytes}, ${t.automationRules}, ${t.apiKeys}) >= 0`),
+]);
+
+// The console lists, filters and sorts by facts of several contexts at once. These views are its only way to them. They
+// run with the rights of whoever asks, so row security and the column grants of folio_operator still decide.
+
+/**
+ * One row per business: the workspace, its longest-standing active Owner, its subscription and its latest day. A trial,
+ * grace period or paid period that is over reads as locked, whether or not Billing's job has recorded it yet.
+ */
+export const operatorBusinesses = pgView("operator_businesses", {
+  id: uuid("id").notNull(),
+  name: text("name").notNull(),
+  createdAt: instant("created_at").notNull(),
+  version: integer("version").notNull(),
+  status: text("status").$type<"ACTIVE" | "SUSPENDED" | "ERASING">().notNull(),
+  suspendedAt: instant("suspended_at"),
+  suspensionCategory: text("suspension_category"),
+  suspensionNote: text("suspension_note"),
+  suspendedBy: uuid("suspended_by"),
+  erasureDueAt: instant("erasure_due_at"),
+  ownerId: uuid("owner_id"),
+  ownerName: text("owner_name"),
+  ownerEmail: text("owner_email"),
+  members: integer("members").notNull(),
+  planCode: text("plan_code"),
+  planName: text("plan_name"),
+  planInterval: text("plan_interval").$type<"MONTH" | "YEAR">(),
+  priceMinor: integer("price_minor"),
+  priceCurrency: text("price_currency"),
+  entitlements: jsonb("entitlements").$type<Record<string, number>>(),
+  subscriptionState: text("subscription_state").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED">(),
+  seats: integer("seats"),
+  trialEndsAt: instant("trial_ends_at"),
+  periodEndsAt: instant("period_ends_at"),
+  graceEndsAt: instant("grace_ends_at"),
+  countedDay: date("counted_day"),
+  contacts: integer("contacts"),
+  companies: integer("companies"),
+  leads: integer("leads"),
+  deals: integer("deals"),
+  storageBytes: bigint("storage_bytes", { mode: "number" }),
+  automationRules: integer("automation_rules"),
+  apiKeys: integer("api_keys"),
+  lastActivityAt: instant("last_activity_at"),
+}).with({ securityInvoker: true }).as(sql`
+  select w.id, w.name, w.created_at, w.version,
+    case when w.status <> 'ACTIVE' then 'ERASING' when w.suspended_at is not null then 'SUSPENDED' else 'ACTIVE' end as status,
+    w.suspended_at, w.suspension_category, w.suspension_note, w.suspended_by, w.erasure_due_at,
+    o.id as owner_id, o.name as owner_name, o.normalized_email as owner_email,
+    (select count(*)::int from workspace_memberships m where m.workspace_id = w.id and m.status = 'ACTIVE') as members,
+    s.plan_code, p.name as plan_name, p.interval as plan_interval, p.price_minor, p.currency as price_currency, p.entitlements,
+    case when s.trial_ends_at <= statement_timestamp() and s.state = 'TRIALING' or s.grace_ends_at <= statement_timestamp() and s.state = 'PAST_DUE'
+      or s.period_ends_at <= statement_timestamp() and s.state = 'CANCELING' then 'LOCKED' else s.state end as subscription_state, s.seats, s.trial_ends_at, s.period_ends_at, s.grace_ends_at,
+    d.day as counted_day, d.contacts, d.companies, d.leads, d.deals, d.storage_bytes, d.automation_rules, d.api_keys, d.last_activity_at
+  from workspaces w
+  left join lateral (
+    select u.id, u.name, u.normalized_email from workspace_memberships m join users u on u.id = m.user_id
+    where m.workspace_id = w.id and m.role = 'OWNER' and m.status = 'ACTIVE' order by m.created_at, m.id limit 1
+  ) o on true
+  left join subscriptions s on s.workspace_id = w.id
+  left join billing_plans p on p.code = s.plan_code
+  left join lateral (select * from workspace_statistics c where c.workspace_id = w.id order by c.day desc limit 1) d on true`);
+
+/** One row per membership, with the person behind it. */
+export const operatorBusinessMembers = pgView("operator_business_members", {
+  id: uuid("id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  verified: boolean("verified").notNull(),
+  role: text("role").$type<"OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM">().notNull(),
+  status: text("status").$type<"ACTIVE" | "DEACTIVATED">().notNull(),
+  joinedAt: instant("joined_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select m.id, m.workspace_id as business_id, m.user_id, u.name, u.normalized_email as email, u.verified_at is not null as verified,
+    m.role, m.status, m.created_at as joined_at
+  from workspace_memberships m join users u on u.id = m.user_id`);
+
+/** What a business connected, and who did it: no credential, no name of an outside account. */
+export const operatorBusinessConnections = pgView("operator_business_connections", {
+  id: uuid("id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  provider: text("provider").notNull(),
+  scope: text("scope").$type<"WORKSPACE" | "PERSONAL">().notNull(),
+  status: text("status").$type<"ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED">().notNull(),
+  connectedById: uuid("connected_by_id").notNull(),
+  connectedBy: text("connected_by").notNull(),
+  createdAt: instant("created_at").notNull(),
+  lastSuccessAt: instant("last_success_at"),
+  lastErrorAt: instant("last_error_at"),
+  lastErrorCode: text("last_error_code"),
+}).with({ securityInvoker: true }).as(sql`
+  select c.id, c.workspace_id as business_id, c.provider, c.scope, c.status, u.id as connected_by_id, u.name as connected_by,
+    c.created_at, c.last_success_at, c.last_error_at, c.last_error_code
+  from integration_connections c
+  join workspace_memberships m on m.workspace_id = c.workspace_id and m.id = c.created_by_membership_id
+  join users u on u.id = m.user_id`);
+
+/** What a business used of its monthly limits. */
+export const operatorBusinessMeters = pgView("operator_business_meters", {
+  businessId: uuid("business_id").notNull(),
+  key: text("key").notNull(),
+  period: text("period").notNull(),
+  used: bigint("used", { mode: "number" }).notNull(),
+}).with({ securityInvoker: true }).as(sql`select workspace_id as business_id, key, period, used from usage_meters`);

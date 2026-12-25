@@ -148,9 +148,7 @@ export class AutomationRules {
         throw apiError(409, "AUTHOR_INACTIVE", "This rule's author is no longer an Owner or Admin. Save the rule to take it over, then activate it.");
       }
       const { trigger } = await checked(tx, owner, version);
-      await this.entitlements.check(tx, rule.workspaceId, "automation_rules", () =>
-        tx.$count(automationRules, and(eq(automationRules.workspaceId, rule.workspaceId), eq(automationRules.status, "ACTIVE"))),
-      );
+      await this.entitlements.check(tx, rule.workspaceId, "automation_rules", () => activeRuleCount(tx, rule.workspaceId));
       await setSchedule(tx, rule.workspaceId, rule.id, rule.currentVersion, trigger);
       await update(tx, rule, { status: "ACTIVE", pauseReason: null });
       await audit(tx, caller, rule, "automation-rule.activated", { name: rule.name, version: rule.currentVersion });
@@ -337,3 +335,7 @@ async function refusalOf(check: () => Promise<unknown>): Promise<{ code: string;
     return { code, message: Object.values(details ?? {})[0] ?? message };
   }
 }
+
+/** How many rules of the workspace are active. */
+export const activeRuleCount = (tx: Transaction, workspaceId: string): Promise<number> =>
+  tx.$count(automationRules, and(eq(automationRules.workspaceId, workspaceId), eq(automationRules.status, "ACTIVE")));

@@ -191,7 +191,7 @@ export const tasks = pgTable(
 
 export const reminderStatuses = ["SCHEDULED", "SENT", "CANCELLED", "FAILED"] as const;
 /** Why a reminder was not sent: a member or a task change cancelled it, or the check before sending refused it. */
-export const reminderCancelReasons = ["member", "reassigned", "task_finished", "assignee_inactive", "target_not_visible"] as const;
+export const reminderCancelReasons = ["member", "reassigned", "task_finished", "assignee_inactive", "target_not_visible", "workspace_suspended"] as const;
 
 export const reminders = pgTable(
   "reminders",
@@ -222,7 +222,7 @@ export const reminders = pgTable(
     check("reminders_cancel_reason", sql`(${t.status} = 'CANCELLED') = (${t.cancelReason} is not null)`),
     check(
       "reminders_cancel_reason_value",
-      sql`${t.cancelReason} in ('member', 'reassigned', 'task_finished', 'assignee_inactive', 'target_not_visible')`,
+      sql`${t.cancelReason} in ('member', 'reassigned', 'task_finished', 'assignee_inactive', 'target_not_visible', 'workspace_suspended')`,
     ),
     check("reminders_sent_at", sql`(${t.status} = 'SENT') = (${t.sentAt} is not null)`),
     check("reminders_generation_positive", sql`${t.generation} >= 1`),

@@ -6,7 +6,7 @@ import { formDefinition } from "@folio/contracts/capture-forms";
 import { FormTokens } from "../dist/acquisition/form-tokens.js";
 import { createApp } from "../dist/app.js";
 import { ErasurePurgers, EventConsumer, Participants } from "../dist/platform/public.js";
-import { client, origin, startStack, validateResponse } from "./stack.mjs";
+import { client, origin, reactivate, startStack, suspend, validateResponse } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
 const T = {
@@ -368,6 +368,12 @@ test("TC-ACQ-009 visitors and their submissions", async (t) => {
     await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now(), erasure_due_at = now() + interval '30 days', erasure_requested_by = $2 where id = $1", [ws.id, ownerId]);
     assert.deepEqual(without(await visit("GET", PUBLIC, address(form))), unknown);
     await admin.query("update workspaces set status = 'ACTIVE', erasure_requested_at = null, erasure_due_at = null, erasure_requested_by = null where id = $1", [ws.id]);
+    // AC-OPS-028: a suspended workspace's form is as good as gone, until the workspace is open again.
+    await suspend(admin, ws.id);
+    assert.deepEqual(without(await visit("GET", PUBLIC, address(form))), unknown);
+    assert.deepEqual(without(await submit(form, jo())), unknown);
+    await reactivate(admin, ws.id);
+    assert.equal((await visit("GET", PUBLIC, address(form))).status, 200);
     assert.equal(await count("select count(*) from inbound_deliveries where target_id = $1", [form.id]), 0);
   });
 
