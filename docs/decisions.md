@@ -3719,3 +3719,29 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Trade-off.** The worker and mail delivery must be running. This avoids a shared default password or a setup link in process logs. Even a pending or suspended account prevents another automatic invitation. Only an explicit server command can replace the first invitation.
 
 **Status.** In review.
+
+## D217 · Plans with versions, and how they are built · 2026-12-26
+
+**Context.** The owner approved phase 1 of the platform admin and started phase 2. M34-C08 moves plans from the plan file to the admin site (O3). Prices are not decided, so today's plans stay samples.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Who writes plans | Only the admin site's database role. The CRM's role may read them, so a fault in the CRM cannot change a price |
+| 2 | Versions | One table. The database itself refuses a change to a published version, apart from its replacement and its Stripe price IDs |
+| 3 | Subscribers | Each keeps its version and price. A new seat count on the same plan keeps the version; choosing another plan takes the version on offer |
+| 4 | Month and year | One plan can have both prices. The checkout names the interval |
+| 5 | Unlimited | Stored as the largest whole number; only the screens say "Unlimited". Not possible for seats, storage, automation runs an hour and history |
+| 6 | Currency | Fixed per plan. A new plan takes the default plan's currency |
+| 7 | Publishing | Stripe's prices are created first. If that fails, the version stays a draft; trying again creates no second price. Without Stripe keys it is published without prices, and the worker adds them once the keys are there |
+| 8 | Plan file | Only for the first setup. It refuses to run once a plan was published or drafted in the admin site |
+| 9 | Moving today's plans | In one release instead of two, because nothing is deployed. The old columns of `billing_plans` stay until the owner agrees to drop them |
+| 10 | Modules in a plan | Recorded and shown. They switch nothing off until M34-C12 |
+| 11 | "Workspaces below 1" in BR-OPS-020 | Left out: a plan has no workspace limit (§O) |
+
+**Alternatives.** Writing plans with the CRM's database role, as §F first said: every fault in the CRM could then change prices. Copying plan and price into each subscription: two places that can disagree.
+
+**Consequences.** Migration 0090. BR-BIL-001, BR-OPS-020 and §F to §H say so. A trial of 0 days makes a new business read-only until it pays; the editor says this.
+
+**Status.** In review.

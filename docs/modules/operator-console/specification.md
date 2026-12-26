@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Phase 1, M34-C01 to C07, is built and in review (D206 to D212). First-start invitations updated 2026-12-26 (D216).
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Phase 1, M34-C01 to C07, is approved (2026-12-26; D206 to D214). First-start invitations updated 2026-12-26 (D216), in review. Phase 2: plans, M34-C08, are built and in review (D217).
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -88,7 +88,7 @@ A separate website for the people who run Folio. They sign in with their own acc
 | ID | Rule |
 |---|---|
 | BR-OPS-019 | **Plan versions.** A published version never changes. A plan has at most one draft. Subscribers stay on their version and price until someone changes their plan. Statuses: plan `draft`, `active`, `archived`; version `draft`, `published`, `superseded` |
-| BR-OPS-020 | **Publishing is refused** when: no module is chosen; a module's required module is missing; a module is "planned"; an entitlement has a value but its module is not included; members or workspaces are below 1. **It warns** when: a module is beta or preview; a quota is 0; the annual price is above 12 or below 7 monthly prices. Publishing asks for the plan's name and shows the changes from the current version |
+| BR-OPS-020 | **Publishing is refused** when: no module is chosen; a module's required module is missing; a module is "planned"; an entitlement has a value but its module is not included; there is no price; seats are below 1. **It warns** when: a module is beta or preview; a quota is 0; the annual price is above 12 or below 7 monthly prices. Publishing asks for the plan's name and shows the changes from the current version |
 | BR-OPS-021 | **Archive** needs a reason; the default plan cannot be archived. Subscribers continue. Discarding the draft of a never-published plan deletes the plan |
 | BR-OPS-022 | **Stripe keeps the truth about money** (BR-BIL-007, BR-BIL-008). Publishing creates the prices there. Each money action goes to Stripe with an idempotency key; the state changes when Stripe confirms it. If Stripe does not answer, the screen says that the result is unknown and shows it once known; it is never sent twice |
 | BR-OPS-023 | **Change plan.** An upgrade applies now and its difference goes on the next invoice; a downgrade applies at the next renewal and can be removed before. An ended subscription starts again with a new period. The dialog shows price, timing, limits already exceeded and modules lost. Exceeded limits follow BR-BIL-011 |
@@ -167,10 +167,11 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | IDN | `users` + | `disabled_at`, `disabled_reason`, `locked_at`, `failed_count`, `last_active_at` | Built, 0088 |
 | IDN | `auth_sessions` + | `ip`, `user_agent` | Built, 0088. Personal data: removed with the session. A renewed session is a new row, so its creation is "last seen" (at most 15 minutes behind) |
 | IDN | `user_security_events` | `user_id`, kind, IP, device, time | Built, 0088. The application may only add. Retention `[OPEN]` (W10): nothing is removed yet |
-| BIL | `billing_plans`, `billing_plan_versions`, `billing_addons` | version number, status, prices, `modules`, `entitlements`, trial days, note, provider price IDs | Today's plan rows become version 1 |
+| BIL | `billing_plans` +, `billing_plan_versions` | version number, state, name, description, note, price per month and year, trial days, `modules`, `entitlements`, provider price IDs | Built, 0090. Plans from before became version 1. A trigger keeps published versions unchanged. Only `folio_operator` writes them |
+| BIL | `billing_addons` | | With C09 |
 | BIL | `billing_coupons`, `billing_coupon_plans`, `billing_redemptions` | BR-OPS-026 | |
 | BIL | `billing_invoices`, `billing_payments`, `billing_refunds` | provider ID unique, workspace, amounts, status, failure code | Copy of what Stripe reports, for lists and sums; no card data beyond brand and last four |
-| BIL | `subscriptions` + , `subscription_events` | `plan_version_id`, `interval`, `coupon_id`, `paused_at`, planned change; timeline entries | |
+| BIL | `subscriptions` + , `subscription_events` | `plan_version_id`, `interval`, `coupon_id`, `paused_at`, planned change; timeline entries | `plan_version_id` and `interval` built, 0090 |
 | PLT | `platform_modules`, `feature_flags`, `feature_flag_targets`, `feature_flag_changes` | BR-OPS-030, 031 | |
 | PLT | `platform_providers` | provider, status, client ID, sealed secrets, last four, `rotated_at` | |
 | PLT | `system_email_templates`, `system_email_versions` | key, subject, body, version, note | |
@@ -180,7 +181,7 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | PLT | `inbound_deliveries` + | `replay_of` | Built, 0086 |
 | PLT | `erasure_ledger` + | `registered_at` | Built, 0089. When the erased workspace was created, for "gained and lost" |
 
-Indexes: every list by its default sort plus ID; `operator_audit_logs` also by operator, business and action. Migrations only add; the move of `billing_plans` to versions is done in two releases (add and copy, then switch).
+Indexes: every list by its default sort plus ID; `operator_audit_logs` also by operator, business and action. Migrations only add. `billing_plans` moved to versions in one release (D217); its old columns stay until the owner agrees to drop them.
 
 ### What the operator role may read
 
@@ -192,7 +193,7 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 | Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087); subscriptions and plans with prices; when each business came and went, from completed erasures only (0089) | Payment provider's IDs, outside accounts; who asked for an erasure |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
 
-Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables, and add OPS events to the outbox. `folio_app` can only add log entries.
+Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables and to plans (D217), and add OPS events to the outbox. It can write the provider's price IDs but not read them. `folio_app` can only add log entries.
 
 ## G. API
 
@@ -208,7 +209,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | | `suspendBusiness`, `reactivateBusiness` | `businesses.suspend` |
 | Users | `listPlatformUsers`, `exportPlatformUsers`, `getPlatformUserSummary`, `getPlatformUser`, `listUserMemberships`, `listUserSessions`, `listUserSecurityEvents`, `listUserAudit` | `users.view` |
 | | `disableUser`, `enableUser`, `unlockUser`, `resendUserVerification`, `revokeUserSession`, `revokeUserSessions` | `users.manage` |
-| Plans | `listPlatformPlans`, `comparePlans`, `getPlatformPlan`, `listPlanVersions`, `listPlanSubscribers` | `plans.view` |
+| Plans | `listPlatformPlans`, `exportPlatformPlans`, `getPlanSummary`, `getPlanCatalogue`, `comparePlans`, `getPlatformPlan`, `listPlanVersions`, `listPlanSubscribers` | `plans.view` |
 | | `createPlan`, `savePlanDraft`, `discardPlanDraft`, `checkPlanDraft` / `publishPlan`, `archivePlan` | `plans.manage` / `plans.publish` |
 | Subscriptions | `listSubscriptions`, `getSubscription` | `subscriptions.view` |
 | | `previewPlanChange`, `changeSubscriptionPlan`, `removePlannedChange`, `extendTrial`, `pauseSubscription`, `resumeSubscription`, `cancelSubscription`, `keepSubscription` | `subscriptions.manage` |
@@ -239,7 +240,7 @@ On the CRM's side, under `/{workspaceId}`:
 | `createSupportRequest`, `listSupportRequests`, `getSupportRequest`, `replyToSupportRequest` | The requester; Owners and Admins see all |
 | `listSupportAccess`, `approveSupportAccess`, `denySupportAccess`, `endSupportAccess` | Owner only |
 
-New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `REFUND_TOO_LARGE`, `ALREADY_SUSPENDED`, `NOT_SUSPENDED`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`.
+New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `PLAN_NOT_PUBLISHED`, `PLAN_ARCHIVED`, `DEFAULT_PLAN`, `NO_DEFAULT_PLAN`, `NO_DRAFT`, `NAME_TAKEN`, `REFUND_TOO_LARGE`, `ALREADY_SUSPENDED`, `NOT_SUSPENDED`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`, `PAYMENT_PROVIDER_UNAVAILABLE`.
 
 Limits per operator: sign-in 10 per 15 minutes per address and account; reading 300 a minute; changes 60 a minute; exports 10 an hour (proposed).
 

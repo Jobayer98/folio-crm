@@ -85,7 +85,7 @@ For an expired first invitation, set `OPERATOR_EMAIL` and `OPERATOR_NAME` and ru
 | `pnpm build` | Build every app and package |
 | `pnpm architecture:check` | Module boundary rules |
 | `pnpm db:generate` / `db:migrate` | Create or apply migrations (forward-only) |
-| `pnpm billing:plans` | Write the plans of the plan file to the database (samples by default) |
+| `pnpm billing:plans` | Set up the first plans from the plan file (samples by default). Later changes happen in the platform admin |
 | `pnpm api:lint` / `api:bundle` / `api:generate` / `api:check` | OpenAPI contract workflow ([guide](docs/openapi/README.md)) |
 | `pnpm audit --audit-level high` | Dependency audit |
 | `pnpm docs:check` | Documentation links and traceability |

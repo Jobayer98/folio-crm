@@ -11,9 +11,9 @@ The Owner chooses a plan in Folio and pays on Stripe's page. Changing the plan, 
 ## Try it in test mode
 
 1. Create a Stripe account and stay in test mode (a sandbox). No company registration is needed for this.
-2. In Stripe, create one product per plan with one monthly price **per seat**. For the samples the price can be 0.
-3. Copy `packages/database/billing-plans.sample.json` outside the repository and add `"providerPriceId": "price_…"` to each plan. Set `BILLING_PLANS_FILE` to that file and run `pnpm billing:plans`.
-4. In the settings of the customer portal, allow: change the card, see invoices, cancel at the period's end, change plan and quantity. List the products, and set each one's highest quantity to the plan's seats.
+2. Run `pnpm billing:plans` once for the first plans.
+3. After step 6, open each plan in the platform admin (Plans & Packages), start a new draft and publish it. Publishing creates the product and its prices **per seat** in Stripe. Without the platform admin: create the prices in Stripe yourself and put `"providerPriceId": "price_…"` in a copy of `packages/database/billing-plans.sample.json`, named by `BILLING_PLANS_FILE`, before step 2.
+4. In the settings of the customer portal, allow: change the card, see invoices, cancel at the period's end, change plan and quantity. List the products of step 3, and set each one's highest quantity to the plan's seats.
 5. Run `stripe listen --forward-to http://127.0.0.1:3001/hooks/billing` (Stripe's command-line tool). It prints a `whsec_…` secret.
 6. In `.env`: `BILLING_ENABLED=true`, `STRIPE_SECRET_KEY=sk_test_…`, `STRIPE_WEBHOOK_SECRET=whsec_…`. Restart the API and the worker.
 7. Open Settings → Billing, choose a plan and pay with Stripe's test card 4242 4242 4242 4242. Within about 20 seconds the workspace is `ACTIVE`.

@@ -18,7 +18,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | Release | M24, built right after M12 (D149) |
 | In scope | Plan catalogue, trial, checkout and customer portal hosted by the provider, provider webhooks, subscription states, seat count, entitlements and usage meters, grace and read-only lock, billing emails and banner |
 | Out of scope | Card storage, own invoicing engine for Folio's fees (the provider issues them), coupons, resellers, usage-based pricing beyond the meters below, tax calculation (the provider's tax feature, `[OPEN]`) |
-| Owned data | `billing_plans`, `subscriptions`, `usage_meters`, `billing_events` |
+| Owned data | `billing_plans`, `billing_plan_versions`, `subscriptions`, `usage_meters`, `billing_events` |
 
 ## B. Requirements
 
@@ -37,9 +37,9 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 
 | ID | Rule |
 |---|---|
-| BR-BIL-001 | **Plans** are rows written by Folio from an editable file (`pnpm billing:plans`), not edited in the app. A plan that leaves the file is no longer offered; workspaces that have it keep it. Until the owner sets them, the file holds the samples below, marked as samples; no real charging with them |
+| BR-BIL-001 | **Plans** are edited in the platform admin, in versions (D217; [BR-OPS-019 to 022](../operator-console/specification.md)). A workspace keeps its version and price until its plan is changed. The plan file (`pnpm billing:plans`) only sets up the first plans. Until the owner sets them, these are the samples below, marked as samples; no real charging with them |
 | BR-BIL-002 | **Entitlement keys** (closed list): `seats`, `storage_bytes`, `campaign_emails_month`, `whatsapp_conversations_month`, `ai_credits_month`, `sites`, `automation_rules`, `automation_runs_hour`, `automation_history_days`, `api_keys`. A missing key means "not included". Contacts, companies, leads and deals have no limit (`[OPEN]`, owner). Technical safety limits (email size, members per routing rule, runs per rule) are the same for every plan and are not entitlements |
-| BR-BIL-003 | **States**: `TRIALING → ACTIVE`, `TRIALING → LOCKED` (trial over, not paid), `ACTIVE → PAST_DUE → ACTIVE`, `PAST_DUE → LOCKED` (grace over), `ACTIVE → CANCELING → LOCKED` (period end), `CANCELING → ACTIVE` (cancellation undone), `LOCKED → ACTIVE` (payment). Trial and grace length are settings, 14 days each by default (`[OPEN]` until the owner confirms) |
+| BR-BIL-003 | **States**: `TRIALING → ACTIVE`, `TRIALING → LOCKED` (trial over, not paid), `ACTIVE → PAST_DUE → ACTIVE`, `PAST_DUE → LOCKED` (grace over), `ACTIVE → CANCELING → LOCKED` (period end), `CANCELING → ACTIVE` (cancellation undone), `LOCKED → ACTIVE` (payment). The trial length comes from the plan's version; without one, and for the grace period, it is a setting, 14 days by default (`[OPEN]` until the owner confirms) |
 | BR-BIL-004 | **Locked** means read-only: reads and exports work; every write returns 402 `WORKSPACE_LOCKED`, except billing actions, sign-out, erasure, actions that only take access away (revoke an API key, disconnect a connection or mailbox, withdraw an invitation, end a share, deactivate a member; D192), and requests that only look something up (searches, reports, previews and tests; D191). The lock holds from the moment the date passes, not from the next job run. Public endpoints (forms, booking, sites) stop accepting submissions and answer 404, so that a visitor does not learn why. Background work of the workspace (automation, email sync and sending, imports) pauses at its next safe point and continues after payment; missed schedule days follow BR-AUT-003 |
 | BR-BIL-005 | **Seats** = active memberships. The limit is the smaller of the plan's `seats` and the seats of the subscription. Inviting, accepting an invitation and reactivating a member past `seats` return 402 `SEAT_LIMIT`; the check locks the subscription row, so two people cannot take the last seat; adding seats goes through the portal. Removing a member frees a seat at once |
 | BR-BIL-006 | **Meters** count per calendar month in UTC. A metered action reserves its quantity in the same unit of work and fails with 402 `PLAN_LIMIT` when the meter would pass the limit |
@@ -71,8 +71,9 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 
 | Table | Columns (main) | Notes |
 |---|---|---|
-| `billing_plans` | `code`, `name`, `interval`, `price_minor`, `currency`, `entitlements` jsonb, `is_default`, `sample`, `active`, `provider_price_id` | Global, no RLS, read-only to the app |
-| `subscriptions` | `workspace_id`, `plan_code`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `plan_changed_at`, `trial_noticed_for`, `lock_noticed_for`, `version`, `provider_customer_id`, `provider_subscription_id` | One per workspace |
+| `billing_plans` | `code`, `name`, `currency`, `is_default`, `active`, `version` | Global, no RLS, read-only to the app. `interval`, `price_minor`, `entitlements`, `sample` and `provider_price_id` are from before the versions and no longer used |
+| `billing_plan_versions` | `plan_code`, `number`, `state`, `name`, `description`, `note`, `monthly_minor`, `yearly_minor`, `trial_days`, `modules`, `entitlements` jsonb, `sample`, `monthly_price_id`, `yearly_price_id`, `prices_live`, `published_at`, `published_by` | Global, no RLS, read-only to the app. One draft and one published version per plan |
+| `subscriptions` | `workspace_id`, `plan_code`, `plan_version_id`, `interval`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `previous_plan_version_id`, `plan_changed_at`, `trial_noticed_for`, `lock_noticed_for`, `version`, `provider_customer_id`, `provider_subscription_id` | One per workspace |
 | `usage_meters` | `workspace_id`, `key`, `period` (YYYY-MM), `used` | Unique `(workspace_id, key, period)`; updated with row lock |
 | `billing_events` | `provider_event_id` unique, `workspace_id`, `type`, `received_at`, `applied_at` | Idempotency of webhooks. Without `applied_at` it still waits for the provider's answer |
 

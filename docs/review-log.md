@@ -6190,3 +6190,36 @@ Baseline `c87195c`. The owner approved automatic initial setup for development, 
 **Limits and next step.** Owner review of D216. No staging or production deployment, external delivery, full suite or frontend rebuild. Release hosts still need the separate private admin site. Automatic approval review rejected the two local commits because this follow-up lacks explicit commit authorization. All files listed above remain uncommitted. Unrelated `.claude/` and the two untracked Next.js-generated app AGENTS files stay outside the change.
 
 **Commit follow-up, 2026-12-26.** The owner explicitly authorized local commits for the implementation and documentation above. D216 remains in review. No push or deployment.
+
+### 2026-12-26 · M34 phase 1 · approved
+
+The owner approved phase 1 of the platform admin (M34-C01 to C07, D206 to D214) and started phase 2. D215 and D216 stay in review.
+
+### 2026-12-26 · M34-C08 · Plans with versions (D217) · REVIEW
+
+Baseline `4d5f17e`. REQ-OPS-010, BR-OPS-019 to 022, AC-OPS-045 to 051. Migration 0090. No new dependency.
+
+**Result.** Plans & Packages in the platform admin: list, comparison, plan page (contents, versions, subscribers), editor with checks, publish, archive, discard. Subscriptions are tied to a version and an interval. Publishing creates the prices in Stripe. In the CRM a plan sold by month and by year is offered as two choices, and "Unlimited" is shown.
+
+**Files.** `packages/database` (schema, 0090, plan file), `packages/contracts`, `apps/api/src/billing`, `apps/api/src/operator-console`, `apps/admin/features/plans` and shared components (leave guard), `apps/web/features/billing`, contract YAML and generated files, tests `operator-plans`, `operator-plans-browser`, `plan-rows`.
+
+| Check | Result |
+|---|---|
+| `operator-plans` (server, fake Stripe) | 21 of 21. Conflicts, refusals per field, Stripe failure and retry, move of old plans, roles, database grants |
+| `operator-plans-browser` (Chromium) | 14 of 14. Wrong input, two editors, leaving unsaved, publish, archive, denied, failure, no sideways overflow at 390, 768, 1024 and 1440 |
+| Full suite in two halves | Database 7 of 7. 1,898 other tests: 1,891 passed, 1 skipped (symbolic links on Windows), 6 reported failures in 4 files, explained below |
+| The 4 files again | All pass: `operator-console-browser` and `mail` alone; `operator-users` and `observability` with other ports, because a local Folio held 3002 and 3004 |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check` | pass |
+| `api:diff 4d5f17e` | No breaking changes |
+
+**Test changes.** Fixtures write plans with versions. The search failure text and the ID of a plan choice changed with the screens. `foundation.test.mjs` fails when Compose reads an `OPERATOR_DB_PASSWORD` from `.env`; run it with that variable empty.
+
+**Security.** Only `folio_operator` writes plans; `folio_app` reads them. It can write but not read Stripe's price IDs. Every change needs `plans.manage` or `plans.publish` and is logged in the same transaction. A database trigger keeps published versions unchanged.
+
+**Manual test.** `pnpm db:migrate`, `pnpm billing:plans` (only if there are no plans), `pnpm build`, restart API, worker and admin site. Open Plans & Packages, start a draft of Growth, change the price, save, publish by typing its name. Expect version 2 on offer, version 1 "Superseded" with its subscribers, and entries in Audit Logs.
+
+**Not verified.** A real Stripe account; the local database was not migrated, because the owner's local app was running on it.
+
+**Open.** Real plans and prices; dropping the unused columns of `billing_plans`. Modules in a plan switch nothing off until M34-C12.
+
+**Handoff.** Next proposed: M34-C09, coupons and add-ons, after the owner's review. The editor's Add-ons section comes with it.
