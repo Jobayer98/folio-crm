@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { leaveFor } from "../../components/leave-guard";
 import { Dialog } from "../../components/overlays";
 import type { NavGroup } from "./navigation";
 
@@ -37,7 +38,7 @@ export function useShortcuts(actions: Actions) {
         const page = groups.flatMap((group) => group.items).find((item) => item.key === key);
         if (page) {
           event.preventDefault();
-          router.push(page.href);
+          leaveFor(page.href, router.push);
         }
         return;
       }

@@ -42,9 +42,20 @@ function Field({ label, hint, error, className, required, children }: FieldProps
 
 const field = ({ label, hint, error, className }: FieldProps) => ({ label, ...(hint && { hint }), error, ...(className && { className }) });
 
-export const TextField = ({ label, hint, error, className, inputClass, ...input }: FieldProps & Omit<ComponentProps<"input">, "className"> & { inputClass?: string }) => (
+/** `before` and `after` are units that stand beside what is typed. */
+export const TextField = ({ label, hint, error, className, inputClass, before, after, ...input }: FieldProps & Omit<ComponentProps<"input">, "className"> & { inputClass?: string; before?: string; after?: string }) => (
   <Field {...field({ label, error, ...(hint && { hint }), ...(className && { className }) })} required={input.required}>
-    {(ids) => <input {...input} {...ids} className={`input ${inputClass ?? ""}`} />}
+    {(ids) => {
+      const control = <input {...input} {...ids} className={`input ${inputClass ?? ""}`} />;
+      if (!before && !after) return control;
+      return (
+        <div className="input-group">
+          {before && <span className="addon">{before}</span>}
+          {control}
+          {after && <span className="addon">{after}</span>}
+        </div>
+      );
+    }}
   </Field>
 );
 

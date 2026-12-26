@@ -170,6 +170,8 @@ export interface ConfirmProps {
   reasonLabel?: string;
   /** Asks for this text to be typed. */
   type?: string;
+  /** What else to look at before deciding. */
+  children?: ReactNode;
   /** The dialog closes when it succeeds, and keeps what was typed when it fails. */
   onConfirm: (values: Confirmed) => Promise<unknown>;
 }
@@ -182,7 +184,7 @@ export function ConfirmDialog(props: ConfirmProps) {
     </Dialog>
   );
 }
-function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, reasonLabel, type, onConfirm }: ConfirmProps) {
+function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, reasonLabel, type, children, onConfirm }: ConfirmProps) {
   const [errors, setErrors] = useState<Confirmed>({});
   const [failed, setFailed] = useState<unknown>();
   const [pending, setPending] = useState(false);
@@ -226,6 +228,7 @@ function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, r
             ))}
           </ul>
         </Callout>
+        {children}
         {categories && (
           <SelectField label="Reason" name="category" required defaultValue="" error={errors.category}>
             <option value="">Choose a reason</option>

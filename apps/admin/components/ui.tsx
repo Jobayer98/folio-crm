@@ -1,3 +1,4 @@
+import { UNLIMITED } from "@folio/contracts/billing";
 import type { LucideIcon } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleCheck, CloudOff, Info, SearchX, ShieldX, TriangleAlert } from "lucide-react";
 import Link from "next/link";
@@ -176,7 +177,8 @@ export function UsageBar({ label, used, limit, format, rate = false }: { label: 
   const over = limit !== null && used !== null && used > limit;
   const note = over ? "Over limit" : share >= 0.8 ? "Near limit" : undefined;
   const known = used === null ? "Not counted yet" : format(used);
-  const text = rate ? format(limit ?? 0) : limit === null ? known : limit === 0 && !used ? "Not included" : used === null ? `${known}, up to ${format(limit)}` : `${known} of ${format(limit)}`;
+  const unlimited = limit === UNLIMITED;
+  const text = unlimited ? (used === null || rate ? "Unlimited" : `${known}, unlimited`) : rate ? format(limit ?? 0) : limit === null ? known : limit === 0 && !used ? "Not included" : used === null ? `${known}, up to ${format(limit)}` : `${known} of ${format(limit)}`;
   const width = Math.min(100, Math.round((over ? 1 : share) * 100));
   return (
     <div className="usage">
@@ -192,7 +194,7 @@ export function UsageBar({ label, used, limit, format, rate = false }: { label: 
           )}
         </span>
       </div>
-      {!rate && Boolean(limit) && used !== null && (
+      {!rate && !unlimited && Boolean(limit) && used !== null && (
         <div className="bar" aria-hidden="true">
           <span data-tone={over ? "danger" : note ? "warning" : "primary"} style={{ width: `${width}%` }} />
         </div>

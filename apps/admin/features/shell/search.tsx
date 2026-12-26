@@ -1,12 +1,14 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CircleUser, Search, User } from "lucide-react";
+import { Building2, CircleUser, Package, Search, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog as RadixDialog } from "radix-ui";
 import { type KeyboardEvent, useEffect, useState } from "react";
+import { leaveFor } from "../../components/leave-guard";
 import { Button, Icon, Spinner } from "../../components/ui";
 import { type Schema, api } from "../../lib/api";
+import { sentence } from "../../lib/format";
 import type { NavGroup } from "./navigation";
 import { type Session, useSession } from "./session";
 
@@ -32,9 +34,8 @@ export const SearchDialog = ({ open, onOpenChange, groups }: Props) => (
 
 /** Names only what the operator may find. */
 export function searchWords(can: Session["can"]): string {
-  const [businesses, users] = [can("businesses.view"), can("users.view")];
-  if (businesses && users) return "Search pages, businesses, users…";
-  return businesses ? "Search pages and businesses…" : users ? "Search pages and users…" : "Search pages…";
+  const found = [can("businesses.view") && "businesses", can("users.view") && "users", can("plans.view") && "plans"].filter(Boolean);
+  return found.length === 1 ? `Search pages and ${found[0]}…` : `Search ${["pages", ...found].join(", ")}…`;
 }
 
 interface Entry {
@@ -45,7 +46,7 @@ interface Entry {
 }
 const SHORTEST = 2;
 
-/** Businesses and users by name, email or ID, once the typing pauses. */
+/** Businesses, users and plans by name, email or ID, once the typing pauses. */
 function useRecords(text: string) {
   const { can } = useSession();
   const [settled, setSettled] = useState("");
@@ -54,7 +55,7 @@ function useRecords(text: string) {
     const timer = setTimeout(() => setSettled(wanted), 250);
     return () => clearTimeout(timer);
   }, [wanted]);
-  const searchable = wanted.length >= SHORTEST && (can("businesses.view") || can("users.view"));
+  const searchable = wanted.length >= SHORTEST && (can("businesses.view") || can("users.view") || can("plans.view"));
   const query = useQuery({
     queryKey: ["search", settled],
     queryFn: ({ signal }) => api<Schema["OperatorSearchResponse"]>("GET", `search?search=${encodeURIComponent(settled)}`, { signal }),
@@ -81,12 +82,13 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
     { title: "Pages", entries: pages.filter(({ label, sub }) => words.every((word) => `${label} ${sub}`.toLowerCase().includes(word))) },
     { title: "Businesses", entries: (found?.businesses ?? []).map(({ id, name, ownerEmail, status }): Entry => ({ href: `/businesses/${id}`, label: name, icon: Building2, sub: status === "ACTIVE" ? (ownerEmail ?? "") : status === "SUSPENDED" ? "Suspended" : "Being erased" })) },
     { title: "Users", entries: (found?.users ?? []).map(({ id, name, email }): Entry => ({ href: `/users/${id}`, label: name, icon: User, sub: email })) },
+    { title: "Plans", entries: (found?.plans ?? []).map(({ code, name, status }): Entry => ({ href: `/plans/${code}`, label: name, icon: Package, sub: sentence(status) })) },
   ].filter(({ entries }) => entries.length > 0);
   const results = sections.flatMap(({ entries }) => entries);
   const chosen = Math.min(selected, results.length - 1);
   const go = (href: string) => {
     close();
-    router.push(href);
+    leaveFor(href, router.push);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -150,7 +152,7 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
         )}
         {failed && (
           <div className="palette-item" role="alert">
-            <span>Businesses and users could not be searched.</span>
+            <span>Businesses, users and plans could not be searched.</span>
             <Button small onClick={() => retry()}>
               Try again
             </Button>

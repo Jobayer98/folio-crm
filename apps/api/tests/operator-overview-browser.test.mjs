@@ -7,6 +7,7 @@ import { Worker } from "bullmq";
 import { chromium } from "playwright";
 import { JobQueues } from "../dist/platform/public.js";
 import { startConsole } from "./operator-stack.mjs";
+import { sellPlan, subscribeTo } from "./plan-rows.mjs";
 import { focusWithin, hasFocus, settled } from "./ui-ready.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -64,7 +65,9 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
   // A year of a small platform.
   const people = [];
   for (const [name, email] of [["Olga Berg", "olga@northwind.test"], ["Ravi Costa", "ravi@fabrikam.test"], ["Ines Falk", "ines@contoso.test"]]) people.push(await user(name, email));
-  await admin.query("insert into billing_plans (code, name, interval, price_minor, currency, entitlements, sample) values ('starter', 'Starter', 'MONTH', 1900, 'USD', '{}', false), ('growth', 'Growth', 'MONTH', 4900, 'USD', '{}', false), ('scale', 'Scale yearly', 'YEAR', 118800, 'USD', '{}', false), ('euro', 'Growth Europe', 'MONTH', 4500, 'EUR', '{}', false)");
+  for (const [code, name, interval, price, currency] of [["starter", "Starter", "MONTH", 1900, "USD"], ["growth", "Growth", "MONTH", 4900, "USD"], ["scale", "Scale yearly", "YEAR", 118800, "USD"], ["euro", "Growth Europe", "MONTH", 4500, "EUR"]]) {
+    await sellPlan(admin, { code, name, interval, price, currency });
+  }
   const names = ["Northwind Studio", "Fabrikam Retail", "Contoso Field Services", "Adatum Print", "Lucerne Bakery & Sons", "Tailspin Toys", "Wide World Importers", "Proseware", "Litware Labs", "Graphic Design Institute", "Humongous Assurance", "Alpine Ski House"];
   const states = ["TRIALING", "ACTIVE", "PAST_DUE", "ACTIVE", "TRIALING", "ACTIVE", "ACTIVE", "CANCELING", "ACTIVE", "ACTIVE", "ACTIVE", "ACTIVE"];
   const made = [];
@@ -73,9 +76,10 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     made.push(space);
     await admin.query("update workspaces set created_at = now() - make_interval(days => $2, hours => 2) where id = $1", [space.id, [0, 1, 6, 19, 28, 47, 80, 130, 165, 220, 300, 340][n]]);
     const state = states[n];
-    await admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, trial_ends_at, period_ends_at, grace_ends_at) values ($1, $2, $3, $4, $5, $6, $7)", [
-      space.id, ["starter", "growth", "scale", "euro"][n % 4], state, (n % 5) + 2, state === "TRIALING" ? new Date(Date.now() + (n + 1) * DAY) : null, state === "TRIALING" ? null : new Date(Date.now() + 20 * DAY), state === "PAST_DUE" ? new Date(Date.now() + 3 * DAY) : null,
-    ]);
+    const later = (days) => new Date(Date.now() + days * DAY);
+    await subscribeTo(admin, space.id, ["starter", "growth", "scale", "euro"][n % 4], state, {
+      seats: (n % 5) + 2, trial: state === "TRIALING" ? later(n + 1) : null, period: state === "TRIALING" ? null : later(20), grace: state === "PAST_DUE" ? later(3) : null,
+    });
     await admin.query("insert into workspace_statistics (workspace_id, day, members, contacts, companies, leads, deals, storage_bytes, automation_rules, api_keys, last_activity_at) values ($1, current_date, 1, 0, 0, 0, 0, 0, 0, 0, now() - make_interval(days => $2))", [space.id, n * 4]);
   }
   await admin.query("insert into erasure_ledger (workspace_id, registered_at, requested_at, started_at, completed_at) select gen_random_uuid(), now() - interval '400 days', now() - interval '1 day' * n, now() - interval '1 day' * n, now() - interval '1 day' * n from unnest(array[40, 100, 102, 200]) n");
@@ -301,7 +305,7 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     await page.getByText("No results for").waitFor();
     await page.route("**/operator/search?*", down);
     await field.fill("contoso");
-    await page.getByText("Businesses and users could not be searched.").waitFor();
+    await page.getByText("Businesses, users and plans could not be searched.").waitFor();
     await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("o");

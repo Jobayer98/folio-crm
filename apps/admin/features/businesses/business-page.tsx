@@ -150,7 +150,7 @@ const usePart = <T,>(id: string, part: string) => useQuery({ queryKey: ["busines
 const billingPairs = (billing: NonNullable<BusinessDetail["billing"]>): Array<readonly [string, ReactNode]> => {
   const { state, interval, priceMinor, currency, seats, trialEndsAt, periodEndsAt, graceEndsAt } = billing;
   return [
-    ["Plan", billing.planName],
+    ["Plan", `${billing.planName}, version ${billing.planVersion}`],
     ["Price", `${money(priceMinor, currency)} per seat a ${interval === "YEAR" ? "year" : "month"}`],
     ["Seats", number(seats)],
     ...(state === "TRIALING" && trialEndsAt ? ([["Trial ends", dateTime(trialEndsAt)]] as const) : []),
