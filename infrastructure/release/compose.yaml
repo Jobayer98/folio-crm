@@ -1,8 +1,7 @@
 # Folio release stack: everything on one Docker host, built from this checkout. Run from this directory:
-#   node init-env.mjs                     # once: writes .env with fresh secrets (add --domain for a real server)
+#   node init-env.mjs --env local         # once per host. See README.md for staging and production.
 #   docker compose up -d --build --wait   # build, migrate, start
-# `.env` chooses the files through COMPOSE_FILE: on your machine it adds compose.local.yaml (a mail catcher); on a
-# server with a domain it is this file alone. Only Caddy publishes ports. PostgreSQL and Redis publish none.
+# COMPOSE_FILE adds a loopback-only mail catcher for local and staging. Only Caddy publishes public ports.
 name: folio
 
 x-app: &app

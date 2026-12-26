@@ -1,5 +1,4 @@
-# On your machine only: a mail catcher in place of an email provider. It speaks SMTP with STARTTLS and a login, as a
-# provider does, so the production images run unchanged. Read the mail at http://localhost:8025.
+# Local and staging use a private mail catcher with STARTTLS and a login.
 services:
   # Makes the mail catcher's certificate once, into a volume the worker trusts. Kept on later runs.
   mail-cert:
@@ -41,6 +40,9 @@ services:
 
   worker:
     environment:
+      # A host shell's SMTP settings must never route test mail to a real provider.
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
       NODE_EXTRA_CA_CERTS: /tls/tls.crt
     volumes:
       - local-mail-tls:/tls:ro

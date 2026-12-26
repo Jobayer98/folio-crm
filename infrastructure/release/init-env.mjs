@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 // Writes infrastructure/release/.env with fresh random secrets. Node 22, no dependencies.
-//   node init-env.mjs                          # this machine: https://localhost, mail caught by Mailpit
-//   node init-env.mjs --https-port 8443        # the same on another port
-//   node init-env.mjs --domain crm.example.com # a server: automatic HTTPS; fill in the SMTP lines afterwards
+//   node init-env.mjs --env local
+//   node init-env.mjs --env staging --domain staging.example.com
+//   node init-env.mjs --env production --domain crm.example.com
 // Never overwrites an existing .env without --force: the database keeps the passwords it was created with.
 import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({
   options: {
+    env: { type: "string" },
     domain: { type: "string" },
     "https-port": { type: "string", default: "443" },
     "http-port": { type: "string", default: "80" },
@@ -20,20 +21,28 @@ const { values } = parseArgs({
 });
 
 const target = join(dirname(fileURLToPath(import.meta.url)), ".env");
-if (existsSync(target) && !values.force) {
-  console.error(`${target} already exists. Its passwords are the ones the database was created with.`);
-  console.error("Use --force only for a fresh start, together with: docker compose down --volumes");
-  process.exit(1);
-}
-
 const domain = values.domain?.trim().toLowerCase();
+// Preserve the original commands with and without --domain.
+const environment = values.env ?? (domain === undefined ? "local" : "production");
+if (!["local", "staging", "production"].includes(environment)) {
+  console.error("--env must be local, staging or production");
+  process.exit(2);
+}
+if (environment === "local" && domain !== undefined) {
+  console.error("Local uses localhost. Omit --domain.");
+  process.exit(2);
+}
+if (environment !== "local" && !domain) {
+  console.error(`--domain is required for ${environment}`);
+  process.exit(2);
+}
 if (domain !== undefined && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) {
   console.error("--domain must be a host name such as crm.example.com");
   process.exit(2);
 }
 for (const name of ["https-port", "http-port"]) {
   const port = Number(values[name]);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  if (!/^[1-9]\d{0,4}$/.test(values[name]) || port > 65535) {
     console.error(`--${name} must be a port number`);
     process.exit(2);
   }
@@ -42,15 +51,15 @@ for (const name of ["https-port", "http-port"]) {
 const secret = () => randomBytes(30).toString("base64url");
 const httpsPort = values["https-port"];
 const host = domain ?? "localhost";
+const catchMail = environment !== "production";
 const origin = `https://${host}${httpsPort === "443" ? "" : `:${httpsPort}`}`;
 
 const lines = [
   "# Folio release settings, written by init-env.mjs. Keep this file private (it is ignored by git) and keep a copy",
   "# of the passwords in a password manager: the database only accepts the values it was created with.",
   "",
-  domain
-    ? "COMPOSE_FILE=compose.yaml"
-    : "# This machine: compose.local.yaml adds the Mailpit mail catcher (http://localhost:8025).\nCOMPOSE_FILE=compose.yaml:compose.local.yaml",
+  `COMPOSE_PROJECT_NAME=folio-${environment}`,
+  catchMail ? "COMPOSE_FILE=compose.yaml:compose.local.yaml" : "COMPOSE_FILE=compose.yaml",
   "COMPOSE_PATH_SEPARATOR=:",
   "",
   "# Address. WEB_ORIGIN is the exact URL people open, with the port when it is not 443.",
@@ -75,7 +84,7 @@ const lines = [
   `REDIS_PASSWORD=${secret()}`,
   "",
   "# Email. Port 587 uses STARTTLS, 465 TLS.",
-  ...(domain
+  ...(!catchMail
     ? [
         "# Required: fill these in from your email provider before the first start.",
         "SMTP_HOST=",
@@ -104,7 +113,14 @@ const lines = [
   "",
 ];
 
-writeFileSync(target, lines.join("\n"), { mode: 0o600 });
-console.log(`Wrote ${target}`);
-console.log(domain ? "Next: fill in the SMTP lines, then run: docker compose up -d --build --wait" : "Next: docker compose up -d --build --wait");
+try {
+  writeFileSync(target, lines.join("\n"), { mode: 0o600, flag: values.force ? "w" : "wx" });
+} catch (error) {
+  if (error.code !== "EEXIST") throw error;
+  console.error(`${target} already exists. Keep it to preserve your database passwords and encryption keys.`);
+  process.exit(1);
+}
+console.log(`Wrote ${target} for ${environment}`);
+if (!catchMail) console.log("Fill in the SMTP settings and MAIL_FROM_ADDRESS in .env before starting.");
+console.log("Run docker compose up -d --build --wait");
 console.log(`Then open ${origin}`);
