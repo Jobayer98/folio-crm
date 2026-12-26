@@ -1,4 +1,5 @@
 "use client";
+import { UNLIMITED } from "@folio/contracts/billing";
 import { ExternalLink, Info } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -218,6 +219,8 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
 
 function Meter({ id, label, used, limit }: { id: string; label: string; used: number; limit: number }) {
   const full = used >= limit;
+  const endless = limit === UNLIMITED;
+  const text = endless ? `${count(used)}, unlimited` : `${count(used)} of ${count(limit)}`;
   return (
     <div className="grid gap-1.5">
       <div className="flex justify-between gap-3">
@@ -225,20 +228,22 @@ function Meter({ id, label, used, limit }: { id: string; label: string; used: nu
           {label}
         </span>
         <span className={full ? "font-medium text-warning tabular-nums" : "text-ink-muted tabular-nums"}>
-          {count(used)} of {count(limit)}
+          {text}
         </span>
       </div>
-      <div
-        role="progressbar"
-        aria-labelledby={id}
-        aria-valuemin={0}
-        aria-valuemax={Math.max(limit, used, 1)}
-        aria-valuenow={used}
-        aria-valuetext={`${count(used)} of ${count(limit)}`}
-        className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
-      >
-        <div className={`h-full rounded-full ${full ? "bg-warning" : "bg-action"}`} style={{ width: `${full ? 100 : (used / limit) * 100}%` }} />
-      </div>
+      {!endless && (
+        <div
+          role="progressbar"
+          aria-labelledby={id}
+          aria-valuemin={0}
+          aria-valuemax={Math.max(limit, used, 1)}
+          aria-valuenow={used}
+          aria-valuetext={text}
+          className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
+        >
+          <div className={`h-full rounded-full ${full ? "bg-warning" : "bg-action"}`} style={{ width: `${full ? 100 : (used / limit) * 100}%` }} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { UNLIMITED } from "@folio/contracts/billing";
 import type { Billing, BillingInvoice, BillingPlan } from "./api";
 
 type State = Billing["state"];
@@ -28,7 +29,7 @@ export const interval = (plan: Pick<BillingPlan, "interval">) => (plan.interval 
 export const seatPrice = (plan: BillingPlan) => `${formatMinor(plan.priceMinor, plan.currency)} per seat ${interval(plan)}`;
 
 const number = new Intl.NumberFormat("en-GB");
-export const count = (value: number) => number.format(value);
+export const count = (value: number) => (value === UNLIMITED ? "Unlimited" : number.format(value));
 
 export const meterLabel: Record<Billing["meters"][number]["key"], string> = {
   campaign_emails_month: "Campaign emails",

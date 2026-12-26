@@ -15,6 +15,8 @@ import { billingApi, type Billing, type BillingPlan } from "./api";
 import { count, formatMinor, includedIn, interval, seatPrice } from "./labels";
 import { usePlans, useProviderPage } from "./queries";
 
+/** The same plan is on offer twice when it is sold by the month and by the year. */
+const offerOf = (plan: BillingPlan) => `${plan.code}:${plan.interval}`;
 const seatsIn = (plan: BillingPlan) => plan.entitlements.seats ?? 1;
 
 /** Which plan and how many seats. The payment itself happens on the provider's page. */
@@ -52,13 +54,17 @@ export function PlanDialog({ billing, onClose }: { billing: Billing; onClose: ()
 
 function PlanForm({ plans, billing }: { plans: readonly BillingPlan[]; billing: Billing }) {
   const workspaceId = useWorkspaceId();
-  const [code, setCode] = useState(() => (plans.find((plan) => plan.code === billing.plan.code) ?? plans[0])?.code ?? "");
+  const [offer, setOffer] = useState(() => {
+    const same = plans.filter(({ code }) => code === billing.plan.code);
+    const start = same.find((plan) => plan.interval === billing.plan.interval) ?? same[0] ?? plans[0];
+    return start ? offerOf(start) : "";
+  });
   const [seats, setSeats] = useState(String(Math.max(1, billing.seats.used)));
   const [error, setError] = useState<string | undefined>();
   const pay = useProviderPage((body: Parameters<typeof billingApi.checkout>[1]) => billingApi.checkout(workspaceId, body));
-  const plan = plans.find((each) => each.code === code);
+  const plan = plans.find((each) => offerOf(each) === offer);
   const most = plan ? seatsIn(plan) : 1;
-  const parsed = createCheckoutInput.safeParse({ planCode: code, seats: seats.trim() === "" ? undefined : Number(seats) });
+  const parsed = createCheckoutInput.safeParse({ planCode: plan?.code, interval: plan?.interval, seats: seats.trim() === "" ? undefined : Number(seats) });
   const problem = !parsed.success
     ? (parsed.error.issues.find((issue) => issue.path[0] === "seats")?.message ?? "Choose a plan.")
     : parsed.data.seats > most
@@ -85,13 +91,13 @@ function PlanForm({ plans, billing }: { plans: readonly BillingPlan[]; billing: 
         name="billing-plan"
         legend="Plan"
         required
-        value={code}
+        value={offer}
         disabled={pay.leaving}
         onChange={(next) => {
-          setCode(next);
+          setOffer(next);
           clear();
         }}
-        options={plans.map((each) => ({ value: each.code, label: each.name, description: `${seatPrice(each)}, up to ${count(seatsIn(each))} seats` }))}
+        options={plans.map((each) => ({ value: offerOf(each), label: each.name, description: `${seatPrice(each)}, up to ${count(seatsIn(each))} seats. ${each.description}` }))}
         hint={plans.some((each) => each.sample) ? "These are sample plans. Pricing isn't decided yet, and no real card is charged." : undefined}
       />
       <FormField

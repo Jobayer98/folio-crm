@@ -132,7 +132,7 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
     await dialog.getByRole("radio", { name: /Growth/ }).waitFor();
     await tabTo(dialog.getByRole("radio", { name: /Growth/ }));
     await page.keyboard.press("ArrowUp");
-    await page.waitForFunction(() => document.querySelector('[role=radio][aria-checked=true]')?.id === "billing-plan-starter");
+    await page.waitForFunction(() => document.querySelector('[role=radio][aria-checked=true]')?.id === "billing-plan-starter:MONTH");
     const seats = dialog.getByRole("textbox", { name: "Seats" });
     assert.equal(await seats.inputValue(), "3", "one for each member");
     await both("billing-choose");
