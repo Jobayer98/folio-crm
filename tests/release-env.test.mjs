@@ -47,6 +47,7 @@ test("release environments have separate data, HTTPS origins and mail delivery",
     }
     const config = render({
       SMTP_HOST: "smtp.example.test", SMTP_PORT: "587",
+      ...(!local && { OPERATOR_DB_PASSWORD: "test-only", ADMIN_ORIGIN: "https://admin.example.test", OPERATOR_BOOTSTRAP_EMAIL: "owner@example.test" }),
       ...(production && { SMTP_USER: "test", SMTP_PASSWORD: "test-only", MAIL_FROM_ADDRESS: "sender@example.test" }),
     });
     assert.equal(config.status, 0, config.error?.message ?? config.stderr);
@@ -58,7 +59,12 @@ test("release environments have separate data, HTTPS origins and mail delivery",
     for (const service of [services.api, services.worker]) {
       assert.equal(service.environment.NODE_ENV, "production");
       assert.equal(service.environment.WEB_ORIGIN, `https://${domain}`);
+      assert.equal(service.environment.ADMIN_ORIGIN, local ? "" : "https://admin.example.test");
+      assert.equal(service.environment.OPERATOR_DB_PASSWORD, local ? "" : "test-only");
+      assert.equal(service.ports, undefined);
     }
+    assert.equal(services.api.environment.OPERATOR_BOOTSTRAP_EMAIL, local ? "" : "owner@example.test");
+    assert.equal(services.worker.environment.OPERATOR_BOOTSTRAP_EMAIL, undefined);
     assert.equal(services.caddy.environment.CADDY_TLS, local ? "tls internal" : "");
     assert.equal(services.worker.environment.SMTP_HOST, production ? "smtp.example.test" : "mailpit");
     assert.equal(services.worker.environment.SMTP_PORT, production ? "587" : "1025");

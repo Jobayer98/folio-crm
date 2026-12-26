@@ -71,6 +71,23 @@ export function readOperatorConsole(env: Environment) {
   return { origin: url.origin, port: env.OPERATOR_API_PORT === "0" ? 0 : integer(env, "OPERATOR_API_PORT", 65535, 3004) };
 }
 
+/** Only an isolated development setup may choose a recipient without an explicit address. */
+export function readOperatorBootstrap(env: Environment) {
+  if (env.NODE_ENV === "test") return null;
+  const portal = readOperatorConsole(env);
+  if (!portal) {
+    if (env.OPERATOR_BOOTSTRAP_EMAIL) throw new Error("OPERATOR_BOOTSTRAP_EMAIL requires OPERATOR_DB_PASSWORD.");
+    return null;
+  }
+  const local = env.NODE_ENV === "development" && readApiHost(env) === "127.0.0.1"
+    && env.PGHOST === "127.0.0.1" && env.REDIS_HOST === "127.0.0.1"
+    && portal.origin === "http://127.0.0.1:3003" && (env.MAIL_TRANSPORT ?? "mailpit") === "mailpit";
+  const email = env.OPERATOR_BOOTSTRAP_EMAIL ?? (local ? "admin@folio.test" : "");
+  if (!email) return null;
+  if (!mailReady(env)) throw new Error("Set MAIL_TRANSPORT=smtp for the first operator invitation.");
+  return { email, name: env.OPERATOR_BOOTSTRAP_NAME ?? "Platform Admin" };
+}
+
 /**
  * The email domains administrators may be invited from, in lower case. Null, outside production only, allows every one;
  * a production server without the setting allows none.

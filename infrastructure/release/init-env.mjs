@@ -83,6 +83,11 @@ const lines = [
   `ERASURE_DB_PASSWORD=${secret()}`,
   `REDIS_PASSWORD=${secret()}`,
   "",
+  "# Optional private admin site. Configure all three together before the first database start.",
+  `# OPERATOR_DB_PASSWORD=${secret()}`,
+  "# ADMIN_ORIGIN=",
+  "# OPERATOR_BOOTSTRAP_EMAIL=",
+  "",
   "# Email. Port 587 uses STARTTLS, 465 TLS.",
   ...(!catchMail
     ? [

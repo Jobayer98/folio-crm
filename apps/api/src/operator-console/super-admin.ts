@@ -1,11 +1,11 @@
 import { operatorRoles, operators } from "@folio/database/schema/operator-console";
 import { registration } from "@folio/contracts/auth";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { hashPassword } from "../auth/public.js";
 import type { OperatorDatabase, Transaction } from "../platform/public.js";
 import { adminOrigin } from "./http.js";
 import { SERVER_COMMAND, writeLog } from "./log.js";
-import { NO_AUTHENTICATOR, endSessions, endTokens, issueToken, secret } from "./sign-in.js";
+import { NO_AUTHENTICATOR, endSessions, endTokens, issueToken, queueInvitation, secret } from "./sign-in.js";
 
 export const SUPER_ADMIN = "Super Admin";
 
@@ -27,6 +27,25 @@ export async function superAdminRole(tx: Transaction) {
   return role.id;
 }
 
+/** The same role lock serializes concurrent API starts and the manual setup command. Never replace an account here. */
+export async function bootstrapSuperAdmin(database: OperatorDatabase, input: { name: string; email: string }): Promise<boolean> {
+  const email = read("email", input.email);
+  const name = read("name", input.name);
+  return database.run(async (tx) => {
+    const roleId = await superAdminRole(tx);
+    const [existing] = await tx.select({ id: operators.id }).from(operators).limit(1);
+    if (existing) return false;
+    const [operator] = await tx.insert(operators).values({ name, email, roleId }).returning({ id: operators.id });
+    if (!operator) throw new CommandRefused("The invitation could not be stored.");
+    const bootstrapEventId = await queueInvitation(tx, operator.id);
+    await writeLog(tx, "SUCCESS", {
+      actor: SERVER_COMMAND, source, action: "operator.invite", resource: { type: "operator", id: operator.id, label: name },
+      after: { role: SUPER_ADMIN, status: "INVITED" }, details: { bootstrapEventId },
+    });
+    return true;
+  });
+}
+
 /**
  * Invites the first Super Admin and returns the link, valid once for 72 hours (BR-OPS-001). Refuses while an active one
  * exists. Running it again before the invitation is accepted replaces the link, and another address replaces the person.
@@ -36,14 +55,20 @@ export async function inviteFirstSuperAdmin(database: OperatorDatabase, input: {
   const name = read("name", input.name);
   return database.run(async (tx) => {
     const roleId = await superAdminRole(tx);
+    // Lock before checking for acceptance. A worker may still be preparing the original invitation.
+    const pending = await tx.select({ id: operators.id }).from(operators)
+      .where(and(eq(operators.roleId, roleId), eq(operators.status, "INVITED"))).for("update");
     const [active] = await tx.select({ id: operators.id }).from(operators).where(and(eq(operators.roleId, roleId), eq(operators.status, "ACTIVE"))).limit(1);
     if (active) throw new CommandRefused("An active Super Admin exists already; nothing was changed.");
     const [same] = await tx.select().from(operators).where(eq(operators.email, email)).for("update");
     if (same && (same.status !== "INVITED" || same.roleId !== roleId)) throw new CommandRefused("This address belongs to another operator; nothing was changed.");
-    const others = await tx.select({ id: operators.id }).from(operators).where(and(eq(operators.roleId, roleId), eq(operators.status, "INVITED"), ne(operators.email, email)));
-    for (const other of others) await endTokens(tx, other.id, "INVITE");
+    for (const other of pending) {
+      if (other.id === same?.id) continue;
+      await tx.update(operators).set({ version: sql`${operators.version} + 1` }).where(eq(operators.id, other.id));
+      await endTokens(tx, other.id, "INVITE");
+    }
     const [operator] = same
-      ? await tx.update(operators).set({ name }).where(eq(operators.id, same.id)).returning({ id: operators.id })
+      ? await tx.update(operators).set({ name, version: sql`${operators.version} + 1` }).where(eq(operators.id, same.id)).returning({ id: operators.id })
       : await tx.insert(operators).values({ email, name, roleId }).returning({ id: operators.id });
     if (!operator) throw new CommandRefused("The invitation could not be stored.");
     const token = await issueToken(tx, operator.id, "INVITE");

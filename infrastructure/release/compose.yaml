@@ -167,6 +167,11 @@ services:
       NODE_OPTIONS: --max-old-space-size=320
       API_HOST: 0.0.0.0
       API_PORT: "3001"
+      OPERATOR_DB_PASSWORD: ${OPERATOR_DB_PASSWORD:-}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-}
+      OPERATOR_BOOTSTRAP_EMAIL: ${OPERATOR_BOOTSTRAP_EMAIL:-}
+      OPERATOR_BOOTSTRAP_NAME: ${OPERATOR_BOOTSTRAP_NAME:-Platform Admin}
+      OPERATOR_EMAIL_DOMAINS: ${OPERATOR_EMAIL_DOMAINS:-}
       # Metrics for a scraper on the internal network. The port is not published and Caddy does not route to it.
       METRICS_HOST: 0.0.0.0
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
@@ -240,6 +245,8 @@ services:
       FILE_MAX_MIB: ${FILE_MAX_MIB:-25}
       FILE_WORKSPACE_MIB: ${FILE_WORKSPACE_MIB:-5120}
       WORKER_HEALTH_HOST: 0.0.0.0
+      OPERATOR_DB_PASSWORD: ${OPERATOR_DB_PASSWORD:-}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-}
       # Links in emails.
       WEB_ORIGIN: ${WEB_ORIGIN:?set WEB_ORIGIN}
       MAIL_TRANSPORT: smtp

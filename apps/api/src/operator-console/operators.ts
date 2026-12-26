@@ -11,7 +11,7 @@ import { administer, assertMayGive, assertMayWeaken, assertNotLastSuperAdmin, fo
 import type { Source } from "./http.js";
 import { countRows, pageOf } from "./list.js";
 import { OperatorLog, writeLog, type LogEntry } from "./log.js";
-import { NO_AUTHENTICATOR, endSessions, endTokens, type OperatorContext } from "./sign-in.js";
+import { NO_AUTHENTICATOR, endSessions, endTokens, queueInvitation, type OperatorContext } from "./sign-in.js";
 import { SUPER_ADMIN } from "./super-admin.js";
 
 const now = sql`statement_timestamp()`;
@@ -143,7 +143,7 @@ export class Operators {
         if (taken) throw apiError(409, "EMAIL_IN_USE", "This person is already an administrator or invited.", { email: "This person is already an administrator or invited." });
         const [created] = await tx.insert(operators).values({ name, email, roleId }).returning({ id: operators.id });
         if (!created) throw notFound();
-        await this.sendInvitation(tx, created.id);
+        await queueInvitation(tx, created.id);
         await writeLog(tx, "SUCCESS", { ...entry, resource: { type: "operator", id: created.id, label: name }, after: { role: role.name, status: "INVITED" } });
         return this.detail(tx, created.id);
       }),
@@ -155,7 +155,7 @@ export class Operators {
       if (target.status !== "INVITED") throw apiError(409, "INVITATION_NOT_PENDING", "There is no open invitation for this administrator.");
       // The old link ends now and not only once the worker has made the new one.
       await endTokens(tx, target.id, "INVITE");
-      await this.sendInvitation(tx, target.id);
+      await queueInvitation(tx, target.id);
       return {};
     });
   }
@@ -283,10 +283,6 @@ export class Operators {
 
   private save(tx: Transaction, id: string, values: Partial<typeof operators.$inferInsert>) {
     return tx.update(operators).set({ ...values, version: sql`${operators.version} + 1` }).where(eq(operators.id, id));
-  }
-
-  private sendInvitation(tx: Transaction, operatorId: string) {
-    return outbox.add(tx, { type: "operator-console.operator-invited", version: 1, payload: { operatorId }, actorMembershipId: null });
   }
 
   /** A role that exists and that the caller may give (BR-OPS-012). */

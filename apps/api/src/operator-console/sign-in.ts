@@ -303,6 +303,10 @@ export const endTokens = (tx: Transaction, operatorId: string, kind: "INVITE" | 
 
 const LINK_LIFETIME = { INVITE: "72 hours", RESET: "30 minutes" } as const;
 
+export function queueInvitation(tx: Transaction, operatorId: string) {
+  return outbox.add(tx, { type: "operator-console.operator-invited", version: 1, payload: { operatorId }, actorMembershipId: null });
+}
+
 /** Makes a link's secret. Only its digest is stored, and it replaces the operator's earlier links of the same kind. */
 export async function issueToken(tx: Transaction, operatorId: string, kind: "INVITE" | "RESET"): Promise<string> {
   await endTokens(tx, operatorId, kind);

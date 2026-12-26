@@ -1,6 +1,6 @@
-import { operatorRoles, operators } from "@folio/database/schema/operator-console";
+import { operatorAuditLogs as audit, operatorRoles, operators } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { EventHandlers, HealthRecords, OperatorDatabase, mailBody, type MailMessage, type StoredEvent } from "../platform/public.js";
 import { adminOrigin } from "./http.js";
 import { noticeEmailDue, noticeFor } from "./notices.js";
@@ -87,6 +87,13 @@ export class OperatorMail implements OnModuleInit {
     return this.database.run(async (tx) => {
       const [operator] = await tx.select().from(operators).where(eq(operators.id, operatorId)).for("update");
       if (operator?.status !== "INVITED") return null;
+      // A manual setup command supersedes the initial email even if the worker has not sent it yet.
+      if (operator.version !== 1) {
+        const [superseded] = await tx.select({ id: audit.id }).from(audit).where(and(
+          eq(audit.resourceId, operator.id), eq(audit.action, "operator.invite"), sql`${audit.details}->>'bootstrapEventId' = ${event.id}`,
+        )).limit(1);
+        if (superseded) return null;
+      }
       const [role] = await tx.select({ name: operatorRoles.name }).from(operatorRoles).where(eq(operatorRoles.id, operator.roleId));
       const token = await issueToken(tx, operator.id, "INVITE");
       return {

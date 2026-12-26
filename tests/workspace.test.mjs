@@ -9,7 +9,11 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-const env = { ...process.env, ...parseEnv(readFileSync(new URL("../.env.example", import.meta.url), "utf8")) };
+// These startup checks must never create an operator in a developer's local database.
+const env = {
+  ...process.env, ...parseEnv(readFileSync(new URL("../.env.example", import.meta.url), "utf8")),
+  OPERATOR_BOOTSTRAP_EMAIL: "", OPERATOR_API_PORT: "0",
+};
 
 // Each child binds its own OS-assigned loopback port.
 async function startServer(t, args, cwd, ready, environment = env) {
