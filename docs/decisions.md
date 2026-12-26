@@ -3699,3 +3699,13 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** BR-OPS-012, §G and AC-OPS-021 say so. No migration. The server commands for the first Super Admin and for recovery are not affected.
 
 **Status.** Accepted.
+
+## D215 · Local, staging and production settings · 2026-12-26
+
+**Context.** The owner asked for three environments with one short guide.
+
+**Choice.** Extend D102 with an explicit environment at setup. Each host generates its own private `.env` and uses a distinct Compose project. Staging uses domain HTTPS and the same private mail catcher as local. Production requires provider SMTP.
+
+**Trade-off.** Keeping one environment per Docker host avoids switching secrets for backups and restores. Running all three together would require different ports and subnets. Existing installations keep their settings and volumes. The Azure rehearsal in D49 remains separate.
+
+**Status.** In review.

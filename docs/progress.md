@@ -1,6 +1,6 @@
 # Progress
 
-Status: Living document. Last updated 2026-12-25.
+Status: Living document. Last updated 2026-12-26.
 
 ## At a glance
 
@@ -15,6 +15,8 @@ Status: Living document. Last updated 2026-12-25.
 What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02). A dashboard shows the open pipeline, won value, win rate, forecast and more for a chosen period (M08-C03). Reports show the funnel and how long deals stay in each stage (M08-C04). The whole product runs in Docker at https://localhost with one command, and `docker compose run --rm demo` fills a fictional demo workspace (D102, D103).
 
 ## In flight
+
+**M10-C01 follow-up · REVIEW** — [Local, staging and production setup](../README.md#local-staging-and-production) (D215). No server deployed.
 
 Updated at every large step so that a new session can continue without guessing. Verify against `git status` before relying on it.
 

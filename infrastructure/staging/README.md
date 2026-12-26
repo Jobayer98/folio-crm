@@ -1,5 +1,7 @@
 # Staging runbook
 
+For staging with the current release stack and private test email, use the [three-environment guide](../../README.md#local-staging-and-production). This runbook covers the separate Azure rehearsal.
+
 Staging is one Azure virtual machine (`Standard_B2ats_v2`, 2 vCPU, 1 GiB, Southeast Asia) serving
 `https://staging-f.jocode.live` (D48). It runs the same images, Compose file and Caddyfile that
 `rehearse-local.sh` tests on every CI run. The design is in [deployment](../../docs/architecture/deployment.md) §1–§4.

@@ -10,24 +10,32 @@ A multi-tenant CRM for small businesses, such as agencies, retailers and small B
 
 **Stack:** Next.js web app, NestJS API, a background worker, PostgreSQL 16 and Redis 7, in a pnpm and Turborepo monorepo.
 
-## Quick start (Docker)
+## Local, staging and production
 
-Runs the production build locally. Requires Docker and Node 22.
+Use Node 22 and Docker Compose. Run each environment on its own host. For servers, [set up DNS and HTTPS ports](DEPLOY.md#3-prepare-the-server) and replace the example domains below.
+
+**1. Choose your environment.** From the project root, run `cd infrastructure/release`. For a fresh install, choose one command below. If you already have a release `.env`, skip to step 2.
+
+| Environment | Setup command | Email |
+|---|---|---|
+| Local | `node init-env.mjs --env local` | [Mailpit](http://localhost:8025) |
+| Staging | `node init-env.mjs --env staging --domain staging.example.com` | Mailpit on the staging server |
+| Production | `node init-env.mjs --env production --domain crm.example.com` | [Fill in SMTP settings](DEPLOY.md#4-install-folio) in `.env` before starting |
+
+Keep each host’s `.env` private and back it up separately from the database. Never copy it between environments. Use only test data and test credentials on staging.
+
+**2. Start and check the app.** For production, get approval and back up existing data first.
 
 ```sh
-cd infrastructure/release
-node init-env.mjs                      # once: writes .env with generated secrets
-docker compose up -d --build --wait    # build, migrate and start
-docker compose run --rm demo           # optional: load a fictional demo workspace
+docker compose config --quiet
+docker compose up -d --build --wait
 ```
 
-| | |
-|---|---|
-| App | https://localhost |
-| Mail catcher | http://localhost:8025 |
-| Demo sign-in | `DEMO_EMAIL` and `DEMO_PASSWORD` in `infrastructure/release/.env` |
+Open [localhost](https://localhost) or your server’s HTTPS address. Register and check for the verification email.
 
-To put it on a server (Azure, AWS, Google Cloud or any Linux host), follow the [deployment guide](DEPLOY.md). Day-to-day operations are in the [release runbook](infrastructure/release/README.md).
+For staging mail, run `ssh -L 8026:127.0.0.1:8025 user@staging.example.com` on your computer with your SSH login. Keep it open and visit [localhost:8026](http://localhost:8026).
+
+[Local certificate and demo sign-in](infrastructure/release/README.md#on-your-machine) · [Deployment and backups](DEPLOY.md) · [Development with hot reload](#development)
 
 ## Development
 

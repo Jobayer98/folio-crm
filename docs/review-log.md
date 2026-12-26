@@ -6132,3 +6132,33 @@ Baseline: 07f7b1b. No migration, no new dependency. The contract changes in desc
 | `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, build of the admin site | pass |
 
 The full suite was not run again.
+
+### 2026-12-26 · M10-C01 follow-up · Docker environments (D215) · REVIEW
+
+Baseline `0672996`. Owner request for local, staging and production setup and a short guide. R15, deployment §§1–4 and D102 cover this work. The separate Azure staging rehearsal (D49) stays in place.
+
+- Implementation checklist — extend the release initializer, reuse the mail catcher and document one setup per host.
+- Security checklist — separate project volumes and generated keys, protect existing files, keep test mail private and require production SMTP.
+- QA checklist — render Compose for each environment with disposable settings, check invalid options, existing settings and the original commands.
+
+The release initializer now selects the Compose project, HTTPS and SMTP settings. Existing installations keep their files. A clean clone avoids copying private files and the production smoke command reads only the settings it needs.
+
+**Files.** Added `tests/release-env.test.mjs` to the test command in `package.json`. Changed `infrastructure/release/{init-env.mjs,compose.yaml,compose.local.yaml,README.md}`, `infrastructure/staging/README.md`, `README.md`, `DEPLOY.md` and `docs/{README,decisions,progress,review-log}.md`. No migrations, API, permissions, events, dependencies or tenant access changed.
+
+| Command | Exit and result |
+|---|---|
+| `node --test tests/release-env.test.mjs` | 1 first, Windows could not find the Compose plugin in the isolated environment. After allowing system paths, 0, 3/3 including actual Compose rendering, SMTP refusal, secret separation and overwrite protection |
+| `pnpm.cmd lint` | 1 on the test's environment reads, then 0 with a portable allowlist |
+| `pnpm.cmd typecheck` and `pnpm.cmd architecture:check` | 0 each, 11 tasks and 7 tests |
+| `pnpm.cmd build` | 1 when the sandbox blocked the admin font download, then 0 with network access, 7 tasks |
+| `pnpm.cmd api:check` | 0, existing warnings for ambiguous paths and OAuth response |
+| `pnpm.cmd api:diff 0672996` | 0, no changes |
+| `node --test --test-name-pattern="API starts|development Swagger" tests/workspace.test.mjs` | 1, both API startups exceeded 30 seconds |
+| `node --test --test-name-pattern="API starts" tests/workspace.test.mjs` | 0 on retry, production Swagger routes return 404 |
+| `node --test --test-name-pattern="development Swagger" tests/workspace.test.mjs` | 0 on retry, Chromium and JSON contract, unauthenticated 401 and invalid CSRF 403 |
+| `git check-ignore infrastructure/release/.env .env .env.infra` | 0, all ignored |
+| `pnpm.cmd docs:check` and `git diff --check` | 0 each |
+
+**Manual check.** On separate clean hosts follow the [guide](../README.md#local-staging-and-production). Expect Compose validation to fail on production before filling in SMTP. On local and staging register a fictional account, open Mailpit and verify the link goes to the correct host. Stop with `docker compose down` to keep data.
+
+**Limits.** No runtime performance change expected. The full suite and image scans were outside this setup change. No live stack, SSH tunnel, DNS, certificate issuance, provider delivery, backup or restore drill tested. Owner approval and host configuration remain prerequisites for deployment. Next step is owner review of D215 and a staging rehearsal before M10-C04. Local commits only. The pre-existing untracked `.claude/` stays untouched.

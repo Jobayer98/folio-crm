@@ -1,5 +1,7 @@
 # Deploying Folio CRM
 
+For a quick setup, see [local, staging and production](README.md#local-staging-and-production). This guide covers production.
+
 This guide puts Folio on one Linux server with Docker, on Azure, AWS, Google Cloud or any other provider. The server
 runs the whole stack: PostgreSQL, Redis, the API, the background worker, the web app and Caddy, which handles HTTPS
 with automatic certificates.
@@ -124,15 +126,15 @@ sudo mkdir -p /opt/folio && sudo chown "$USER": /opt/folio
 git clone <your repository URL> /opt/folio
 ```
 
-For a private repository, use an SSH [deploy key](https://docs.github.com/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
-or copy the code from your computer instead: `rsync -a --exclude node_modules --exclude .git ./ <user>@<ip>:/opt/folio/`.
+For a private repository, use a read-only SSH [deploy key](https://docs.github.com/authentication/connecting-to-github-with-ssh/managing-deploy-keys).
+Clone a clean checkout so local secrets and backups stay on your computer.
 
 **Create the settings file.** Replace the domain with yours. Node runs inside Docker, so nothing else needs installing:
 
 ```sh
 cd /opt/folio/infrastructure/release
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/w" -w /w node:22-alpine \
-  node init-env.mjs --domain crm.example.com
+  node init-env.mjs --env production --domain crm.example.com
 ```
 
 This writes `.env` with fresh random passwords. **Save a copy of it in your password manager:** the database only
@@ -175,11 +177,11 @@ Migrations run automatically before the API starts.
 
    ```sh
    docker compose run --rm operator create-smoke-account
-   set -a; . ./.env; set +a
+   domain=$(sed -n 's/^FOLIO_DOMAIN=//p' .env)
    # The test reaches Caddy on this server directly (127.0.0.1), with your domain's certificate.
-   docker run --rm --network host --add-host "$FOLIO_DOMAIN:127.0.0.1" -v "/opt/folio/infrastructure/staging:/s:ro" \
-     -e SMOKE_EMAIL="$SMOKE_EMAIL" -e SMOKE_PASSWORD="$SMOKE_PASSWORD" \
-     node:22-alpine node /s/smoke.mjs "https://$FOLIO_DOMAIN"
+   grep -E '^SMOKE_(EMAIL|PASSWORD)=' .env | docker run --rm --network host --env-file /dev/stdin \
+     --add-host "$domain:127.0.0.1" -v "/opt/folio/infrastructure/staging:/s:ro" \
+     node:22-alpine node /s/smoke.mjs "https://$domain"
    ```
 
    It should end with `all smoke checks passed`.

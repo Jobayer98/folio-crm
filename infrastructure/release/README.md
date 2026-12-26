@@ -1,8 +1,8 @@
 # Release stack (Docker)
 
 Folio runs as one Docker Compose stack: PostgreSQL, Redis, the API, the background worker, the web app and Caddy
-(HTTPS). The same files run on your own machine and on a server. Only Caddy publishes ports; the database and queue
-are reachable only inside the stack.
+(HTTPS). [Choose local, staging or production](../../README.md#local-staging-and-production) once per host.
+Only Caddy publishes public ports. The database and queue stay inside the stack.
 
 Requirements: Docker with Compose v2.20 or later, and Node 22 to run `init-env.mjs` (or write `.env` by hand from it).
 A server needs about 4 GiB of memory, of which the malware scanner takes up to 1.5 GiB, and 10 GiB of disk plus the
@@ -15,14 +15,14 @@ Run every command below from this directory (`infrastructure/release`).
 ## On your machine
 
 ```sh
-node init-env.mjs                      # once: writes .env with fresh random passwords
+node init-env.mjs --env local          # once per fresh install
 docker compose up -d --build --wait    # build images, run migrations, start everything
 ```
 
 Then open **https://localhost**, register, and confirm the email from the mail catcher at **http://localhost:8025**.
 
-- If ports 80 or 443 are already in use, start over with `node init-env.mjs --force --https-port 8443 --http-port 8080`
-  and open https://localhost:8443.
+- If ports 80 or 443 are busy, set `HTTPS_PORT=8443`, `HTTP_PORT=8080` and `WEB_ORIGIN=https://localhost:8443`
+  in the existing `.env` before starting. Open https://localhost:8443.
 - The browser warns about the certificate because it comes from Caddy's own local authority. Either accept the warning,
   or trust that authority once:
   ```sh
@@ -59,12 +59,14 @@ over the last eight weeks, and tasks that are overdue, due today and upcoming. S
 
 ## On a server
 
+For staging, follow the [environment guide](../../README.md#local-staging-and-production). The steps below use production email.
+
 Step by step for Azure, AWS, Google Cloud and other hosts, with troubleshooting: [DEPLOY.md](../../DEPLOY.md). In short:
 
 1. Point a DNS A record (for example `crm.example.com`) at the server, and open ports 80 and 443. Caddy needs both to
    obtain the certificate.
 2. Copy this repository to the server (for example `git clone` into `/opt/folio`).
-3. `node init-env.mjs --domain crm.example.com`. Then edit `.env` and fill in the email provider: `SMTP_HOST`,
+3. `node init-env.mjs --env production --domain crm.example.com`. Then edit `.env` and fill in the email provider: `SMTP_HOST`,
    `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM_ADDRESS`. Sign-up and password reset send email, so the
    stack refuses to start without them. Set `chmod 600 .env` and keep a copy of the passwords in a password manager.
 4. `docker compose up -d --build --wait`, then open `https://crm.example.com`.
