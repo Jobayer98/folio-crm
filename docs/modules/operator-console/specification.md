@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Being built: phase 1, M34-C01 to C07, is built and in review (D206 to D212).
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Phase 1, M34-C01 to C07, is built and in review (D206 to D212). First-start invitations updated 2026-12-26 (D216).
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -59,7 +59,7 @@ A separate website for the people who run Folio. They sign in with their own acc
 
 | ID | Rule |
 |---|---|
-| BR-OPS-001 | **Separate identity.** Operator accounts, sessions and cookies are separate from `users`. The same email may exist in both; neither opens the other. There is no registration page. The first Super Admin is made by a command on the server, which refuses when an active one exists. A second command lets a Super Admin back in when no other can |
+| BR-OPS-001 | **Separate identity.** Operator accounts, sessions and cookies are separate from `users`. The same email may exist in both. Neither opens the other. There is no registration page. The API can invite the first Super Admin at startup only when the console is enabled, a recipient is configured and no operator exists (D216). A server command can issue or replace the first invitation and refuses when an active Super Admin exists. A second command lets a Super Admin back in when no other can |
 | BR-OPS-002 | **Sign-in**: email and password, then a 6-digit code (TOTP). Three wrong codes start again from the password. A code works once. Unknown email, wrong password and suspended account give the same answer. After repeated failures the account locks; another Super Admin unlocks it. First sign-in enrols the authenticator before anything else opens |
 | BR-OPS-003 | **Password**: at least 12 characters with upper case, lower case and a digit; Argon2id. A reset link works once, for 30 minutes, ends all sessions and never replaces the code. Without the authenticator, another operator resets it (BR-OPS-011) |
 | BR-OPS-004 | **Sessions** end after 30 minutes without activity and after 8 hours at most (`[OPEN]`, O6). Suspension, role change and reset take effect on the next request, because status and permissions are read each time |

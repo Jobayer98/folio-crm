@@ -1,6 +1,7 @@
 # Deployment and operations
 
 Status: Approved 2026-12-04 (D39). Hosting chosen 2026-12-05 (D48): Azure `Standard_B2ats_v2` in Southeast Asia, `staging-f.jocode.live`, on the owner's credits. Still blocked: D11 (email provider); backup storage and alert channel (D48 open items). The staging files are in [`infrastructure/staging`](../../infrastructure/staging/README.md) (M03-C05).
+Configuration inventory updated 2026-12-26 for first Super Admin setup (D216).
 Purpose: how Folio is packaged, configured, released, backed up, restored and operated, so M10 can be built and the owner knows what running it involves.
 Depends on: [architecture](../architecture.md), [security](../security.md), [observability](../standards/observability.md), [Platform specification](../modules/platform/specification.md) (§1 pools, §7 queues, §10 erasure), [requirements](../requirements.md#non-functional-targets), decisions D08, D11, D22, D23, D25.
 Authoritative for: environments, runtime topology, configuration and secrets inventory, release and rollback procedure, backup and restore procedure, capacity triggers and the runbook list.
@@ -50,6 +51,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `RELAY_DB_PASSWORD` | Worker relay | Role `folio_relay`, created by `infrastructure/postgres/relay-role.sql` (D86) |
 | `ERASURE_DB_PASSWORD` | Worker | Role `folio_erasure`, created by `infrastructure/postgres/erasure-role.sql` (Platform §10) |
 | `OPERATOR_DB_PASSWORD` | API, worker | Optional. Role `folio_operator`, created by `infrastructure/postgres/operator-role.sql`. Empty: the operator console is off (D206) |
+| `OPERATOR_BOOTSTRAP_EMAIL`, `OPERATOR_BOOTSTRAP_NAME` | API | First invitation on an empty console only (D216). Name defaults to Platform Admin. Empty email disables it. Only loopback development with Mailpit defaults to `admin@folio.test` when omitted. Release hosts require an explicit address and the private admin site in §4.1 |
 | `ADMIN_ORIGIN`, `OPERATOR_API_PORT` | API (console), worker (links in emails) | `http://127.0.0.1:3003` and `3004` by default. HTTPS in production, never the same as `WEB_ORIGIN`. The console answers on this port only; the public port answers 404 for it |
 | `OPERATOR_EMAIL_DOMAINS` | API (console) | Domains administrators may be invited from, joined by commas; a subdomain is a domain of its own. Empty: any address in development, none in production (D208) |
 | `SUPPORT_EMAIL` | API | Optional. Address a member of a suspended workspace is told to write to. Empty: the page names none (D210) |

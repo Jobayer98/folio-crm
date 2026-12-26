@@ -33,6 +33,14 @@ Then open **https://localhost**, register, and confirm the email from the mail c
   ```
 - Stop with `docker compose down` (data is kept). `docker compose down --volumes` deletes all data.
 
+## Private admin setup
+
+The release stack serves the CRM. It does not include the admin website. Only enable the console when you have [a separately protected admin site](../../docs/architecture/deployment.md#41-operator-console). Keep port 3004 private.
+
+On a fresh staging or production host, uncomment the generated `OPERATOR_DB_PASSWORD` in `.env`. Set `ADMIN_ORIGIN` to the private site’s HTTPS origin and `OPERATOR_BOOTSTRAP_EMAIL` to the first administrator’s address. For an existing database, also follow the operator role instructions below.
+
+At API startup an empty console queues one invitation. Read it in staging Mailpit or the production inbox. Choose a password and enrol an authenticator within 72 hours. Remove `OPERATOR_BOOTSTRAP_EMAIL` after setup. Without that address, release builds never choose a recipient.
+
 ## Demo data
 
 ```sh

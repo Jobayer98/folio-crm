@@ -1,13 +1,13 @@
 # MOD-OPS Operator console: acceptance criteria
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205).
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). AC-OPS-001 updated 2026-12-26 (D216).
 Authoritative for: `AC-OPS-*`. Tests are in specification §L. Categories as in [Files](../files/acceptance-criteria.md).
 
 ## Phase 1: safe base
 
 | ID | Criterion | REQ | Test | Cat. |
 |---|---|---|---|---|
-| AC-OPS-001 | Given a server without operators, when the setup command runs, then one Super Admin gets an invitation; run again with an active one, it refuses | 001 | TC-OPS-001 | S, X |
+| AC-OPS-001 | Given a server without operators, the setup command invites one Super Admin and refuses when an active one exists. Configured API starts against an empty console queue exactly one invitation even concurrently. With any existing operator, startup changes nothing | 001 | TC-OPS-001 | S, X |
 | AC-OPS-002 | Given a correct password, then nothing but the code step opens; with the correct code the session starts; the same code a second time is refused | 001 | TC-OPS-001 | S, A |
 | AC-OPS-003 | Given an unknown email, a wrong password or a suspended operator, then the answer is the same; three wrong codes need the password again; repeated failures lock the account | 001 | TC-OPS-001 | A, V |
 | AC-OPS-004 | Given a reset link, then it works once within 30 minutes, ends all sessions and still asks for the code | 001 | TC-OPS-001 | S, B |

@@ -6162,3 +6162,31 @@ The release initializer now selects the Compose project, HTTPS and SMTP settings
 **Manual check.** On separate clean hosts follow the [guide](../README.md#local-staging-and-production). Expect Compose validation to fail on production before filling in SMTP. On local and staging register a fictional account, open Mailpit and verify the link goes to the correct host. Stop with `docker compose down` to keep data.
 
 **Limits.** No runtime performance change expected. The full suite and image scans were outside this setup change. No live stack, SSH tunnel, DNS, certificate issuance, provider delivery, backup or restore drill tested. Owner approval and host configuration remain prerequisites for deployment. Next step is owner review of D215 and a staging rehearsal before M10-C04. Local commits only. The pre-existing untracked `.claude/` stays untouched.
+
+### 2026-12-26 · M34-C01 follow-up · First Super Admin at startup (D216) · REVIEW
+
+Baseline `c87195c`. The owner approved automatic initial setup for development, staging and production. Extend BR-OPS-001 and AC-OPS-001 with the server's first-start invitation. REQ-OPS-001 and REQ-OPS-003, TC-OPS-001 and TC-OPS-004, M34-C01. The existing manual commands keep their behavior. No change to HTTP operations.
+
+- Implementation checklist — read configuration at API startup, lock the built-in role, insert only on an empty console, use the existing invitation worker.
+- Security checklist — keep the database role and private portal separate, require an explicit recipient outside local development, keep secrets out of logs, retain password choice and authenticator enrolment.
+- QA checklist — disabled and malformed settings, simultaneous starts, audit rollback, one delivered invitation, acceptance and restart, existing accounts and manual replacement.
+
+**Result.** The API calls MOD-OPS through `bootstrapSuperAdmin`. A lock on the built-in role serializes setup. The `folio_operator` transaction checks for any operator, creates one pending invitation and commits its operator log and existing `operator-console.operator-invited.v1` outbox event together. The worker issues the link. A manual replacement advances the version so a delayed initial event identified in the audit entry cannot overwrite it. No migration, new dependency, API operation, grant or public port. One short transaction per configured start.
+
+**Files.** Added `apps/api/src/operator-console/public.ts` and `apps/api/tests/operator-bootstrap.test.mjs`. Changed `apps/api/src/main.ts`, operator console mail, operators, sign-in and super-admin, `packages/config/src/env.ts`, `.env.example`, release Compose and initializer, release and workspace tests, root and release guides, deployment inventory, operator specification and criteria, docs overview, decisions, progress and review log.
+
+| Command | Exit and result |
+|---|---|
+| `pnpm.cmd exec turbo run build --filter=@folio/api --filter=@folio/worker` | 0, 5 tasks including shared dependencies |
+| `node --test --test-concurrency=1 apps/api/tests/operator-bootstrap.test.mjs apps/api/tests/operator-identity.test.mjs apps/api/tests/operator-administrators.test.mjs` | 0, 33/33 with disposable PostgreSQL, Redis and Mailpit. Includes concurrency, rollback, delivery, replacement, roles, 401/403, enrolment, recovery and unchanged passwords |
+| `node --test tests/release-env.test.mjs` | 0, 3/3. Private settings reach the API and worker, operator port unpublished |
+| `pnpm.cmd lint`, `pnpm.cmd typecheck`, `pnpm.cmd architecture:check` | 0 each, 11 type tasks and 7 boundary tests |
+| `pnpm.cmd api:check`, `pnpm.cmd api:diff c87195c` | 0 each, existing path and OAuth warnings, no API changes |
+| `node --test --test-name-pattern="API starts\|development Swagger" tests/workspace.test.mjs` | 1 on an occupied port 3004. Isolated the test port, reran with exit 0, 2/2. Production 404, Chromium 401/403 and JSON match |
+| `pnpm.cmd docs:check`, `git diff --check` | 0 each |
+
+**Manual test.** Restarted the local API and worker using `node --env-file-if-exists=../../.env dist/main.js` from their app folders in development. Both readiness checks and both sign-in pages returned 200. The admin CSRF endpoint returned 200. Confirmed one invitation with a local admin URL and a second API start on ephemeral ports left it unchanged. To finish, use [Mailpit and Platform Admin](../README.md#first-super-admin), choose a password and enrol an authenticator. The owner's invitation was left unused.
+
+**Limits and next step.** Owner review of D216. No staging or production deployment, external delivery, full suite or frontend rebuild. Release hosts still need the separate private admin site. Automatic approval review rejected the two local commits because this follow-up lacks explicit commit authorization. All files listed above remain uncommitted. Unrelated `.claude/` and the two untracked Next.js-generated app AGENTS files stay outside the change.
+
+**Commit follow-up, 2026-12-26.** The owner explicitly authorized local commits for the implementation and documentation above. D216 remains in review. No push or deployment.

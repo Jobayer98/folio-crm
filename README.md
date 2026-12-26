@@ -45,7 +45,7 @@ For staging mail, run `ssh -L 8026:127.0.0.1:8025 user@staging.example.com` on y
 cp .env.example .env                   # development-only values
 cp .env.infra.example .env.infra
 pnpm install --frozen-lockfile
-docker compose --env-file .env --env-file .env.infra up -d --wait
+docker compose --env-file .env --env-file .env.infra --profile mail up -d --wait
 pnpm db:migrate
 pnpm build
 ```
@@ -61,10 +61,19 @@ pnpm --filter @folio/admin start       # Platform admin  http://127.0.0.1:3003  
 
 - **Health:** `/api/v1/health/live` and `/api/v1/health/ready`
 - **API docs (development only):** http://127.0.0.1:3001/api/docs
-- **Mailpit:** add `--profile mail` to the `docker compose` command to start the local mail catcher.
+- **Local email** goes to [Mailpit](http://127.0.0.1:58025).
 - **Files on records:** add `--profile files` to start the malware scanner, and set `BLOB_DIR`, `CLAMAV_HOST` and `CLAMAV_PORT` in `.env` (see `.env.example`). Without them files are not offered.
-- **Platform admin:** off until `OPERATOR_DB_PASSWORD` is in `.env` and the role `folio_operator` exists (see Troubleshooting). Make the first Super Admin with `node --env-file=../../.env dist/operator-console/super-admin-command.js invite-first` in `apps/api`, with `OPERATOR_EMAIL` and `OPERATOR_NAME` set. It prints a link that works once.
-- **Stop:** `docker compose --env-file .env --env-file .env.infra down` stops the services and keeps the data.
+- **Stop** with `docker compose --env-file .env --env-file .env.infra --profile mail down` to keep the data.
+
+### First Super Admin
+
+1. Start the API in development mode, the worker and the admin site. An empty local console automatically invites `admin@folio.test`.
+2. In [Mailpit](http://127.0.0.1:58025), open **Your invitation to Folio Admin**. Follow the link within 72 hours, choose a password and set up your authenticator.
+3. Sign in at [Platform Admin](http://127.0.0.1:3003/login). Restarting leaves all accounts and invitations unchanged.
+
+To change the initial address before first start, set `OPERATOR_BOOTSTRAP_EMAIL` in `.env`. Leave its value empty to disable setup. The console itself needs `OPERATOR_DB_PASSWORD` and the `folio_operator` role.
+
+For an expired first invitation, set `OPERATOR_EMAIL` and `OPERATOR_NAME` and run `node --env-file=../../.env dist/operator-console/super-admin-command.js invite-first` from `apps/api`. Keep the replacement link private. For staging and production, see [private admin setup](infrastructure/release/README.md#private-admin-setup).
 
 ## Commands
 

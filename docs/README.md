@@ -8,6 +8,8 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 
 ## Where we are
 
+The [first Super Admin setup](../README.md#first-super-admin) now runs at API startup for an empty, configured console (D216, in review).
+
 | | |
 |---|---|
 | **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. Then M12 platform pieces, M13 integrations and lead capture, M14 customization (fields, pick lists, tags, saved views), M15 CSV import and export, M16 bulk reassignment, merge of contacts and companies, departments with one scope API in every module, custom roles and record sharing, and M17 live signals, in-app notifications and files on records. It runs locally in Docker |

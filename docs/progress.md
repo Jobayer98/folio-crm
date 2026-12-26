@@ -16,6 +16,8 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## In flight
 
+**M34-C01 follow-up · REVIEW** — The API now [invites the first Super Admin](../README.md#first-super-admin) on an empty, configured console (D216). The local invitation reached Mailpit.
+
 **M10-C01 follow-up · REVIEW** — [Local, staging and production setup](../README.md#local-staging-and-production) (D215). No server deployed.
 
 Updated at every large step so that a new session can continue without guessing. Verify against `git status` before relying on it.

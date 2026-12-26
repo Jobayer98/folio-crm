@@ -3709,3 +3709,13 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Trade-off.** Keeping one environment per Docker host avoids switching secrets for backups and restores. Running all three together would require different ports and subnets. Existing installations keep their settings and volumes. The Azure rehearsal in D49 remains separate.
 
 **Status.** In review.
+
+## D216 · Create the first Super Admin at API startup · 2026-12-26
+
+**Context.** The owner approved automatic first setup in all three environments. This extends D206 item 5. Manual setup and recovery remain server commands.
+
+**Choice.** The API invites one Super Admin when the operator console is enabled and empty. Local development with loopback services and Mailpit defaults to `admin@folio.test`. Servers need an explicit recipient. Use the existing transactional invitation and 72-hour link so the person chooses the password and enrols their authenticator.
+
+**Trade-off.** The worker and mail delivery must be running. This avoids a shared default password or a setup link in process logs. Even a pending or suspended account prevents another automatic invitation. Only an explicit server command can replace the first invitation.
+
+**Status.** In review.
