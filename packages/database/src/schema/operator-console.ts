@@ -258,15 +258,17 @@ export const operatorBusinesses = pgView("operator_businesses", {
   automationRules: integer("automation_rules"),
   apiKeys: integer("api_keys"),
   lastActivityAt: instant("last_activity_at"),
+  planVersion: integer("plan_version"),
 }).with({ securityInvoker: true }).as(sql`
   select w.id, w.name, w.created_at, w.version,
     case when w.status <> 'ACTIVE' then 'ERASING' when w.suspended_at is not null then 'SUSPENDED' else 'ACTIVE' end as status,
     w.suspended_at, w.suspension_category, w.suspension_note, w.suspended_by, w.erasure_due_at,
     o.id as owner_id, o.name as owner_name, o.normalized_email as owner_email,
     (select count(*)::int from workspace_memberships m where m.workspace_id = w.id and m.status = 'ACTIVE') as members,
-    s.plan_code, p.name as plan_name, p.interval as plan_interval, p.price_minor, p.currency as price_currency, p.entitlements,
+    s.plan_code, p.name as plan_name, s.interval as plan_interval, case s.interval when 'YEAR' then v.yearly_minor else v.monthly_minor end as price_minor, p.currency as price_currency, v.entitlements,
     ${subscriptionState} as subscription_state, s.seats, s.trial_ends_at, s.period_ends_at, s.grace_ends_at,
-    d.day as counted_day, d.contacts, d.companies, d.leads, d.deals, d.storage_bytes, d.automation_rules, d.api_keys, d.last_activity_at
+    d.day as counted_day, d.contacts, d.companies, d.leads, d.deals, d.storage_bytes, d.automation_rules, d.api_keys, d.last_activity_at,
+    v.number as plan_version
   from workspaces w
   left join lateral (
     select u.id, u.name, u.normalized_email from workspace_memberships m join users u on u.id = m.user_id
@@ -274,6 +276,7 @@ export const operatorBusinesses = pgView("operator_businesses", {
   ) o on true
   left join subscriptions s on s.workspace_id = w.id
   left join billing_plans p on p.code = s.plan_code
+  left join billing_plan_versions v on v.id = s.plan_version_id
   left join lateral (select * from workspace_statistics c where c.workspace_id = w.id order by c.day desc limit 1) d on true`);
 
 /** One row per subscription with its price: what the figures of the whole platform need, without the rest of a business. */
@@ -284,17 +287,43 @@ export const operatorSubscriptions = pgView("operator_subscriptions", {
   seats: integer("seats").notNull(),
   trialEndsAt: instant("trial_ends_at"),
   graceEndsAt: instant("grace_ends_at"),
+  planVersion: integer("plan_version").notNull(),
+  interval: text("interval").$type<"MONTH" | "YEAR">().notNull(),
+  priceMinor: integer("price_minor"),
 }).with({ securityInvoker: true }).as(sql`
-  select s.workspace_id as business_id, s.plan_code, ${subscriptionState} as state, s.seats, s.trial_ends_at, s.grace_ends_at from subscriptions s`);
+  select s.workspace_id as business_id, s.plan_code, ${subscriptionState} as state, s.seats, s.trial_ends_at, s.grace_ends_at,
+    v.number as plan_version, s.interval, case s.interval when 'YEAR' then v.yearly_minor else v.monthly_minor end as price_minor
+  from subscriptions s join billing_plan_versions v on v.id = s.plan_version_id`);
 
-/** What can be subscribed to, or once could. */
+/**
+ * Every plan with the version that counts: the published one, or the draft of a plan that was never published. A plan
+ * that has a published version and is not offered any more is archived.
+ */
 export const operatorPlans = pgView("operator_plans", {
   code: text("code").notNull(),
   name: text("name").notNull(),
-  interval: text("interval").$type<"MONTH" | "YEAR">().notNull(),
-  priceMinor: integer("price_minor").notNull(),
   currency: text("currency").notNull(),
-}).with({ securityInvoker: true }).as(sql`select code, name, interval, price_minor, currency from billing_plans`);
+  isDefault: boolean("is_default").notNull(),
+  version: integer("version").notNull(),
+  updatedAt: instant("updated_at").notNull(),
+  status: text("status").$type<"ACTIVE" | "DRAFT" | "ARCHIVED">().notNull(),
+  number: integer("number").notNull(),
+  description: text("description").notNull(),
+  monthlyMinor: integer("monthly_minor"),
+  yearlyMinor: integer("yearly_minor"),
+  trialDays: integer("trial_days"),
+  sample: boolean("sample").notNull(),
+  draftNumber: integer("draft_number"),
+}).with({ securityInvoker: true }).as(sql`
+  select p.code, p.name, p.currency, p.is_default, p.version, p.updated_at,
+    case when v.state = 'DRAFT' then 'DRAFT' when p.active then 'ACTIVE' else 'ARCHIVED' end as status,
+    v.number, v.description, v.monthly_minor, v.yearly_minor, v.trial_days, v.sample, d.number as draft_number
+  from billing_plans p
+  left join billing_plan_versions d on d.plan_code = p.code and d.state = 'DRAFT'
+  join lateral (
+    select c.state, c.number, c.description, c.monthly_minor, c.yearly_minor, c.trial_days, c.sample from billing_plan_versions c
+    where c.plan_code = p.code and c.state in ('PUBLISHED', 'DRAFT') order by c.state desc limit 1
+  ) v on true`);
 
 /** Every business there is or was: when it registered, and when its erasure was complete. */
 export const operatorBusinessLives = pgView("operator_business_lives", {

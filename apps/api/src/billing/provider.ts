@@ -26,6 +26,16 @@ export interface CheckoutRequest {
   backUrl: string;
 }
 
+/** One price of a published version: for one seat and one interval. */
+export interface PriceRequest {
+  planCode: string;
+  planName: string;
+  versionId: string;
+  interval: "MONTH" | "YEAR";
+  amountMinor: number;
+  currency: string;
+}
+
 /** The provider did not answer, or not in a way that can be used. Trying again later may work. */
 export class BillingProviderUnavailable extends Error {}
 
@@ -60,6 +70,8 @@ export abstract class BillingProvider {
   abstract startCheckout(request: CheckoutRequest): Promise<string>;
   /** The address of a page where the customer changes plan, seats and card, or cancels. */
   abstract openPortal(workspaceId: string, customerId: string, backUrl: string): Promise<string>;
+  /** The provider's ID of this price. The same request gives the same price, however often and however late it is repeated. */
+  abstract price(request: PriceRequest): Promise<string>;
   /** The latest invoices, newest first, without drafts. */
   abstract invoices(workspaceId: string, customerId: string, limit: number): Promise<ProviderInvoice[]>;
   /** Removes the customer, which ends every subscription at once. Repeating it is no failure. */

@@ -132,9 +132,15 @@ export class OperatorFoundUser {
   @ApiProperty({ type: String }) email!: string;
   @ApiProperty({ type: String, enum: ["ACTIVE", "PENDING", "DISABLED", "LOCKED"] }) status!: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
 }
+export class OperatorFoundPlan {
+  @ApiProperty({ type: String }) code!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, enum: ["ACTIVE", "DRAFT", "ARCHIVED"] }) status!: "ACTIVE" | "DRAFT" | "ARCHIVED";
+}
 export class OperatorSearchResults {
   @ApiPropertyOptional({ type: [OperatorFoundBusiness] }) businesses?: OperatorFoundBusiness[];
   @ApiPropertyOptional({ type: [OperatorFoundUser] }) users?: OperatorFoundUser[];
+  @ApiPropertyOptional({ type: [OperatorFoundPlan] }) plans?: OperatorFoundPlan[];
 }
 export class OperatorSearchResponse {
   @ApiProperty({ type: OperatorSearchResults }) data!: OperatorSearchResults;

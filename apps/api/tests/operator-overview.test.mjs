@@ -5,6 +5,7 @@ import { rangeOf } from "../dist/operator-console/overview.js";
 import { SubscriptionStatistics } from "../dist/operator-console/subscription-statistics.js";
 import { HealthMonitor } from "../dist/platform/public.js";
 import { startConsole } from "./operator-stack.mjs";
+import { sellPlan, subscribeTo } from "./plan-rows.mjs";
 
 const DAY = 86_400_000;
 const dayOf = (time) => new Date(time).toISOString().slice(0, 10);
@@ -121,7 +122,7 @@ test("TC-OPS-009 the overview against known data", async (t) => {
 
   const plans = { basic: ["Basic", "MONTH", 1900, "EUR"], yearly: ["Yearly", "YEAR", 10000, "EUR"], dollar: ["Dollar", "MONTH", 2500, "USD"], unused: ["Unused", "MONTH", 100, "GBP"] };
   const subscribe = (name, plan, state, seats, { trial = null, period = null, grace = null } = {}) =>
-    admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, trial_ends_at, period_ends_at, grace_ends_at) values ($1, $2, $3, $4, $5, $6, $7)", [spaces[name].id, plan, state, seats, trial, period, grace]);
+    subscribeTo(admin, spaces[name].id, plan, state, { seats, trial, period, grace });
   const later = (days) => new Date(now + days * DAY);
 
   await t.test("without a subscription there is no currency, and no made-up amount", async () => {
@@ -131,7 +132,7 @@ test("TC-OPS-009 the overview against known data", async (t) => {
   });
 
   await t.test("AC-OPS-042 subscriptions and MRR: seats, yearly prices by twelve, what is over left out, currencies apart", async () => {
-    for (const [code, [name, interval, price, currency]] of Object.entries(plans)) await admin.query("insert into billing_plans (code, name, interval, price_minor, currency, entitlements, sample) values ($1, $2, $3, $4, $5, '{}', false)", [code, name, interval, price, currency]);
+    for (const [code, [name, interval, price, currency]] of Object.entries(plans)) await sellPlan(admin, { code, name, interval, price, currency });
     await subscribe("Today", "basic", "ACTIVE", 3);
     await subscribe("Midnight", "yearly", "ACTIVE", 7);
     await subscribe("Before midnight", "yearly", "PAST_DUE", 1, { grace: later(3) });
@@ -251,8 +252,10 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     assert.deepEqual(both.users, [{ id: olga.id, name: "Olga Owner", email: "olga@northwind.test", status: "ACTIVE" }]);
     assert.equal(both.businesses.length, 5, "the first five, all owned by olga@");
     assert.deepEqual((await find("0%")).data.businesses.map(({ name }) => name), ["100% Olga"], "a wildcard is text");
-    assert.deepEqual((await find(olga.id)).data, { businesses: [], users: both.users });
-    assert.deepEqual((await find("nobody at all")).data, { businesses: [], users: [] });
+    assert.deepEqual((await find(olga.id)).data, { businesses: [], users: both.users, plans: [] });
+    assert.deepEqual((await find("DOLL")).data, { businesses: [], users: [], plans: [{ code: "dollar", name: "Dollar", status: "ACTIVE" }] });
+    assert.equal((await find("DOLL", operations)).data.plans, undefined, "a role that does not see plans");
+    assert.deepEqual((await find("nobody at all")).data, { businesses: [], users: [], plans: [] });
     for (const text of ["", " ", "o", " o ", "x".repeat(101)]) assert.equal((await find(text)).error?.code, "INVALID_INPUT", JSON.stringify(text));
     assert.equal((await viewer.call("GET", "search")).status, 400);
   });

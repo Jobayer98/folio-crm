@@ -1,4 +1,4 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import type { SubscriptionState } from "@folio/database/schema/billing";
 
 const instant = { type: String, format: "date-time", nullable: true } as const;
@@ -9,6 +9,7 @@ const currency = { type: String, pattern: "^[A-Z]{3}$" } as const;
 export class BillingPlan {
   @ApiProperty(code) code!: string;
   @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: String, description: "Who it is for. Empty when nothing was written." }) description!: string;
   @ApiProperty({ type: String, enum: ["MONTH", "YEAR"] }) interval!: "MONTH" | "YEAR";
   @ApiProperty({ ...count, description: "For one seat and one interval, in the currency's smallest unit." }) priceMinor!: number;
   @ApiProperty(currency) currency!: string;
@@ -18,7 +19,7 @@ export class BillingPlan {
   @ApiProperty({
     type: "object",
     additionalProperties: { type: "integer", minimum: 0 },
-    description: "What the plan includes, by entitlement key. A key that is missing is not included.",
+    description: "What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited.",
   })
   entitlements!: Partial<Record<string, number>>;
 }
@@ -49,6 +50,7 @@ export class BillingResponse {
 }
 export class CreateCheckoutInput {
   @ApiProperty(code) planCode!: string;
+  @ApiPropertyOptional({ type: String, enum: ["MONTH", "YEAR"], description: "By the month if it is left out, where the plan is sold that way." }) interval?: "MONTH" | "YEAR";
   @ApiProperty({ type: "integer", minimum: 1, maximum: 100000 }) seats!: number;
 }
 export class BillingRedirect {

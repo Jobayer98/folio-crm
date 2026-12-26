@@ -1,9 +1,12 @@
 BillingPlan:
   type: object
-  required: [code, name, interval, priceMinor, currency, isDefault, sample, available, entitlements]
+  required: [code, name, description, interval, priceMinor, currency, isDefault, sample, available, entitlements]
   properties:
     code: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
     name: {type: string}
+    description:
+      type: string
+      description: Who it is for. Empty when nothing was written.
     interval: {type: string, enum: [MONTH, YEAR]}
     priceMinor:
       type: integer
@@ -20,7 +23,7 @@ BillingPlan:
     entitlements:
       type: object
       additionalProperties: {type: integer, minimum: 0}
-      description: What the plan includes, by entitlement key. A key that is missing is not included.
+      description: What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited.
 BillingPlanListResponse:
   type: object
   required: [data]
@@ -67,6 +70,10 @@ CreateCheckoutInput:
   required: [planCode, seats]
   properties:
     planCode: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
+    interval:
+      type: string
+      enum: [MONTH, YEAR]
+      description: By the month if it is left out, where the plan is sold that way.
     seats: {type: integer, minimum: 1, maximum: 100000}
 BillingRedirect:
   type: object

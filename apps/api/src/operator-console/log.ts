@@ -45,6 +45,12 @@ export const operatorActions = [
   "operator.unlock",
   "operator.update",
   "overview.export",
+  "plan.archive",
+  "plan.create",
+  "plan.discard-draft",
+  "plan.export",
+  "plan.publish",
+  "plan.save-draft",
   "role.create",
   "role.delete",
   "role.update",
@@ -60,7 +66,7 @@ export const operatorActions = [
   "user.unlock",
 ] as const;
 /** The kinds of things an entry can be about. */
-export const operatorResources = ["business", "delivery", "job", "operator", "role", "session", "user"] as const;
+export const operatorResources = ["business", "delivery", "job", "operator", "plan", "role", "session", "user"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;

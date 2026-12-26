@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
-import { billingEvents, billingPlans, subscriptions, usageMeters, type SubscriptionState } from "@folio/database/schema/billing";
+import { billingEvents, subscriptions, usageMeters, type PlanInterval, type SubscriptionState } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { webOrigin } from "../auth/public.js";
@@ -19,9 +19,9 @@ import {
 } from "../platform/public.js";
 import { WorkspaceCreatedParticipants, activeWorkspaceIds, workspaceSettings } from "../tenancy/public.js";
 import { LOCK_NOTICE_DAYS, TRIAL_NOTICE_DAYS, tellOwners } from "./notices.js";
+import { currentPlan, defaultPlan, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
 import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
-export type Plan = typeof billingPlans.$inferSelect;
 /** What the payment provider says a workspace has: which subscription, for which price and how many seats. */
 export type ProviderSubscription = { id: string; priceId: string; seats: number } & ProviderStanding;
 export type Subscription = typeof subscriptions.$inferSelect;
@@ -73,15 +73,18 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
 
   /** Without a default plan no workspace could be created, so the process must not start. */
   async onApplicationBootstrap() {
-    if (this.settings.enabled) await this.defaultPlan(this.database.db);
+    if (this.settings.enabled) await defaultPlan(this.database.db);
   }
 
   /** A trial of full length on the default plan. A workspace that has a subscription keeps it. */
   async startTrial(tx: Transaction, workspaceId: string): Promise<void> {
-    const plan = await this.defaultPlan(tx);
+    const plan = await defaultPlan(tx);
     const [started] = await tx
       .insert(subscriptions)
-      .values({ workspaceId, planCode: plan.code, state: "TRIALING", seats: plan.entitlements.seats ?? 1, trialEndsAt: inDays(this.settings.trialDays) })
+      .values({
+        workspaceId, planCode: plan.code, planVersionId: plan.versionId, interval: plan.interval, state: "TRIALING", seats: plan.entitlements.seats ?? 1,
+        trialEndsAt: inDays(plan.trialDays ?? this.settings.trialDays),
+      })
       .onConflictDoNothing()
       .returning({ state: subscriptions.state });
     if (started) await audit(tx, workspaceId, "billing.state-changed", { state: { old: null, new: started.state }, plan: plan.code });
@@ -193,8 +196,9 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     if (subscription.version !== version) return false;
     if (found.standing !== "ENDED") {
       if (found.id !== subscription.providerSubscriptionId) await this.store(tx, subscription, { providerSubscriptionId: found.id });
-      const [plan] = await tx.select().from(billingPlans).where(eq(billingPlans.providerPriceId, found.priceId));
-      if (plan) await this.choose(tx, workspaceId, { planCode: plan.code, seats: Math.min(found.seats, plan.entitlements.seats ?? 1) }, false);
+      // One that runs keeps its version; a new one is for what is on offer.
+      const plan = await planByPrice(tx, found.priceId, found.id === subscription.providerSubscriptionId ? subscription.planVersionId : null);
+      if (plan) await this.take(tx, workspaceId, plan, Math.min(found.seats, plan.entitlements.seats ?? 1));
       else log.error("The provider charges a price that no plan has; the workspace keeps its plan.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
     }
     for (const change of changesTo(isOver ? "LOCKED" : subscription.state, found)) await this.change(tx, workspaceId, change);
@@ -206,7 +210,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     const { subscription, isOver } = await this.lock(tx, workspaceId);
     const used = await tx.select().from(usageMeters).where(and(eq(usageMeters.workspaceId, workspaceId), eq(usageMeters.period, meterPeriod(new Date()))));
     const state: SubscriptionState = isOver ? "LOCKED" : subscription.state;
-    return { subscription, state, plan: await this.plan(tx, subscription.planCode), seats: await this.limitOf(tx, subscription, "seats"), used: new Map(used.map((meter) => [meter.key, meter.used])) };
+    return { subscription, state, plan: await planHeld(tx, subscription), seats: await this.limitOf(tx, subscription, "seats"), used: new Map(used.map((meter) => [meter.key, meter.used])) };
   }
 
   /** The state now and when the use ends, without starting anything; null for a workspace that has no subscription. */
@@ -216,7 +220,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   }
 
   offered(tx: Transaction): Promise<Plan[]> {
-    return tx.select().from(billingPlans).where(eq(billingPlans.active, true)).orderBy(asc(billingPlans.priceMinor), asc(billingPlans.code));
+    return offeredPlans(tx);
   }
 
   /** Remembers who pays instead of `replacing`, unless another request was first. Returns the payer that counts. */
@@ -228,23 +232,40 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   }
 
   /**
-   * Another plan or number of seats. What the workspace has beyond the new limits stays and works (BR-BIL-011): limits
-   * are read only when something is added.
+   * Another plan or number of seats. The plan that the workspace has stays at its version (BR-OPS-019); another one comes
+   * in the version on offer.
    */
-  async choose(tx: Transaction, workspaceId: string, choice: { planCode: string; seats?: number }, onlyOffered = true): Promise<void> {
+  async choose(tx: Transaction, workspaceId: string, choice: { planCode: string; interval?: PlanInterval; seats?: number }): Promise<void> {
     const { subscription } = await this.lock(tx, workspaceId);
-    const old = await this.plan(tx, subscription.planCode);
-    const plan = await this.plan(tx, choice.planCode);
+    const same = choice.planCode === subscription.planCode;
+    const plan = same ? await planOf(tx, subscription.planVersionId, choice.interval ?? subscription.interval) : await currentPlan(tx, choice.planCode, choice.interval);
     const most = plan.entitlements.seats ?? 1;
     const seats = choice.seats ?? most;
-    if (onlyOffered && !plan.active && plan.code !== old.code) throw new Error(`Plan ${plan.code} is not offered.`);
+    if (!same && !plan.active) throw new Error(`Plan ${plan.code} is not offered.`);
     if (!Number.isSafeInteger(seats) || seats < 1 || seats > most) throw new Error(`Plan ${plan.code} has 1 to ${most} seats.`);
-    if (plan.code !== old.code) {
-      const earlier = await this.earlierPlan(tx, subscription);
+    await this.take(tx, workspaceId, plan, seats);
+  }
+
+  /**
+   * Gives the workspace this version of a plan. What it has beyond the new limits stays and works (BR-BIL-011): limits are
+   * read only when something is added.
+   */
+  private async take(tx: Transaction, workspaceId: string, plan: Plan, seats: number): Promise<void> {
+    const { subscription } = await this.lock(tx, workspaceId);
+    const { interval } = plan;
+    if (plan.versionId !== subscription.planVersionId) {
+      const old = await planHeld(tx, subscription);
+      const earlier = await earlierPlan(tx, subscription);
       const longest = earlier && historyOf(earlier) > historyOf(old) ? earlier : old;
-      await this.store(tx, subscription, { planCode: plan.code, seats, previousPlanCode: longest.code, planChangedAt: now });
-      await audit(tx, workspaceId, "billing.plan-changed", { plan: { old: old.code, new: plan.code } });
-    } else if (seats !== subscription.seats) await this.store(tx, subscription, { seats });
+      await this.store(tx, subscription, {
+        planCode: plan.code, planVersionId: plan.versionId, interval, seats,
+        previousPlanCode: longest.code, previousPlanVersionId: longest.versionId, planChangedAt: now,
+      });
+      await audit(tx, workspaceId, "billing.plan-changed", plan.code === old.code ? { planVersion: { old: old.number, new: plan.number } } : { plan: { old: old.code, new: plan.code } });
+    } else if (seats !== subscription.seats || interval !== subscription.interval) {
+      await this.store(tx, subscription, { seats, interval });
+      if (interval !== subscription.interval) await audit(tx, workspaceId, "billing.plan-changed", { interval: { old: subscription.interval, new: interval } });
+    }
     if (seats !== subscription.seats) await audit(tx, workspaceId, "billing.seats-changed", { seats: { old: subscription.seats, new: seats } });
   }
 
@@ -258,11 +279,11 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   }
 
   private async limitOf(tx: Transaction, subscription: Subscription | undefined, key: EntitlementKey): Promise<number> {
-    const plan = subscription ? await this.plan(tx, subscription.planCode) : await this.defaultPlan(tx);
+    const plan = subscription ? await planHeld(tx, subscription) : await defaultPlan(tx);
     const limit = plan.entitlements[key] ?? 0;
     if (subscription && key === "seats") return Math.min(limit, subscription.seats);
     if (subscription && key === "automation_history_days") {
-      const earlier = await this.earlierPlan(tx, subscription);
+      const earlier = await earlierPlan(tx, subscription);
       return Math.max(limit, earlier ? historyOf(earlier) : 0);
     }
     return limit;
@@ -317,24 +338,6 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
       .where(eq(subscriptions.workspaceId, subscription.workspaceId));
   }
 
-  private async plan(tx: Transaction, code: string): Promise<Plan> {
-    const [plan] = await tx.select().from(billingPlans).where(eq(billingPlans.code, code));
-    if (!plan) throw new Error(`Unknown plan: ${code}.`);
-    return plan;
-  }
-
-  private async defaultPlan(tx: Pick<Transaction, "select">): Promise<Plan> {
-    const [plan] = await tx.select().from(billingPlans).where(eq(billingPlans.isDefault, true));
-    if (!plan) throw new Error("Billing is on without a default plan. Run `pnpm billing:plans` first.");
-    return plan;
-  }
-
-  /** The plan before the last change, while its history still applies. */
-  private async earlierPlan(tx: Transaction, { previousPlanCode, planChangedAt }: Subscription): Promise<Plan | null> {
-    if (!previousPlanCode || !planChangedAt || planChangedAt.getTime() + HISTORY_GRACE_DAYS * 86_400_000 <= Date.now()) return null;
-    return this.plan(tx, previousPlanCode);
-  }
-
   /** Deletes up to `limit` of the workspace's rows. */
   async erase(tx: Transaction, workspaceId: string, limit: number): Promise<number> {
     for (const table of [usageMeters, billingEvents]) {
@@ -344,6 +347,14 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     }
     return (await tx.delete(subscriptions).where(eq(subscriptions.workspaceId, workspaceId))).rowCount ?? 0;
   }
+}
+
+const planHeld = (tx: Transaction, { planVersionId, interval }: Subscription) => planOf(tx, planVersionId, interval);
+
+/** The plan before the last change, while its history still applies. */
+async function earlierPlan(tx: Transaction, { previousPlanVersionId, planChangedAt, interval }: Subscription): Promise<Plan | null> {
+  if (!previousPlanVersionId || !planChangedAt || planChangedAt.getTime() + HISTORY_GRACE_DAYS * 86_400_000 <= Date.now()) return null;
+  return planOf(tx, previousPlanVersionId, interval);
 }
 
 const historyOf = (plan: Plan) => plan.entitlements.automation_history_days ?? 0;

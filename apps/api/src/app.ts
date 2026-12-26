@@ -134,6 +134,7 @@ export function openapi(app: INestApplication) {
     "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
     "OperatorProfileInput", "OperatorPasswordInput", "OperatorPreferencesInput",
     "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput", "OperatorUserChangeInput", "OperatorNoticesReadInput",
+    "OperatorPlanContentsInput", "OperatorPlanInput", "OperatorPlanDraftInput", "OperatorPlanDiscardInput", "OperatorPlanPublishInput", "OperatorPlanArchiveInput",
   ]) {
     const schema = document.components?.schemas?.[name];
     if (schema && !("$ref" in schema)) schema.additionalProperties = false;

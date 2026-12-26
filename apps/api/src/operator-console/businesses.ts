@@ -136,7 +136,7 @@ export class Businesses {
     return this.console.run(async (tx) => {
       const row = await this.row(tx, id);
       const [by] = row.suspendedBy ? await tx.select({ name: operators.name }).from(operators).where(eq(operators.id, row.suspendedBy)) : [];
-      const { suspendedAt, suspensionCategory, suspensionNote, planCode, planName, planInterval, priceMinor, priceCurrency, subscriptionState, seats } = row;
+      const { suspendedAt, suspensionCategory, suspensionNote, planCode, planName, planVersion, planInterval, priceMinor, priceCurrency, subscriptionState, seats } = row;
       return {
         data: {
           ...summary({
@@ -146,9 +146,9 @@ export class Businesses {
           erasureDueAt: row.erasureDueAt?.toISOString() ?? null,
           suspension: suspendedAt && suspensionCategory && suspensionNote ? { suspendedAt: suspendedAt.toISOString(), category: suspensionCategory as SuspensionCategory, note: suspensionNote, by: by?.name ?? null } : null,
           billing:
-            planCode && planName && planInterval && priceMinor !== null && priceCurrency && subscriptionState && seats !== null
+            planCode && planName && planVersion && planInterval && priceMinor !== null && priceCurrency && subscriptionState && seats !== null
               ? {
-                  planCode, planName, state: subscriptionState, interval: planInterval, priceMinor, currency: priceCurrency, seats,
+                  planCode, planName, planVersion, state: subscriptionState, interval: planInterval, priceMinor, currency: priceCurrency, seats,
                   trialEndsAt: row.trialEndsAt?.toISOString() ?? null,
                   periodEndsAt: row.periodEndsAt?.toISOString() ?? null,
                   graceEndsAt: row.graceEndsAt?.toISOString() ?? null,

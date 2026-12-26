@@ -6549,6 +6549,1236 @@
         }
       }
     },
+    "/api/v1/operator/plans": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listPlatformPlans",
+        "x-operator-permission": "plans.view",
+        "summary": "List plans",
+        "description": "Each plan with the version on offer, or the draft of one that was never published. `subscribers` leaves out subscriptions that ended. `status` takes several values, separated by commas.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "status",
+                "-status",
+                "version",
+                "-version",
+                "monthly",
+                "-monthly",
+                "yearly",
+                "-yearly",
+                "trial",
+                "-trial",
+                "subscribers",
+                "-subscribers",
+                "updated",
+                "-updated"
+              ],
+              "default": "monthly"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of plans.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "createPlan",
+        "x-operator-permission": "plans.manage",
+        "summary": "Create a plan with its first draft",
+        "description": "Its code is made from the name and never changes; the currency is that of the default plan. Nobody can choose the plan until it is published. 409 NAME_TAKEN or NO_DEFAULT_PLAN.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new plan.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/export": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "exportPlatformPlans",
+        "x-operator-permission": "plans.view",
+        "summary": "Download the filtered plans as CSV",
+        "description": "The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "status",
+                "-status",
+                "version",
+                "-version",
+                "monthly",
+                "-monthly",
+                "yearly",
+                "-yearly",
+                "trial",
+                "-trial",
+                "subscribers",
+                "-subscribers",
+                "updated",
+                "-updated"
+              ],
+              "default": "monthly"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Rows": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Complete": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans-summary": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getPlanSummary",
+        "x-operator-permission": "plans.view",
+        "summary": "Count plans and subscriptions",
+        "description": "`olderVersion` counts subscriptions to a version that is not on offer any more. `payments` says whether this server can sell: LIVE, TEST, or OFF without the payment provider's keys.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanCountsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans-catalogue": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getPlanCatalogue",
+        "x-operator-permission": "plans.view",
+        "summary": "Read what a plan can include",
+        "description": "Modules with what each requires and whether it can be sold, limits with their kind, the currency of new plans and the server's usual trial.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a plan can include.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanCatalogueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans-comparison": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "comparePlans",
+        "x-operator-permission": "plans.view",
+        "summary": "Read the plans on offer side by side",
+        "description": "The plans on offer. With `drafts=true`, as they would be if every draft were published, plans that never were included.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "drafts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "default": "false"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plans, the cheapest month first.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanComparisonResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans-check": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "checkPlanDraft",
+        "x-operator-permission": "plans.manage",
+        "summary": "Check contents as publishing would, without saving them",
+        "description": "Changes nothing and is not recorded. `field` is prices, modules, modules.<key> or entitlements.<key>. Errors stop publishing, warnings do not (BR-OPS-020).",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanContentsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was found.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanIssuesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getPlatformPlan",
+        "x-operator-permission": "plans.view",
+        "summary": "Read a plan with its published version and its draft",
+        "description": "The draft comes with what stops it from being published and what it changes.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plan as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}/versions": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listPlanVersions",
+        "x-operator-permission": "plans.view",
+        "summary": "List a plan's versions and what each changed",
+        "description": "The newest first, each with what it changed from the one before and how many have it now.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of versions.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}/subscribers": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listPlanSubscribers",
+        "x-operator-permission": "plans.view",
+        "summary": "List the businesses that have a plan",
+        "description": "Businesses with a running subscription to any version of the plan. `number` and `state` take several values, separated by commas.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "number",
+                "-number"
+              ],
+              "default": "name"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of businesses.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanSubscriberListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}/draft": {
+      "put": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "savePlanDraft",
+        "x-operator-permission": "plans.manage",
+        "summary": "Write a plan's draft, or start one",
+        "description": "A plan has at most one draft. Published versions never change (BR-OPS-019). A draft can be saved with errors. 409 VERSION_CONFLICT, NAME_TAKEN or PLAN_ARCHIVED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanDraftInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan with its draft.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}/discard-draft": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "discardPlanDraft",
+        "x-operator-permission": "plans.manage",
+        "summary": "Discard a plan's draft, and the plan if it was never published",
+        "description": "A plan that was never published goes with its draft (BR-OPS-021). 409 VERSION_CONFLICT or NO_DRAFT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanDiscardInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the plan is gone too.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanDiscardedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}/publish": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "publishPlan",
+        "x-operator-permission": "plans.publish",
+        "summary": "Publish a plan's draft",
+        "description": "Puts the draft on offer; whoever has an older version keeps it. The prices are created at the payment provider first, and repeating the request creates no second one. confirmName is the draft's name, exactly. 409 VERSION_CONFLICT, NO_DRAFT, PLAN_ARCHIVED, NAME_TAKEN, or PLAN_NOT_PUBLISHABLE with the reasons by field; 503 PAYMENT_PROVIDER_UNAVAILABLE, and it stays a draft.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanPublishInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/plans/{planCode}/archive": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "archivePlan",
+        "x-operator-permission": "plans.publish",
+        "summary": "Stop offering a plan",
+        "description": "Nobody can choose the plan any more; whoever has it keeps it. Its draft is discarded. 409 VERSION_CONFLICT, DEFAULT_PLAN, PLAN_ARCHIVED or PLAN_NOT_PUBLISHED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanCode"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanArchiveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The plan as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/webhook-deliveries": {
       "get": {
         "tags": [
@@ -35595,6 +36825,1266 @@
           }
         }
       },
+      "OperatorFoundPlan": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DRAFT",
+              "ARCHIVED"
+            ]
+          }
+        }
+      },
+      "OperatorPlanSummary": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "status",
+          "number",
+          "draftNumber",
+          "isDefault",
+          "sample",
+          "currency",
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "subscribers",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DRAFT",
+              "ARCHIVED"
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "draftNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subscribers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorPlanListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorPlanInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "modules",
+          "entitlements",
+          "name",
+          "description",
+          "note"
+        ],
+        "properties": {
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "maximum": 99999999
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "maximum": 99999999
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "entitlements": {
+            "$ref": "#/components/schemas/OperatorPlanEntitlements"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      },
+      "OperatorPlanVersion": {
+        "type": "object",
+        "required": [
+          "number",
+          "state",
+          "name",
+          "description",
+          "note",
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "modules",
+          "entitlements",
+          "sample",
+          "updatedAt",
+          "publishedAt",
+          "publishedBy"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "SUPERSEDED"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "entitlements": {
+            "$ref": "#/components/schemas/OperatorPlanEntitlements"
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publishedBy": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorPlanIssue": {
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorPlanIssues": {
+        "type": "object",
+        "required": [
+          "errors",
+          "warnings"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanIssue"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanIssue"
+            }
+          }
+        }
+      },
+      "OperatorPlanChange": {
+        "type": "object",
+        "required": [
+          "kind",
+          "key",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NAME",
+              "DESCRIPTION",
+              "MONTHLY",
+              "YEARLY",
+              "TRIAL",
+              "MODULE",
+              "ENTITLEMENT"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "nullable": true
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorPlanDraft": {
+        "type": "object",
+        "required": [
+          "contents",
+          "issues",
+          "changes"
+        ],
+        "properties": {
+          "contents": {
+            "$ref": "#/components/schemas/OperatorPlanVersion"
+          },
+          "issues": {
+            "$ref": "#/components/schemas/OperatorPlanIssues"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanChange"
+            }
+          }
+        }
+      },
+      "OperatorPlan": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "status",
+          "number",
+          "draftNumber",
+          "isDefault",
+          "sample",
+          "currency",
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "subscribers",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DRAFT",
+              "ARCHIVED"
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "draftNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subscribers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "published": {
+            "$ref": "#/components/schemas/OperatorPlanVersion"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/OperatorPlanDraft"
+          }
+        }
+      },
+      "OperatorPlanResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorPlan"
+          }
+        }
+      },
+      "OperatorPlanCounts": {
+        "type": "object",
+        "required": [
+          "onSale",
+          "drafts",
+          "subscriptions",
+          "olderVersion",
+          "payments"
+        ],
+        "properties": {
+          "onSale": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drafts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subscriptions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "olderVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "payments": {
+            "type": "string",
+            "enum": [
+              "LIVE",
+              "TEST",
+              "OFF"
+            ]
+          }
+        }
+      },
+      "OperatorPlanCountsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorPlanCounts"
+          }
+        }
+      },
+      "OperatorPlanModuleFacts": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "requires",
+          "availability"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "BETA",
+              "PREVIEW",
+              "PLANNED"
+            ]
+          }
+        }
+      },
+      "OperatorPlanEntitlementFacts": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "kind",
+          "module",
+          "unlimited"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "seats",
+              "storage_bytes",
+              "campaign_emails_month",
+              "whatsapp_conversations_month",
+              "ai_credits_month",
+              "sites",
+              "automation_rules",
+              "automation_runs_hour",
+              "automation_history_days",
+              "api_keys"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIMIT",
+              "QUOTA",
+              "NUMBER"
+            ]
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites",
+              null
+            ],
+            "nullable": true
+          },
+          "unlimited": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorPlanCatalogue": {
+        "type": "object",
+        "required": [
+          "modules",
+          "entitlements",
+          "currency",
+          "trialDays"
+        ],
+        "properties": {
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanModuleFacts"
+            }
+          },
+          "entitlements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanEntitlementFacts"
+            }
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorPlanCatalogueResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorPlanCatalogue"
+          }
+        }
+      },
+      "OperatorComparedPlan": {
+        "type": "object",
+        "required": [
+          "code",
+          "isDefault",
+          "currency",
+          "contents"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "contents": {
+            "$ref": "#/components/schemas/OperatorPlanVersion"
+          }
+        }
+      },
+      "OperatorPlanComparisonResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorComparedPlan"
+            }
+          }
+        }
+      },
+      "OperatorPlanContentsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "modules",
+          "entitlements"
+        ],
+        "properties": {
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "maximum": 99999999
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "maximum": 99999999
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "entitlements": {
+            "$ref": "#/components/schemas/OperatorPlanEntitlements"
+          }
+        }
+      },
+      "OperatorPlanIssuesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorPlanIssues"
+          }
+        }
+      },
+      "OperatorPlanHistoryEntry": {
+        "type": "object",
+        "required": [
+          "number",
+          "state",
+          "name",
+          "description",
+          "note",
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "modules",
+          "entitlements",
+          "sample",
+          "updatedAt",
+          "publishedAt",
+          "publishedBy",
+          "changes",
+          "subscribers"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "SUPERSEDED"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "entitlements": {
+            "$ref": "#/components/schemas/OperatorPlanEntitlements"
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publishedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanChange"
+            }
+          },
+          "subscribers": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorPlanHistoryResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanHistoryEntry"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorPlanSubscriber": {
+        "type": "object",
+        "required": [
+          "businessId",
+          "name",
+          "number",
+          "state",
+          "interval",
+          "seats"
+        ],
+        "properties": {
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "TRIALING",
+              "ACTIVE",
+              "PAST_DUE",
+              "CANCELING"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorPlanSubscriberListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanSubscriber"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorPlanDraftInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "monthlyMinor",
+          "yearlyMinor",
+          "trialDays",
+          "modules",
+          "entitlements",
+          "name",
+          "description",
+          "note",
+          "version"
+        ],
+        "properties": {
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "maximum": 99999999
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "maximum": 99999999
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "modules": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "entitlements": {
+            "$ref": "#/components/schemas/OperatorPlanEntitlements"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorPlanDiscardInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorPlanDiscarded": {
+        "type": "object",
+        "required": [
+          "planDeleted"
+        ],
+        "properties": {
+          "planDeleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorPlanDiscardedResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorPlanDiscarded"
+          }
+        }
+      },
+      "OperatorPlanPublishInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "confirmName"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "confirmName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "OperatorPlanArchiveInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorPlanEntitlements": {
+        "type": "object",
+        "description": "Limits by key. 0 or missing: not included. 9007199254740991: unlimited.",
+        "additionalProperties": false,
+        "properties": {
+          "seats": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "storage_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "campaign_emails_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "whatsapp_conversations_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "ai_credits_month": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sites": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "automation_rules": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "automation_runs_hour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "automation_history_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "api_keys": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
       "FileRights": {
         "type": "object",
         "description": "What the caller may do with this file now.",
@@ -36672,6 +39162,7 @@
         "required": [
           "code",
           "name",
+          "description",
           "interval",
           "priceMinor",
           "currency",
@@ -36687,6 +39178,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "description": "Who it is for. Empty when nothing was written."
           },
           "interval": {
             "type": "string",
@@ -36721,7 +39216,7 @@
               "type": "integer",
               "minimum": 0
             },
-            "description": "What the plan includes, by entitlement key. A key that is missing is not included."
+            "description": "What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited."
           }
         }
       },
@@ -36861,6 +39356,14 @@
           "planCode": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ],
+            "description": "By the month if it is left out, where the plan is sold that way."
           },
           "seats": {
             "type": "integer",
@@ -41098,6 +43601,7 @@
         "required": [
           "planCode",
           "planName",
+          "planVersion",
           "state",
           "interval",
           "priceMinor",
@@ -41113,6 +43617,10 @@
           },
           "planName": {
             "type": "string"
+          },
+          "planVersion": {
+            "type": "integer",
+            "minimum": 1
           },
           "state": {
             "type": "string",
@@ -42717,6 +45225,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OperatorFoundUser"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFoundPlan"
             }
           }
         }
@@ -53786,6 +56300,15 @@
         "schema": {
           "type": "string",
           "format": "uuid"
+        }
+      },
+      "PlanCode": {
+        "name": "planCode",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$"
         }
       },
       "WebhookDeliveryId": {

@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { BusinessStatistics } from "../dist/operator-console/statistics.js";
 import { Purges } from "../dist/platform/public.js";
 import { startConsole } from "./operator-stack.mjs";
+import { sellPlan, subscribeTo } from "./plan-rows.mjs";
 import { client } from "./stack.mjs";
 
 const W = "/api/v1/workspaces/{workspaceId}";
@@ -32,8 +33,8 @@ test("TC-OPS-006 TC-OPS-020 businesses, daily counts, suspend and reactivate", a
   const omar = await operator("Security Admin", "Omar Diaz");
   const support = await operator("Support Admin");
 
-  await admin.query(`insert into billing_plans (code, name, interval, price_minor, currency, entitlements, sample) values
-    ('starter', 'Starter', 'MONTH', 1900, 'EUR', '{"seats": 3, "storage_bytes": 1000}', true), ('growth', 'Growth', 'YEAR', 49000, 'EUR', '{"seats": 50, "campaign_emails_month": 1000}', true)`);
+  await sellPlan(admin, { code: "starter", name: "Starter", price: 1900, entitlements: { seats: 3, storage_bytes: 1000 }, sample: true });
+  await sellPlan(admin, { code: "growth", name: "Growth", interval: "YEAR", price: 49000, entitlements: { seats: 50, campaign_emails_month: 1000 }, sample: true });
   const olga = await user("Olga Owner", "olga@northwind.test");
   const ada = await user("Ada Admin", "ada@northwind.test");
   const rae = await user("Rae Rep", "rae@northwind.test");
@@ -45,10 +46,7 @@ test("TC-OPS-006 TC-OPS-020 businesses, daily counts, suspend and reactivate", a
   const contoso = await workspace("Contoso", [{ user: finn, role: "OWNER" }]);
   const closing = await workspace("Closing Co", [{ user: finn, role: "OWNER" }]);
   const day = (n) => new Date(Date.now() + n * 86_400_000);
-  const subscribe = (ws, plan, state, extra = {}) =>
-    admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, trial_ends_at, period_ends_at, grace_ends_at) values ($1, $2, $3, $4, $5, $6, $7)", [
-      ws.id, plan, state, extra.seats ?? 5, extra.trial ?? null, extra.period ?? null, extra.grace ?? null,
-    ]);
+  const subscribe = (ws, plan, state, extra = {}) => subscribeTo(admin, ws.id, plan, state, { seats: 5, ...extra });
   await subscribe(north, "growth", "ACTIVE", { period: day(20) });
   await subscribe(fabrikam, "starter", "TRIALING", { trial: day(3) });
   await subscribe(contoso, "starter", "PAST_DUE", { grace: day(-1) });

@@ -11,6 +11,7 @@ import { BillingProvider } from "../dist/billing/provider.js";
 import { ErasurePurgers, EventConsumer, Jobs, Participants } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { DAY, W, ok, startBilling } from "./billing-stack.mjs";
+import { subscribeTo } from "./plan-rows.mjs";
 import { STRIPE_KEY, STRIPE_WEBHOOK_SECRET, fakeStripe } from "./fake-stripe.mjs";
 import { client, origin } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
@@ -553,14 +554,14 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
 
   async function companyWithTrial(name) {
     const id = await company(name);
-    await admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, trial_ends_at) values ($1, 'starter', 'TRIALING', 1, now() + interval '1 day')", [id]);
+    await subscribeTo(admin, id, "starter", "TRIALING", { trial: new Date(Date.now() + DAY) });
     return id;
   }
 });
 
 test("BR-BIL-001, BR-BIL-013 billing does not start without keys in production, or with a live key and samples", async (t) => {
   const start = (provider, plans) =>
-    new Payments({ db: { select: () => ({ from: () => ({ where: async () => plans }) }) } }, null, null, null, null, provider).onApplicationBootstrap();
+    new Payments({ db: { select: () => ({ from: () => ({ innerJoin: () => ({ where: () => ({ orderBy: async () => plans }) }) }) }) } }, null, null, null, null, provider).onApplicationBootstrap();
   const saved = process.env.NODE_ENV;
   t.after(() => {
     process.env.NODE_ENV = saved;

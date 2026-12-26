@@ -1,6 +1,6 @@
 import { operatorPlans as plans, operatorSubscriptions as subscriptions, subscriptionStatistics as statistics } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { type SQL, eq, sql } from "drizzle-orm";
+import { type SQL, eq, ne, sql } from "drizzle-orm";
 import { Jobs, OperatorDatabase, type Transaction } from "../platform/public.js";
 
 const EVERY_SECONDS = 600;
@@ -21,13 +21,13 @@ export interface PlanFigures {
 
 /**
  * Every plan with its subscriptions as they are now. MRR follows BR-OPS-028: what is paid for or past due, a year's price
- * divided by 12.
+ * divided by 12, at the price of the version each business has. A plan that was never published has none.
  */
 export function planFigures(tx: Transaction): Promise<PlanFigures[]> {
   const state = subscriptions.state;
   const count = (condition: SQL) => sql<number>`count(${subscriptions.businessId}) filter (where ${condition})::int`;
   const monthly = (condition: SQL) =>
-    sql<number>`coalesce(round(sum(${subscriptions.seats}) filter (where ${condition}) * ${plans.priceMinor}::numeric / case ${plans.interval} when 'YEAR' then 12 else 1 end), 0)::double precision`;
+    sql<number>`coalesce(round(sum(${subscriptions.seats} * ${subscriptions.priceMinor}::numeric / case ${subscriptions.interval} when 'YEAR' then 12 else 1 end) filter (where ${condition})), 0)::double precision`;
   return tx
     .select({
       code: plans.code,
@@ -42,7 +42,8 @@ export function planFigures(tx: Transaction): Promise<PlanFigures[]> {
     })
     .from(plans)
     .leftJoin(subscriptions, eq(subscriptions.planCode, plans.code))
-    .groupBy(plans.code, plans.name, plans.currency, plans.priceMinor, plans.interval)
+    .where(ne(plans.status, "DRAFT"))
+    .groupBy(plans.code, plans.name, plans.currency)
     .orderBy(plans.name, plans.code);
 }
 

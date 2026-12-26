@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { registration, validPassword } from "./auth.js";
+import { MAX_SEATS, UNLIMITED } from "./billing.js";
 
 /** Every permission of the operator console, by area. A `manage` permission needs its area's `view`. */
 export const operatorPermissions = [
@@ -229,3 +230,76 @@ export const operatorNoticesRead = z
   .strictObject({ id: z.uuid().optional(), until: z.iso.datetime().optional() })
   .refine(({ id, until }) => (id === undefined) !== (until === undefined), { path: ["id"], message: "Name one notice, or the time of the newest one seen." });
 export type OperatorNoticesRead = z.output<typeof operatorNoticesRead>;
+
+const planCode = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
+export const operatorPlanCode = planCode;
+export const operatorPlanStatuses = ["ACTIVE", "DRAFT", "ARCHIVED"] as const;
+export type OperatorPlanStatus = (typeof operatorPlanStatuses)[number];
+/** The parts of Folio a plan can include. */
+export const operatorPlanModules = [
+  "contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api",
+  "calendar", "marketing", "whatsapp", "support", "assistant", "sites",
+] as const;
+export type OperatorPlanModule = (typeof operatorPlanModules)[number];
+
+const upTo = (max: number, text: string) => z.int("Use a whole number.").min(0, "Use 0 or more.").max(max, text);
+const countOrUnlimited = z.union([z.literal(UNLIMITED), upTo(1_000_000_000, "Use up to 1,000,000,000, or unlimited.")], "Use a whole number up to 1,000,000,000, or unlimited.");
+/** 0 means the same as leaving a limit out: not included. */
+const planEntitlements = z.strictObject({
+  seats: upTo(MAX_SEATS, "Use up to 100,000."),
+  storage_bytes: upTo(100 * 1024 ** 4, "Use up to 100 TB."),
+  campaign_emails_month: countOrUnlimited,
+  whatsapp_conversations_month: countOrUnlimited,
+  ai_credits_month: countOrUnlimited,
+  sites: countOrUnlimited,
+  automation_rules: countOrUnlimited,
+  automation_runs_hour: upTo(1_000_000, "Use up to 1,000,000."),
+  // The database keeps every run for at least 30 days.
+  automation_history_days: upTo(3650, "Use up to 3,650 days.").refine((days) => days === 0 || days >= 30, "Use at least 30 days, or 0."),
+  api_keys: countOrUnlimited,
+}).partial();
+/** For one seat, in the currency's smallest unit; null when it is not sold that way. */
+const planPrice = upTo(99_999_999, "This price is too high.").nullable();
+
+const planContents = {
+  monthlyMinor: planPrice,
+  yearlyMinor: planPrice,
+  trialDays: upTo(90, "Use up to 90 days."),
+  modules: z.array(z.enum(operatorPlanModules)).max(operatorPlanModules.length).refine((keys) => new Set(keys).size === keys.length, "Name each module once."),
+  entitlements: planEntitlements,
+};
+/** What publishing would check, without the texts: the editor asks while someone is still writing them. */
+export const operatorPlanCheck = z.strictObject(planContents);
+export type OperatorPlanContents = z.output<typeof operatorPlanCheck>;
+const planFields = {
+  name: line(40, "Enter a name."),
+  description: line(160, "Say who the plan is for."),
+  note: line(120, "Say what changes and why."),
+  ...planContents,
+};
+export const operatorPlanCreate = z.strictObject(planFields);
+export type OperatorPlanFields = z.output<typeof operatorPlanCreate>;
+export const operatorPlanSave = z.strictObject({ version, ...planFields });
+export type OperatorPlanSave = z.output<typeof operatorPlanSave>;
+export const operatorPlanDiscard = z.strictObject({ version });
+/** The typed name is compared with the draft's. */
+export const operatorPlanPublish = z.strictObject({ version, confirmName: z.string().min(1, "Type the name of the plan.").max(60, "Use up to 60 characters.") });
+export type OperatorPlanPublish = z.output<typeof operatorPlanPublish>;
+export const operatorPlanArchive = z.strictObject({ version, reason });
+export type OperatorPlanArchive = z.output<typeof operatorPlanArchive>;
+
+export const operatorPlanSorts = ["name", "-name", "status", "-status", "version", "-version", "monthly", "-monthly", "yearly", "-yearly", "trial", "-trial", "subscribers", "-subscribers", "updated", "-updated"] as const;
+const planFilters = { search: searchText, status: several(z.enum(operatorPlanStatuses)), sort: z.enum(operatorPlanSorts).default("monthly") };
+export const operatorPlanExport = z.strictObject(planFilters);
+export type OperatorPlanFilter = z.output<typeof operatorPlanExport>;
+export const operatorPlanQuery = z.strictObject({ ...planFilters, ...pages });
+export type OperatorPlanPage = z.output<typeof operatorPlanQuery>;
+export const operatorPlanComparison = z.strictObject({ drafts: z.enum(["true", "false"]).default("false") });
+export const operatorPlanSubscribersQuery = z.strictObject({
+  search: searchText,
+  number: several(z.string().regex(/^[1-9][0-9]{0,5}$/)),
+  state: several(z.enum(["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING"])),
+  sort: z.enum(["name", "-name", "number", "-number"]).default("name"),
+  ...pages,
+});
+export type OperatorPlanSubscribersPage = z.output<typeof operatorPlanSubscribersQuery>;

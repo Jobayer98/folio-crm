@@ -1444,6 +1444,270 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List plans
+         * @description Each plan with the version on offer, or the draft of one that was never published. `subscribers` leaves out subscriptions that ended. `status` takes several values, separated by commas.
+         */
+        get: operations["listPlatformPlans"];
+        put?: never;
+        /**
+         * Create a plan with its first draft
+         * @description Its code is made from the name and never changes; the currency is that of the default plan. Nobody can choose the plan until it is published. 409 NAME_TAKEN or NO_DEFAULT_PLAN.
+         */
+        post: operations["createPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered plans as CSV
+         * @description The first 10,000 rows. Recorded in the operator log. At most 10 files an hour per administrator, all lists together.
+         */
+        get: operations["exportPlatformPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count plans and subscriptions
+         * @description `olderVersion` counts subscriptions to a version that is not on offer any more. `payments` says whether this server can sell: LIVE, TEST, or OFF without the payment provider's keys.
+         */
+        get: operations["getPlanSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a plan can include
+         * @description Modules with what each requires and whether it can be sold, limits with their kind, the currency of new plans and the server's usual trial.
+         */
+        get: operations["getPlanCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the plans on offer side by side
+         * @description The plans on offer. With `drafts=true`, as they would be if every draft were published, plans that never were included.
+         */
+        get: operations["comparePlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check contents as publishing would, without saving them
+         * @description Changes nothing and is not recorded. `field` is prices, modules, modules.<key> or entitlements.<key>. Errors stop publishing, warnings do not (BR-OPS-020).
+         */
+        post: operations["checkPlanDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a plan with its published version and its draft
+         * @description The draft comes with what stops it from being published and what it changes.
+         */
+        get: operations["getPlatformPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a plan's versions and what each changed
+         * @description The newest first, each with what it changed from the one before and how many have it now.
+         */
+        get: operations["listPlanVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}/subscribers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the businesses that have a plan
+         * @description Businesses with a running subscription to any version of the plan. `number` and `state` take several values, separated by commas.
+         */
+        get: operations["listPlanSubscribers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write a plan's draft, or start one
+         * @description A plan has at most one draft. Published versions never change (BR-OPS-019). A draft can be saved with errors. 409 VERSION_CONFLICT, NAME_TAKEN or PLAN_ARCHIVED.
+         */
+        put: operations["savePlanDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}/discard-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a plan's draft, and the plan if it was never published
+         * @description A plan that was never published goes with its draft (BR-OPS-021). 409 VERSION_CONFLICT or NO_DRAFT.
+         */
+        post: operations["discardPlanDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a plan's draft
+         * @description Puts the draft on offer; whoever has an older version keeps it. The prices are created at the payment provider first, and repeating the request creates no second one. confirmName is the draft's name, exactly. 409 VERSION_CONFLICT, NO_DRAFT, PLAN_ARCHIVED, NAME_TAKEN, or PLAN_NOT_PUBLISHABLE with the reasons by field; 503 PAYMENT_PROVIDER_UNAVAILABLE, and it stays a draft.
+         */
+        post: operations["publishPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/plans/{planCode}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop offering a plan
+         * @description Nobody can choose the plan any more; whoever has it keeps it. Its draft is discarded. 409 VERSION_CONFLICT, DEFAULT_PLAN, PLAN_ARCHIVED or PLAN_NOT_PUBLISHED.
+         */
+        post: operations["archivePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -6984,6 +7248,248 @@ export interface components {
         OperatorDeliveryCountsResponse: {
             data: components["schemas"]["OperatorDeliveryCounts"];
         };
+        OperatorFoundPlan: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "DRAFT" | "ARCHIVED";
+        };
+        OperatorPlanSummary: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "DRAFT" | "ARCHIVED";
+            number: number;
+            draftNumber: number | null;
+            isDefault: boolean;
+            sample: boolean;
+            currency: string;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            subscribers: number;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        OperatorPlanListResponse: {
+            data: components["schemas"]["OperatorPlanSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorPlanInput: {
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            name: string;
+            description: string;
+            note: string;
+        };
+        OperatorPlanVersion: {
+            number: number;
+            /** @enum {string} */
+            state: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            name: string;
+            description: string;
+            note: string;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            sample: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            publishedBy: string | null;
+        };
+        OperatorPlanIssue: {
+            field: string;
+            message: string;
+        };
+        OperatorPlanIssues: {
+            errors: components["schemas"]["OperatorPlanIssue"][];
+            warnings: components["schemas"]["OperatorPlanIssue"][];
+        };
+        OperatorPlanChange: {
+            /** @enum {string} */
+            kind: "NAME" | "DESCRIPTION" | "MONTHLY" | "YEARLY" | "TRIAL" | "MODULE" | "ENTITLEMENT";
+            key: string | null;
+            from: string | null;
+            to: string | null;
+        };
+        OperatorPlanDraft: {
+            contents: components["schemas"]["OperatorPlanVersion"];
+            issues: components["schemas"]["OperatorPlanIssues"];
+            changes: components["schemas"]["OperatorPlanChange"][];
+        };
+        OperatorPlan: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "DRAFT" | "ARCHIVED";
+            number: number;
+            draftNumber: number | null;
+            isDefault: boolean;
+            sample: boolean;
+            currency: string;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            subscribers: number;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+            published?: components["schemas"]["OperatorPlanVersion"];
+            draft?: components["schemas"]["OperatorPlanDraft"];
+        };
+        OperatorPlanResponse: {
+            data: components["schemas"]["OperatorPlan"];
+        };
+        OperatorPlanCounts: {
+            onSale: number;
+            drafts: number;
+            subscriptions: number;
+            olderVersion: number;
+            /** @enum {string} */
+            payments: "LIVE" | "TEST" | "OFF";
+        };
+        OperatorPlanCountsResponse: {
+            data: components["schemas"]["OperatorPlanCounts"];
+        };
+        OperatorPlanModuleFacts: {
+            /** @enum {string} */
+            key: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+            name: string;
+            description: string;
+            requires: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            /** @enum {string} */
+            availability: "GENERAL" | "BETA" | "PREVIEW" | "PLANNED";
+        };
+        OperatorPlanEntitlementFacts: {
+            /** @enum {string} */
+            key: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "automation_history_days" | "api_keys";
+            name: string;
+            /** @enum {string} */
+            kind: "LIMIT" | "QUOTA" | "NUMBER";
+            /** @enum {string|null} */
+            module: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites" | null;
+            unlimited: boolean;
+        };
+        OperatorPlanCatalogue: {
+            modules: components["schemas"]["OperatorPlanModuleFacts"][];
+            entitlements: components["schemas"]["OperatorPlanEntitlementFacts"][];
+            currency: string | null;
+            trialDays: number;
+        };
+        OperatorPlanCatalogueResponse: {
+            data: components["schemas"]["OperatorPlanCatalogue"];
+        };
+        OperatorComparedPlan: {
+            code: string;
+            isDefault: boolean;
+            currency: string;
+            contents: components["schemas"]["OperatorPlanVersion"];
+        };
+        OperatorPlanComparisonResponse: {
+            data: components["schemas"]["OperatorComparedPlan"][];
+        };
+        OperatorPlanContentsInput: {
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            entitlements: components["schemas"]["OperatorPlanEntitlements"];
+        };
+        OperatorPlanIssuesResponse: {
+            data: components["schemas"]["OperatorPlanIssues"];
+        };
+        OperatorPlanHistoryEntry: {
+            number: number;
+            /** @enum {string} */
+            state: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            name: string;
+            description: string;
+            note: string;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            sample: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            publishedBy: string | null;
+            changes: components["schemas"]["OperatorPlanChange"][];
+            subscribers: number;
+        };
+        OperatorPlanHistoryResponse: {
+            data: components["schemas"]["OperatorPlanHistoryEntry"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorPlanSubscriber: {
+            /** Format: uuid */
+            businessId: string;
+            name: string;
+            number: number;
+            /** @enum {string} */
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING";
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            seats: number;
+        };
+        OperatorPlanSubscriberListResponse: {
+            data: components["schemas"]["OperatorPlanSubscriber"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorPlanDraftInput: {
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+            trialDays: number;
+            modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            name: string;
+            description: string;
+            note: string;
+            version: number;
+        };
+        OperatorPlanDiscardInput: {
+            version: number;
+        };
+        OperatorPlanDiscarded: {
+            planDeleted: boolean;
+        };
+        OperatorPlanDiscardedResponse: {
+            data: components["schemas"]["OperatorPlanDiscarded"];
+        };
+        OperatorPlanPublishInput: {
+            version: number;
+            confirmName: string;
+        };
+        OperatorPlanArchiveInput: {
+            version: number;
+            reason: string;
+        };
+        /** @description Limits by key. 0 or missing: not included. 9007199254740991: unlimited. */
+        OperatorPlanEntitlements: {
+            seats?: number;
+            storage_bytes?: number;
+            campaign_emails_month?: number;
+            whatsapp_conversations_month?: number;
+            ai_credits_month?: number;
+            sites?: number;
+            automation_rules?: number;
+            automation_runs_hour?: number;
+            automation_history_days?: number;
+            api_keys?: number;
+        };
         /** @description What the caller may do with this file now. */
         FileRights: {
             rename: boolean;
@@ -7317,6 +7823,8 @@ export interface components {
         BillingPlan: {
             code: string;
             name: string;
+            /** @description Who it is for. Empty when nothing was written. */
+            description: string;
             /** @enum {string} */
             interval: "MONTH" | "YEAR";
             /** @description For one seat and one interval, in the currency's smallest unit. */
@@ -7327,7 +7835,7 @@ export interface components {
             sample: boolean;
             /** @description Whether checkout can sell it now. */
             available: boolean;
-            /** @description What the plan includes, by entitlement key. A key that is missing is not included. */
+            /** @description What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited. */
             entitlements: {
                 [key: string]: number;
             };
@@ -7366,6 +7874,11 @@ export interface components {
         };
         CreateCheckoutInput: {
             planCode: string;
+            /**
+             * @description By the month if it is left out, where the plan is sold that way.
+             * @enum {string}
+             */
+            interval?: "MONTH" | "YEAR";
             seats: number;
         };
         BillingRedirect: {
@@ -8574,6 +9087,7 @@ export interface components {
         OperatorBusinessSubscription: {
             planCode: string;
             planName: string;
+            planVersion: number;
             /** @enum {string} */
             state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
             /** @enum {string} */
@@ -8973,6 +9487,7 @@ export interface components {
         OperatorSearchResults: {
             businesses?: components["schemas"]["OperatorFoundBusiness"][];
             users?: components["schemas"]["OperatorFoundUser"][];
+            plans?: components["schemas"]["OperatorFoundPlan"][];
         };
         OperatorSearchResponse: {
             data: components["schemas"]["OperatorSearchResults"];
@@ -12283,6 +12798,7 @@ export interface components {
         OperatorJobId: string;
         BusinessId: string;
         PlatformUserId: string;
+        PlanCode: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -14963,6 +15479,502 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorBusinessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPlatformPlans: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                sort?: "name" | "-name" | "status" | "-status" | "version" | "-version" | "monthly" | "-monthly" | "yearly" | "-yearly" | "trial" | "-trial" | "subscribers" | "-subscribers" | "updated" | "-updated";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of plans. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanInput"];
+            };
+        };
+        responses: {
+            /** @description The new plan. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportPlatformPlans: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                sort?: "name" | "-name" | "status" | "-status" | "version" | "-version" | "monthly" | "-monthly" | "yearly" | "-yearly" | "trial" | "-trial" | "subscribers" | "-subscribers" | "updated" | "-updated";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlanSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlanCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a plan can include. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanCatalogueResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    comparePlans: {
+        parameters: {
+            query?: {
+                drafts?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans, the cheapest month first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanComparisonResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    checkPlanDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanContentsInput"];
+            };
+        };
+        responses: {
+            /** @description What was found. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanIssuesResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlatformPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPlanVersions: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of versions. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanHistoryResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPlanSubscribers: {
+        parameters: {
+            query?: {
+                sort?: "name" | "-name" | "number" | "-number";
+                state?: string;
+                number?: string;
+                search?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of businesses. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanSubscriberListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    savePlanDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanDraftInput"];
+            };
+        };
+        responses: {
+            /** @description The plan with its draft. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    discardPlanDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanDiscardInput"];
+            };
+        };
+        responses: {
+            /** @description Whether the plan is gone too. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanDiscardedResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    publishPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanPublishInput"];
+            };
+        };
+        responses: {
+            /** @description The plan as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archivePlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                planCode: components["parameters"]["PlanCode"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanArchiveInput"];
+            };
+        };
+        responses: {
+            /** @description The plan as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlanResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

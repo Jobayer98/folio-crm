@@ -7,6 +7,7 @@ import {
   BillingProviderRefused,
   BillingProviderUnavailable,
   type CheckoutRequest,
+  type PriceRequest,
   type ProviderInvoice,
   type ProviderNews,
 } from "./provider.js";
@@ -16,6 +17,8 @@ const API = "https://api.stripe.com/v1";
 /** Answers have the shape of this version, whatever the account's default is. */
 const VERSION = "2026-12-16.endive";
 const endpoint: ProviderEndpoint = { provider: "stripe", allowedHosts: ["api.stripe.com"], ratePerMinute: 120, maxResponseBytes: 4 * 1024 * 1024 };
+/** Requests about plans belong to no workspace. */
+const PLANS = "plans";
 /** Signed requests older or newer than this are refused. */
 const SIGNATURE_WINDOW_SECONDS = 300;
 /** Reports after which a subscription may be different. */
@@ -153,6 +156,34 @@ export class Stripe extends BillingProvider {
       ...(configuration ? { configuration } : {}),
     });
     return page(session.url);
+  }
+
+  async price({ planCode, planName, versionId, interval, amountMinor, currency }: PriceRequest): Promise<string> {
+    const key = `folio-${versionId}-${interval}-${amountMinor}-${currency}`.toLowerCase();
+    // An idempotency key is forgotten after a day; the lookup key stays with the price.
+    const { data } = await this.call<List<{ id: string }>>(PLANS, "GET", "/prices", { "lookup_keys[0]": key, active: "true", limit: "1" });
+    if (data[0]) return data[0].id;
+    const product = await this.product(`folio_plan_${planCode}`, planName);
+    const { id } = await this.call<{ id: string }>(
+      PLANS, "POST", "/prices",
+      { product, currency: currency.toLowerCase(), unit_amount: String(amountMinor), "recurring[interval]": interval.toLowerCase(), lookup_key: key, "metadata[plan_version]": versionId },
+      key,
+    );
+    return id;
+  }
+
+  /** What the plan is called on invoices. One for all versions, so that a new name shows everywhere. */
+  private async product(id: string, name: string): Promise<string> {
+    try {
+      await this.call(PLANS, "POST", `/products/${id}`, { name });
+    } catch (error) {
+      if (!missing(error)) throw error;
+      await this.call(PLANS, "POST", "/products", { id, name }).catch((failure: unknown) => {
+        // Another request made it since.
+        if (!(failure instanceof BillingProviderRefused && failure.code === "resource_already_exists")) throw failure;
+      });
+    }
+    return id;
   }
 
   async invoices(workspaceId: string, customerId: string, limit: number): Promise<ProviderInvoice[]> {

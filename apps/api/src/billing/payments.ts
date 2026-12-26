@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings, readInboundPayloadDays } from "@folio/config/env";
 import type { CreateCheckoutInput } from "@folio/contracts/billing";
-import { billingEvents, billingPlans, subscriptions } from "@folio/database/schema/billing";
+import { billingEvents, subscriptions } from "@folio/database/schema/billing";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   Database,
@@ -19,7 +19,8 @@ import {
 } from "../platform/public.js";
 import { activeMemberCount, can, resolveActor, type ActorContext, type Permission } from "../tenancy/public.js";
 import { BillingProvider, BillingProviderRefused, BillingProviderUnavailable, type ProviderNews } from "./provider.js";
-import { Subscriptions, billingPage, type Plan, type ProviderSubscription } from "./subscriptions.js";
+import { hasSamplesOnOffer, type Plan } from "./plans.js";
+import { Subscriptions, billingPage, type ProviderSubscription } from "./subscriptions.js";
 import type { BillingInvoiceListResponse, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
 
 export const BILLING_WEBHOOK_SOURCE = "hook.billing";
@@ -87,8 +88,9 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
       throw new Error("Billing is on without the payment provider's keys: set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.");
     }
     if (!this.provider.live) return;
-    const [sample] = await this.database.db.select({ code: billingPlans.code }).from(billingPlans).where(and(eq(billingPlans.sample, true), eq(billingPlans.active, true)));
-    if (sample) throw new Error("The payment provider's key is live, but the plans are samples. Set BILLING_PLANS_FILE and run `pnpm billing:plans`.");
+    if (await hasSamplesOnOffer(this.database.db)) {
+      throw new Error("The payment provider's key is live, but the plans on offer are samples. Publish real versions in the platform admin, or set BILLING_PLANS_FILE and run `pnpm billing:plans`.");
+    }
   }
 
   async overview(actor: ActorContext): Promise<BillingResponse> {
@@ -123,7 +125,8 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     const { workspaceId } = actor;
     const { priceId, known } = await this.database.run({ workspaceId }, async (tx) => {
       await this.authorize(tx, actor, "billing.manage");
-      const plan = (await this.subscriptions.offered(tx)).find(({ code }) => code === input.planCode);
+      // By the month comes first where both are sold.
+      const plan = (await this.subscriptions.offered(tx)).find(({ code, interval }) => code === input.planCode && interval === (input.interval ?? interval));
       if (!plan?.providerPriceId || !this.sells(plan)) throw notAvailable();
       const most = plan.entitlements.seats ?? 1;
       if (input.seats > most) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This plan has at most ${most} seats.` });
@@ -307,11 +310,13 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
 
   /** BR-BIL-001: a sample can be bought in the provider's test mode only. */
   private sells(plan: Plan) {
-    return this.provider.ready && plan.active && plan.providerPriceId !== null && !(plan.sample && this.provider.live);
+    // Prices of the provider's test mode do not exist in its live mode, nor the other way round.
+    const priced = plan.providerPriceId !== null && (plan.pricesLive ?? this.provider.live) === this.provider.live;
+    return this.provider.ready && plan.active && priced && !(plan.sample && this.provider.live);
   }
 
   private shown(plan: Plan): BillingPlan {
-    const { code, name, interval, priceMinor, currency, isDefault, sample, entitlements } = plan;
-    return { code, name, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements };
+    const { code, name, description, interval, priceMinor, currency, isDefault, sample, entitlements } = plan;
+    return { code, name, description, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements };
   }
 }

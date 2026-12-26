@@ -6,6 +6,7 @@ import { createApp } from "../dist/app.js";
 import { Entitlements, ErasurePurgers, EventConsumer, Jobs, Participants, PurgeParticipants } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { DAY, W, ok, refused, seedPlans, startBilling } from "./billing-stack.mjs";
+import { rewriteLimits } from "./plan-rows.mjs";
 
 const R = `${W}/automation-rules`;
 const LEAD = ["leads.read", "leads.update", "tasks.create", "activities.log"];
@@ -35,7 +36,7 @@ test("TC-BIL-001, TC-BIL-003 subscriptions and what a plan allows", async (t) =>
   const actOn = (id, action, rule) => call("POST", `${R}/{ruleId}/${action}`, { id, ids: { ruleId: rule.id }, as: owner, body: { expectedVersion: rule.version } });
 
   await t.test("writing the plans again changes nothing", async () => {
-    const plans = async () => (await admin.query("select code, entitlements, is_default, sample, active from billing_plans order by code")).rows;
+    const plans = async () => (await admin.query("select p.code, v.id, v.number, v.entitlements, p.is_default, v.sample, p.active from billing_plans p join billing_plan_versions v on v.plan_code = p.code order by p.code, v.number")).rows;
     const before = await plans();
     assert.deepEqual(before.map((plan) => [plan.code, plan.is_default, plan.sample, plan.active]), [["business", false, true, true], ["growth", true, true, true], ["starter", false, true, true]]);
     assert.match((await exec(process.execPath, [seedPlans])).stdout, /starter, growth, business \(samples\)/);
@@ -145,7 +146,7 @@ test("TC-BIL-001, TC-BIL-003 subscriptions and what a plan allows", async (t) =>
     const consume = (quantity, key = "ai_credits_month") => inside(ws.id, (tx) => entitlements.consume(tx, ws.id, key, quantity));
     const code = (promise) => promise.then(() => "ok", (error) => error.getResponse().error.code);
     assert.equal(await code(consume(1)), "PLAN_LIMIT", "a plan that does not name it does not include it");
-    await admin.query(`update billing_plans set entitlements = entitlements || '{"ai_credits_month": 100}' where code = 'growth'`);
+    await rewriteLimits(admin, "growth", { ai_credits_month: 100 });
     const used = async () => (await admin.query("select used, period from usage_meters where workspace_id = $1", [ws.id])).rows;
     assert.deepEqual((await Promise.all([code(consume(60)), code(consume(60))])).sort(), ["PLAN_LIMIT", "ok"]);
     assert.deepEqual(await used(), [{ used: "60", period: new Date().toISOString().slice(0, 7) }]);
@@ -162,7 +163,7 @@ test("TC-BIL-001, TC-BIL-003 subscriptions and what a plan allows", async (t) =>
     await admin.query("update usage_meters set period = '2020-01' where workspace_id = $1", [ws.id]);
     await consume(100);
     for (const bad of [0, -1, 1.5]) await assert.rejects(consume(bad));
-    await admin.query("update billing_plans set entitlements = entitlements - 'ai_credits_month' where code = 'growth'");
+    await rewriteLimits(admin, "growth", { ai_credits_month: null });
   });
 
   await t.test("AC-BIL-016 a smaller plan keeps what there is and refuses more", async () => {
@@ -232,6 +233,9 @@ test("TC-BIL-001, TC-BIL-003 subscriptions and what a plan allows", async (t) =>
   await t.test("the application reads plans but can't change them, and sees no other workspace's subscription", async () => {
     await assert.rejects(appRole.query("update billing_plans set active = false"), { code: "42501" });
     await assert.rejects(appRole.query("insert into billing_plans (code, name, interval, price_minor, currency, entitlements, sample) values ('x', 'x', 'MONTH', 0, 'EUR', '{}', true)"), { code: "42501" });
+    for (const statement of ["update billing_plan_versions set sample = false", "delete from billing_plan_versions", "insert into billing_plan_versions (plan_code, number, state, name, modules, entitlements) values ('growth', 9, 'DRAFT', 'x', '{}', '{}')"]) {
+      await assert.rejects(appRole.query(statement), { code: "42501" });
+    }
     assert.equal((await appRole.query("select * from billing_plans")).rowCount, 3);
     assert.equal((await appRole.query("select * from subscriptions")).rowCount, 0);
     assert.equal((await appRole.query("select * from usage_meters")).rowCount, 0);

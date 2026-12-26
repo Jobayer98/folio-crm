@@ -21,6 +21,8 @@ export function fakeStripe() {
   const sessions = new Map();
   const subscriptions = new Map();
   const invoices = [];
+  const products = new Map();
+  const prices = new Map();
   const byKey = new Map();
   const refused = (status, code) => ({ status, json: { error: { type: "invalid_request_error", code } } });
   const missing = refused(404, "resource_missing");
@@ -70,6 +72,28 @@ export function fakeStripe() {
     }
     if (route === "POST /billing_portal/sessions") return known(form.customer) ? { json: { id: id("bps"), url: `https://billing.stripe.com/p/session/${form.customer}`, form } } : refused(400, "resource_missing");
     if (route === "GET /invoices") return known(query.customer) ? { json: { object: "list", data: invoices.filter((each) => each.customer === query.customer) } } : missing;
+    if (route === "GET /prices") return { json: { object: "list", data: [...prices.values()].filter((each) => each.lookup_key === query["lookup_keys[0]"] && String(each.active) === query.active) } };
+    if (route === "POST /prices") {
+      if (!products.has(form.product)) return refused(400, "resource_missing");
+      const key = headers["Idempotency-Key"];
+      if (byKey.has(key)) return { json: prices.get(byKey.get(key)) };
+      if ([...prices.values()].some((each) => each.lookup_key === form.lookup_key)) return refused(400, "resource_already_exists");
+      const price = { id: id("price"), object: "price", active: true, product: form.product, currency: form.currency, unit_amount: Number(form.unit_amount), interval: form["recurring[interval]"], lookup_key: form.lookup_key };
+      prices.set(price.id, price);
+      byKey.set(key, price.id);
+      return { json: price };
+    }
+    if (route === "POST /products") {
+      if (products.has(form.id)) return refused(400, "resource_already_exists");
+      products.set(form.id, form.name);
+      return { json: { id: form.id, object: "product" } };
+    }
+    const product = /^POST \/products\/([\w-]+)$/.exec(route)?.[1];
+    if (product) {
+      if (!products.has(product)) return missing;
+      products.set(product, form.name);
+      return { json: { id: product, object: "product" } };
+    }
     throw new Error(`Folio asked Stripe something new: ${route}`);
   });
 
@@ -86,8 +110,14 @@ export function fakeStripe() {
     http,
     customers,
     sessions,
+    products,
+    prices,
     subscriptions,
     change,
+    /** Stripe's other mode knows nothing of this one: no price, no product, no earlier request. */
+    otherMode() {
+      for (const known of [products, prices, byKey]) known.clear();
+    },
     /** The customer pays in the open checkout. */
     subscribe(customer, fields = {}) {
       const session = [...sessions.values()].find((each) => each.customer === customer && each.status === "open");

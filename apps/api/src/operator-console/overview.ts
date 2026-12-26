@@ -10,6 +10,7 @@ import { SystemHealth, verdict } from "./health.js";
 import type { Source } from "./http.js";
 import { writeLog, type LogActor } from "./log.js";
 import type { OperatorOverview } from "./overview-types.js";
+import { Plans } from "./plans.js";
 import type { OperatorContext } from "./sign-in.js";
 import { planFigures } from "./subscription-statistics.js";
 import { Users } from "./users.js";
@@ -51,6 +52,7 @@ export class Overview {
     @Inject(SystemHealth) private readonly health: SystemHealth,
     @Inject(Businesses) private readonly businesses: Businesses,
     @Inject(Users) private readonly users: Users,
+    @Inject(Plans) private readonly plans: Plans,
   ) {}
 
   async get(query: OperatorOverviewRange, { permissions }: Pick<OperatorContext, "permissions">): Promise<{ data: OperatorOverview }> {
@@ -117,6 +119,7 @@ export class Overview {
           businesses: (await this.businesses.list({ ...page, sort: "name" })).data.map(({ id, name, status, owner }) => ({ id, name, status, ownerEmail: owner?.email ?? null })),
         }),
         ...(permissions.has("users.view") && { users: (await this.users.list({ ...page, sort: "name" })).data.map(({ id, name, email, status }) => ({ id, name, email, status })) }),
+        ...(permissions.has("plans.view") && { plans: (await this.plans.list({ ...page, sort: "name" })).data.map(({ code, name, status }) => ({ code, name, status })) }),
       },
     };
   }

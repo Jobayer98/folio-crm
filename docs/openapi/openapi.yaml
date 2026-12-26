@@ -211,6 +211,32 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorNotificationsRead"
   "/api/v1/operator/businesses/{businessId}/reactivate":
     $ref: "./modules/operator-console/paths.yaml#/operatorBusinessReactivate"
+  "/api/v1/operator/plans":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlans"
+  "/api/v1/operator/plans/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlansExport"
+  "/api/v1/operator/plans-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlansSummary"
+  "/api/v1/operator/plans-catalogue":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlansCatalogue"
+  "/api/v1/operator/plans-comparison":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlansComparison"
+  "/api/v1/operator/plans-check":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlansCheck"
+  "/api/v1/operator/plans/{planCode}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlan"
+  "/api/v1/operator/plans/{planCode}/versions":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlanVersions"
+  "/api/v1/operator/plans/{planCode}/subscribers":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlanSubscribers"
+  "/api/v1/operator/plans/{planCode}/draft":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlanDraft"
+  "/api/v1/operator/plans/{planCode}/discard-draft":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlanDiscardDraft"
+  "/api/v1/operator/plans/{planCode}/publish":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlanPublish"
+  "/api/v1/operator/plans/{planCode}/archive":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPlanArchive"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -827,6 +853,70 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryCounts"
     OperatorDeliveryCountsResponse:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorDeliveryCountsResponse"
+    OperatorFoundPlan:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorFoundPlan"
+    OperatorPlanSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanSummary"
+    OperatorPlanListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanListResponse"
+    OperatorPlanInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanInput"
+    OperatorPlanVersion:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanVersion"
+    OperatorPlanIssue:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanIssue"
+    OperatorPlanIssues:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanIssues"
+    OperatorPlanChange:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanChange"
+    OperatorPlanDraft:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanDraft"
+    OperatorPlan:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlan"
+    OperatorPlanResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanResponse"
+    OperatorPlanCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanCounts"
+    OperatorPlanCountsResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanCountsResponse"
+    OperatorPlanModuleFacts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanModuleFacts"
+    OperatorPlanEntitlementFacts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanEntitlementFacts"
+    OperatorPlanCatalogue:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanCatalogue"
+    OperatorPlanCatalogueResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanCatalogueResponse"
+    OperatorComparedPlan:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorComparedPlan"
+    OperatorPlanComparisonResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanComparisonResponse"
+    OperatorPlanContentsInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanContentsInput"
+    OperatorPlanIssuesResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanIssuesResponse"
+    OperatorPlanHistoryEntry:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanHistoryEntry"
+    OperatorPlanHistoryResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanHistoryResponse"
+    OperatorPlanSubscriber:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanSubscriber"
+    OperatorPlanSubscriberListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanSubscriberListResponse"
+    OperatorPlanDraftInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanDraftInput"
+    OperatorPlanDiscardInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanDiscardInput"
+    OperatorPlanDiscarded:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanDiscarded"
+    OperatorPlanDiscardedResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanDiscardedResponse"
+    OperatorPlanPublishInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanPublishInput"
+    OperatorPlanArchiveInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanArchiveInput"
+    OperatorPlanEntitlements:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanEntitlements"
     FileRights:
       $ref: "./modules/files/schemas.yaml#/FileRights"
     FileUploader:

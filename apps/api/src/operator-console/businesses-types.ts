@@ -24,6 +24,7 @@ const suspension: ApiPropertyOptions = { type: "object", nullable: true, selfReq
 export interface OperatorBusinessSubscription {
   planCode: string;
   planName: string;
+  planVersion: number;
   state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
   interval: "MONTH" | "YEAR";
   priceMinor: number;
@@ -33,7 +34,7 @@ export interface OperatorBusinessSubscription {
   periodEndsAt: string | null;
   graceEndsAt: string | null;
 }
-const subscription: ApiPropertyOptions = { type: "object", nullable: true, selfRequired: true, required: ["planCode", "planName", "state", "interval", "priceMinor", "currency", "seats", "trialEndsAt", "periodEndsAt", "graceEndsAt"], properties: { planCode: { type: "string" }, planName: { type: "string" }, state: { type: "string", enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] }, interval: { type: "string", enum: ["MONTH", "YEAR"] }, priceMinor: { type: "integer", minimum: 0 }, currency: { type: "string" }, seats: { type: "integer", minimum: 0 }, trialEndsAt: { type: "string", format: "date-time", nullable: true }, periodEndsAt: { type: "string", format: "date-time", nullable: true }, graceEndsAt: { type: "string", format: "date-time", nullable: true } } };
+const subscription: ApiPropertyOptions = { type: "object", nullable: true, selfRequired: true, required: ["planCode", "planName", "planVersion", "state", "interval", "priceMinor", "currency", "seats", "trialEndsAt", "periodEndsAt", "graceEndsAt"], properties: { planCode: { type: "string" }, planName: { type: "string" }, planVersion: { type: "integer", minimum: 1 }, state: { type: "string", enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] }, interval: { type: "string", enum: ["MONTH", "YEAR"] }, priceMinor: { type: "integer", minimum: 0 }, currency: { type: "string" }, seats: { type: "integer", minimum: 0 }, trialEndsAt: { type: "string", format: "date-time", nullable: true }, periodEndsAt: { type: "string", format: "date-time", nullable: true }, graceEndsAt: { type: "string", format: "date-time", nullable: true } } };
 export class OperatorBusinessSummary {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String }) name!: string;

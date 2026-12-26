@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { startConsole } from "./operator-stack.mjs";
+import { sellPlan, subscribeTo } from "./plan-rows.mjs";
 import { focusWithin, hasFocus, settled } from "./ui-ready.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -46,9 +47,12 @@ test("TC-OPS-006 businesses in the platform admin", async (t) => {
     await page.context().close();
   });
 
-  await admin.query(`insert into billing_plans (code, name, interval, price_minor, currency, entitlements, sample) values
-    ('starter', 'Starter', 'MONTH', 1900, 'EUR', '{"seats": 3, "storage_bytes": 1073741824, "automation_rules": 5, "api_keys": 0, "campaign_emails_month": 500}', true),
-    ('growth', 'Growth', 'YEAR', 49000, 'EUR', '{"seats": 50, "storage_bytes": 53687091200, "automation_rules": 50, "automation_runs_hour": 1000, "automation_history_days": 90, "api_keys": 20, "campaign_emails_month": 10000, "ai_credits_month": 0}', true)`);
+  await sellPlan(admin, { code: "starter", name: "Starter", price: 1900, entitlements: { seats: 3, storage_bytes: 1073741824, automation_rules: 5, api_keys: 0, campaign_emails_month: 500 }, sample: true });
+  await sellPlan(admin, {
+    code: "growth", name: "Growth", interval: "YEAR", price: 49000, sample: true,
+    entitlements: { seats: 50, storage_bytes: 53687091200, automation_rules: 50, automation_runs_hour: 1000, automation_history_days: 90, api_keys: 20, campaign_emails_month: 10000, ai_credits_month: 0 },
+  });
+  const later = (days) => new Date(Date.now() + days * 86_400_000);
   const olga = await user("Olga Owner", "olga@northwind.test");
   const people = [];
   for (const [name, role] of [["Ada Lindqvist", "ADMIN"], ["Rae Moreno", "REP"], ["Max Oduya", "MANAGER"]]) people.push({ user: await user(name), role });
@@ -56,7 +60,7 @@ test("TC-OPS-006 businesses in the platform admin", async (t) => {
   const north = await workspace("Northwind Studio", [{ user: olga, role: "OWNER" }, ...people, { user: gil, role: "REP", status: "DEACTIVATED" }]);
   const finn = await user("Finn Founder", "finn@fabrikam.test");
   const plain = await workspace("Fabrikam", [{ user: finn, role: "OWNER" }]);
-  await admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, period_ends_at) values ($1, 'growth', 'ACTIVE', 4, now() + interval '20 days')", [north.id]);
+  await subscribeTo(admin, north.id, "growth", "ACTIVE", { seats: 4, period: later(20) });
   await admin.query("insert into usage_meters (workspace_id, key, period, used) values ($1, 'campaign_emails_month', to_char(now() at time zone 'UTC', 'YYYY-MM'), 8900)", [north.id]);
   await admin.query("insert into workspace_statistics (workspace_id, day, members, contacts, companies, leads, deals, storage_bytes, automation_rules, api_keys, last_activity_at) values ($1, (now() at time zone 'UTC')::date, 4, 1250, 310, 480, 96, 7730941133, 52, 3, now() - interval '3 hours')", [north.id]);
   const trades = ["Harbor", "Lantern", "Copper", "Willow", "Granite", "Juniper", "Maple", "Orchard", "Quarry", "Saffron"];
@@ -66,7 +70,7 @@ test("TC-OPS-006 businesses in the platform admin", async (t) => {
     const made = await workspace(`${trades[n % 10]} ${kinds[n % 5]}${n >= 10 ? ` ${n}` : ""}`, [{ user: owner, role: "OWNER" }]);
     await admin.query("update workspaces set created_at = now() - make_interval(days => $2) where id = $1", [made.id, n * 9 + 1]);
     if (n % 6 !== 5)
-      await admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, trial_ends_at, period_ends_at, grace_ends_at) values ($1, $2, $3, 2, now() + interval '4 days', now() + interval '9 days', now() + interval '5 days')", [made.id, n % 2 ? "starter" : "growth", ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"][n % 5]]);
+      await subscribeTo(admin, made.id, n % 2 ? "starter" : "growth", ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"][n % 5], { seats: 2, trial: later(4), period: later(9), grace: later(5) });
   }
 
   await t.test("AC-OPS-025 the list shows, searches, filters, sorts and exports, and keeps its state in the address", async () => {

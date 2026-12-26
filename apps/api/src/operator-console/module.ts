@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { BillingModule } from "../billing/module.js";
 import { OperatorGuard } from "./access.js";
 import { OperatorAccount } from "./account.js";
 import { OperatorAudit } from "./audit.js";
@@ -17,6 +18,8 @@ import { Operators } from "./operators.js";
 import { OperationsController } from "./operations-controller.js";
 import { OverviewController } from "./overview-controller.js";
 import { Overview } from "./overview.js";
+import { PlansController } from "./plans-controller.js";
+import { Plans } from "./plans.js";
 import { OperatorPurge } from "./purge.js";
 import { OperatorRoles } from "./roles.js";
 import { SignIn } from "./sign-in.js";
@@ -27,7 +30,8 @@ import { Users } from "./users.js";
 
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics],
+  imports: [BillingModule],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans],
 })
 export class OperatorConsoleModule {}

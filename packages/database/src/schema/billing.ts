@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaces } from "./tenancy.js";
 
 // Billing-owned tables (MOD-BIL). Row-level security, and the read-only grant on the plans, live in the migration.
@@ -26,25 +26,57 @@ export type PlanInterval = (typeof planIntervals)[number];
 export const subscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] as const;
 export type SubscriptionState = (typeof subscriptionStates)[number];
 
-/** What Folio sells (BR-BIL-001). Rows come from the plan file and are never edited or deleted by the application. */
+/** The parts of Folio a plan can include (BR-OPS-030). What each one needs, and whether it can be sold, is Billing's to say. */
+export const planModules = [
+  "contacts",
+  "leads",
+  "deals",
+  "activities",
+  "reports",
+  "customization",
+  "imports",
+  "files",
+  "conversations",
+  "lead_capture",
+  "automation",
+  "sales_operations",
+  "api",
+  "calendar",
+  "marketing",
+  "whatsapp",
+  "support",
+  "assistant",
+  "sites",
+] as const;
+export type PlanModule = (typeof planModules)[number];
+
+export const planVersionStates = ["DRAFT", "PUBLISHED", "SUPERSEDED"] as const;
+export type PlanVersionState = (typeof planVersionStates)[number];
+
+/**
+ * What Folio sells, under a code that never changes. What it costs and includes is in its versions. The console's role
+ * and the plan command write it; the CRM only reads.
+ */
 export const billingPlans = pgTable(
   "billing_plans",
   {
     code: text("code").primaryKey(),
+    /** As in the published version, or in the draft of a plan that was never published. */
     name: text("name").notNull(),
-    interval: text("interval").$type<PlanInterval>().notNull(),
-    // For one seat and one interval.
-    priceMinor: integer("price_minor").notNull(),
+    /** The same for every version. */
     currency: text("currency").notNull(),
-    entitlements: jsonb("entitlements").$type<PlanEntitlements>().notNull(),
     isDefault: boolean("is_default").notNull().default(false),
-    /** An example, not an offer: nobody may be charged for it. */
-    sample: boolean("sample").notNull(),
     /** Offered to choose. A plan no longer offered goes on for the workspaces that have it. */
     active: boolean("active").notNull().default(true),
-    /** The payment provider's price for it; without one it cannot be bought. */
-    providerPriceId: text("provider_price_id"),
+    /** Goes up with every change to the plan or to one of its versions. */
+    version: integer("version").notNull().default(1),
     updatedAt: instant("updated_at").defaultNow().notNull(),
+    // What a plan was before it had versions. Nothing reads or writes these any more.
+    interval: text("interval").$type<PlanInterval>(),
+    priceMinor: integer("price_minor"),
+    entitlements: jsonb("entitlements").$type<PlanEntitlements>(),
+    sample: boolean("sample"),
+    providerPriceId: text("provider_price_id"),
   },
   (t) => [
     check("billing_plans_code", sql`${t.code} ~ '^[a-z][a-z0-9-]{0,39}$'`),
@@ -54,8 +86,66 @@ export const billingPlans = pgTable(
     check("billing_plans_entitlements", sql`jsonb_typeof(${t.entitlements}) = 'object'`),
     check("billing_plans_default", sql`${t.active} or not ${t.isDefault}`),
     check("billing_plans_provider_price", sql`${t.providerPriceId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    check("billing_plans_version", sql`${t.version} >= 1`),
     uniqueIndex("billing_plans_provider_price_key").on(t.providerPriceId),
     uniqueIndex("billing_plans_one_default").on(t.isDefault).where(sql`${t.isDefault}`),
+  ],
+);
+
+/**
+ * One version of a plan (BR-OPS-019). Once published, a trigger in the migration keeps it as it is: only the state may
+ * go on to `SUPERSEDED`, and the provider's IDs of its prices may be filled in.
+ */
+export const billingPlanVersions = pgTable(
+  "billing_plan_versions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    planCode: text("plan_code")
+      .notNull()
+      .references(() => billingPlans.code, { onDelete: "restrict" }),
+    number: integer("number").notNull(),
+    state: text("state").$type<PlanVersionState>().notNull(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    /** What changes with it and why. For operators only. */
+    note: text("note").notNull().default(""),
+    // For one seat. Null: not sold that way.
+    monthlyMinor: integer("monthly_minor"),
+    yearlyMinor: integer("yearly_minor"),
+    /** Null: as long as the server's setting says. */
+    trialDays: integer("trial_days"),
+    modules: text("modules").array().$type<PlanModule[]>().notNull(),
+    entitlements: jsonb("entitlements").$type<PlanEntitlements>().notNull(),
+    /** An example, not an offer: nobody may be charged for it. */
+    sample: boolean("sample").notNull().default(false),
+    // The payment provider's prices; without one that interval cannot be bought.
+    monthlyPriceId: text("monthly_price_id"),
+    yearlyPriceId: text("yearly_price_id"),
+    /** Whether those prices are for real money. Null when they came from the plan file, which does not say. */
+    pricesLive: boolean("prices_live"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    publishedAt: instant("published_at"),
+    /** The operator, without a foreign key, because Billing does not know the console. Null when the plan file did it. */
+    publishedBy: uuid("published_by"),
+  },
+  (t) => [
+    unique("billing_plan_versions_of_plan").on(t.planCode, t.id),
+    uniqueIndex("billing_plan_versions_number_key").on(t.planCode, t.number),
+    uniqueIndex("billing_plan_versions_one_draft").on(t.planCode).where(sql`${t.state} = 'DRAFT'`),
+    uniqueIndex("billing_plan_versions_one_published").on(t.planCode).where(sql`${t.state} = 'PUBLISHED'`),
+    index("billing_plan_versions_monthly_price").on(t.monthlyPriceId),
+    index("billing_plan_versions_yearly_price").on(t.yearlyPriceId),
+    check("billing_plan_versions_number", sql`${t.number} >= 1`),
+    check("billing_plan_versions_state", sql`${t.state} in ('DRAFT', 'PUBLISHED', 'SUPERSEDED')`),
+    check("billing_plan_versions_published", sql`(${t.state} = 'DRAFT') = (${t.publishedAt} is null)`),
+    check("billing_plan_versions_name", sql`char_length(${t.name}) between 1 and 60 and ${t.name} !~ '[[:cntrl:]]'`),
+    check("billing_plan_versions_texts", sql`char_length(${t.description}) <= 160 and char_length(${t.note}) <= 120`),
+    check("billing_plan_versions_prices", sql`${t.monthlyMinor} >= 0 and ${t.yearlyMinor} >= 0`),
+    check("billing_plan_versions_sold", sql`${t.state} = 'DRAFT' or ${t.monthlyMinor} is not null or ${t.yearlyMinor} is not null`),
+    check("billing_plan_versions_trial", sql`${t.trialDays} between 0 and 90`),
+    check("billing_plan_versions_entitlements", sql`jsonb_typeof(${t.entitlements}) = 'object'`),
+    check("billing_plan_versions_provider_prices", sql`${t.monthlyPriceId} ~ '^[A-Za-z0-9_]{1,100}$' and ${t.yearlyPriceId} ~ '^[A-Za-z0-9_]{1,100}$'`),
   ],
 );
 
@@ -69,6 +159,9 @@ export const subscriptions = pgTable(
     planCode: text("plan_code")
       .notNull()
       .references(() => billingPlans.code, { onDelete: "restrict" }),
+    // Stays when the plan gets a newer version, until someone changes the plan (BR-OPS-019).
+    planVersionId: uuid("plan_version_id").notNull(),
+    interval: text("interval").$type<PlanInterval>().notNull(),
     state: text("state").$type<SubscriptionState>().notNull(),
     // Seats paid for; never more than the plan allows.
     seats: integer("seats").notNull(),
@@ -77,6 +170,7 @@ export const subscriptions = pgTable(
     graceEndsAt: instant("grace_ends_at"),
     // The plan whose longer run history still applies for a while after a change (BR-BIL-011).
     previousPlanCode: text("previous_plan_code").references(() => billingPlans.code, { onDelete: "restrict" }),
+    previousPlanVersionId: uuid("previous_plan_version_id").references(() => billingPlanVersions.id, { onDelete: "restrict" }),
     planChangedAt: instant("plan_changed_at"),
     // The deadline that Owners were last told about, so that each one is announced once (BR-BIL-010).
     trialNoticedFor: instant("trial_noticed_for"),
@@ -94,10 +188,12 @@ export const subscriptions = pgTable(
       "subscriptions_dates",
       sql`(${t.state} <> 'TRIALING' or ${t.trialEndsAt} is not null) and (${t.state} <> 'PAST_DUE' or ${t.graceEndsAt} is not null) and (${t.state} <> 'CANCELING' or ${t.periodEndsAt} is not null)`,
     ),
-    check("subscriptions_previous", sql`(${t.previousPlanCode} is null) = (${t.planChangedAt} is null)`),
+    check("subscriptions_previous", sql`(${t.previousPlanCode} is null) = (${t.planChangedAt} is null) and (${t.previousPlanCode} is null) = (${t.previousPlanVersionId} is null)`),
+    check("subscriptions_interval", sql`${t.interval} in ('MONTH', 'YEAR')`),
+    foreignKey({ name: "subscriptions_plan_version", columns: [t.planCode, t.planVersionId], foreignColumns: [billingPlanVersions.planCode, billingPlanVersions.id] }).onDelete("restrict"),
     check("subscriptions_seats", sql`${t.seats} >= 1`),
     check("subscriptions_version", sql`${t.version} >= 1`),
-    index("subscriptions_plan").on(t.planCode),
+    index("subscriptions_plan").on(t.planCode, t.planVersionId),
     check("subscriptions_provider", sql`${t.providerCustomerId} ~ '^[A-Za-z0-9_]{1,100}$' and ${t.providerSubscriptionId} ~ '^[A-Za-z0-9_]{1,100}$' and (${t.providerSubscriptionId} is null or ${t.providerCustomerId} is not null)`),
     uniqueIndex("subscriptions_provider_customer").on(t.providerCustomerId),
   ],

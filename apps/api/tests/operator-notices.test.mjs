@@ -6,6 +6,7 @@ import { Notices, summaryWeek } from "../dist/operator-console/notices.js";
 import { Jobs, JobQueues, OutboxRelay, Purges } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { startConsole } from "./operator-stack.mjs";
+import { sellPlan, subscribeTo } from "./plan-rows.mjs";
 
 const HOUR = 3_600_000;
 
@@ -69,8 +70,8 @@ test("TC-OPS-009 notices to administrators", async (t) => {
   });
 
   await t.test("AC-OPS-044 a failed payment is told to those who see billing, and the next failure again", async () => {
-    await admin.query("insert into billing_plans (code, name, interval, price_minor, currency, entitlements, sample) values ('basic', 'Basic', 'MONTH', 1900, 'EUR', '{}', false)");
-    await admin.query("insert into subscriptions (workspace_id, plan_code, state, seats, grace_ends_at) values ($1, 'basic', 'PAST_DUE', 1, now() + interval '3 days')", [north.id]);
+    await sellPlan(admin, { code: "basic", name: "Basic", price: 1900 });
+    await subscribeTo(admin, north.id, "basic", "PAST_DUE", { grace: new Date(Date.now() + 3 * 86_400_000) });
     await notices.round();
     await notices.round();
     assert.deepEqual(await told("PAYMENT_FAILED"), only(mina, billing));

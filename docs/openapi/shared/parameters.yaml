@@ -378,3 +378,10 @@ BusinessId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+PlanCode:
+  name: "planCode"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    pattern: "^[a-z][a-z0-9-]{0,39}$"
