@@ -41,6 +41,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | Checkout | An open session can be expired; without that it lasts 24 hours. Stripe asks for an email address when the customer has none |
 | Customer | Deleting one ends its subscriptions at once and cannot be undone |
 | Idempotency | `Idempotency-Key` on POST, kept at least 24 hours |
+| Several products | In the portal, a customer can cancel a subscription with several products but not change it |
 
 **Open issues** (to check with a real test account before release):
 
@@ -56,7 +57,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 |---|---|
 | `allowedHosts` | `api.stripe.com`. Plain HTTP requests through the safe client; no Stripe library |
 | Server settings | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, both or neither. Optional: `STRIPE_PORTAL_CONFIGURATION`, else the account's default portal |
-| Rights of a restricted key | Write: customers, checkout sessions, customer portal. Read: subscriptions, invoices |
+| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons. Read: subscriptions, invoices |
 | Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`. Others are acknowledged and dropped |
 
 | Stripe says | Folio's state |
@@ -66,6 +67,8 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | `canceled`, or no such customer | `LOCKED` when it was `ACTIVE` or `CANCELING`. During a grace period, that period still runs |
 | `incomplete`, `incomplete_expired` | Nothing: the first payment never came |
 
+- **Add-ons** are further lines of the subscription, one price each. Folio reads them from the lines Stripe reports.
+- **Coupons** are created in Stripe at their first use, with an ID made from the code and its terms, so a second try creates no second one. A checkout with a coupon can be paid for 60 minutes; its use is held for 120 and given back after Stripe says that the checkout was not paid.
 - **What is kept.** The customer ID, the subscription ID, and the ID and type of each event. The names and addresses in an event are not stored.
 - **Lost events.** Every hour the worker asks about subscriptions whose period ended without news, and about overdue payments.
 - **Price unknown to Folio.** The workspace keeps its plan and an error is logged. This happens when someone changes a price in Stripe without the plan file.

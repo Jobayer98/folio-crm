@@ -6223,3 +6223,31 @@ Baseline `4d5f17e`. REQ-OPS-010, BR-OPS-019 to 022, AC-OPS-045 to 051. Migration
 **Open.** Real plans and prices; dropping the unused columns of `billing_plans`. Modules in a plan switch nothing off until M34-C12.
 
 **Handoff.** Next proposed: M34-C09, coupons and add-ons, after the owner's review. The editor's Add-ons section comes with it.
+
+### 2026-12-28 · M34-C09 · Coupons and add-ons (D218) · REVIEW
+
+Baseline `e67dc80`. REQ-OPS-013, BR-OPS-026 to 028, AC-OPS-052 to 055. Migration 0091. No new dependency.
+
+**Result.** Platform admin: Coupons & Discounts (list, coupon with its uses, form, disable and enable), add-ons in the plan editor, plan page and comparison, and add-ons, coupon and total on a business. CRM: add-ons and a coupon code when choosing a plan, both on the billing page and in the audit log. MRR counts add-ons and running discounts.
+
+**Files.** `packages/database` (schema, 0091), `packages/contracts`, `apps/api/src/billing`, `apps/api/src/operator-console`, `apps/admin/features/coupons`, `plans`, `businesses`, `overview`, `apps/web/features/billing`, `audit`, `tenancy`, contract YAML and generated files, tests `operator-coupons`, `operator-coupons-browser`, `billing-page-browser`.
+
+| Check | Result |
+|---|---|
+| `operator-coupons` (server, fake Stripe) | Pass. Field refusals, last use in a race, held uses, wrong roles, tenant isolation, erasure, add-on limits rising and falling, MRR |
+| `operator-coupons-browser` (Chromium) | Pass. Wrong input, keyboard, two editors, leaving unsaved, failure, denied; no sideways overflow at 390, 768, 1024 and 1440; screenshots looked at |
+| `billing-page-browser` (Chromium, 390 and 1440) | Pass, with a new case: add-ons, refused codes, payment, billing page, audit log |
+| Full suite in parallel parts | 1,944 tests: 1,935 passed, 1 skipped (symbolic links on Windows), 8 reported failures in 6 files. The computer slept during the run |
+| The 6 files again | All pass: `acquisition-capture-browser`, `deal-moves-browser`, `signals-browser`, `registration`, `reminders-browser`, `workspace` |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff e67dc80` | Exit 1: 6 times `response-property-enum-value-added` (`ADDON`, a kind of plan change). Accepted as in D159: only the admin site reads it, and it ships in the same release |
+
+**Security.** Only `folio_operator` writes coupons and add-ons. Uses and held add-ons are under row-level security. The CRM learns only how many uses of a coupon are taken, never by whom. Every console change is logged in the same transaction.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, admin site and web. In Plans & Packages add an add-on to a draft and publish it. Create a coupon for that plan. In the CRM, as an Owner without a subscription: Settings → Billing → Choose a plan, tick the add-on, enter the code. Expect both on Stripe's test page, and after payment on the billing page and in the coupon's "Used by".
+
+**Not verified.** A real Stripe account; the owner's local database was not migrated.
+
+**Open.** Changing plan or seats online with add-ons (D218). Money saved per coupon comes with M34-C10.
+
+**Handoff.** Next proposed: M34-C10, invoices, payments, revenue, retry and refund, after the owner's review.

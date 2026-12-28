@@ -43,7 +43,7 @@ The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.
 | 31 | E3 Service and growth | [M31 AI assistant](#m31--ai-assistant) | Accepted (D147, D150) |
 | 32 | E3 Service and growth | [M32 Website builder](#m32--website-builder) | Accepted (D148, D150) |
 | 33 | E3 Service and growth | [M33 Expansion release readiness](#m33--expansion-release-readiness) | Accepted (D138, D150) |
-| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Phase 1 done (2026-12-26). Phase 2: C08 built, in review (D217) |
+| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Phase 1 done (2026-12-26). Phase 2: C08 (D217) and C09 (D218) built, in review |
 
 Release to real customers needs M10, M11 and M24 (billing), plus the legal answers (W10). Releasing after each wave or only after W4 is the owner's choice at each wave's end (D137).
 
@@ -474,7 +474,7 @@ Integrations ([specification](modules/integrations/specification.md), D118, D119
 | M34-C07 | Overview, operator notifications | Operator console BR-OPS-028, 044 | AC-OPS-042–044 | M34-C04 to C06 |
 | M34-C08 | Plans: versions, editor with checks, compare, publish, archive; move of today's plans | Operator console BR-OPS-019–022 | AC-OPS-045–051 | M34-C03; O3, O4; prices |
 | M34-C09 | Coupons and add-ons | Operator console BR-OPS-026–027 | AC-OPS-052–055 | M34-C08 |
-| M34-C10 | Invoices, payments, revenue, retry, refund | Operator console BR-OPS-022, 025, 028 | AC-OPS-056–060 | M34-C09 |
+| M34-C10 | Invoices, payments, revenue, retry, refund; money saved per coupon | Operator console BR-OPS-022, 025, 028 | AC-OPS-056–060 | M34-C09 |
 | M34-C11 | Subscriptions and their actions, pause | Operator console BR-OPS-023–024 | AC-OPS-061–066 | M34-C10 |
 | M34-C12 | Modules, feature flags, the one access decision | Operator console BR-OPS-029–031 | AC-OPS-067–072 | M34-C04; plan step after M34-C08 |
 | M34-C13 | Integration providers | Operator console BR-OPS-032 | AC-OPS-073–076 | M34-C06; O5 |

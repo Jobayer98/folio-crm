@@ -16,9 +16,9 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | Module | MOD-BIL, `apps/api/src/billing/`, schema `packages/database/src/schema/billing.ts` |
 | Layer | Above Tenancy and Platform; needs no other post-MVP module. Other modules read limits through the Platform `entitlements` port, never through Billing |
 | Release | M24, built right after M12 (D149) |
-| In scope | Plan catalogue, trial, checkout and customer portal hosted by the provider, provider webhooks, subscription states, seat count, entitlements and usage meters, grace and read-only lock, billing emails and banner |
-| Out of scope | Card storage, own invoicing engine for Folio's fees (the provider issues them), coupons, resellers, usage-based pricing beyond the meters below, tax calculation (the provider's tax feature, `[OPEN]`) |
-| Owned data | `billing_plans`, `billing_plan_versions`, `subscriptions`, `usage_meters`, `billing_events` |
+| In scope | Plan catalogue, add-ons, coupons, trial, checkout and customer portal hosted by the provider, provider webhooks, subscription states, seat count, entitlements and usage meters, grace and read-only lock, billing emails and banner |
+| Out of scope | Card storage, own invoicing engine for Folio's fees (the provider issues them), resellers, usage-based pricing beyond the meters below, tax calculation (the provider's tax feature, `[OPEN]`) |
+| Owned data | `billing_plans`, `billing_plan_versions`, `billing_addons`, `billing_coupons`, `billing_coupon_plans`, `billing_redemptions`, `subscriptions`, `subscription_addons`, `usage_meters`, `billing_events` |
 
 ## B. Requirements
 
@@ -41,7 +41,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-002 | **Entitlement keys** (closed list): `seats`, `storage_bytes`, `campaign_emails_month`, `whatsapp_conversations_month`, `ai_credits_month`, `sites`, `automation_rules`, `automation_runs_hour`, `automation_history_days`, `api_keys`. A missing key means "not included". Contacts, companies, leads and deals have no limit (`[OPEN]`, owner). Technical safety limits (email size, members per routing rule, runs per rule) are the same for every plan and are not entitlements |
 | BR-BIL-003 | **States**: `TRIALING → ACTIVE`, `TRIALING → LOCKED` (trial over, not paid), `ACTIVE → PAST_DUE → ACTIVE`, `PAST_DUE → LOCKED` (grace over), `ACTIVE → CANCELING → LOCKED` (period end), `CANCELING → ACTIVE` (cancellation undone), `LOCKED → ACTIVE` (payment). The trial length comes from the plan's version; without one, and for the grace period, it is a setting, 14 days by default (`[OPEN]` until the owner confirms) |
 | BR-BIL-004 | **Locked** means read-only: reads and exports work; every write returns 402 `WORKSPACE_LOCKED`, except billing actions, sign-out, erasure, actions that only take access away (revoke an API key, disconnect a connection or mailbox, withdraw an invitation, end a share, deactivate a member; D192), and requests that only look something up (searches, reports, previews and tests; D191). The lock holds from the moment the date passes, not from the next job run. Public endpoints (forms, booking, sites) stop accepting submissions and answer 404, so that a visitor does not learn why. Background work of the workspace (automation, email sync and sending, imports) pauses at its next safe point and continues after payment; missed schedule days follow BR-AUT-003 |
-| BR-BIL-005 | **Seats** = active memberships. The limit is the smaller of the plan's `seats` and the seats of the subscription. Inviting, accepting an invitation and reactivating a member past `seats` return 402 `SEAT_LIMIT`; the check locks the subscription row, so two people cannot take the last seat; adding seats goes through the portal. Removing a member frees a seat at once |
+| BR-BIL-005 | **Seats** = active memberships. The limit is the smaller of the plan's `seats` and the seats of the subscription, plus the seats of its add-ons. Inviting, accepting an invitation and reactivating a member past `seats` return 402 `SEAT_LIMIT`; the check locks the subscription row, so two people cannot take the last seat; adding seats goes through the portal. Removing a member frees a seat at once |
 | BR-BIL-006 | **Meters** count per calendar month in UTC. A metered action reserves its quantity in the same unit of work and fails with 402 `PLAN_LIMIT` when the meter would pass the limit |
 | BR-BIL-007 | **Webhooks** arrive through the inbound ledger (B7), are verified with the provider's signature, and are applied idempotently by provider event ID; the state always comes from re-reading the subscription from the provider, never from the event, so order does not matter. An event is kept without its content |
 | BR-BIL-008 | **Provider** is Stripe (owner, D192): Stripe Billing with hosted Checkout and Customer Portal. The keys are server settings, like those of the other providers' apps: the vault (B5) seals secrets of a workspace, and these belong to none (D194). Folio stores only the provider's customer and subscription IDs. Details: [Stripe note](../../integrations/providers/stripe.md) |
@@ -50,6 +50,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-011 | **Smaller plan.** Usage above the new limits is kept and keeps working: members, rules and keys stay. Adding or activating more returns 402 until usage is below the limit. A shorter run history applies 30 days after the change, so nothing is deleted at once |
 | BR-BIL-012 | **Workspaces from before billing** get a trial of full length on the default plan, starting when billing is switched on |
 | BR-BIL-013 | **Switch.** Billing is off by default (`BILLING_ENABLED`). While it is off, nothing is limited by a plan or locked. In production it does not start without the provider's keys, and a live key does not start with sample plans |
+| BR-BIL-014 | **Add-ons and coupons** are written in the platform admin ([BR-OPS-026, 027](../operator-console/specification.md)) and chosen at checkout: each add-on once, one coupon. They count from the moment the provider confirms them and end with the subscription. A subscription with add-ons can be canceled in the portal, but Stripe lets nobody change its plan or seats there (`[OPEN]`, D218) |
 
 **Sample plans** (not real offers; every value is `[OPEN]`):
 
@@ -63,7 +64,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 
 Keys of modules that are not built yet get their values with those modules.
 
-Audited: `billing.plan-changed`, `billing.seats-changed`, `billing.state-changed`, `billing.canceled`.
+Audited: `billing.plan-changed`, `billing.seats-changed`, `billing.state-changed`, `billing.canceled`, `billing.addons-changed`, `billing.coupon-used`.
 
 ## F. Database design
 
@@ -73,7 +74,11 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 |---|---|---|
 | `billing_plans` | `code`, `name`, `currency`, `is_default`, `active`, `version` | Global, no RLS, read-only to the app. `interval`, `price_minor`, `entitlements`, `sample` and `provider_price_id` are from before the versions and no longer used |
 | `billing_plan_versions` | `plan_code`, `number`, `state`, `name`, `description`, `note`, `monthly_minor`, `yearly_minor`, `trial_days`, `modules`, `entitlements` jsonb, `sample`, `monthly_price_id`, `yearly_price_id`, `prices_live`, `published_at`, `published_by` | Global, no RLS, read-only to the app. One draft and one published version per plan |
-| `subscriptions` | `workspace_id`, `plan_code`, `plan_version_id`, `interval`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `previous_plan_version_id`, `plan_changed_at`, `trial_noticed_for`, `lock_noticed_for`, `version`, `provider_customer_id`, `provider_subscription_id` | One per workspace |
+| `billing_addons` | `plan_version_id`, `position`, `name`, `entitlement`, `amount`, prices and provider price IDs per month and year | Global, read-only to the app. Fixed with their version |
+| `billing_coupons`, `billing_coupon_plans` | `code` unique, `name`, `kind`, `percent` or `amount_minor` and `currency`, `duration`, `months`, `valid_from`, `valid_until`, `max_uses`, `enabled`, `erased_uses`, `version`; plan codes | Global, read-only to the app |
+| `billing_redemptions` | `coupon_id`, `workspace_id`, `plan_code`, `state` (`RESERVED`, `REDEEMED`), `reserved_until`, `redeemed_at` | One per coupon and workspace |
+| `subscription_addons` | `workspace_id`, `addon_id`, `quantity` | What the provider confirmed |
+| `subscriptions` | `workspace_id`, `plan_code`, `plan_version_id`, `interval`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `previous_plan_version_id`, `plan_changed_at`, `trial_noticed_for`, `lock_noticed_for`, `version`, `provider_customer_id`, `provider_subscription_id`, `coupon_id`, `discount_ends_at` | One per workspace |
 | `usage_meters` | `workspace_id`, `key`, `period` (YYYY-MM), `used` | Unique `(workspace_id, key, period)`; updated with row lock |
 | `billing_events` | `provider_event_id` unique, `workspace_id`, `type`, `received_at`, `applied_at` | Idempotency of webhooks. Without `applied_at` it still waits for the provider's answer |
 
@@ -81,16 +86,16 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 
 | Operation ID | Method and path | Permission | Result |
 |---|---|---|---|
-| `getBilling` | GET `/{workspaceId}/billing` | `billing.read` | Plan, state, seats used of limit, meters, dates |
-| `listPlans` | GET `/billing/plans` | Signed in | Active plans |
-| `createCheckout` | POST `/{workspaceId}/billing/checkout` | `billing.manage` | `{planCode, seats}` → provider URL. 400 for more seats than the plan has, or fewer than there are active members |
+| `getBilling` | GET `/{workspaceId}/billing` | `billing.read` | Plan, add-ons, running discount, state, seats used of limit, meters, dates |
+| `listPlans` | GET `/billing/plans` | Signed in | Active plans with their add-ons |
+| `createCheckout` | POST `/{workspaceId}/billing/checkout` | `billing.manage` | `{planCode, interval, seats, addonIds, couponCode}` → provider URL. 400 for more seats than the plan has, or fewer than there are active members |
 | `createPortalSession` | POST `/{workspaceId}/billing/portal` | `billing.manage` | Provider URL |
 | `listBillingInvoices` | GET `/{workspaceId}/billing/invoices` | `billing.read` | Provider invoices (number, date, amount, status, PDF link) |
 | `receiveBillingWebhook` | POST `/hooks/billing` (outside the API contract, like every webhook) | Provider signature | 200 after the ledger write |
 
 `listBillingInvoices` gives the latest 24; older ones are in the portal. Checkout closes an unfinished earlier checkout and is refused while a subscription runs.
 
-Errors added to the catalogue: 402 `WORKSPACE_LOCKED`, `SEAT_LIMIT`, `PLAN_LIMIT`; 409 `BILLING_OFF`, `PLAN_NOT_AVAILABLE`, `SUBSCRIPTION_EXISTS`, `NO_SUBSCRIPTION`; 503 `PAYMENT_PROVIDER_UNAVAILABLE`. The 409 `LIMIT_REACHED` of other modules is a fixed limit that no plan changes.
+Errors added to the catalogue: 402 `WORKSPACE_LOCKED`, `SEAT_LIMIT`, `PLAN_LIMIT`; 409 `BILLING_OFF`, `PLAN_NOT_AVAILABLE`, `ADDON_NOT_AVAILABLE`, `COUPON_NOT_AVAILABLE`, `SUBSCRIPTION_EXISTS`, `NO_SUBSCRIPTION`; 503 `PAYMENT_PROVIDER_UNAVAILABLE`. The 409 `LIMIT_REACHED` of other modules is a fixed limit that no plan changes.
 
 ## H. Cross-module contracts
 
@@ -117,7 +122,7 @@ Events: `billing.notice-due.v1`, used only by Billing itself to send the emails 
 
 ## J. UI
 
-Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). Settings → Billing: plan, seats used, usage meters with bars, invoices, "Choose a plan" (plan and seats, then the provider's checkout) and "Manage payment" (the provider's portal). The tab is hidden while billing is off. Banners stand above every page: trial ending, payment failed, subscription ending, read-only.
+Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). Settings → Billing: plan, seats used, usage meters with bars, invoices, "Choose a plan" (plan, seats, add-ons and coupon code, then the provider's checkout) and "Manage payment" (the provider's portal). The tab is hidden while billing is off. Banners stand above every page: trial ending, payment failed, subscription ending, read-only.
 
 ## L. Tests
 
@@ -143,4 +148,4 @@ Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). 
 
 ## N. Readiness
 
-**M24 is built** with sample plans and Stripe in test mode (D191, D194, D195). Not yet tried with a real Stripe account. `[OPEN]`: plans, prices and limits; trial and grace length; tax handling (all before real charging); the country the business is registered in, which decides whether Stripe offers it an account (before real charging); whether to limit the number of records.
+**M24 is built** with sample plans and Stripe in test mode (D191, D194, D195). Not yet tried with a real Stripe account. `[OPEN]`: plans, prices and limits; trial and grace length; tax handling (all before real charging); the country the business is registered in, which decides whether Stripe offers it an account (before real charging); whether to limit the number of records; how a customer with add-ons changes plan or seats online (D218).

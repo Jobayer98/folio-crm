@@ -147,7 +147,7 @@ Actions: create, edit draft, discard draft, publish (type the name), archive (re
 | Screen | Contents |
 |---|---|
 | List | Code, internal name, discount, duration, used of limit, valid until, status (scheduled, active, exhausted, expired, disabled) |
-| Coupon | Terms, applicable plans, who used it, money saved |
+| Coupon | Terms, applicable plans, who used it. Money saved comes with the invoices (M34-C10) |
 | Form | Fields of BR-OPS-026; a suggestion for the code; fixed fields explain why they are fixed |
 
 ## Modules & Features

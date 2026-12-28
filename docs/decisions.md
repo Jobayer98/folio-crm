@@ -3745,3 +3745,29 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0090. BR-BIL-001, BR-OPS-020 and §F to §H say so. A trial of 0 days makes a new business read-only until it pays; the editor says this.
 
 **Status.** In review.
+
+## D218 · Coupons and add-ons, and how they are sold · 2026-12-26
+
+**Context.** M34-C09. BR-OPS-026 to 028 say what coupons and add-ons are. Who may use a coupon how often, how seats add up and what an open checkout means were open.
+
+**Decision.** Defaults that can be changed later:
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Who writes them | Only the admin site's database role. The CRM reads them and records its own use of a coupon |
+| 2 | Add-ons | Part of a plan's version and fixed with it. Sold at checkout, one of each, for the whole subscription |
+| 3 | Seats | The paid seats, at most the plan's, plus the seats of add-ons. Unlimited stays unlimited |
+| 4 | What counts | What Stripe reports. Add-ons and discount end with the subscription |
+| 5 | Uses | One per business and coupon. An open checkout holds a use, so the last one is never given twice. It is given back when Stripe says that nobody paid |
+| 6 | Dates | Whole UTC days, both included, both required |
+| 7 | MRR | Seats and add-ons less a running discount. A coupon for the first invoice only does not lower MRR |
+| 8 | Refused codes | Unknown, disabled and scheduled codes get the same words |
+| 9 | Erased business | Its use of a coupon still counts |
+
+**Limitation.** Stripe's portal cannot change a subscription with several products, only cancel it. So a customer with add-ons cannot change plan, seats or add-ons online, and one who already pays cannot add an add-on. The CRM says so. `[OPEN]`: build this into Folio, or let staff do it (M34-C11).
+
+**Alternatives.** Add-ons as separate subscriptions: the portal could change them, but there would be several invoices and renewal dates. Counting a use only after payment: two businesses could both be promised the last one.
+
+**Consequences.** Migration 0091. BR-BIL-005, BR-BIL-014, BR-OPS-026 and 027 say so. "Money saved" waits for the copies of invoices (M34-C10).
+
+**Status.** In review.
