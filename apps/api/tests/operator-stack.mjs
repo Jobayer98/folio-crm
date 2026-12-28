@@ -25,15 +25,16 @@ export function codeFor(secret, offset = 0) {
 
 /**
  * The console over a disposable stack: its port, a browser-like client for it, the server command and fixtures. With
- * `{ web: true }` it also serves the built app at `adminOrigin`.
+ * `{ web: true }` it also serves the built app at `adminOrigin`. `beforeApp` prepares the migrated database.
  */
-export async function startConsole(t, database, { web = false, ...options } = {}) {
+export async function startConsole(t, database, { web = false, beforeApp, ...options } = {}) {
   const webPort = web ? await freePort() : 3003;
   const adminOrigin = `http://127.0.0.1:${webPort}`;
   process.env.ADMIN_ORIGIN = adminOrigin;
   process.env.SECRET_KEYS = [1, 2].map((version) => `${version}:${randomBytes(32).toString("base64")}`).join();
   process.env.SECRET_KEY_CURRENT = "1";
   const stack = await startStack(t, database, options);
+  await beforeApp?.(stack);
   const app = await createApp();
   await app.listen(await freePort(), "127.0.0.1");
   const port = await freePort();

@@ -1,4 +1,5 @@
-import { operatorPlanModules, type OperatorPlanModule } from "@folio/contracts/operator-console";
+import { MAX_ADDONS } from "@folio/contracts/billing";
+import { operatorPlanAddonEntitlements, operatorPlanModules, type OperatorPlanAddonEntitlement, type OperatorPlanModule } from "@folio/contracts/operator-console";
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from "@nestjs/swagger";
 import { entitlementFacts } from "../billing/public.js";
 
@@ -82,6 +83,14 @@ export class OperatorPlanCatalogueResponse {
   @ApiProperty({ type: OperatorPlanCatalogue }) data!: OperatorPlanCatalogue;
 }
 
+export class OperatorPlanAddon {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 40 }) name!: string;
+  @ApiProperty({ type: String, enum: [...operatorPlanAddonEntitlements] }) entitlement!: OperatorPlanAddonEntitlement;
+  @ApiProperty({ type: "integer", minimum: 1 }) amount!: number;
+  /** For the whole subscription. Null: not sold that way. */
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 99_999_999, nullable: true }) monthlyMinor!: number | null;
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 99_999_999, nullable: true }) yearlyMinor!: number | null;
+}
 export class OperatorPlanVersion {
   @ApiProperty(number) number!: number;
   @ApiProperty({ type: String, enum: states }) state!: (typeof states)[number];
@@ -93,13 +102,14 @@ export class OperatorPlanVersion {
   @ApiProperty(count) trialDays!: number;
   @ApiProperty({ ...modules, isArray: true }) modules!: OperatorPlanModule[];
   @ApiProperty(entitlements) entitlements!: OperatorPlanEntitlements;
+  @ApiProperty({ type: [OperatorPlanAddon] }) addons!: OperatorPlanAddon[];
   @ApiProperty({ type: Boolean }) sample!: boolean;
   @ApiProperty(dateTime) updatedAt!: string;
   @ApiProperty({ ...dateTime, nullable: true }) publishedAt!: string | null;
   /** Null when it came from the plan file. */
   @ApiProperty({ type: String, nullable: true }) publishedBy!: string | null;
 }
-const changeKinds = ["NAME", "DESCRIPTION", "MONTHLY", "YEARLY", "TRIAL", "MODULE", "ENTITLEMENT"] as const;
+const changeKinds = ["NAME", "DESCRIPTION", "MONTHLY", "YEARLY", "TRIAL", "MODULE", "ENTITLEMENT", "ADDON"] as const;
 export class OperatorPlanChange {
   @ApiProperty({ type: String, enum: changeKinds }) kind!: (typeof changeKinds)[number];
   @ApiProperty({ type: String, nullable: true }) key!: string | null;
@@ -175,6 +185,7 @@ export class OperatorPlanContentsInput {
   @ApiProperty({ ...count, maximum: 90 }) trialDays!: number;
   @ApiProperty({ ...modules, isArray: true, uniqueItems: true }) modules!: OperatorPlanModule[];
   @ApiProperty(entitlements) entitlements!: OperatorPlanEntitlements;
+  @ApiPropertyOptional({ type: [OperatorPlanAddon], maxItems: MAX_ADDONS }) addons?: OperatorPlanAddon[];
 }
 export class OperatorPlanInput extends OperatorPlanContentsInput {
   @ApiProperty({ type: String, minLength: 1, maxLength: 40 }) name!: string;

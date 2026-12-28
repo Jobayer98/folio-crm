@@ -53572,6 +53572,1064 @@
         ],
         "x-operator-permission": "plans.publish"
       }
+    },
+    "/api/v1/operator/coupons": {
+      "get": {
+        "operationId": "listCoupons",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "code",
+                "-code",
+                "discount",
+                "-discount",
+                "until",
+                "-until",
+                "used",
+                "-used",
+                "status",
+                "-status",
+                "created",
+                "-created"
+              ],
+              "default": "-created"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "List coupons",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.view"
+      },
+      "post": {
+        "operationId": "createCoupon",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorCouponInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Create a coupon",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.manage"
+      }
+    },
+    "/api/v1/operator/coupons/export": {
+      "get": {
+        "operationId": "exportCoupons",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "code",
+                "-code",
+                "discount",
+                "-discount",
+                "until",
+                "-until",
+                "used",
+                "-used",
+                "status",
+                "-status",
+                "created",
+                "-created"
+              ],
+              "default": "-created"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Download the filtered coupons as CSV",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.view"
+      }
+    },
+    "/api/v1/operator/coupons-summary": {
+      "get": {
+        "operationId": "getCouponSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponCountsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Count coupons, and name the plans they can be for",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.view"
+      }
+    },
+    "/api/v1/operator/coupons/{couponId}": {
+      "get": {
+        "operationId": "getCoupon",
+        "parameters": [
+          {
+            "name": "couponId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Read a coupon",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.view"
+      },
+      "put": {
+        "operationId": "updateCoupon",
+        "parameters": [
+          {
+            "name": "couponId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorCouponUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Change a coupon",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.manage"
+      }
+    },
+    "/api/v1/operator/coupons/{couponId}/enabled": {
+      "post": {
+        "operationId": "setCouponEnabled",
+        "parameters": [
+          {
+            "name": "couponId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorCouponEnabledInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Switch a coupon on or off",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.manage"
+      }
+    },
+    "/api/v1/operator/coupons/{couponId}/redemptions": {
+      "get": {
+        "operationId": "listCouponRedemptions",
+        "parameters": [
+          {
+            "name": "couponId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "redeemed",
+                "-redeemed",
+                "name",
+                "-name"
+              ],
+              "default": "-redeemed"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorCouponRedemptionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "List the businesses that used a coupon",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "coupons.view"
+      }
     }
   },
   "info": {
@@ -68000,6 +69058,49 @@
           "data"
         ]
       },
+      "BillingAddon": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "entitlement": {
+            "type": "string",
+            "enum": [
+              "seats",
+              "storage_bytes",
+              "campaign_emails_month",
+              "whatsapp_conversations_month",
+              "ai_credits_month",
+              "sites",
+              "automation_rules",
+              "automation_runs_hour",
+              "api_keys"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "By how much it raises the limit."
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "For the whole subscription and one interval, in the currency's smallest unit."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "entitlement",
+          "amount",
+          "priceMinor"
+        ]
+      },
       "BillingPlan": {
         "type": "object",
         "properties": {
@@ -68048,6 +69149,13 @@
               "minimum": 0
             },
             "description": "What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited."
+          },
+          "addons": {
+            "description": "What can be bought with it now. Empty in `getBilling`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingAddon"
+            }
           }
         },
         "required": [
@@ -68060,7 +69168,56 @@
           "isDefault",
           "sample",
           "available",
-          "entitlements"
+          "entitlements",
+          "addons"
+        ]
+      },
+      "BillingHeldAddon": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "entitlement": {
+            "type": "string",
+            "enum": [
+              "seats",
+              "storage_bytes",
+              "campaign_emails_month",
+              "whatsapp_conversations_month",
+              "ai_credits_month",
+              "sites",
+              "automation_rules",
+              "automation_runs_hour",
+              "api_keys"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "By how much it raises the limit."
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "For the whole subscription and one interval, in the currency's smallest unit."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "entitlement",
+          "amount",
+          "priceMinor",
+          "quantity"
         ]
       },
       "BillingSeats": {
@@ -68113,6 +69270,49 @@
           "plan": {
             "$ref": "#/components/schemas/BillingPlan"
           },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingHeldAddon"
+            }
+          },
+          "discount": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "code",
+              "percent",
+              "amountMinor",
+              "currency",
+              "endsAt"
+            ],
+            "description": "The coupon that lowers the next invoices. Either a percentage or an amount.",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "percent": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "nullable": true
+              },
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 1,
+                "nullable": true
+              },
+              "currency": {
+                "type": "string",
+                "nullable": true
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -68154,6 +69354,8 @@
         },
         "required": [
           "plan",
+          "addons",
+          "discount",
           "state",
           "seats",
           "meters",
@@ -68193,6 +69395,21 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 100000
+          },
+          "addonIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "Add-ons of the plan, one of each."
+          },
+          "couponCode": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "4 to 20 letters and digits, in any case."
           }
         },
         "required": [
@@ -72264,7 +73481,10 @@
               "seats",
               "trialEndsAt",
               "periodEndsAt",
-              "graceEndsAt"
+              "graceEndsAt",
+              "recurringMinor",
+              "addons",
+              "coupon"
             ],
             "properties": {
               "planCode": {
@@ -72319,6 +73539,111 @@
                 "type": "string",
                 "format": "date-time",
                 "nullable": true
+              },
+              "recurringMinor": {
+                "type": "number",
+                "minimum": 0,
+                "description": "One interval with add-ons, less a coupon that is for more than the first invoice."
+              },
+              "addons": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "entitlement",
+                    "amount",
+                    "quantity",
+                    "priceMinor"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "entitlement": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "priceMinor": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              },
+              "coupon": {
+                "type": "object",
+                "nullable": true,
+                "description": "The one it used last.",
+                "required": [
+                  "id",
+                  "code",
+                  "percent",
+                  "amountMinor",
+                  "currency",
+                  "duration",
+                  "months",
+                  "redeemedAt",
+                  "running",
+                  "endsAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "amountMinor": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "nullable": true
+                  },
+                  "currency": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "duration": {
+                    "type": "string",
+                    "enum": [
+                      "ONCE",
+                      "MONTHS",
+                      "FOREVER"
+                    ]
+                  },
+                  "months": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 36,
+                    "nullable": true
+                  },
+                  "redeemedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "running": {
+                    "type": "boolean"
+                  },
+                  "endsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  }
+                }
               }
             }
           }
@@ -74069,6 +75394,53 @@
           "more"
         ]
       },
+      "OperatorPlanAddon": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "entitlement": {
+            "type": "string",
+            "enum": [
+              "seats",
+              "storage_bytes",
+              "campaign_emails_month",
+              "whatsapp_conversations_month",
+              "ai_credits_month",
+              "sites",
+              "automation_rules",
+              "automation_runs_hour",
+              "api_keys"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999999,
+            "nullable": true
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999999,
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "entitlement",
+          "amount",
+          "monthlyMinor",
+          "yearlyMinor"
+        ]
+      },
       "OperatorPlanInput": {
         "type": "object",
         "properties": {
@@ -74172,6 +75544,13 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               }
+            }
+          },
+          "addons": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanAddon"
             }
           },
           "name": {
@@ -74324,6 +75703,12 @@
               }
             }
           },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanAddon"
+            }
+          },
           "sample": {
             "type": "boolean"
           },
@@ -74352,6 +75737,7 @@
           "trialDays",
           "modules",
           "entitlements",
+          "addons",
           "sample",
           "updatedAt",
           "publishedAt",
@@ -74406,7 +75792,8 @@
               "YEARLY",
               "TRIAL",
               "MODULE",
-              "ENTITLEMENT"
+              "ENTITLEMENT",
+              "ADDON"
             ]
           },
           "key": {
@@ -74922,6 +76309,13 @@
                 "maximum": 9007199254740991
               }
             }
+          },
+          "addons": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanAddon"
+            }
           }
         },
         "required": [
@@ -75066,6 +76460,12 @@
               }
             }
           },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanAddon"
+            }
+          },
           "sample": {
             "type": "boolean"
           },
@@ -75104,6 +76504,7 @@
           "trialDays",
           "modules",
           "entitlements",
+          "addons",
           "sample",
           "updatedAt",
           "publishedAt",
@@ -75309,6 +76710,13 @@
               }
             }
           },
+          "addons": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorPlanAddon"
+            }
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -75414,6 +76822,472 @@
           "reason"
         ],
         "additionalProperties": false
+      },
+      "OperatorCouponPlan": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "OperatorCoupon": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{4,20}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SCHEDULED",
+              "EXHAUSTED",
+              "EXPIRED",
+              "DISABLED"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "AMOUNT"
+            ]
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999999,
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "duration": {
+            "type": "string",
+            "enum": [
+              "ONCE",
+              "MONTHS",
+              "FOREVER"
+            ]
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 36,
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxUses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "nullable": true
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorCouponPlan"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "status",
+          "kind",
+          "percent",
+          "amountMinor",
+          "currency",
+          "duration",
+          "months",
+          "validFrom",
+          "validUntil",
+          "maxUses",
+          "used",
+          "pending",
+          "plans",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "OperatorCouponListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorCoupon"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "more"
+        ]
+      },
+      "OperatorCouponInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{4,20}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "AMOUNT"
+            ]
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999999,
+            "nullable": true
+          },
+          "duration": {
+            "type": "string",
+            "enum": [
+              "ONCE",
+              "MONTHS",
+              "FOREVER"
+            ]
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 36,
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxUses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "nullable": true
+          },
+          "planCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "percent",
+          "amountMinor",
+          "duration",
+          "months",
+          "validFrom",
+          "validUntil",
+          "maxUses",
+          "planCodes"
+        ]
+      },
+      "OperatorCouponResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorCoupon"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OperatorCouponCounts": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scheduled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "discounted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorCouponPlan"
+            }
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "active",
+          "scheduled",
+          "used",
+          "discounted",
+          "plans",
+          "currency"
+        ]
+      },
+      "OperatorCouponCountsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorCouponCounts"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OperatorCouponUpdateInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{4,20}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "AMOUNT"
+            ]
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "nullable": true
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999999,
+            "nullable": true
+          },
+          "duration": {
+            "type": "string",
+            "enum": [
+              "ONCE",
+              "MONTHS",
+              "FOREVER"
+            ]
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 36,
+            "nullable": true
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxUses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "nullable": true
+          },
+          "planCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,39}$"
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind",
+          "percent",
+          "amountMinor",
+          "duration",
+          "months",
+          "validFrom",
+          "validUntil",
+          "maxUses",
+          "planCodes",
+          "version"
+        ]
+      },
+      "OperatorCouponEnabledInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "enabled"
+        ]
+      },
+      "OperatorCouponRedemption": {
+        "type": "object",
+        "properties": {
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "redeemedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "businessId",
+          "name",
+          "planName",
+          "redeemedAt",
+          "running"
+        ]
+      },
+      "OperatorCouponRedemptionListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorCouponRedemption"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "more"
+        ]
       }
     }
   },

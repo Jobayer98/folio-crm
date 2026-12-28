@@ -53,7 +53,7 @@ async function namesOf(tx: Transaction, versions: readonly PlanVersion[]): Promi
 }
 const shown = (version: PlanVersion, names: Map<string, string>): OperatorPlanVersion => ({
   number: version.number, state: version.state, name: version.name, description: version.description, note: version.note, monthlyMinor: version.monthlyMinor, yearlyMinor: version.yearlyMinor,
-  trialDays: version.trialDays ?? usualTrial(), modules: version.modules, entitlements: version.entitlements, sample: version.sample, updatedAt: version.updatedAt.toISOString(),
+  trialDays: version.trialDays ?? usualTrial(), modules: version.modules, entitlements: version.entitlements, addons: version.addons.map(({ id: _id, ...addon }) => addon), sample: version.sample, updatedAt: version.updatedAt.toISOString(),
   publishedAt: version.publishedAt?.toISOString() ?? null, publishedBy: (version.publishedBy && names.get(version.publishedBy)) ?? null,
 });
 const changesBetween = (from: PlanVersion | undefined, to: PlanVersion) => {

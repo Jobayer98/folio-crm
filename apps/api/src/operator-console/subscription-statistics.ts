@@ -21,13 +21,14 @@ export interface PlanFigures {
 
 /**
  * Every plan with its subscriptions as they are now. MRR follows BR-OPS-028: what is paid for or past due, a year's price
- * divided by 12, at the price of the version each business has. A plan that was never published has none.
+ * divided by 12, at the price of the version each business has, with its add-ons and less its coupon. A coupon for the first
+ * invoice only does not change what comes in every month, so it is left out. A plan that was never published has none.
  */
 export function planFigures(tx: Transaction): Promise<PlanFigures[]> {
   const state = subscriptions.state;
   const count = (condition: SQL) => sql<number>`count(${subscriptions.businessId}) filter (where ${condition})::int`;
   const monthly = (condition: SQL) =>
-    sql<number>`coalesce(round(sum(${subscriptions.seats} * ${subscriptions.priceMinor}::numeric / case ${subscriptions.interval} when 'YEAR' then 12 else 1 end) filter (where ${condition})), 0)::double precision`;
+    sql<number>`coalesce(round(sum(${subscriptions.recurringMinor}::numeric / case ${subscriptions.interval} when 'YEAR' then 12 else 1 end) filter (where ${condition})), 0)::double precision`;
   return tx
     .select({
       code: plans.code,

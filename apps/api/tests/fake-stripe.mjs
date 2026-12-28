@@ -23,6 +23,7 @@ export function fakeStripe() {
   const invoices = [];
   const products = new Map();
   const prices = new Map();
+  const coupons = new Map();
   const byKey = new Map();
   const refused = (status, code) => ({ status, json: { error: { type: "invalid_request_error", code } } });
   const missing = refused(404, "resource_missing");
@@ -32,6 +33,8 @@ export function fakeStripe() {
     assert.equal(headers["Stripe-Version"], "2026-12-16.endive");
     const form = Object.fromEntries(new URLSearchParams(body));
     const query = Object.fromEntries(url.searchParams);
+    // As Stripe does: every price of the lines must be there and be billed for one interval.
+    const lines = Object.keys(form).filter((name) => /^line_items\[\d+\]\[price\]$/.test(name)).map((name) => ({ price: form[name], quantity: Number(form[name.replace("[price]", "[quantity]")]) }));
     const route = `${method} ${url.pathname.replace("/v1", "")}`;
     const known = (customer) => customers.has(customer) && !customers.get(customer).deleted;
     if (route === "POST /customers") {
@@ -55,12 +58,28 @@ export function fakeStripe() {
     if (route === "GET /subscriptions") {
       if (!known(query.customer)) return missing;
       const data = [...subscriptions.values()].filter((each) => each.customer === query.customer && (query.status === "all" || each.status !== "canceled"));
-      return { json: { object: "list", data: structuredClone(data) } };
+      // Without `expand`, a discount is only its ID.
+      const shown = structuredClone(data).map((each) => (query["expand[]"] === "data.discounts" ? each : { ...each, discounts: each.discounts.map((discount) => discount.id) }));
+      return { json: { object: "list", data: shown } };
     }
+    if (route === "POST /coupons") {
+      assert.ok(form.id.length <= 200 && form.name.length <= 40 && /^[\w-]+$/.test(form.id), form.id);
+      assert.equal(Boolean(form.percent_off) !== Boolean(form.amount_off && form.currency), true);
+      assert.equal(form.duration === "repeating", form.duration_in_months !== undefined);
+      if (coupons.has(form.id)) return refused(400, "resource_already_exists");
+      coupons.set(form.id, form);
+      return { json: { id: form.id, object: "coupon" } };
+    }
+    const coupon = /^GET \/coupons\/([\w-]+)$/.exec(route)?.[1];
+    if (coupon) return coupons.has(coupon) ? { json: { id: coupon, object: "coupon" } } : missing;
     if (route === "GET /checkout/sessions") return { json: { object: "list", data: [...sessions.values()].filter((each) => each.customer === query.customer && each.status === query.status) } };
     if (route === "POST /checkout/sessions") {
       if (!known(form.customer)) return refused(400, "resource_missing");
-      const session = { id: id("cs_test"), customer: form.customer, status: "open", form };
+      const intervals = new Set(lines.map(({ price }) => prices.get(price)?.interval ?? "month"));
+      if (intervals.size !== 1) return refused(400, "checkout_mixed_intervals");
+      if (form["discounts[0][coupon]"] && !coupons.has(form["discounts[0][coupon]"])) return refused(400, "resource_missing");
+      if (form.expires_at) assert.ok(Number(form.expires_at) >= now() + 30 * 60 && Number(form.expires_at) <= now() + DAY, "between 30 minutes and a day");
+      const session = { id: id("cs_test"), lines, customer: form.customer, status: "open", form };
       sessions.set(session.id, session);
       return { json: { id: session.id, url: `https://checkout.stripe.com/c/pay/${session.id}` } };
     }
@@ -78,7 +97,7 @@ export function fakeStripe() {
       const key = headers["Idempotency-Key"];
       if (byKey.has(key)) return { json: prices.get(byKey.get(key)) };
       if ([...prices.values()].some((each) => each.lookup_key === form.lookup_key)) return refused(400, "resource_already_exists");
-      const price = { id: id("price"), object: "price", active: true, product: form.product, currency: form.currency, unit_amount: Number(form.unit_amount), interval: form["recurring[interval]"], lookup_key: form.lookup_key };
+      const price = { id: id("price"), object: "price", active: true, product: form.product, currency: form.currency, unit_amount: Number(form.unit_amount), interval: form["recurring[interval]"], lookup_key: form.lookup_key, folioId: form["metadata[folio_id]"] };
       prices.set(price.id, price);
       byKey.set(key, price.id);
       return { json: price };
@@ -112,16 +131,20 @@ export function fakeStripe() {
     sessions,
     products,
     prices,
+    coupons,
     subscriptions,
     change,
     /** Stripe's other mode knows nothing of this one: no price, no product, no earlier request. */
     otherMode() {
-      for (const known of [products, prices, byKey]) known.clear();
+      for (const known of [products, prices, coupons, byKey]) known.clear();
     },
     /** The customer pays in the open checkout. */
     subscribe(customer, fields = {}) {
       const session = [...sessions.values()].find((each) => each.customer === customer && each.status === "open");
       if (session) session.status = "complete";
+      const end = now() + 30 * DAY;
+      const terms = coupons.get(session?.form["discounts[0][coupon]"]);
+      const until = { once: end, repeating: now() + Number(terms?.duration_in_months) * 30 * DAY, forever: null }[terms?.duration];
       const subscription = {
         id: id("sub"),
         object: "subscription",
@@ -131,7 +154,9 @@ export function fakeStripe() {
         cancel_at: null,
         cancel_at_period_end: false,
         ended_at: null,
-        items: { data: [{ quantity: Number(session?.form["line_items[0][quantity]"] ?? 1), current_period_end: now() + 30 * DAY, price: { id: session?.form["line_items[0][price]"] ?? "price_growth" } }] },
+        items: { data: (session?.lines ?? [{ price: "price_growth", quantity: 1 }]).map(({ price, quantity }) => ({ quantity, current_period_end: end, price: { id: price } })) },
+        discounts: terms ? [{ id: id("di"), object: "discount", end: until, source: { type: "coupon", coupon: terms.id } }] : [],
+        metadata: Object.fromEntries(Object.entries(session?.form ?? {}).filter(([name]) => name.startsWith("subscription_data[metadata]")).map(([name, value]) => [name.slice(28, -1), value])),
       };
       subscriptions.set(subscription.id, subscription);
       return change(subscription, fields);

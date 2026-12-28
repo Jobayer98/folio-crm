@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
-import { billingEvents, subscriptions, usageMeters, type PlanInterval, type SubscriptionState } from "@folio/database/schema/billing";
+import { billingEvents, billingRedemptions, subscriptionAddons, subscriptions, usageMeters, type PlanInterval, type SubscriptionState } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { webOrigin } from "../auth/public.js";
@@ -18,12 +18,21 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { WorkspaceCreatedParticipants, activeWorkspaceIds, workspaceSettings } from "../tenancy/public.js";
+import { addonsByPrice, addonsHeld, extraOf, raise } from "./addons.js";
+import { couponExists, redeemCoupon } from "./coupons.js";
 import { LOCK_NOTICE_DAYS, TRIAL_NOTICE_DAYS, tellOwners } from "./notices.js";
 import { currentPlan, defaultPlan, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
 import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
-/** What the payment provider says a workspace has: which subscription, for which price and how many seats. */
-export type ProviderSubscription = { id: string; priceId: string; seats: number } & ProviderStanding;
+/** What the payment provider says a workspace has: which subscription, for which prices and how many of each. */
+export type ProviderSubscription = {
+  id: string;
+  items: ReadonlyArray<{ priceId: string; quantity: number }>;
+  /** The coupon it was bought with, whether or not its discount still runs. */
+  couponId: string | null;
+  /** The discount that applies now. */
+  discount: { couponId: string; endsAt: Date | null } | null;
+} & ProviderStanding;
 export type Subscription = typeof subscriptions.$inferSelect;
 
 const ENTITY = "subscription";
@@ -197,10 +206,21 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     if (found.standing !== "ENDED") {
       if (found.id !== subscription.providerSubscriptionId) await this.store(tx, subscription, { providerSubscriptionId: found.id });
       // One that runs keeps its version; a new one is for what is on offer.
-      const plan = await planByPrice(tx, found.priceId, found.id === subscription.providerSubscriptionId ? subscription.planVersionId : null);
-      if (plan) await this.take(tx, workspaceId, plan, Math.min(found.seats, plan.entitlements.seats ?? 1));
-      else log.error("The provider charges a price that no plan has; the workspace keeps its plan.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
+      const held = found.id === subscription.providerSubscriptionId ? subscription.planVersionId : null;
+      const addons = await addonsByPrice(tx, found.items.map(({ priceId }) => priceId));
+      const others = found.items.filter(({ priceId }) => !addons.has(priceId));
+      let sold = false;
+      for (const { priceId, quantity } of others) {
+        const plan = await planByPrice(tx, priceId, held);
+        if (!plan) continue;
+        sold = true;
+        await this.take(tx, workspaceId, plan, Math.min(quantity, plan.entitlements.seats ?? 1));
+        break;
+      }
+      if (!sold) log.error("The provider charges a price that no plan has; the workspace keeps its plan.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
+      else if (others.length > 1) log.error("The provider charges a price that is neither the plan's nor an add-on's.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
     }
+    await this.takeExtras(tx, workspaceId, found);
     for (const change of changesTo(isOver ? "LOCKED" : subscription.state, found)) await this.change(tx, workspaceId, change);
     return true;
   }
@@ -269,6 +289,34 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     if (seats !== subscription.seats) await audit(tx, workspaceId, "billing.seats-changed", { seats: { old: subscription.seats, new: seats } });
   }
 
+  /** Add-ons and discount as the provider has them. When the subscription ends, both end with it. */
+  private async takeExtras(tx: Transaction, workspaceId: string, found: ProviderSubscription): Promise<void> {
+    const ended = found.standing === "ENDED";
+    const byPrice = await addonsByPrice(tx, ended ? [] : found.items.map(({ priceId }) => priceId));
+    const wanted = new Map<string, { name: string; quantity: number }>();
+    for (const { priceId, quantity } of ended ? [] : found.items) {
+      const addon = byPrice.get(priceId);
+      if (addon && quantity > 0) wanted.set(addon.id, { name: addon.name, quantity: (wanted.get(addon.id)?.quantity ?? 0) + quantity });
+    }
+    const { subscription } = await this.lock(tx, workspaceId);
+    const held = await addonsHeld(tx, workspaceId, subscription.interval);
+    if (held.length !== wanted.size || held.some(({ id, quantity }) => wanted.get(id)?.quantity !== quantity)) {
+      await tx.delete(subscriptionAddons).where(eq(subscriptionAddons.workspaceId, workspaceId));
+      if (wanted.size > 0) await tx.insert(subscriptionAddons).values([...wanted].map(([addonId, { quantity }]) => ({ workspaceId, addonId, quantity })));
+      await this.store(tx, subscription, {});
+      const named = (addons: Iterable<{ name: string; quantity: number }>) => [...addons].map(({ name, quantity }) => (quantity === 1 ? name : `${quantity} × ${name}`));
+      await audit(tx, workspaceId, "billing.addons-changed", { addons: { old: named(held), new: named(wanted.values()) } });
+    }
+    if (found.couponId) {
+      const code = await redeemCoupon(tx, workspaceId, found.couponId, subscription.planCode);
+      if (code) await audit(tx, workspaceId, "billing.coupon-used", { coupon: code });
+    }
+    const running = !ended && found.discount && (await couponExists(tx, found.discount.couponId)) ? found.discount : null;
+    const { subscription: latest } = await this.lock(tx, workspaceId);
+    const next = { couponId: running?.couponId ?? null, discountEndsAt: running?.endsAt ?? null };
+    if (next.couponId !== latest.couponId || next.discountEndsAt?.getTime() !== latest.discountEndsAt?.getTime()) await this.store(tx, latest, next);
+  }
+
   async limit(tx: Transaction, workspaceId: string, key: EntitlementKey): Promise<number> {
     const [row] = await tx.select().from(subscriptions).where(eq(subscriptions.workspaceId, workspaceId));
     return this.limitOf(tx, row, key);
@@ -280,8 +328,9 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
 
   private async limitOf(tx: Transaction, subscription: Subscription | undefined, key: EntitlementKey): Promise<number> {
     const plan = subscription ? await planHeld(tx, subscription) : await defaultPlan(tx);
-    const limit = plan.entitlements[key] ?? 0;
-    if (subscription && key === "seats") return Math.min(limit, subscription.seats);
+    const included = plan.entitlements[key] ?? 0;
+    const extra = subscription ? extraOf(await addonsHeld(tx, subscription.workspaceId, subscription.interval), key) : 0;
+    const limit = raise(subscription && key === "seats" ? Math.min(included, subscription.seats) : included, extra);
     if (subscription && key === "automation_history_days") {
       const earlier = await earlierPlan(tx, subscription);
       return Math.max(limit, earlier ? historyOf(earlier) : 0);
@@ -340,7 +389,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
 
   /** Deletes up to `limit` of the workspace's rows. */
   async erase(tx: Transaction, workspaceId: string, limit: number): Promise<number> {
-    for (const table of [usageMeters, billingEvents]) {
+    for (const table of [usageMeters, billingEvents, subscriptionAddons, billingRedemptions]) {
       const some = tx.select({ row: sql`ctid` }).from(table).where(eq(table.workspaceId, workspaceId)).limit(limit);
       const removed = (await tx.delete(table).where(sql`ctid in ${some}`)).rowCount ?? 0;
       if (removed > 0) return removed;

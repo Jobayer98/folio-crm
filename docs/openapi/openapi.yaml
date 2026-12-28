@@ -237,6 +237,18 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorPlanPublish"
   "/api/v1/operator/plans/{planCode}/archive":
     $ref: "./modules/operator-console/paths.yaml#/operatorPlanArchive"
+  "/api/v1/operator/coupons":
+    $ref: "./modules/operator-console/paths.yaml#/operatorCoupons"
+  "/api/v1/operator/coupons/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorCouponsExport"
+  "/api/v1/operator/coupons-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorCouponsSummary"
+  "/api/v1/operator/coupons/{couponId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorCoupon"
+  "/api/v1/operator/coupons/{couponId}/enabled":
+    $ref: "./modules/operator-console/paths.yaml#/operatorCouponEnabled"
+  "/api/v1/operator/coupons/{couponId}/redemptions":
+    $ref: "./modules/operator-console/paths.yaml#/operatorCouponRedemptions"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -915,6 +927,34 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanPublishInput"
     OperatorPlanArchiveInput:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanArchiveInput"
+    OperatorPlanAddon:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanAddon"
+    OperatorBusinessAddon:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorBusinessAddon"
+    OperatorBusinessCoupon:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorBusinessCoupon"
+    OperatorCouponPlan:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponPlan"
+    OperatorCoupon:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCoupon"
+    OperatorCouponResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponResponse"
+    OperatorCouponListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponListResponse"
+    OperatorCouponCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponCounts"
+    OperatorCouponCountsResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponCountsResponse"
+    OperatorCouponRedemption:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponRedemption"
+    OperatorCouponRedemptionListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponRedemptionListResponse"
+    OperatorCouponInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponInput"
+    OperatorCouponUpdateInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponUpdateInput"
+    OperatorCouponEnabledInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponEnabledInput"
     OperatorPlanEntitlements:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanEntitlements"
     FileRights:
@@ -987,6 +1027,12 @@ components:
       $ref: "./modules/sales-operations/schemas.yaml#/QuoteSettingsResponse"
     UpdateQuoteSettingsInput:
       $ref: "./modules/sales-operations/schemas.yaml#/UpdateQuoteSettingsInput"
+    BillingAddon:
+      $ref: "./modules/billing/schemas.yaml#/BillingAddon"
+    BillingHeldAddon:
+      $ref: "./modules/billing/schemas.yaml#/BillingHeldAddon"
+    BillingDiscount:
+      $ref: "./modules/billing/schemas.yaml#/BillingDiscount"
     BillingPlan:
       $ref: "./modules/billing/schemas.yaml#/BillingPlan"
     BillingPlanListResponse:

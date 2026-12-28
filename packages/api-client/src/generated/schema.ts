@@ -1708,6 +1708,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List coupons
+         * @description Each coupon with its uses and its status today. `status` and `kind` take several values, separated by commas.
+         */
+        get: operations["listCoupons"];
+        put?: never;
+        /**
+         * Create a coupon
+         * @description A percentage or a fixed amount in the currency of the chosen plans, which must be on sale (BR-OPS-026). 409 CODE_TAKEN.
+         */
+        post: operations["createCoupon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/coupons/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered coupons as CSV
+         * @description Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+         */
+        get: operations["exportCoupons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/coupons-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count coupons, and name the plans they can be for
+         * @description Coupons that can be used now or later, all uses, the subscriptions that a coupon lowers now, and the plans on sale.
+         */
+        get: operations["getCouponSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/coupons/{couponId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a coupon
+         * @description Its terms, plans and uses.
+         */
+        get: operations["getCoupon"];
+        /**
+         * Change a coupon
+         * @description After the first use, code and discount stay as they are and the limit cannot go below the uses (BR-OPS-026). 409 VERSION_CONFLICT, CODE_TAKEN, COUPON_USED or LIMIT_BELOW_USES.
+         */
+        put: operations["updateCoupon"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/coupons/{couponId}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a coupon on or off
+         * @description Switched off, nobody can start to use it; discounts already given stay. 409 VERSION_CONFLICT.
+         */
+        post: operations["setCouponEnabled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/coupons/{couponId}/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the businesses that used a coupon
+         * @description Without businesses that were erased, whose uses still count.
+         */
+        get: operations["listCouponRedemptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -4267,7 +4395,7 @@ export interface paths {
         put?: never;
         /**
          * Start paying for a plan; returns the payment provider's page
-         * @description Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. The page belongs to the payment provider: card data never reaches Folio. Nothing changes until the provider reports the payment. A new checkout closes an unfinished earlier one. More seats than the plan allows, or fewer than there are active members, is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409 SUBSCRIPTION_EXISTS when the provider already has a subscription to change in the portal, 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         * @description Workspace-scoped command for billing.manage (Owner), also while the workspace is locked. The page belongs to the payment provider: card data never reaches Folio. Nothing changes until the provider reports the payment. A new checkout closes an unfinished earlier one. More seats than the plan allows, or fewer than there are active members, is 400. 409 PLAN_NOT_AVAILABLE when the plan cannot be bought, 409 ADDON_NOT_AVAILABLE when it no longer has an add-on, 409 COUPON_NOT_AVAILABLE with the reason in details.couponCode, 409 SUBSCRIPTION_EXISTS when the provider already has a subscription to change in the portal, 409 BILLING_OFF when this server does not use billing. 503 when the provider does not answer. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
          */
         post: operations["createCheckout"];
         delete?: never;
@@ -7283,6 +7411,7 @@ export interface components {
             trialDays: number;
             modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
             entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            addons?: components["schemas"]["OperatorPlanAddon"][];
             name: string;
             description: string;
             note: string;
@@ -7299,6 +7428,7 @@ export interface components {
             trialDays: number;
             modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
             entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            addons: components["schemas"]["OperatorPlanAddon"][];
             sample: boolean;
             /** Format: date-time */
             updatedAt: string;
@@ -7316,7 +7446,7 @@ export interface components {
         };
         OperatorPlanChange: {
             /** @enum {string} */
-            kind: "NAME" | "DESCRIPTION" | "MONTHLY" | "YEARLY" | "TRIAL" | "MODULE" | "ENTITLEMENT";
+            kind: "NAME" | "DESCRIPTION" | "MONTHLY" | "YEARLY" | "TRIAL" | "MODULE" | "ENTITLEMENT" | "ADDON";
             key: string | null;
             from: string | null;
             to: string | null;
@@ -7403,6 +7533,7 @@ export interface components {
             trialDays: number;
             modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
             entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            addons?: components["schemas"]["OperatorPlanAddon"][];
         };
         OperatorPlanIssuesResponse: {
             data: components["schemas"]["OperatorPlanIssues"];
@@ -7419,6 +7550,7 @@ export interface components {
             trialDays: number;
             modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
             entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            addons: components["schemas"]["OperatorPlanAddon"][];
             sample: boolean;
             /** Format: date-time */
             updatedAt: string;
@@ -7455,6 +7587,7 @@ export interface components {
             trialDays: number;
             modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
             entitlements: components["schemas"]["OperatorPlanEntitlements"];
+            addons?: components["schemas"]["OperatorPlanAddon"][];
             name: string;
             description: string;
             note: string;
@@ -7476,6 +7609,146 @@ export interface components {
         OperatorPlanArchiveInput: {
             version: number;
             reason: string;
+        };
+        OperatorPlanAddon: {
+            name: string;
+            /** @enum {string} */
+            entitlement: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "api_keys";
+            amount: number;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+        };
+        OperatorBusinessAddon: {
+            name: string;
+            entitlement: string;
+            amount: number;
+            quantity: number;
+            priceMinor: number;
+        };
+        /** @description The one it used last. */
+        OperatorBusinessCoupon: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            percent: number | null;
+            amountMinor: number | null;
+            currency: string | null;
+            /** @enum {string} */
+            duration: "ONCE" | "MONTHS" | "FOREVER";
+            months: number | null;
+            /** Format: date-time */
+            redeemedAt: string;
+            running: boolean;
+            /** Format: date-time */
+            endsAt: string | null;
+        } | null;
+        OperatorCouponPlan: {
+            code: string;
+            name: string;
+        };
+        OperatorCoupon: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SCHEDULED" | "EXHAUSTED" | "EXPIRED" | "DISABLED";
+            /** @enum {string} */
+            kind: "PERCENT" | "AMOUNT";
+            percent: number | null;
+            amountMinor: number | null;
+            currency: string | null;
+            /** @enum {string} */
+            duration: "ONCE" | "MONTHS" | "FOREVER";
+            months: number | null;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil: string;
+            maxUses: number | null;
+            used: number;
+            /** @description Held by checkouts that are open now. */
+            pending: number;
+            plans: components["schemas"]["OperatorCouponPlan"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        OperatorCouponResponse: {
+            data: components["schemas"]["OperatorCoupon"];
+        };
+        OperatorCouponListResponse: {
+            data: components["schemas"]["OperatorCoupon"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorCouponCounts: {
+            active: number;
+            scheduled: number;
+            used: number;
+            /** @description Subscriptions whose invoices a coupon lowers now. */
+            discounted: number;
+            plans: components["schemas"]["OperatorCouponPlan"][];
+            currency: string | null;
+        };
+        OperatorCouponCountsResponse: {
+            data: components["schemas"]["OperatorCouponCounts"];
+        };
+        OperatorCouponRedemption: {
+            /** Format: uuid */
+            businessId: string;
+            name: string;
+            planName: string;
+            /** Format: date-time */
+            redeemedAt: string;
+            /** @description Whether the discount still lowers its invoices. */
+            running: boolean;
+        };
+        OperatorCouponRedemptionListResponse: {
+            data: components["schemas"]["OperatorCouponRedemption"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorCouponInput: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "PERCENT" | "AMOUNT";
+            percent: number | null;
+            amountMinor: number | null;
+            /** @enum {string} */
+            duration: "ONCE" | "MONTHS" | "FOREVER";
+            months: number | null;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil: string;
+            maxUses: number | null;
+            planCodes: string[];
+        };
+        OperatorCouponUpdateInput: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "PERCENT" | "AMOUNT";
+            percent: number | null;
+            amountMinor: number | null;
+            /** @enum {string} */
+            duration: "ONCE" | "MONTHS" | "FOREVER";
+            months: number | null;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil: string;
+            maxUses: number | null;
+            planCodes: string[];
+            version: number;
+        };
+        OperatorCouponEnabledInput: {
+            version: number;
+            enabled: boolean;
         };
         /** @description Limits by key. 0 or missing: not included. 9007199254740991: unlimited. */
         OperatorPlanEntitlements: {
@@ -7820,6 +8093,38 @@ export interface components {
         UpdateQuoteSettingsInput: {
             prefix: string;
         };
+        BillingAddon: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            entitlement: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "api_keys";
+            /** @description By how much it raises the limit. */
+            amount: number;
+            /** @description For the whole subscription and one interval, in the currency's smallest unit. */
+            priceMinor: number;
+        };
+        BillingHeldAddon: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            entitlement: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "api_keys";
+            /** @description By how much it raises the limit. */
+            amount: number;
+            /** @description For the whole subscription and one interval, in the currency's smallest unit. */
+            priceMinor: number;
+            quantity: number;
+        };
+        /** @description The coupon that lowers the next invoices. Either a percentage or an amount. */
+        BillingDiscount: {
+            code: string;
+            percent: number | null;
+            amountMinor: number | null;
+            currency: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+        } | null;
         BillingPlan: {
             code: string;
             name: string;
@@ -7839,6 +8144,8 @@ export interface components {
             entitlements: {
                 [key: string]: number;
             };
+            /** @description What can be bought with it now. Empty in `getBilling`. */
+            addons: components["schemas"]["BillingAddon"][];
         };
         BillingPlanListResponse: {
             data: components["schemas"]["BillingPlan"][];
@@ -7856,6 +8163,8 @@ export interface components {
         };
         Billing: {
             plan: components["schemas"]["BillingPlan"];
+            addons: components["schemas"]["BillingHeldAddon"][];
+            discount: components["schemas"]["BillingDiscount"];
             /** @enum {string} */
             state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
             seats: components["schemas"]["BillingSeats"];
@@ -7880,6 +8189,10 @@ export interface components {
              */
             interval?: "MONTH" | "YEAR";
             seats: number;
+            /** @description Add-ons of the plan, one of each. */
+            addonIds?: string[];
+            /** @description 4 to 20 letters and digits, in any case. */
+            couponCode?: string;
         };
         BillingRedirect: {
             /**
@@ -9101,6 +9414,10 @@ export interface components {
             periodEndsAt: string | null;
             /** Format: date-time */
             graceEndsAt: string | null;
+            /** @description One interval with add-ons, less a coupon that is for more than the first invoice. */
+            recurringMinor: number;
+            addons: components["schemas"]["OperatorBusinessAddon"][];
+            coupon: components["schemas"]["OperatorBusinessCoupon"];
         } | null;
         OperatorBusiness: {
             /** Format: uuid */
@@ -12799,6 +13116,7 @@ export interface components {
         BusinessId: string;
         PlatformUserId: string;
         PlanCode: string;
+        CouponId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -15983,6 +16301,291 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCoupons: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                kind?: string;
+                sort?: "code" | "-code" | "discount" | "-discount" | "until" | "-until" | "used" | "-used" | "status" | "-status" | "created" | "-created";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of coupons. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createCoupon: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorCouponInput"];
+            };
+        };
+        responses: {
+            /** @description The new coupon. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportCoupons: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                kind?: string;
+                sort?: "code" | "-code" | "discount" | "-discount" | "until" | "-until" | "used" | "-used" | "status" | "-status" | "created" | "-created";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getCouponSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getCoupon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                couponId: components["parameters"]["CouponId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coupon. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateCoupon: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                couponId: components["parameters"]["CouponId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorCouponUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The coupon as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setCouponEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                couponId: components["parameters"]["CouponId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorCouponEnabledInput"];
+            };
+        };
+        responses: {
+            /** @description The coupon as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCouponRedemptions: {
+        parameters: {
+            query?: {
+                sort?: "redeemed" | "-redeemed" | "name" | "-name";
+                search?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                couponId: components["parameters"]["CouponId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of uses. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCouponRedemptionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

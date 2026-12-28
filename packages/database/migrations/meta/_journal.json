@@ -638,6 +638,13 @@
       "when": 1798269294643,
       "tag": "0090_plan_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798272894643,
+      "tag": "0091_coupons_and_addons",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import type { CouponTerms } from "./coupons.js";
 import type { ProviderSubscription } from "./subscriptions.js";
 
 export interface ProviderInvoice {
@@ -22,15 +23,21 @@ export interface CheckoutRequest {
   customerId: string;
   priceId: string;
   seats: number;
+  /** One of each. */
+  addonPriceIds: readonly string[];
+  /** The discount on it, and how long the page can be used. */
+  coupon: { terms: CouponTerms; minutes: number } | null;
   doneUrl: string;
   backUrl: string;
 }
 
-/** One price of a published version: for one seat and one interval. */
+/** One price for one interval: of a seat in a published version, or of one of its add-ons. */
 export interface PriceRequest {
-  planCode: string;
-  planName: string;
-  versionId: string;
+  /** The version or the add-on. */
+  itemId: string;
+  /** What it is called on invoices, under a name of its own at the provider. */
+  productId: string;
+  productName: string;
   interval: "MONTH" | "YEAR";
   amountMinor: number;
   currency: string;

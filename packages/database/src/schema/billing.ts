@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { workspaces } from "./tenancy.js";
 
 // Billing-owned tables (MOD-BIL). Row-level security, and the read-only grant on the plans, live in the migration.
@@ -149,6 +149,122 @@ export const billingPlanVersions = pgTable(
   ],
 );
 
+/** What an add-on can raise: everything that counts something. */
+export const addonEntitlements = [
+  "seats",
+  "storage_bytes",
+  "campaign_emails_month",
+  "whatsapp_conversations_month",
+  "ai_credits_month",
+  "sites",
+  "automation_rules",
+  "automation_runs_hour",
+  "api_keys",
+] as const satisfies ReadonlyArray<(typeof entitlementKeys)[number]>;
+export type AddonEntitlement = (typeof addonEntitlements)[number];
+
+/**
+ * What can be bought on top of one version of a plan (BR-OPS-027). A trigger in the migration keeps the add-ons of a
+ * published version as they are, apart from the provider's IDs of their prices.
+ */
+export const billingAddons = pgTable(
+  "billing_addons",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    planVersionId: uuid("plan_version_id")
+      .notNull()
+      .references(() => billingPlanVersions.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+    entitlement: text("entitlement").$type<AddonEntitlement>().notNull(),
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    // For the whole subscription, not for a seat. Null: not sold that way.
+    monthlyMinor: integer("monthly_minor"),
+    yearlyMinor: integer("yearly_minor"),
+    monthlyPriceId: text("monthly_price_id"),
+    yearlyPriceId: text("yearly_price_id"),
+  },
+  (t) => [
+    uniqueIndex("billing_addons_position_key").on(t.planVersionId, t.position),
+    uniqueIndex("billing_addons_name_key").on(t.planVersionId, sql`lower(${t.name})`),
+    index("billing_addons_monthly_price").on(t.monthlyPriceId),
+    index("billing_addons_yearly_price").on(t.yearlyPriceId),
+    check("billing_addons_name", sql`char_length(${t.name}) between 1 and 60 and ${t.name} !~ '[[:cntrl:]]'`),
+    check(
+      "billing_addons_entitlement",
+      sql`${t.entitlement} in ('seats', 'storage_bytes', 'campaign_emails_month', 'whatsapp_conversations_month', 'ai_credits_month', 'sites', 'automation_rules', 'automation_runs_hour', 'api_keys')`,
+    ),
+    check("billing_addons_amount", sql`${t.amount} >= 1`),
+    check("billing_addons_prices", sql`${t.monthlyMinor} >= 1 and ${t.yearlyMinor} >= 1`),
+    check("billing_addons_provider_prices", sql`${t.monthlyPriceId} ~ '^[A-Za-z0-9_]{1,100}$' and ${t.yearlyPriceId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+  ],
+);
+
+export const couponKinds = ["PERCENT", "AMOUNT"] as const;
+export type CouponKind = (typeof couponKinds)[number];
+export const couponDurations = ["ONCE", "MONTHS", "FOREVER"] as const;
+export type CouponDuration = (typeof couponDurations)[number];
+
+/** A discount that a business gets for a code (BR-OPS-026). The console's role writes it; the CRM only reads. */
+export const billingCoupons = pgTable(
+  "billing_coupons",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    code: text("code").notNull(),
+    /** For operators only. */
+    name: text("name").notNull(),
+    kind: text("kind").$type<CouponKind>().notNull(),
+    percent: integer("percent"),
+    /** Off each invoice, in this currency. */
+    amountMinor: integer("amount_minor"),
+    currency: text("currency"),
+    /** The first invoice, the invoices of some months, or every invoice. */
+    duration: text("duration").$type<CouponDuration>().notNull(),
+    months: integer("months"),
+    // Whole days in UTC, both included.
+    validFrom: date("valid_from").notNull(),
+    validUntil: date("valid_until").notNull(),
+    /** How many businesses can use it; null: any number. */
+    maxUses: integer("max_uses"),
+    enabled: boolean("enabled").notNull().default(true),
+    /** Uses by businesses that were erased since, so that nobody gets their place. A trigger counts them. */
+    erasedUses: integer("erased_uses").notNull().default(0),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    /** The operator, without a foreign key, because Billing does not know the console. */
+    createdBy: uuid("created_by"),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex("billing_coupons_code_key").on(t.code),
+    check("billing_coupons_code", sql`${t.code} ~ '^[A-Z0-9]{4,20}$'`),
+    check("billing_coupons_name", sql`char_length(${t.name}) between 1 and 60 and ${t.name} !~ '[[:cntrl:]]'`),
+    check(
+      "billing_coupons_discount",
+      sql`case ${t.kind} when 'PERCENT' then ${t.percent} is not null and ${t.percent} between 1 and 100 and ${t.amountMinor} is null and ${t.currency} is null
+        when 'AMOUNT' then ${t.percent} is null and ${t.amountMinor} is not null and ${t.amountMinor} >= 1 and ${t.currency} is not null and ${t.currency} ~ '^[A-Z]{3}$' else false end`,
+    ),
+    check("billing_coupons_duration", sql`case ${t.duration} when 'MONTHS' then ${t.months} is not null and ${t.months} between 1 and 36 when 'ONCE' then ${t.months} is null when 'FOREVER' then ${t.months} is null else false end`),
+    check("billing_coupons_validity", sql`${t.validUntil} >= ${t.validFrom}`),
+    check("billing_coupons_uses", sql`${t.maxUses} >= 1 and ${t.erasedUses} >= 0`),
+    check("billing_coupons_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/** The plans a coupon works for. */
+export const billingCouponPlans = pgTable(
+  "billing_coupon_plans",
+  {
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => billingCoupons.id, { onDelete: "cascade" }),
+    planCode: text("plan_code")
+      .notNull()
+      .references(() => billingPlans.code, { onDelete: "restrict" }),
+  },
+  (t) => [primaryKey({ columns: [t.couponId, t.planCode] }), index("billing_coupon_plans_plan").on(t.planCode)],
+);
+
 /** What a workspace has and whether it is paid (BR-BIL-003). One per workspace. */
 export const subscriptions = pgTable(
   "subscriptions",
@@ -178,6 +294,9 @@ export const subscriptions = pgTable(
     // The payment provider's names for the payer and for what it charges. Nothing else about them is kept.
     providerCustomerId: text("provider_customer_id"),
     providerSubscriptionId: text("provider_subscription_id"),
+    /** The coupon whose discount the provider applies now, and when that ends if it is known. */
+    couponId: uuid("coupon_id").references(() => billingCoupons.id, { onDelete: "restrict" }),
+    discountEndsAt: instant("discount_ends_at"),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
     version: integer("version").notNull().default(1),
@@ -196,6 +315,51 @@ export const subscriptions = pgTable(
     index("subscriptions_plan").on(t.planCode, t.planVersionId),
     check("subscriptions_provider", sql`${t.providerCustomerId} ~ '^[A-Za-z0-9_]{1,100}$' and ${t.providerSubscriptionId} ~ '^[A-Za-z0-9_]{1,100}$' and (${t.providerSubscriptionId} is null or ${t.providerCustomerId} is not null)`),
     uniqueIndex("subscriptions_provider_customer").on(t.providerCustomerId),
+    index("subscriptions_coupon").on(t.couponId),
+    check("subscriptions_discount", sql`${t.discountEndsAt} is null or ${t.couponId} is not null`),
+  ],
+);
+
+/** The add-ons that a workspace pays for, as the provider confirmed them (BR-OPS-027). */
+export const subscriptionAddons = pgTable(
+  "subscription_addons",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    addonId: uuid("addon_id")
+      .notNull()
+      .references(() => billingAddons.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.addonId] }), index("subscription_addons_addon").on(t.addonId), check("subscription_addons_quantity", sql`${t.quantity} >= 1`)],
+);
+
+export const redemptionStates = ["RESERVED", "REDEEMED"] as const;
+/** Who uses a coupon, once per workspace. A checkout reserves a use, so that the last one is not given twice. */
+export const billingRedemptions = pgTable(
+  "billing_redemptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => billingCoupons.id, { onDelete: "restrict" }),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    planCode: text("plan_code")
+      .notNull()
+      .references(() => billingPlans.code, { onDelete: "restrict" }),
+    state: text("state").$type<(typeof redemptionStates)[number]>().notNull(),
+    /** Its checkout cannot be paid after this. */
+    reservedUntil: instant("reserved_until"),
+    redeemedAt: instant("redeemed_at"),
+  },
+  (t) => [
+    uniqueIndex("billing_redemptions_once").on(t.couponId, t.workspaceId),
+    index("billing_redemptions_workspace").on(t.workspaceId),
+    index("billing_redemptions_reserved").on(t.reservedUntil).where(sql`${t.state} = 'RESERVED'`),
+    check("billing_redemptions_state", sql`case ${t.state} when 'RESERVED' then ${t.reservedUntil} is not null and ${t.redeemedAt} is null when 'REDEEMED' then ${t.redeemedAt} is not null else false end`),
   ],
 );
 

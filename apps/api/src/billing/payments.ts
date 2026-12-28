@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings, readInboundPayloadDays } from "@folio/config/env";
 import type { CreateCheckoutInput } from "@folio/contracts/billing";
-import { billingEvents, subscriptions } from "@folio/database/schema/billing";
+import { billingEvents, billingRedemptions, subscriptions } from "@folio/database/schema/billing";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   Database,
@@ -18,10 +18,12 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { activeMemberCount, can, resolveActor, type ActorContext, type Permission } from "../tenancy/public.js";
+import { type Addon, addonsHeld, addonsOf, withAddons } from "./addons.js";
+import { CHECKOUT_MINUTES, releaseOverdue, releaseReservations, reserveCoupon, runningDiscount, usableCoupon } from "./coupons.js";
 import { BillingProvider, BillingProviderRefused, BillingProviderUnavailable, type ProviderNews } from "./provider.js";
 import { hasSamplesOnOffer, type Plan } from "./plans.js";
 import { Subscriptions, billingPage, type ProviderSubscription } from "./subscriptions.js";
-import type { BillingInvoiceListResponse, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
+import type { BillingAddon, BillingInvoiceListResponse, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
 
 export const BILLING_WEBHOOK_SOURCE = "hook.billing";
 /** How many invoices a page shows; the provider's portal has the rest. */
@@ -79,6 +81,7 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     if (!this.enabled || !this.provider.ready) return;
     this.jobs.every({ name: "billing.provider-news", everySeconds: 15, run: () => this.applyNews() });
     this.jobs.every({ name: "billing.provider-check", everySeconds: 3600, run: () => this.checkOverdue() });
+    this.jobs.every({ name: "billing.coupon-reservations", everySeconds: 900, run: () => this.settleReservations() });
   }
 
   /** Nobody may be locked out without a way to pay, and nobody charged for a sample. */
@@ -98,12 +101,17 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       await this.authorize(tx, actor, "billing.read");
       const { subscription, state, plan, seats, used } = await this.subscriptions.current(tx, actor.workspaceId);
+      const held = await addonsHeld(tx, actor.workspaceId, subscription.interval);
+      const entitlements = withAddons(plan.entitlements, held);
       return {
         data: {
-          plan: this.shown(plan),
+          // On the workspace's own page the limits are what it has, add-ons included.
+          plan: { ...this.shown(plan, []), entitlements },
+          addons: held.map(({ id, name, entitlement, amount, quantity, priceMinor }) => ({ id, name, entitlement, amount, quantity, priceMinor: priceMinor ?? 0 })),
+          discount: await runningDiscount(tx, actor.workspaceId),
           state,
           seats: { used: await activeMemberCount(tx, actor.workspaceId), limit: seats },
-          meters: meterKeys.map((key) => ({ key, used: used.get(key) ?? 0, limit: plan.entitlements[key] ?? 0 })).filter((meter) => meter.used > 0 || meter.limit > 0),
+          meters: meterKeys.map((key) => ({ key, used: used.get(key) ?? 0, limit: entitlements[key] ?? 0 })).filter((meter) => meter.used > 0 || meter.limit > 0),
           trialEndsAt: subscription.trialEndsAt?.toISOString() ?? null,
           periodEndsAt: subscription.periodEndsAt?.toISOString() ?? null,
           graceEndsAt: subscription.graceEndsAt?.toISOString() ?? null,
@@ -115,26 +123,35 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
 
   async plans(): Promise<BillingPlanListResponse> {
     this.assertOn();
-    const plans = await this.database.run({}, (tx) => this.subscriptions.offered(tx));
-    return { data: plans.map((plan) => this.shown(plan)) };
+    return this.database.run({}, async (tx) => {
+      const plans = await this.subscriptions.offered(tx);
+      const addons = await addonsOf(tx, plans.map(({ versionId }) => versionId));
+      return { data: plans.map((plan) => this.shown(plan, addons(plan.versionId, plan.interval))) };
+    });
   }
 
   /** Where the Owner pays for a plan. Nothing changes here until the provider reports the payment. */
   async checkout(actor: ActorContext, input: CreateCheckoutInput): Promise<BillingRedirectResponse> {
     this.assertOn();
     const { workspaceId } = actor;
-    const { priceId, known } = await this.database.run({ workspaceId }, async (tx) => {
+    const { plan, priceId, addonPriceIds, known } = await this.database.run({ workspaceId }, async (tx) => {
       await this.authorize(tx, actor, "billing.manage");
       // By the month comes first where both are sold.
       const plan = (await this.subscriptions.offered(tx)).find(({ code, interval }) => code === input.planCode && interval === (input.interval ?? interval));
       if (!plan?.providerPriceId || !this.sells(plan)) throw notAvailable();
       const most = plan.entitlements.seats ?? 1;
       if (input.seats > most) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This plan has at most ${most} seats.` });
+      const wanted = new Set(input.addonIds);
+      const addons = (await addonsOf(tx, [plan.versionId]))(plan.versionId, plan.interval).filter(({ id }) => wanted.has(id));
+      if (addons.length !== wanted.size || !addons.every(sellable)) throw apiError(409, "ADDON_NOT_AVAILABLE", "An add-on can't be bought with this plan right now. Choose again.");
+      const extra = addons.reduce((sum, { entitlement, amount }) => (entitlement === "seats" ? sum + amount : sum), 0);
       const members = await activeMemberCount(tx, workspaceId);
-      if (input.seats < members) {
-        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This workspace has ${members} active members. Choose at least that many seats.` });
+      if (input.seats + extra < members) {
+        throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This workspace has ${members} active members. Choose at least ${members - extra} seats.` });
       }
-      return { priceId: plan.providerPriceId, known: (await this.subscriptions.current(tx, workspaceId)).subscription.providerCustomerId };
+      // Said before anything is asked of the provider. The use itself is only held once the way is clear.
+      if (input.couponCode) await usableCoupon(tx, workspaceId, input.couponCode, plan);
+      return { plan, priceId: plan.providerPriceId, addonPriceIds: addons.flatMap(({ providerPriceId }) => providerPriceId ?? []), known: (await this.subscriptions.current(tx, workspaceId)).subscription.providerCustomerId };
     });
     const customerId = known && (await asked(this.provider.knowsCustomer(workspaceId, known))) ? known : await this.newPayer(actor, known);
     await asked(this.provider.closeCheckouts(workspaceId, customerId));
@@ -145,7 +162,12 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
       throw apiError(409, "SUBSCRIPTION_EXISTS", "This workspace already has a subscription. Change it under Manage payment.");
     }
     const backUrl = billingPage(workspaceId);
-    const url = await asked(this.provider.startCheckout({ workspaceId, customerId, priceId, seats: input.seats, doneUrl: `${backUrl}?checkout=done`, backUrl }));
+    const terms = await this.database.run({ workspaceId }, async (tx) => {
+      await releaseReservations(tx, workspaceId);
+      return input.couponCode ? reserveCoupon(tx, workspaceId, input.couponCode, plan) : null;
+    });
+    const coupon = terms && { terms, minutes: CHECKOUT_MINUTES };
+    const url = await asked(this.provider.startCheckout({ workspaceId, customerId, priceId, seats: input.seats, addonPriceIds, coupon, doneUrl: `${backUrl}?checkout=done`, backUrl }));
     return { data: { url } };
   }
 
@@ -223,6 +245,18 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     );
   }
 
+  /** Uses of coupons that checkouts hold and that nobody paid for. The provider is asked first, because its news may be late. */
+  async settleReservations(): Promise<void> {
+    await this.askAbout((tx, after) =>
+      tx
+        .selectDistinct({ id: billingRedemptions.workspaceId })
+        .from(billingRedemptions)
+        .where(and(eq(billingRedemptions.state, "RESERVED"), sql`${billingRedemptions.reservedUntil} < statement_timestamp()`, after === null ? undefined : gt(billingRedemptions.workspaceId, after)))
+        .orderBy(asc(billingRedemptions.workspaceId))
+        .limit(BATCH),
+    );
+  }
+
   private async askAbout(find: (tx: Transaction, after: string | null) => PromiseLike<Array<{ id: string }>>): Promise<void> {
     let after: string | null = null;
     for (;;) {
@@ -257,10 +291,11 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     if (providerCustomerId) {
       found = await this.provider.subscription(workspaceId, providerCustomerId);
       // Known here and unknown there, as after a deletion by hand: it has ended.
-      if (!found && providerSubscriptionId) found = { id: providerSubscriptionId, priceId: "", seats: 1, standing: "ENDED", endedAt: new Date() };
+      if (!found && providerSubscriptionId) found = { id: providerSubscriptionId, items: [], couponId: null, discount: null, standing: "ENDED", endedAt: new Date() };
     }
     return this.database.run({ workspaceId }, async (tx) => {
       if (found && !(await this.subscriptions.follow(tx, workspaceId, found, version))) return false;
+      await releaseOverdue(tx, workspaceId);
       // Only the news from before the question: later news may be about something the answer did not know.
       const ids = news.map(({ id }) => id);
       if (ids.length > 0) await tx.update(billingEvents).set({ appliedAt: sql`statement_timestamp()` }).where(inArray(billingEvents.providerEventId, ids));
@@ -315,8 +350,12 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     return this.provider.ready && plan.active && priced && !(plan.sample && this.provider.live);
   }
 
-  private shown(plan: Plan): BillingPlan {
+  private shown(plan: Plan, addons: readonly Addon[]): BillingPlan {
     const { code, name, description, interval, priceMinor, currency, isDefault, sample, entitlements } = plan;
-    return { code, name, description, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements };
+    return { code, name, description, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements, addons: this.sells(plan) ? addons.filter(sellable).map(shownAddon) : [] };
   }
 }
+
+/** Its price for the plan's interval exists at the provider. */
+const sellable = ({ priceMinor, providerPriceId }: Addon) => priceMinor !== null && providerPriceId !== null;
+const shownAddon = ({ id, name, entitlement, amount, priceMinor }: Addon): BillingAddon => ({ id, name, entitlement, amount, priceMinor: priceMinor ?? 0 });

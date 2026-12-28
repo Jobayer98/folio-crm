@@ -33,8 +33,34 @@ export interface OperatorBusinessSubscription {
   trialEndsAt: string | null;
   periodEndsAt: string | null;
   graceEndsAt: string | null;
+  recurringMinor: number;
+  addons: OperatorBusinessAddon[];
+  coupon: OperatorBusinessCoupon | null;
 }
-const subscription: ApiPropertyOptions = { type: "object", nullable: true, selfRequired: true, required: ["planCode", "planName", "planVersion", "state", "interval", "priceMinor", "currency", "seats", "trialEndsAt", "periodEndsAt", "graceEndsAt"], properties: { planCode: { type: "string" }, planName: { type: "string" }, planVersion: { type: "integer", minimum: 1 }, state: { type: "string", enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] }, interval: { type: "string", enum: ["MONTH", "YEAR"] }, priceMinor: { type: "integer", minimum: 0 }, currency: { type: "string" }, seats: { type: "integer", minimum: 0 }, trialEndsAt: { type: "string", format: "date-time", nullable: true }, periodEndsAt: { type: "string", format: "date-time", nullable: true }, graceEndsAt: { type: "string", format: "date-time", nullable: true } } };
+export interface OperatorBusinessAddon {
+  name: string;
+  entitlement: string;
+  amount: number;
+  quantity: number;
+  priceMinor: number;
+}
+export interface OperatorBusinessCoupon {
+  id: string;
+  code: string;
+  percent: number | null;
+  amountMinor: number | null;
+  currency: string | null;
+  duration: "ONCE" | "MONTHS" | "FOREVER";
+  months: number | null;
+  redeemedAt: string;
+  running: boolean;
+  endsAt: string | null;
+}
+const subscription: ApiPropertyOptions = { type: "object", nullable: true, selfRequired: true, required: ["planCode", "planName", "planVersion", "state", "interval", "priceMinor", "currency", "seats", "trialEndsAt", "periodEndsAt", "graceEndsAt", "recurringMinor", "addons", "coupon"], properties: { planCode: { type: "string" }, planName: { type: "string" }, planVersion: { type: "integer", minimum: 1 }, state: { type: "string", enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] }, interval: { type: "string", enum: ["MONTH", "YEAR"] }, priceMinor: { type: "integer", minimum: 0 }, currency: { type: "string" }, seats: { type: "integer", minimum: 0 }, trialEndsAt: { type: "string", format: "date-time", nullable: true }, periodEndsAt: { type: "string", format: "date-time", nullable: true }, graceEndsAt: { type: "string", format: "date-time", nullable: true },
+  recurringMinor: { type: "number", minimum: 0, description: "One interval with add-ons, less a coupon that is for more than the first invoice." },
+  addons: { type: "array", items: { type: "object", required: ["name", "entitlement", "amount", "quantity", "priceMinor"], properties: { name: { type: "string" }, entitlement: { type: "string" }, amount: { type: "integer", minimum: 1 }, quantity: { type: "integer", minimum: 1 }, priceMinor: { type: "integer", minimum: 0 } } } },
+  coupon: { type: "object", nullable: true, description: "The one it used last.", required: ["id", "code", "percent", "amountMinor", "currency", "duration", "months", "redeemedAt", "running", "endsAt"], properties: { id: { type: "string", format: "uuid" }, code: { type: "string" }, percent: { type: "integer", minimum: 1, maximum: 100, nullable: true }, amountMinor: { type: "integer", minimum: 1, nullable: true }, currency: { type: "string", nullable: true }, duration: { type: "string", enum: ["ONCE", "MONTHS", "FOREVER"] }, months: { type: "integer", minimum: 1, maximum: 36, nullable: true }, redeemedAt: { type: "string", format: "date-time" }, running: { type: "boolean" }, endsAt: { type: "string", format: "date-time", nullable: true } } },
+} };
 export class OperatorBusinessSummary {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String }) name!: string;

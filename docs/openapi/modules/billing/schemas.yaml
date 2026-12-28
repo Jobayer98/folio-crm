@@ -1,6 +1,48 @@
+BillingAddon:
+  type: object
+  required: [id, name, entitlement, amount, priceMinor]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    entitlement: {type: string, enum: [seats, storage_bytes, campaign_emails_month, whatsapp_conversations_month, ai_credits_month, sites, automation_rules, automation_runs_hour, api_keys]}
+    amount:
+      type: integer
+      minimum: 1
+      description: By how much it raises the limit.
+    priceMinor:
+      type: integer
+      minimum: 0
+      description: For the whole subscription and one interval, in the currency's smallest unit.
+BillingHeldAddon:
+  type: object
+  required: [id, name, entitlement, amount, priceMinor, quantity]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    entitlement: {type: string, enum: [seats, storage_bytes, campaign_emails_month, whatsapp_conversations_month, ai_credits_month, sites, automation_rules, automation_runs_hour, api_keys]}
+    amount:
+      type: integer
+      minimum: 1
+      description: By how much it raises the limit.
+    priceMinor:
+      type: integer
+      minimum: 0
+      description: For the whole subscription and one interval, in the currency's smallest unit.
+    quantity: {type: integer, minimum: 1}
+BillingDiscount:
+  type: object
+  nullable: true
+  description: The coupon that lowers the next invoices. Either a percentage or an amount.
+  required: [code, percent, amountMinor, currency, endsAt]
+  properties:
+    code: {type: string}
+    percent: {type: integer, minimum: 1, maximum: 100, nullable: true}
+    amountMinor: {type: integer, minimum: 1, nullable: true}
+    currency: {type: string, nullable: true}
+    endsAt: {type: string, format: date-time, nullable: true}
 BillingPlan:
   type: object
-  required: [code, name, description, interval, priceMinor, currency, isDefault, sample, available, entitlements]
+  required: [code, name, description, interval, priceMinor, currency, isDefault, sample, available, entitlements, addons]
   properties:
     code: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
     name: {type: string}
@@ -24,6 +66,10 @@ BillingPlan:
       type: object
       additionalProperties: {type: integer, minimum: 0}
       description: What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited.
+    addons:
+      type: array
+      items: {$ref: "#/BillingAddon"}
+      description: What can be bought with it now. Empty in `getBilling`.
 BillingPlanListResponse:
   type: object
   required: [data]
@@ -47,9 +93,11 @@ BillingMeter:
     limit: {type: integer, minimum: 0}
 Billing:
   type: object
-  required: [plan, state, seats, meters, trialEndsAt, periodEndsAt, graceEndsAt, hasPaymentAccount]
+  required: [plan, addons, discount, state, seats, meters, trialEndsAt, periodEndsAt, graceEndsAt, hasPaymentAccount]
   properties:
     plan: {$ref: "#/BillingPlan"}
+    addons: {type: array, items: {$ref: "#/BillingHeldAddon"}}
+    discount: {$ref: "#/BillingDiscount"}
     state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED]}
     seats: {$ref: "#/BillingSeats"}
     meters: {type: array, items: {$ref: "#/BillingMeter"}}
@@ -75,6 +123,16 @@ CreateCheckoutInput:
       enum: [MONTH, YEAR]
       description: By the month if it is left out, where the plan is sold that way.
     seats: {type: integer, minimum: 1, maximum: 100000}
+    addonIds:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items: {type: string, format: uuid}
+      description: Add-ons of the plan, one of each.
+    couponCode:
+      type: string
+      maxLength: 100
+      description: 4 to 20 letters and digits, in any case.
 BillingRedirect:
   type: object
   required: [url]

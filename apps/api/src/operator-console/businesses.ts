@@ -2,10 +2,12 @@ import {
   operatorListLimit, type OperatorBusinessActivityPage, type OperatorBusinessFilter, type OperatorBusinessMembersPage, type OperatorBusinessPage, type OperatorBusinessReactivate, type OperatorBusinessSuspend, type OperatorPage, type SuspensionCategory,
 } from "@folio/contracts/operator-console";
 import {
+  operatorBusinessAddons as addons, operatorCouponRedemptions as redemptions, operatorCoupons as coupons, operatorSubscriptions as subscriptions,
   operatorAuditLogs as logs, operatorBusinessConnections as connections, operatorBusinessMembers as members, operatorBusinessMeters as meters, operatorBusinesses as businesses, operatorUsers as people, operators,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable } from "@nestjs/common";
 import { type SQL, and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { raise } from "../billing/public.js";
 import { Database, OperatorDatabase, endOfDay, notFound, startOfDay, textMatch, toCsv, type Transaction } from "../platform/public.js";
 import { reactivateWorkspace, suspendWorkspace } from "../tenancy/public.js";
 import type { OperatorBusiness, OperatorBusinessUsageItem } from "./businesses-types.js";
@@ -137,6 +139,18 @@ export class Businesses {
       const row = await this.row(tx, id);
       const [by] = row.suspendedBy ? await tx.select({ name: operators.name }).from(operators).where(eq(operators.id, row.suspendedBy)) : [];
       const { suspendedAt, suspensionCategory, suspensionNote, planCode, planName, planVersion, planInterval, priceMinor, priceCurrency, subscriptionState, seats } = row;
+      const [cost] = await tx.select({ recurringMinor: subscriptions.recurringMinor }).from(subscriptions).where(eq(subscriptions.businessId, id));
+      const bought = await this.addons(tx, id);
+      const [coupon] = await tx
+        .select({
+          id: coupons.id, code: coupons.code, percent: coupons.percent, amountMinor: coupons.amountMinor, currency: coupons.currency, duration: coupons.duration, months: coupons.months,
+          redeemedAt: redemptions.redeemedAt, running: redemptions.running, endsAt: redemptions.endsAt,
+        })
+        .from(redemptions)
+        .innerJoin(coupons, eq(coupons.id, redemptions.couponId))
+        .where(eq(redemptions.businessId, id))
+        .orderBy(desc(redemptions.running), desc(redemptions.redeemedAt))
+        .limit(1);
       return {
         data: {
           ...summary({
@@ -152,6 +166,9 @@ export class Businesses {
                   trialEndsAt: row.trialEndsAt?.toISOString() ?? null,
                   periodEndsAt: row.periodEndsAt?.toISOString() ?? null,
                   graceEndsAt: row.graceEndsAt?.toISOString() ?? null,
+                  recurringMinor: cost?.recurringMinor ?? 0,
+                  addons: bought,
+                  coupon: coupon ? { ...coupon, redeemedAt: coupon.redeemedAt.toISOString(), endsAt: coupon.endsAt?.toISOString() ?? null } : null,
                 }
               : null,
         },
@@ -208,16 +225,23 @@ export class Businesses {
     });
   }
 
-  /** What the plan allows beside what is used: seats and monthly meters as they are now, the rest from the last count. */
+  private addons(tx: Transaction, id: string) {
+    const { name, entitlement, amount, quantity, priceMinor } = addons;
+    return tx.select({ name, entitlement, amount, quantity, priceMinor }).from(addons).where(eq(addons.businessId, id)).orderBy(asc(name), asc(addons.id));
+  }
+
+  /** What the plan and its add-ons allow beside what is used: seats and monthly meters as they are now, the rest from the last count. */
   async usage(id: string) {
     return this.console.run(async (tx) => {
       const row = await this.row(tx, id);
       const month = await tx.select({ key: meters.key, used: meters.used }).from(meters).where(and(eq(meters.businessId, id), eq(meters.period, new Date().toISOString().slice(0, 7))));
+      const bought = await this.addons(tx, id);
       const metered = (key: string) => month.find((meter) => meter.key === key)?.used ?? 0;
       const limitOf = (key: string) => {
         if (!row.entitlements) return null;
         const limit = row.entitlements[key] ?? 0;
-        return key === "seats" && row.seats !== null ? Math.min(limit, row.seats) : limit;
+        const extra = bought.reduce((sum, { entitlement, amount, quantity }) => (entitlement === key ? sum + amount * quantity : sum), 0);
+        return raise(key === "seats" && row.seats !== null ? Math.min(limit, row.seats) : limit, extra);
       };
       const used: Record<OperatorBusinessUsageItem["key"], number | null> = {
         seats: row.members,

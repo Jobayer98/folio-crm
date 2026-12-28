@@ -1,4 +1,5 @@
-import { entitlementKeys, type PlanEntitlements, type PlanModule, planModules } from "@folio/database/schema/billing";
+import { UNLIMITED } from "@folio/contracts/billing";
+import { type AddonEntitlement, entitlementKeys, type PlanEntitlements, type PlanModule, planModules } from "@folio/database/schema/billing";
 
 export type Availability = "GENERAL" | "BETA" | "PREVIEW" | "PLANNED";
 export interface ModuleFacts {
@@ -61,6 +62,14 @@ const limits: Record<EntitlementFacts["key"], Omit<EntitlementFacts, "key">> = {
 };
 export const entitlementFacts: readonly EntitlementFacts[] = entitlementKeys.map((key) => ({ key, ...limits[key] }));
 
+/** Something that can be bought on top of a version, for the whole subscription. */
+export interface PlanAddon {
+  name: string;
+  entitlement: AddonEntitlement;
+  amount: number;
+  monthlyMinor: number | null;
+  yearlyMinor: number | null;
+}
 /** What decides whether a version can be sold. */
 export interface PlanContents {
   monthlyMinor: number | null;
@@ -68,9 +77,10 @@ export interface PlanContents {
   trialDays: number | null;
   modules: readonly PlanModule[];
   entitlements: PlanEntitlements;
+  addons: readonly PlanAddon[];
 }
 export interface PlanIssue {
-  /** Where it is: `prices`, `modules`, `modules.<key>` or `entitlements.<key>`. */
+  /** Where it is: `prices`, `modules`, `modules.<key>`, `entitlements.<key>` or `addons.<index>`. */
   field: string;
   message: string;
 }
@@ -78,7 +88,7 @@ export interface PlanIssue {
 const listed = (names: readonly string[]) => new Intl.ListFormat("en-GB").format(names);
 
 /** What stops a version from being published, and what is worth a second look (BR-OPS-020). */
-export function checkPlan({ monthlyMinor, yearlyMinor, modules: chosen, entitlements }: PlanContents): { errors: PlanIssue[]; warnings: PlanIssue[] } {
+export function checkPlan({ monthlyMinor, yearlyMinor, modules: chosen, entitlements, addons }: PlanContents): { errors: PlanIssue[]; warnings: PlanIssue[] } {
   const errors: PlanIssue[] = [];
   const warnings: PlanIssue[] = [];
   const has = new Set(chosen);
@@ -100,6 +110,15 @@ export function checkPlan({ monthlyMinor, yearlyMinor, modules: chosen, entitlem
     } else if (module && value > 0 && !has.has(module)) errors.push({ field, message: `${name} needs the module ${modules[module].name}.` });
     else if (module && value === 0 && has.has(module)) warnings.push({ field, message: `${modules[module].name} is included, but ${name} is 0.` });
   }
+  addons.forEach((addon, index) => {
+    const field = `addons.${index}`;
+    const { name, module } = limits[addon.entitlement];
+    if (module && !has.has(module)) errors.push({ field, message: `${addon.name} needs the module ${modules[module].name}.` });
+    if (entitlements[addon.entitlement] === UNLIMITED) errors.push({ field, message: `${addon.name} adds nothing: ${name} is already unlimited.` });
+    // One subscription is paid by the month or by the year, never by both.
+    if (monthlyMinor !== null && addon.monthlyMinor === null) errors.push({ field, message: `${addon.name} needs a price per month, because the plan has one.` });
+    if (yearlyMinor !== null && addon.yearlyMinor === null) errors.push({ field, message: `${addon.name} needs a price per year, because the plan has one.` });
+  });
   if (monthlyMinor !== null && yearlyMinor !== null) {
     if (yearlyMinor > monthlyMinor * 12) warnings.push({ field: "prices", message: "A year costs more than twelve single months." });
     if (yearlyMinor < monthlyMinor * 7) warnings.push({ field: "prices", message: "A year costs less than seven single months." });
@@ -108,10 +127,10 @@ export function checkPlan({ monthlyMinor, yearlyMinor, modules: chosen, entitlem
 }
 
 export interface PlanChange {
-  kind: "NAME" | "DESCRIPTION" | "MONTHLY" | "YEARLY" | "TRIAL" | "MODULE" | "ENTITLEMENT";
-  /** Which module or entitlement. */
+  kind: "NAME" | "DESCRIPTION" | "MONTHLY" | "YEARLY" | "TRIAL" | "MODULE" | "ENTITLEMENT" | "ADDON";
+  /** Which module, entitlement or, by its name, add-on. */
   key: string | null;
-  /** As stored; null where there is or was nothing. */
+  /** As stored, an add-on as JSON; null where there is or was nothing. */
   from: string | null;
   to: string | null;
 }
@@ -122,6 +141,11 @@ export function planChanges(from: Described, to: Described): PlanChange[] {
   const text = (value: string | number | null) => (value === null || value === "" ? null : String(value));
   const change = (kind: PlanChange["kind"], a: string | number | null, b: string | number | null, key: string | null = null): PlanChange[] => (a === b ? [] : [{ kind, key, from: text(a), to: text(b) }]);
   const included = (plan: Described, key: PlanModule) => (plan.modules.includes(key) ? "INCLUDED" : null);
+  const addon = (plan: Described, name: string) => {
+    const found = plan.addons.find((each) => each.name === name);
+    return found ? JSON.stringify({ entitlement: found.entitlement, amount: found.amount, monthlyMinor: found.monthlyMinor, yearlyMinor: found.yearlyMinor }) : null;
+  };
+  const addonNames = [...new Set([...from.addons, ...to.addons].map(({ name }) => name))];
   return [
     ...change("NAME", from.name, to.name),
     ...change("DESCRIPTION", from.description, to.description),
@@ -130,6 +154,7 @@ export function planChanges(from: Described, to: Described): PlanChange[] {
     ...change("TRIAL", from.trialDays, to.trialDays),
     ...planModules.flatMap((key) => change("MODULE", included(from, key), included(to, key), key)),
     ...entitlementKeys.flatMap((key) => change("ENTITLEMENT", from.entitlements[key] ?? 0, to.entitlements[key] ?? 0, key)),
+    ...addonNames.flatMap((name) => change("ADDON", addon(from, name), addon(to, name), name)),
   ];
 }
 

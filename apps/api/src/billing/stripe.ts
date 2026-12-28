@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { readStripeSettings } from "@folio/config/env";
 import { SafeHttp, SafeHttpError, type ProviderEndpoint } from "../platform/public.js";
+import type { CouponTerms } from "./coupons.js";
 import {
   BillingProvider,
   BillingProviderRefused,
@@ -40,6 +41,10 @@ const invoiceStates: Record<string, ProviderInvoice["status"] | undefined> = { o
 interface List<T> {
   data: T[];
 }
+interface StripeDiscount {
+  end: number | null;
+  source?: { coupon?: string | { id: string } | null };
+}
 interface StripeSubscription {
   id: string;
   status: string;
@@ -48,6 +53,8 @@ interface StripeSubscription {
   cancel_at_period_end: boolean;
   ended_at: number | null;
   items: List<{ quantity?: number; current_period_end: number; price: { id: string } }>;
+  discounts?: Array<string | StripeDiscount>;
+  metadata?: Record<string, string>;
 }
 interface StripeInvoice {
   number: string | null;
@@ -62,6 +69,29 @@ const at = (seconds: number) => new Date(seconds * 1000);
 const newestFirst = (a: { created: number }, b: { created: number }) => b.created - a.created;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const missing = (error: unknown) => error instanceof BillingProviderRefused && (error.code === "resource_missing" || error.status === 404);
+
+/** A coupon's name at Stripe tells which one it is and what it gives, so nothing about it has to be stored here. */
+function couponName({ id, code, percent, amountMinor, currency, duration, months }: CouponTerms): string {
+  const value = percent === null ? `${amountMinor}${currency}` : `P${percent}`;
+  return `folio_${id.replaceAll("-", "")}_${code}_${value}_${duration === "MONTHS" ? `M${months}` : duration}`;
+}
+const uuidOf = (hex: string) => hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+/** The discount from one of Folio's coupons that applies now. One that someone gave in Stripe's dashboard is not known here. */
+function discountOf(discounts: StripeSubscription["discounts"] = []): { couponId: string; endsAt: Date | null } | null {
+  for (const discount of discounts) {
+    if (typeof discount === "string") continue;
+    const coupon = discount.source?.coupon;
+    const hex = /^folio_([0-9a-f]{32})_/.exec((typeof coupon === "string" ? coupon : coupon?.id) ?? "")?.[1];
+    if (hex) return { couponId: uuidOf(hex), endsAt: discount.end === null ? null : at(discount.end) };
+  }
+  return null;
+}
+const isUuid = (text: string | undefined): text is string => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(text ?? "");
+
+/** Another request made it since. */
+function ignoreExisting(failure: unknown) {
+  if (!(failure instanceof BillingProviderRefused && failure.code === "resource_already_exists")) throw failure;
+}
 
 /** A page to send someone to: https only, whatever the answer says. */
 function page(url: unknown): string {
@@ -105,7 +135,7 @@ export class Stripe extends BillingProvider {
   async subscription(workspaceId: string, customerId: string): Promise<ProviderSubscription | null> {
     let list: List<StripeSubscription>;
     try {
-      list = await this.call(workspaceId, "GET", "/subscriptions", { customer: customerId, status: "all", limit: "100" });
+      list = await this.call(workspaceId, "GET", "/subscriptions", { customer: customerId, status: "all", limit: "100", "expand[]": "data.discounts" });
     } catch (error) {
       if (missing(error)) return null;
       throw error;
@@ -114,7 +144,15 @@ export class Stripe extends BillingProvider {
     const found = newest.find(({ status }) => RUNNING.has(status)) ?? newest.find(({ status }) => status === "canceled");
     const item = found?.items.data[0];
     if (!found || !item) return null;
-    const base = { id: found.id, priceId: item.price.id, seats: item.quantity ?? 1 };
+    const discount = discountOf(found.discounts);
+    // A discount on the first invoice only is gone from the subscription as soon as that is written; the note stays.
+    const redeemed = found.metadata?.coupon_id;
+    const base = {
+      id: found.id,
+      items: found.items.data.map(({ price, quantity }) => ({ priceId: price.id, quantity: quantity ?? 1 })),
+      discount,
+      couponId: isUuid(redeemed) ? redeemed : (discount?.couponId ?? null),
+    };
     if (found.status === "canceled") return { ...base, standing: "ENDED", endedAt: found.ended_at === null ? new Date() : at(found.ended_at) };
     const periodEndsAt = at(item.current_period_end);
     // A cancellation can come as a date or as "at the period's end".
@@ -135,17 +173,46 @@ export class Stripe extends BillingProvider {
   }
 
   async startCheckout(request: CheckoutRequest): Promise<string> {
+    const { coupon } = request;
+    const couponId = coupon && (await this.coupon(request.workspaceId, coupon.terms));
     const session = await this.call<{ url?: string }>(request.workspaceId, "POST", "/checkout/sessions", {
       mode: "subscription",
       customer: request.customerId,
       client_reference_id: request.workspaceId,
       "line_items[0][price]": request.priceId,
       "line_items[0][quantity]": String(request.seats),
+      ...Object.fromEntries(request.addonPriceIds.flatMap((priceId, index) => [[`line_items[${index + 1}][price]`, priceId], [`line_items[${index + 1}][quantity]`, "1"]])),
+      ...(coupon && couponId
+        ? {
+            "discounts[0][coupon]": couponId,
+            "subscription_data[metadata][coupon_id]": coupon.terms.id,
+            expires_at: String(Math.floor(Date.now() / 1000) + coupon.minutes * 60),
+          }
+        : {}),
       "subscription_data[metadata][workspace_id]": request.workspaceId,
       success_url: request.doneUrl,
       cancel_url: request.backUrl,
     });
     return page(session.url);
+  }
+
+  /** The coupon at Stripe. It is made at its first use, and another one takes its place if the terms were changed before that. */
+  private async coupon(workspaceId: string, terms: CouponTerms): Promise<string> {
+    const id = couponName(terms);
+    try {
+      await this.call(workspaceId, "GET", `/coupons/${id}`);
+      return id;
+    } catch (error) {
+      if (!missing(error)) throw error;
+    }
+    const { code, percent, amountMinor, currency, duration, months } = terms;
+    await this.call(workspaceId, "POST", "/coupons", {
+      id,
+      name: code,
+      ...(percent === null ? { amount_off: String(amountMinor), currency: String(currency).toLowerCase() } : { percent_off: String(percent) }),
+      ...(duration === "MONTHS" ? { duration: "repeating", duration_in_months: String(months) } : { duration: duration.toLowerCase() }),
+    }).catch(ignoreExisting);
+    return id;
   }
 
   async openPortal(workspaceId: string, customerId: string, backUrl: string): Promise<string> {
@@ -158,30 +225,26 @@ export class Stripe extends BillingProvider {
     return page(session.url);
   }
 
-  async price({ planCode, planName, versionId, interval, amountMinor, currency }: PriceRequest): Promise<string> {
-    const key = `folio-${versionId}-${interval}-${amountMinor}-${currency}`.toLowerCase();
+  async price({ itemId, productId, productName, interval, amountMinor, currency }: PriceRequest): Promise<string> {
+    const key = `folio-${itemId}-${interval}-${amountMinor}-${currency}`.toLowerCase();
     // An idempotency key is forgotten after a day; the lookup key stays with the price.
     const { data } = await this.call<List<{ id: string }>>(PLANS, "GET", "/prices", { "lookup_keys[0]": key, active: "true", limit: "1" });
     if (data[0]) return data[0].id;
-    const product = await this.product(`folio_plan_${planCode}`, planName);
+    const product = await this.product(productId, productName);
     const { id } = await this.call<{ id: string }>(
       PLANS, "POST", "/prices",
-      { product, currency: currency.toLowerCase(), unit_amount: String(amountMinor), "recurring[interval]": interval.toLowerCase(), lookup_key: key, "metadata[plan_version]": versionId },
+      { product, currency: currency.toLowerCase(), unit_amount: String(amountMinor), "recurring[interval]": interval.toLowerCase(), lookup_key: key, "metadata[folio_id]": itemId },
       key,
     );
     return id;
   }
 
-  /** What the plan is called on invoices. One for all versions, so that a new name shows everywhere. */
   private async product(id: string, name: string): Promise<string> {
     try {
       await this.call(PLANS, "POST", `/products/${id}`, { name });
     } catch (error) {
       if (!missing(error)) throw error;
-      await this.call(PLANS, "POST", "/products", { id, name }).catch((failure: unknown) => {
-        // Another request made it since.
-        if (!(failure instanceof BillingProviderRefused && failure.code === "resource_already_exists")) throw failure;
-      });
+      await this.call(PLANS, "POST", "/products", { id, name }).catch(ignoreExisting);
     }
     return id;
   }

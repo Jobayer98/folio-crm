@@ -1,7 +1,7 @@
-import { billingPlanVersions as versions, billingPlans as plans, type PlanEntitlements, type PlanModule } from "@folio/database/schema/billing";
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { billingAddons, billingPlanVersions as versions, billingPlans as plans, type PlanEntitlements, type PlanModule } from "@folio/database/schema/billing";
+import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { apiError, notFound, type Transaction } from "../platform/public.js";
-import { checkPlan, type PlanContents } from "./plan-rules.js";
+import { type PlanAddon, type PlanContents, checkPlan } from "./plan-rules.js";
 
 // Everything here runs in a unit of work of the console's own role: the CRM's role cannot write plans.
 
@@ -18,7 +18,8 @@ const readable = {
   updatedAt: versions.updatedAt, publishedAt: versions.publishedAt, publishedBy: versions.publishedBy,
 };
 type Stored = typeof versions.$inferSelect;
-export type PlanVersion = Pick<Stored, keyof typeof readable>;
+export type StoredAddon = PlanAddon & { id: string };
+export type PlanVersion = Pick<Stored, keyof typeof readable> & { addons: StoredAddon[] };
 const planColumns = { code: plans.code, name: plans.name, currency: plans.currency, isDefault: plans.isDefault, active: plans.active, version: plans.version, updatedAt: plans.updatedAt };
 export type PlanRow = Pick<typeof plans.$inferSelect, keyof typeof planColumns>;
 
@@ -27,6 +28,7 @@ export interface VersionPrices {
   monthlyPriceId: string | null;
   yearlyPriceId: string | null;
   pricesLive: boolean;
+  addons: Array<{ id: string; monthlyPriceId: string | null; yearlyPriceId: string | null }>;
 }
 
 const now = sql`statement_timestamp()`;
@@ -35,8 +37,32 @@ const archived = () => apiError(409, "PLAN_ARCHIVED", "This plan is archived and
 const noDraft = () => apiError(409, "NO_DRAFT", "This plan has no draft.");
 
 /** The versions of a plan, the newest first. */
-export const planVersions = (tx: Transaction, code: string): Promise<PlanVersion[]> =>
-  tx.select(readable).from(versions).where(eq(versions.planCode, code)).orderBy(sql`${versions.number} desc`);
+export async function planVersions(tx: Transaction, code: string): Promise<PlanVersion[]> {
+  const found = await tx.select(readable).from(versions).where(eq(versions.planCode, code)).orderBy(sql`${versions.number} desc`);
+  const addons = await versionAddons(tx, found.map(({ id }) => id));
+  return found.map((version) => ({ ...version, addons: addons.get(version.id) ?? [] }));
+}
+
+/** The add-ons of versions, in the order in which they were written. */
+export async function versionAddons(tx: Transaction, versionIds: readonly string[]): Promise<Map<string, StoredAddon[]>> {
+  const { id, planVersionId, name, entitlement, amount, monthlyMinor, yearlyMinor } = billingAddons;
+  const rows = versionIds.length === 0 ? [] : await tx.select({ id, planVersionId, name, entitlement, amount, monthlyMinor, yearlyMinor }).from(billingAddons).where(inArray(planVersionId, [...versionIds])).orderBy(asc(billingAddons.position));
+  const found = new Map<string, StoredAddon[]>();
+  for (const { planVersionId: version, ...addon } of rows) found.set(version, [...(found.get(version) ?? []), addon]);
+  return found;
+}
+
+async function writeAddons(tx: Transaction, planVersionId: string, addons: readonly PlanAddon[]) {
+  await tx.delete(billingAddons).where(eq(billingAddons.planVersionId, planVersionId));
+  if (addons.length === 0) return;
+  await tx.insert(billingAddons).values(addons.map(({ name, entitlement, amount, monthlyMinor, yearlyMinor }, position) => ({ planVersionId, position, name, entitlement, amount, monthlyMinor, yearlyMinor })));
+}
+
+/** Notes the provider's prices of a version and of its add-ons. */
+export async function storePrices(tx: Transaction, versionId: string, { addons, ...prices }: VersionPrices) {
+  await tx.update(versions).set(prices).where(eq(versions.id, versionId));
+  for (const { id, ...ids } of addons) await tx.update(billingAddons).set(ids).where(eq(billingAddons.id, id));
+}
 
 export async function planRow(tx: Transaction, code: string): Promise<PlanRow> {
   const [row] = await tx.select(planColumns).from(plans).where(eq(plans.code, code));
@@ -86,6 +112,12 @@ async function freeCode(tx: Transaction, name: string): Promise<string> {
   return code;
 }
 
+async function insertDraft(tx: Transaction, planCode: string, number: number, fields: PlanFields) {
+  const [draft] = await tx.insert(versions).values({ planCode, number, state: "DRAFT", ...contentsOf(fields) }).returning({ id: versions.id });
+  if (!draft) throw new Error("The draft was not written.");
+  await writeAddons(tx, draft.id, fields.addons);
+}
+
 /** A plan that nobody can choose until its first draft is published. It is sold in the currency of the default plan. */
 export async function createPlan(tx: Transaction, fields: PlanFields): Promise<string> {
   await inOrder(tx);
@@ -94,7 +126,7 @@ export async function createPlan(tx: Transaction, fields: PlanFields): Promise<s
   if (!standard) throw apiError(409, "NO_DEFAULT_PLAN", "This server has no plans yet. Run `pnpm billing:plans` once to set up the first ones.");
   const code = await freeCode(tx, fields.name);
   await tx.insert(plans).values({ code, name: fields.name, currency: standard.currency, active: false });
-  await tx.insert(versions).values({ planCode: code, number: 1, state: "DRAFT", ...contentsOf(fields) });
+  await insertDraft(tx, code, 1, fields);
   return code;
 }
 
@@ -104,8 +136,10 @@ export async function savePlanDraft(tx: Transaction, code: string, version: numb
   if (published && !plan.active) throw archived();
   await assertNameFree(tx, fields.name, code);
   const number = draft?.number ?? (all[0]?.number ?? 0) + 1;
-  if (draft) await tx.update(versions).set({ ...contentsOf(fields), updatedAt: now }).where(eq(versions.id, draft.id));
-  else await tx.insert(versions).values({ planCode: code, number, state: "DRAFT", ...contentsOf(fields) });
+  if (draft) {
+    await tx.update(versions).set({ ...contentsOf(fields), updatedAt: now }).where(eq(versions.id, draft.id));
+    await writeAddons(tx, draft.id, fields.addons);
+  } else await insertDraft(tx, code, number, fields);
   // Customers keep seeing the published name until the new one is published too.
   await touch(tx, plan, published ? {} : { name: fields.name });
   return { number, started: !draft };
@@ -142,7 +176,8 @@ export async function publishPlan(tx: Transaction, code: string, version: number
   const found = await publishableDraft(tx, code, version, confirmName);
   const { plan, draft, published } = found;
   if (published) await tx.update(versions).set({ state: "SUPERSEDED" }).where(eq(versions.id, published.id));
-  await tx.update(versions).set({ ...prices, state: "PUBLISHED", publishedAt: now, publishedBy: operatorId, updatedAt: now }).where(eq(versions.id, draft.id));
+  if (prices) await storePrices(tx, draft.id, prices);
+  await tx.update(versions).set({ state: "PUBLISHED", publishedAt: now, publishedBy: operatorId, updatedAt: now }).where(eq(versions.id, draft.id));
   await touch(tx, plan, { name: draft.name, active: true });
   return found;
 }

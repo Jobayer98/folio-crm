@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { registration, validPassword } from "./auth.js";
-import { MAX_SEATS, UNLIMITED } from "./billing.js";
+import { MAX_ADDONS, MAX_SEATS, UNLIMITED, couponCodePattern } from "./billing.js";
 
 /** Every permission of the operator console, by area. A `manage` permission needs its area's `view`. */
 export const operatorPermissions = [
@@ -261,12 +261,49 @@ const planEntitlements = z.strictObject({
 /** For one seat, in the currency's smallest unit; null when it is not sold that way. */
 const planPrice = upTo(99_999_999, "This price is too high.").nullable();
 
+/** What an add-on can raise, and by how much at most. */
+const addonLimits = {
+  seats: MAX_SEATS,
+  storage_bytes: 100 * 1024 ** 4,
+  campaign_emails_month: 1_000_000_000,
+  whatsapp_conversations_month: 1_000_000_000,
+  ai_credits_month: 1_000_000_000,
+  sites: 1_000_000_000,
+  automation_rules: 1_000_000_000,
+  automation_runs_hour: 1_000_000,
+  api_keys: 1_000_000_000,
+} as const;
+export type OperatorPlanAddonEntitlement = keyof typeof addonLimits;
+export const operatorPlanAddonEntitlements = Object.keys(addonLimits) as [OperatorPlanAddonEntitlement, ...OperatorPlanAddonEntitlement[]];
+/** For the whole subscription; null when it is not sold that way. */
+const addonPrice = z.int("Use a whole number.").min(1, "An add-on needs a price above 0.").max(99_999_999, "This price is too high.").nullable();
+const planAddon = z
+  .strictObject({
+    name: line(40, "Enter a name."),
+    entitlement: z.enum(operatorPlanAddonEntitlements, "Choose what it adds."),
+    amount: z.int("Use a whole number.").min(1, "Add at least 1."),
+    monthlyMinor: addonPrice,
+    yearlyMinor: addonPrice,
+  })
+  .refine(({ entitlement, amount }) => amount <= addonLimits[entitlement], { path: ["amount"], message: "This is too much for one add-on." });
+const planAddons = z
+  .array(planAddon)
+  .max(MAX_ADDONS, `A plan can have up to ${MAX_ADDONS} add-ons.`)
+  .superRefine((addons, context) => {
+    const seen = new Set<string>();
+    addons.forEach(({ name }, index) => {
+      if (seen.has(name.toLowerCase())) context.addIssue({ code: "custom", path: [index, "name"], message: "Another add-on has this name." });
+      seen.add(name.toLowerCase());
+    });
+  });
+
 const planContents = {
   monthlyMinor: planPrice,
   yearlyMinor: planPrice,
   trialDays: upTo(90, "Use up to 90 days."),
   modules: z.array(z.enum(operatorPlanModules)).max(operatorPlanModules.length).refine((keys) => new Set(keys).size === keys.length, "Name each module once."),
   entitlements: planEntitlements,
+  addons: planAddons.default([]),
 };
 /** What publishing would check, without the texts: the editor asks while someone is still writing them. */
 export const operatorPlanCheck = z.strictObject(planContents);
@@ -303,3 +340,54 @@ export const operatorPlanSubscribersQuery = z.strictObject({
   ...pages,
 });
 export type OperatorPlanSubscribersPage = z.output<typeof operatorPlanSubscribersQuery>;
+
+export const operatorCouponStatuses = ["ACTIVE", "SCHEDULED", "EXHAUSTED", "EXPIRED", "DISABLED"] as const;
+export type OperatorCouponStatus = (typeof operatorCouponStatuses)[number];
+/** A share of each invoice, or an amount off it. */
+export const operatorCouponKinds = ["PERCENT", "AMOUNT"] as const;
+/** The first invoice, the invoices of some months, or every invoice. */
+export const operatorCouponDurations = ["ONCE", "MONTHS", "FOREVER"] as const;
+const couponFields = z.strictObject({
+  code: z.string().regex(couponCodePattern, "Use 4 to 20 capital letters and digits."),
+  name: line(60, "Enter a name."),
+  kind: z.enum(operatorCouponKinds, "Choose a type."),
+  percent: z.int("Use a whole number.").min(1, "Use 1 to 100 percent.").max(100, "Use 1 to 100 percent.").nullable(),
+  /** In the smallest unit of the currency in which plans are sold. */
+  amountMinor: z.int("Use a whole number.").min(1, "Enter an amount above 0.").max(99_999_999, "This amount is too high.").nullable(),
+  duration: z.enum(operatorCouponDurations, "Choose what it applies to."),
+  months: z.int("Use a whole number.").min(1, "Use 1 to 36 months.").max(36, "Use 1 to 36 months.").nullable(),
+  // Whole days in UTC, both included.
+  validFrom: day,
+  validUntil: day,
+  /** How many businesses can use it; null: any number. */
+  maxUses: z.int("Use a whole number.").min(1, "Use at least 1, or leave it out.").max(1_000_000, "Use up to 1,000,000.").nullable(),
+  planCodes: z.array(planCode).min(1, "Choose at least one plan.").max(100).refine((codes) => new Set(codes).size === codes.length, "Name each plan once."),
+});
+type CouponFields = z.output<typeof couponFields>;
+/** What each field says about the others. */
+function couponRules(coupon: Pick<CouponFields, "kind" | "percent" | "amountMinor" | "duration" | "months" | "validFrom" | "validUntil">, context: z.RefinementCtx) {
+  const wrong = (field: string, message: string) => context.addIssue({ code: "custom", path: [field], message });
+  const { kind, percent, amountMinor, duration, months, validFrom, validUntil } = coupon;
+  if (kind === "PERCENT" && percent === null) wrong("percent", "Enter the percentage.");
+  if (kind === "PERCENT" && amountMinor !== null) wrong("amountMinor", "A percentage has no amount.");
+  if (kind === "AMOUNT" && amountMinor === null) wrong("amountMinor", "Enter the amount.");
+  if (kind === "AMOUNT" && percent !== null) wrong("percent", "A fixed amount has no percentage.");
+  if (duration === "MONTHS" && months === null) wrong("months", "Enter the number of months.");
+  if (duration !== "MONTHS" && months !== null) wrong("months", "Only a number of months has one.");
+  if (validUntil < validFrom) wrong("validUntil", "Choose an end after the start.");
+}
+export const operatorCouponCreate = couponFields.superRefine(couponRules);
+export type OperatorCouponFields = z.output<typeof operatorCouponCreate>;
+export const operatorCouponUpdate = z.strictObject({ version, ...couponFields.shape }).superRefine(couponRules);
+export type OperatorCouponUpdate = z.output<typeof operatorCouponUpdate>;
+export const operatorCouponEnabled = z.strictObject({ version, enabled: z.boolean() });
+export type OperatorCouponEnabled = z.output<typeof operatorCouponEnabled>;
+
+export const operatorCouponSorts = ["code", "-code", "discount", "-discount", "until", "-until", "used", "-used", "status", "-status", "created", "-created"] as const;
+const couponFilters = { search: searchText, status: several(z.enum(operatorCouponStatuses)), kind: several(z.enum(operatorCouponKinds)), sort: z.enum(operatorCouponSorts).default("-created") };
+export const operatorCouponExport = z.strictObject(couponFilters);
+export type OperatorCouponFilter = z.output<typeof operatorCouponExport>;
+export const operatorCouponQuery = z.strictObject({ ...couponFilters, ...pages });
+export type OperatorCouponPage = z.output<typeof operatorCouponQuery>;
+export const operatorCouponRedemptionsQuery = z.strictObject({ search: searchText, sort: z.enum(["redeemed", "-redeemed", "name", "-name"]).default("-redeemed"), ...pages });
+export type OperatorCouponRedemptionsPage = z.output<typeof operatorCouponRedemptionsQuery>;

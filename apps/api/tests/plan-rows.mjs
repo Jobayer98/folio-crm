@@ -31,3 +31,34 @@ export async function rewriteLimits(admin, planCode, change) {
     throw error;
   }
 }
+
+/** Gives a published version add-ons with prices at the provider, past the trigger that keeps it as it is. */
+export async function addAddons(admin, planCode, addons) {
+  await admin.query("begin");
+  try {
+    await admin.query("alter table billing_addons disable trigger billing_addons_keep");
+    for (const [position, { name, entitlement, amount, monthly, yearly = null }] of addons.entries()) {
+      await admin.query(
+        `insert into billing_addons (plan_version_id, position, name, entitlement, amount, monthly_minor, yearly_minor, monthly_price_id, yearly_price_id)
+          select id, $2, $3, $4, $5, $6, $7, 'price_addon_month_' || $2::int, case when $7::int is not null then 'price_addon_year_' || $2::int end from billing_plan_versions where plan_code = $1 and state = 'PUBLISHED'`,
+        [planCode, position, name, entitlement, amount, monthly, yearly],
+      );
+    }
+    await admin.query("alter table billing_addons enable trigger billing_addons_keep");
+    await admin.query("commit");
+  } catch (error) {
+    await admin.query("rollback");
+    throw error;
+  }
+}
+
+/** A coupon for these plans, valid from yesterday. */
+export async function writeCoupon(admin, { code, name = code, percent = null, amount = null, currency = null, duration = "ONCE", months = null, days = 30, maxUses = null, enabled = true, plans }) {
+  const { rows } = await admin.query(
+    `insert into billing_coupons (code, name, kind, percent, amount_minor, currency, duration, months, valid_from, valid_until, max_uses, enabled)
+      values ($1, $2, $3, $4, $5, $6, $7, $8, (now() at time zone 'UTC')::date - 1, (now() at time zone 'UTC')::date + $9::int, $10, $11) returning id`,
+    [code, name, percent === null ? "AMOUNT" : "PERCENT", percent, amount, currency, duration, months, days, maxUses, enabled],
+  );
+  for (const plan of plans) await admin.query("insert into billing_coupon_plans (coupon_id, plan_code) values ($1, $2)", [rows[0].id, plan]);
+  return rows[0].id;
+}

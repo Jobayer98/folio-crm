@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, date, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, date, doublePrecision, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { securityEventKinds } from "./auth.js";
 import { workspaces } from "./tenancy.js";
 
@@ -290,10 +290,84 @@ export const operatorSubscriptions = pgView("operator_subscriptions", {
   planVersion: integer("plan_version").notNull(),
   interval: text("interval").$type<"MONTH" | "YEAR">().notNull(),
   priceMinor: integer("price_minor"),
+  /** The coupon whose discount runs now. */
+  couponId: uuid("coupon_id"),
+  /** What one interval costs: seats and add-ons, less a discount that is for more than one invoice. */
+  recurringMinor: doublePrecision("recurring_minor").notNull(),
 }).with({ securityInvoker: true }).as(sql`
   select s.workspace_id as business_id, s.plan_code, ${subscriptionState} as state, s.seats, s.trial_ends_at, s.grace_ends_at,
-    v.number as plan_version, s.interval, case s.interval when 'YEAR' then v.yearly_minor else v.monthly_minor end as price_minor
-  from subscriptions s join billing_plan_versions v on v.id = s.plan_version_id`);
+    v.number as plan_version, s.interval, case s.interval when 'YEAR' then v.yearly_minor else v.monthly_minor end as price_minor, c.id as coupon_id,
+    greatest(0, round((coalesce(case s.interval when 'YEAR' then v.yearly_minor else v.monthly_minor end, 0)::numeric * s.seats + x.minor) * case when c.duration <> 'ONCE' and c.kind = 'PERCENT' then 100 - c.percent else 100 end / 100)
+      - case when c.duration <> 'ONCE' and c.kind = 'AMOUNT' then c.amount_minor else 0 end)::double precision as recurring_minor
+  from subscriptions s join billing_plan_versions v on v.id = s.plan_version_id
+  left join billing_coupons c on c.id = s.coupon_id and (s.discount_ends_at is null or s.discount_ends_at > statement_timestamp())
+  cross join lateral (
+    select coalesce(sum(h.quantity * coalesce(case s.interval when 'YEAR' then a.yearly_minor else a.monthly_minor end, 0)::numeric), 0) as minor
+    from subscription_addons h join billing_addons a on a.id = h.addon_id where h.workspace_id = s.workspace_id
+  ) x`);
+
+/** Every coupon with how often it is used and what can be done with it now. A use that a checkout holds counts as taken. */
+export const operatorCoupons = pgView("operator_coupons", {
+  id: uuid("id").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  kind: text("kind").$type<"PERCENT" | "AMOUNT">().notNull(),
+  percent: integer("percent"),
+  amountMinor: integer("amount_minor"),
+  currency: text("currency"),
+  duration: text("duration").$type<"ONCE" | "MONTHS" | "FOREVER">().notNull(),
+  months: integer("months"),
+  validFrom: date("valid_from").notNull(),
+  validUntil: date("valid_until").notNull(),
+  maxUses: integer("max_uses"),
+  enabled: boolean("enabled").notNull(),
+  createdAt: instant("created_at").notNull(),
+  createdBy: uuid("created_by"),
+  updatedAt: instant("updated_at").notNull(),
+  version: integer("version").notNull(),
+  used: integer("used").notNull(),
+  pending: integer("pending").notNull(),
+  status: text("status").$type<"SCHEDULED" | "ACTIVE" | "EXHAUSTED" | "EXPIRED" | "DISABLED">().notNull(),
+  planCodes: text("plan_codes").array().notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select c.id, c.code, c.name, c.kind, c.percent, c.amount_minor, c.currency, c.duration, c.months, c.valid_from, c.valid_until, c.max_uses, c.enabled, c.created_at, c.created_by, c.updated_at, c.version,
+    c.erased_uses + r.redeemed as used, r.reserved as pending,
+    case when not c.enabled then 'DISABLED' when c.valid_until < (statement_timestamp() at time zone 'UTC')::date then 'EXPIRED' when c.erased_uses + r.redeemed + r.reserved >= c.max_uses then 'EXHAUSTED'
+      when c.valid_from > (statement_timestamp() at time zone 'UTC')::date then 'SCHEDULED' else 'ACTIVE' end as status,
+    array(select p.plan_code from billing_coupon_plans p where p.coupon_id = c.id order by p.plan_code) as plan_codes
+  from billing_coupons c
+  cross join lateral (
+    select count(*) filter (where u.state = 'REDEEMED')::int as redeemed, count(*) filter (where u.state = 'RESERVED')::int as reserved from billing_redemptions u where u.coupon_id = c.id
+  ) r`);
+
+/** Which business used which coupon, and whether its discount still runs. */
+export const operatorCouponRedemptions = pgView("operator_coupon_redemptions", {
+  couponId: uuid("coupon_id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  name: text("name").notNull(),
+  planName: text("plan_name").notNull(),
+  redeemedAt: instant("redeemed_at").notNull(),
+  running: boolean("running").notNull(),
+  endsAt: instant("ends_at"),
+}).with({ securityInvoker: true }).as(sql`
+  select r.coupon_id, r.workspace_id as business_id, w.name, p.name as plan_name, r.redeemed_at,
+    coalesce(s.coupon_id = r.coupon_id and s.state <> 'LOCKED' and (s.discount_ends_at is null or s.discount_ends_at > statement_timestamp()), false) as running,
+    case when s.coupon_id = r.coupon_id then s.discount_ends_at end as ends_at
+  from billing_redemptions r join workspaces w on w.id = r.workspace_id join billing_plans p on p.code = r.plan_code left join subscriptions s on s.workspace_id = r.workspace_id
+  where r.state = 'REDEEMED'`);
+
+/** What a business has on top of its plan, at the price of its own interval. */
+export const operatorBusinessAddons = pgView("operator_business_addons", {
+  businessId: uuid("business_id").notNull(),
+  id: uuid("id").notNull(),
+  name: text("name").notNull(),
+  entitlement: text("entitlement").notNull(),
+  amount: bigint("amount", { mode: "number" }).notNull(),
+  quantity: integer("quantity").notNull(),
+  priceMinor: integer("price_minor").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select h.workspace_id as business_id, a.id, a.name, a.entitlement, a.amount, h.quantity, coalesce(case s.interval when 'YEAR' then a.yearly_minor else a.monthly_minor end, 0) as price_minor
+  from subscription_addons h join billing_addons a on a.id = h.addon_id join subscriptions s on s.workspace_id = h.workspace_id`);
 
 /**
  * Every plan with the version that counts: the published one, or the draft of a plan that was never published. A plan
