@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-concept="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Folio CRM | Hero studies</title>
+  <link rel="stylesheet" href="../assets/tokens.css">
+  <link rel="stylesheet" href="../../../apps/web/features/auth/logo.css">
+  <link rel="stylesheet" href="landing.css">
+  <script src="artwork.js" defer></script>
+  <script src="landing.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to introduction</a>
+  <header>
+    <div class="auth-logo">
+      <span class="auth-mark-tile" aria-hidden="true"><span class="auth-mark"></span></span>
+      Folio CRM
+    </div>
+    <nav aria-label="Explore Folio">
+      <a class="small-sign-in" href="../sign-in.html">Sign in</a>
+      <button data-open="tour">How it works</button>
+      <button data-open="questions">FAQ</button>
+      <a class="wide-sign-in" href="../sign-in.html">Sign in</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <div class="copy">
+      <h1>Sales, beautifully organized.</h1>
+      <p>Keep leads, deals and follow‑ups in one&nbsp;place so your team knows what to do next.</p>
+      <a class="cta" href="../register.html">Get started</a>
+    </div>
+    <div class="art" aria-hidden="true">
+      <div data-art="paper"></div>
+      <div data-art="network"></div>
+      <div data-art="stack"></div>
+    </div>
+  </main>
+
+  <footer aria-label="Design preview">
+    <div role="group" aria-label="Hero concept">
+      <button data-choice="paper" aria-pressed="true">Paper Flow</button>
+      <button data-choice="network" aria-pressed="false">Connected Intelligence</button>
+      <button data-choice="stack" aria-pressed="false">Dimensional Minimalism</button>
+    </div>
+    <button id="replay" aria-label="Replay animation" title="Replay animation">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+        <path d="M3 11a9 9 0 1 1 3 7M3 4v7h7"/>
+      </svg>
+      <span>Replay</span>
+    </button>
+  </footer>
+  <dialog id="tour" aria-labelledby="steps">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="steps">How Folio works</h2>
+    <h3>Capture an enquiry</h3>
+    <p>Add a lead, record the conversation and choose who will follow up.</p>
+    <h3>Turn interest into a deal</h3>
+    <p>Convert a qualified lead into a contact and a deal. Move the deal through your own sales stages.</p>
+    <h3>Keep the next step in sight</h3>
+    <p>Assign a task with a due date. Open My Tasks to see what’s overdue, due today or coming up.</p>
+    <a class="cta" href="../register.html">Get started</a>
+  </dialog>
+  <dialog id="questions" aria-labelledby="faq">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="faq">FAQ</h2>
+    <details open><summary>Who is Folio for?</summary><p>Small teams that share customers and sales work, from agencies to retailers and B2B businesses.</p></details>
+    <details><summary>Can I use my own sales stages?</summary><p>Yes. Name and order your pipeline stages to match how your team sells.</p></details>
+    <details><summary>Can my team work together?</summary><p>Yes. Invite teammates into your workspace and assign leads, deals and tasks to them.</p></details>
+  </dialog>
+</body>
+</html>
