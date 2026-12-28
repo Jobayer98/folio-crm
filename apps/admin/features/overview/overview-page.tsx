@@ -5,6 +5,7 @@ import { Building2, ChevronRight, CircleCheck, Cpu, History, Hourglass, Triangle
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import { SubscriptionBadge } from "../../components/business-status";
 import { ChartPanel } from "../../components/chart-panel";
 import { CurrencySwitch } from "../../components/currency-switch";
 import { components, incidentStates, states } from "../../components/health-state";
@@ -15,7 +16,6 @@ import { Badge, Callout, ErrorState, Icon, Loading, type Metric, Metrics, PageHe
 import { type Schema, api } from "../../lib/api";
 import { actionLabel, clock, date, money, moneyShort, monthName, number, percent, plural, relative } from "../../lib/format";
 import { entryResults } from "../audit/public";
-import { SubscriptionBadge } from "../businesses/public";
 import { Page, type Session, useSession } from "../shell/public";
 
 type Overview = Schema["OperatorOverview"];
@@ -117,7 +117,6 @@ function metricsOf(can: Session["can"], overview: Overview | undefined, range: D
   const { businesses, subscriptions, revenue, users } = overview ?? {};
   const inPeriod = "in period";
   const onBefore = "on prior period";
-  const list = (path: string) => (can("businesses.view") ? path : undefined);
   const items: Metric[] = [];
   if (can("businesses.view")) {
     items.push(
@@ -127,8 +126,8 @@ function metricsOf(can: Session["can"], overview: Overview | undefined, range: D
   }
   if (can("subscriptions.view")) {
     items.push(
-      { label: "Active subscriptions", href: list("/businesses?subscription=ACTIVE,CANCELING"), ...compare(subscriptions?.active, inPeriod) },
-      { label: "Trials", href: list("/businesses?subscription=TRIALING"), ...compare(subscriptions?.trialing, inPeriod) },
+      { label: "Active subscriptions", href: "/subscriptions?status=ACTIVE", ...compare(subscriptions?.active, inPeriod) },
+      { label: "Trials", href: "/subscriptions?status=TRIALING", ...compare(subscriptions?.trialing, inPeriod) },
     );
   }
   if (can("billing.view")) {
@@ -188,15 +187,15 @@ interface Alert {
   href?: string | undefined;
 }
 function alertsOf({ attention, revenue }: Overview, can: Session["can"]): Alert[] {
-  const list = (subscription: string) => (can("businesses.view") ? `/businesses?subscription=${subscription}` : undefined);
-  const atRisk = (revenue?.currencies ?? []).filter(({ pastDueMinor }) => pastDueMinor > 0).map(({ pastDueMinor, currency }) => money(pastDueMinor, currency));
+  const subscriptions = (status: string) => (can("subscriptions.view") ? `/subscriptions?status=${status}` : undefined);
+  const unpaid = (revenue?.currencies ?? []).filter(({ pastDueMinor }) => pastDueMinor > 0).map(({ pastDueMinor, currency }) => money(pastDueMinor, currency));
   const alerts: Alert[] = (attention.incidents ?? []).map(({ id, title, component, status, startedAt }) => ({
     key: id, icon: TriangleAlert, tone: "danger", title, detail: `${components[component].label} · ${incidentStates[status].label} · began ${relative(startedAt)}`, href: `/health?incident=${id}`,
   }));
   if (attention.deadJobs === null) alerts.push({ key: "jobs", icon: Cpu, tone: "warning", title: "Background jobs could not be read", detail: "The queues did not answer", href: "/jobs" });
   if (attention.deadJobs) alerts.push({ key: "jobs", icon: Cpu, tone: "danger", title: plural(attention.deadJobs, "dead job"), detail: "Failed at every attempt", href: "/jobs?status=dead" });
-  if (attention.pastDue) alerts.push({ key: "past-due", icon: Wallet, tone: "warning", title: plural(attention.pastDue, "past-due subscription"), detail: atRisk.length ? `${atRisk.join(" and ")} a month at risk` : "The last payment failed", href: list("PAST_DUE") });
-  if (attention.trialsEnding) alerts.push({ key: "trials", icon: Hourglass, tone: "info", title: `${plural(attention.trialsEnding, "trial")} ${attention.trialsEnding === 1 ? "ends" : "end"} within 3 days`, detail: "Read-only afterwards, unless they choose a plan", href: list("TRIALING") });
+  if (attention.pastDue) alerts.push({ key: "past-due", icon: Wallet, tone: "warning", title: plural(attention.pastDue, "past-due subscription"), detail: unpaid.length ? `${unpaid.join(" and ")} unpaid` : "The last payment failed", href: subscriptions("PAST_DUE") });
+  if (attention.trialsEnding) alerts.push({ key: "trials", icon: Hourglass, tone: "info", title: `${plural(attention.trialsEnding, "trial")} ${attention.trialsEnding === 1 ? "ends" : "end"} within 3 days`, detail: "Read-only afterwards, unless they choose a plan", href: subscriptions("TRIALING") });
   return alerts;
 }
 

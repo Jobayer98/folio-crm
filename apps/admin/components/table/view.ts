@@ -8,6 +8,13 @@ export const datePresets = [
   { value: "90", label: "last 90 days" },
   { value: "365", label: "last 12 months" },
 ] as const;
+/** The same for dates that are still to come. */
+export const datesAhead = [
+  { value: "7", label: "next 7 days" },
+  { value: "30", label: "next 30 days" },
+  { value: "90", label: "next 90 days" },
+  { value: "365", label: "next 12 months" },
+] as const;
 export const pageSizes = [10, 25] as const;
 const isDay = (value: string | null): value is string => value !== null && /^\d{4}-\d\d-\d\d$/.test(value);
 
@@ -18,6 +25,8 @@ export interface TableSpec {
   columns: { all: readonly string[]; shown: readonly string[] };
   defaultSort: string;
   sorts: readonly string[];
+  /** The date it is filtered by lies ahead, such as a renewal. */
+  dateAhead?: boolean;
   defaultSize: (typeof pageSizes)[number];
 }
 export interface View {
@@ -25,6 +34,7 @@ export interface View {
   filters: Readonly<Record<string, readonly string[]>>;
   /** A preset in days, "custom" or "". */
   date: string;
+  ahead: boolean;
   from: string;
   to: string;
   sort: string;
@@ -58,6 +68,7 @@ export function useView(spec: TableSpec) {
       search: (query.get("search") ?? "").slice(0, 100),
       filters: Object.fromEntries(spec.filters.map((name) => [name, list(name)])),
       date: date === "custom" || datePresets.some(({ value }) => value === date) ? date : "",
+      ahead: spec.dateAhead ?? false,
       from: isDay(from) ? from : "",
       to: isDay(to) ? to : "",
       sort: spec.sorts.includes(sort) ? sort : spec.defaultSort,
@@ -98,7 +109,9 @@ export function viewQuery(view: View, now = new Date()): URLSearchParams {
     put("from", view.from);
     put("to", view.to);
   } else if (view.date) {
-    put("from", new Date(now.getTime() - Number(view.date) * 86_400_000).toISOString().slice(0, 10));
+    const day = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+    put("from", day(view.ahead ? 0 : -Number(view.date)));
+    if (view.ahead) put("to", day(Number(view.date)));
   }
   put("sort", view.sort);
   return query;

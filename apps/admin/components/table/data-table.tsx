@@ -9,7 +9,7 @@ import { CheckMenu, Menu, type MenuEntry, useToast } from "../overlays";
 import { Button, ErrorState, Icon, RefreshFailure, Skeleton, State } from "../ui";
 import { api, csv, failureText } from "../../lib/api";
 import { number } from "../../lib/format";
-import { type TableSpec, datePresets, pageSizes, useView, viewQuery } from "./view";
+import { type TableSpec, datePresets, datesAhead, pageSizes, useView, viewQuery } from "./view";
 
 export interface Column<Row> {
   key: string;
@@ -50,10 +50,11 @@ interface Answer<Row> {
 }
 
 /** The parts of a table's address handling that do not change while it is shown. */
-export const specOf = <Row,>({ columns, defaultSort, defaultSize }: TableConfig<Row>, filters: readonly string[]): TableSpec => ({
+export const specOf = <Row,>({ columns, defaultSort, defaultSize, dateAhead }: TableConfig<Row>, filters: readonly string[]): TableSpec => ({
   filters,
   defaultSort,
   defaultSize,
+  dateAhead: dateAhead ?? false,
   columns: { all: columns.map(({ key }) => key), shown: columns.filter(({ hidden }) => !hidden).map(({ key }) => key) },
   sorts: columns.flatMap(({ sort }) => (sort ? [sort, `-${sort}`] : [])),
 });
@@ -113,7 +114,7 @@ export function DataTable<Row>({ config, spec, filters }: { config: TableConfig<
           <span className="daterange">
             <select className="select" aria-label={config.dateLabel} value={view.date} onChange={(event) => change({ date: event.target.value, from: null, to: null })}>
               <option value="">{config.dateLabel}: any time</option>
-              {datePresets.map(({ value, label }) => (
+              {(config.dateAhead ? datesAhead : datePresets).map(({ value, label }) => (
                 <option key={value} value={value}>
                   {config.dateLabel}: {label}
                 </option>

@@ -4,13 +4,14 @@ import { Ban, Building2, CirclePlay, Info, Lock, LockOpen, Mail, MonitorOff, Mon
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
+import { BusinessStatusBadge } from "../../components/business-status";
 import { DataTable, type TableConfig, specOf } from "../../components/table/data-table";
 import { Avatar, Badge, Button, Callout, ErrorState, Icon, KeyValues, LinkTabs, NotFoundState, PageHeader, Panel, RefreshFailure } from "../../components/ui";
 import { UserStatusBadge } from "../../components/user-status";
 import { type Schema, api, isMissing } from "../../lib/api";
 import { date, dateTime, deviceName, plural, relative } from "../../lib/format";
 import { entrySpec, entryTable } from "../audit/public";
-import { BusinessStatusBadge, roles } from "../businesses/public";
+import { roles } from "../businesses/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { EndSessionDialog, useUserActions } from "./actions";
 import { type SecurityEvent, type UserDetail, VerifiedBadge, eventLabels } from "./data";

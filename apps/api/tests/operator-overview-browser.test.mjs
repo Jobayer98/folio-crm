@@ -82,6 +82,7 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     });
     await admin.query("insert into workspace_statistics (workspace_id, day, members, contacts, companies, leads, deals, storage_bytes, automation_rules, api_keys, last_activity_at) values ($1, current_date, 1, 0, 0, 0, 0, 0, 0, 0, now() - make_interval(days => $2))", [space.id, n * 4]);
   }
+  await admin.query("insert into billing_invoices (workspace_id, provider_invoice_id, status, currency, subtotal_minor, discount_minor, total_minor, due_minor, lines, attempts, issued_at) values ($1, 'in_unpaid', 'OPEN', 'USD', 118800, 0, 118800, 118800, '[]', 1, now())", [made[2].id]);
   await admin.query("insert into erasure_ledger (workspace_id, registered_at, requested_at, started_at, completed_at) select gen_random_uuid(), now() - interval '400 days', now() - interval '1 day' * n, now() - interval '1 day' * n, now() - interval '1 day' * n from unnest(array[40, 100, 102, 200]) n");
   await admin.query("insert into subscription_statistics (day, plan_code, currency, trialing, active, past_due, mrr_minor) select current_date - n, 'growth', 'USD', 1, 5, 0, 52000 - n * 120 from generate_series(1, 250) n");
   await admin.query("insert into subscription_statistics (day, plan_code, currency, trialing, active, past_due, mrr_minor) select current_date - n, 'euro', 'EUR', 0, 2, 0, 20000 from generate_series(1, 100) n");
@@ -117,7 +118,7 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     await metric(page, "MRR in EUR").waitFor();
     const attention = panel(page, "Needs attention").getByRole("listitem");
     assert.deepEqual((await attention.allTextContents()).map((text) => text.replace(/ (began|a month).*/, "")), [
-      "Webhook processing is degradedWebhook processing · Investigating ·", "3 dead jobsFailed at every attempt", "1 past-due subscription$396.00", "1 trial ends within 3 daysRead-only afterwards, unless they choose a plan",
+      "Webhook processing is degradedWebhook processing · Investigating ·", "3 dead jobsFailed at every attempt", "1 past-due subscription$1,188.00 unpaid", "1 trial ends within 3 daysRead-only afterwards, unless they choose a plan",
     ]);
     assert.equal(await panel(page, "Latest registrations").locator("tbody tr").count(), 6);
     await panel(page, "System health").getByText("Degraded").first().waitFor();

@@ -4,6 +4,8 @@ import { Ban, CirclePlay, History, Lock, Plug, Repeat, Trash2, User, Users } fro
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
+import { BusinessStatusBadge, SubscriptionBadge } from "../../components/business-status";
+import { usageLabels, usageText } from "../../components/plan-usage";
 import { DataTable, type TableConfig, specOf } from "../../components/table/data-table";
 import { Avatar, Badge, Button, Callout, ErrorState, Icon, KeyValues, LinkTabs, Loading, NotFoundState, PageHeader, Panel, Person, RefreshFailure, Skeleton, State, Timeline, type Tone, UsageBar } from "../../components/ui";
 import { UserStatusBadge } from "../../components/user-status";
@@ -13,8 +15,9 @@ import { type Entry, entryResults, entrySpec, entryTable } from "../audit/public
 import { BusinessInvoices } from "../billing/public";
 import { discountText } from "../coupons/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
+import { ManageSubscription } from "../subscriptions/public";
 import { useBusinessActions } from "./actions";
-import { type BusinessDetail, StatusBadge, SubscriptionBadge, type Usage, categories, roles, usageLabels, usageText } from "./data";
+import { type BusinessDetail, type Usage, categories, roles } from "./data";
 import { type BusinessTab, businessTabs } from "./tabs";
 
 type Member = Schema["OperatorBusinessMember"];
@@ -70,7 +73,7 @@ function Frame({ business, tab }: { business: BusinessDetail; tab: BusinessTab }
       <PageHeader
         title={name}
         leading={<Avatar square size="lg" name={name} />}
-        badges={<StatusBadge status={business.status} />}
+        badges={<BusinessStatusBadge status={business.status} />}
         meta={
           <>
             <span>
@@ -161,7 +164,7 @@ const billingPairs = (billing: NonNullable<BusinessDetail["billing"]>): Array<re
     ...(state === "TRIALING" ? [] : ([[`Total a ${period}`, money(recurringMinor, currency)]] as const)),
     ...(state === "TRIALING" && trialEndsAt ? ([["Trial ends", dateTime(trialEndsAt)]] as const) : []),
     ...(state === "PAST_DUE" && graceEndsAt ? ([["Read-only from", dateTime(graceEndsAt)]] as const) : []),
-    ...(periodEndsAt && state !== "TRIALING" ? ([[state === "CANCELING" ? "Ends" : "Paid until", date(periodEndsAt)]] as const) : []),
+    ...(periodEndsAt && state !== "TRIALING" && state !== "PAUSED" ? ([[state === "CANCELING" ? "Ends" : "Paid until", date(periodEndsAt)]] as const) : []),
   ];
 };
 
@@ -272,7 +275,7 @@ function Workspaces({ id }: { id: string }) {
                         )}
                       </td>
                       <td data-label="Status">
-                        <StatusBadge status={space.status} />
+                        <BusinessStatusBadge status={space.status} />
                       </td>
                       <td className="col-num" data-label="Members">{number(space.members)}</td>
                       <td className="col-num" data-label="Contacts">{count(space.contacts)}</td>
@@ -331,9 +334,19 @@ function Subscription({ business }: { business: BusinessDetail }) {
     </div>
   );
 }
-function Terms({ business: { billing, suspension } }: { business: BusinessDetail }) {
+function Terms({ business: { id, billing, suspension } }: { business: BusinessDetail }) {
   return (
-    <Panel title="Subscription" actions={billing && <SubscriptionBadge state={billing.state} />}>
+    <Panel
+      title="Subscription"
+      actions={
+        billing && (
+          <>
+            <SubscriptionBadge state={billing.state} />
+            <ManageSubscription businessId={id} />
+          </>
+        )
+      }
+    >
       {billing ? (
         <div className="stack">
           {suspension && <Callout tone="neutral">The suspension did not change the subscription. It goes on until its Owner cancels it.</Callout>}

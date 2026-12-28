@@ -1,12 +1,13 @@
 "use client";
 import { Building2 } from "lucide-react";
+import { BusinessStatusBadge, SubscriptionBadge, businessStatuses, subscriptionStates } from "../../components/business-status";
 import { DataTable, type Filter, type TableConfig, specOf } from "../../components/table/data-table";
 import { Button, Callout, Metrics, PageHeader, Person } from "../../components/ui";
 import { failureText } from "../../lib/api";
 import { date, number, relative } from "../../lib/format";
 import { Page } from "../shell/public";
 import { useBusinessActions } from "./actions";
-import { type Business, StatusBadge, SubscriptionBadge, statuses, subscriptions, useSummary } from "./data";
+import { type Business, useSummary } from "./data";
 
 const none = <span className="muted">—</span>;
 const config: TableConfig<Business> = {
@@ -26,7 +27,7 @@ const config: TableConfig<Business> = {
     { key: "owner", label: "Owner", sort: "owner", render: ({ owner }) => owner?.name ?? none },
     { key: "plan", label: "Plan", sort: "plan", render: ({ planName }) => (planName ? <span className="nowrap">{planName}</span> : none) },
     { key: "members", label: "Members", sort: "members", numeric: true, render: ({ members }) => number(members) },
-    { key: "status", label: "Business status", sort: "status", render: ({ status }) => <StatusBadge status={status} /> },
+    { key: "status", label: "Business status", sort: "status", render: ({ status }) => <BusinessStatusBadge status={status} /> },
     { key: "subscription", label: "Subscription", sort: "subscription", render: ({ subscription }) => <SubscriptionBadge state={subscription} /> },
     { key: "registered", label: "Registered", sort: "registered", render: ({ registeredAt }) => <span className="nowrap">{date(registeredAt)}</span> },
     { key: "activity", label: "Last activity", sort: "activity", render: ({ lastActivityAt }) => (lastActivityAt ? <span className="nowrap">{relative(lastActivityAt)}</span> : none) },
@@ -50,8 +51,8 @@ function Directory() {
   const counts = summary.data?.data;
   const filters: Filter[] = [
     { name: "plan", label: "Plan", options: (counts?.plans ?? []).map(({ code, name }) => ({ value: code, label: name })) },
-    { name: "status", label: "Business status", options: choices(statuses) },
-    { name: "subscription", label: "Subscription", options: choices(subscriptions) },
+    { name: "status", label: "Business status", options: choices(businessStatuses) },
+    { name: "subscription", label: "Subscription", options: choices(subscriptionStates) },
   ];
   return (
     <>

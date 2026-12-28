@@ -1,11 +1,12 @@
 "use client";
-import { ArrowRight, Ban, CirclePlay, History } from "lucide-react";
+import { ArrowRight, Ban, CirclePlay, History, Repeat } from "lucide-react";
 import { useState } from "react";
+import { subscriptionStates } from "../../components/business-status";
 import { ConfirmDialog, type MenuEntry, useToast } from "../../components/overlays";
 import { ApiFailure, type Schema, api } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useSession } from "../shell/public";
-import { categories, subscriptions, useRefresh } from "./data";
+import { categories, useRefresh } from "./data";
 
 /** A business as the list or its own page knows it. */
 type Subject = Pick<Schema["OperatorBusinessSummary"], "id" | "name" | "status" | "members" | "subscription" | "version"> & { suspension?: Schema["OperatorBusiness"]["suspension"] };
@@ -27,6 +28,7 @@ export function useBusinessActions() {
     return [
       { label: "View details", icon: ArrowRight, href: `/businesses/${business.id}` },
       { label: "Review activity", icon: History, href: `/businesses/${business.id}/activity` },
+      ...(business.subscription && can("subscriptions.view") ? [{ label: "Manage subscription", icon: Repeat, href: `/subscriptions/${business.id}` }] : []),
       ...(own.length ? (["separator", ...own] as const) : []),
     ];
   };
@@ -64,7 +66,7 @@ function SuspendDialog({ business, close }: { business: Subject; close: () => vo
         `${plural(members, "member")} ${members === 1 ? "loses" : "lose"} access to the workspace from the next click on. They stay signed in and see that it is suspended.`,
         "Automations, reminders, outgoing email, forms and API keys stop. Nothing is deleted.",
         "Its Owner can still pay, export the data and erase the workspace.",
-        subscription ? `The subscription stays “${subscriptions[subscription].label}” and keeps billing until it is changed separately.` : "It has no subscription.",
+        subscription ? `The subscription stays “${subscriptionStates[subscription].label}” and keeps billing until it is changed separately.` : "It has no subscription.",
       ]}
       categories={Object.entries(categories).map(([value, label]) => ({ value, label }))}
       reason

@@ -3,12 +3,12 @@ import { Archive, History, Pencil, Repeat, Rocket, Users } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
+import { SubscriptionBadge } from "../../components/business-status";
 import { Drawer } from "../../components/overlays";
 import { DataTable, type TableConfig, specOf } from "../../components/table/data-table";
 import { Badge, Button, Callout, ErrorState, Icon, KeyValues, LinkButton, LinkTabs, Loading, NotFoundState, PageHeader, Panel, RefreshFailure, Skeleton } from "../../components/ui";
 import { type Schema, isMissing } from "../../lib/api";
 import { dateTime, number, plural } from "../../lib/format";
-import { SubscriptionBadge } from "../businesses/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { editLabel, usePlanActions } from "./actions";
 import { type Catalogue, ChangeList, type PlanDetail, PlanBadge, type PlanVersion, VersionBadge, addonGain, addonPrices, limitText, priceText, trialText, useCatalogue, usePlan, useVersions } from "./data";
@@ -298,6 +298,7 @@ const states = [
   { value: "ACTIVE", label: "Active" },
   { value: "PAST_DUE", label: "Past due" },
   { value: "CANCELING", label: "Canceled" },
+  { value: "PAUSED", label: "Paused" },
 ];
 const subscriberTable = {
   label: "Subscribers",
