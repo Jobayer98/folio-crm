@@ -124,6 +124,26 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
     await as.context().close();
   });
 
+  await t.test("AC-OPS-064 a paused subscription: read-only, nothing to choose, and whom to ask", async () => {
+    const id = await company("Paused Co");
+    await pay(id);
+    await change(id, { type: "PAUSED" });
+    await page.goto(`${web.origin}/w/${id}/contacts`);
+    await banner().getByText("Paused Co is read-only", { exact: true }).waitFor();
+    await both("banner-paused");
+    await banner().getByRole("link", { name: "Open billing" }).click();
+    await page.waitForURL(billingUrl(id));
+    await plan().getByText("Paused", { exact: true }).waitFor();
+    await plan().getByText(/The subscription is paused\. Nothing is charged/).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Choose a plan" }).count(), 0);
+    await both("billing-paused");
+    const as = await open(adm);
+    await as.goto(billingUrl(id));
+    await banner(as).getByText(/contact Folio/).waitFor();
+    assert.equal(await banner(as).getByText(/An Owner can take care of it/).count(), 0, "an Owner cannot resume it either");
+    await as.context().close();
+  });
+
   await t.test("AC-BIL-013 paying with the keyboard only: choose, go to the provider, come back, confirmed", async () => {
     const id = await company("Keyboard Co");
     await lock(id);

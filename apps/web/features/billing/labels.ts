@@ -9,6 +9,7 @@ export const stateBadge: Record<State, { label: string; tone: Tone }> = {
   ACTIVE: { label: "Active", tone: "success" },
   PAST_DUE: { label: "Past due", tone: "warning" },
   CANCELING: { label: "Canceled", tone: "warning" },
+  PAUSED: { label: "Paused", tone: "neutral" },
   LOCKED: { label: "Read-only", tone: "danger" },
 };
 

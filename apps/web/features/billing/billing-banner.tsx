@@ -29,6 +29,14 @@ function noticeFor(billing: Billing, workspace: { name: string; timezone: string
   const near = (at: string | null, days: number) => at !== null && Date.parse(at) - Date.now() <= days * DAY;
   const day = (at: string | null) => (at ? formatDay(at, workspace.timezone) : "");
   switch (billing.state) {
+    case "PAUSED":
+      return {
+        tone: "danger",
+        icon: Lock,
+        title: `${workspace.name} is read-only`,
+        detail: "The subscription is paused and nothing is charged. You can view and export everything. To go on, contact Folio.",
+        action: "Open billing",
+      };
     case "LOCKED":
       return {
         tone: "danger",
@@ -112,7 +120,7 @@ export function BillingBanner() {
           <span className="font-medium text-ink [overflow-wrap:anywhere]">{notice.title}</span>
           <span className="text-ink-muted">
             {notice.detail}
-            {!owner && " An Owner can take care of it in Billing."}
+            {!owner && billing?.state !== "PAUSED" && " An Owner can take care of it in Billing."}
           </span>
         </div>
       </div>

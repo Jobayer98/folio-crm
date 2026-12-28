@@ -93,7 +93,7 @@ export function BillingSettings() {
   const state = billing.data?.state;
   const { refetch: refetchMembership } = membership;
   useEffect(() => {
-    if (!waiting || state === undefined || state === "TRIALING" || state === "LOCKED") return;
+    if (!waiting || state === undefined || state === "TRIALING" || state === "LOCKED" || state === "PAUSED") return;
     setWaiting(false);
     setToast("Payment confirmed");
     // The membership also says whether the workspace is read-only.
@@ -169,7 +169,7 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
   const next = nextDate(billing);
   const unpaid = state === "TRIALING" || state === "LOCKED";
   // A subscription that runs is changed at the provider; a second one would be refused.
-  const canChoose = unpaid || !hasPaymentAccount;
+  const canChoose = state !== "PAUSED" && (unpaid || !hasPaymentAccount);
   return (
     <Panel id="billing-plan" title="Plan" aside={<Badge tone={badge.tone}>{badge.label}</Badge>}>
       <div className="grid gap-1">
@@ -222,6 +222,7 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
             : "Choose a plan to make changes again. Everything is as you left it."}
         </p>
       )}
+      {state === "PAUSED" && <p className="m-0 text-ink-muted">The subscription is paused. Nothing is charged, and everything is as you left it. To go on, contact Folio.</p>}
       {state === "CANCELING" && hasPaymentAccount && <p className="m-0 text-ink-muted">The subscription was canceled. Until it ends, you can keep it under Manage payment.</p>}
       {canManage ? (
         <>
@@ -238,7 +239,7 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
               </Button>
             )}
           </div>
-          {!canChoose && (
+          {!canChoose && state !== "PAUSED" && (
             <p className="m-0 text-meta text-ink-subtle">
               {addons.length > 0
                 ? "Change the card, or cancel, on the payment provider's page. To change the plan, seats or add-ons, contact Folio."
