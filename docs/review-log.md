@@ -6251,3 +6251,145 @@ Baseline `e67dc80`. REQ-OPS-013, BR-OPS-026 to 028, AC-OPS-052 to 055. Migration
 **Open.** Changing plan or seats online with add-ons (D218). Money saved per coupon comes with M34-C10.
 
 **Handoff.** Next proposed: M34-C10, invoices, payments, revenue, retry and refund, after the owner's review.
+
+### 2026-12-28 · Public landing page hero concepts · REVIEW
+
+The owner requested an animated landing page independent of the test video and future CRM screen changes. [Compare three hero studies](../design/mockups/landing/index.html) using the same headline, account links and copy. Paper Flow uses a folded plane, Connected Intelligence uses a network and Dimensional Minimalism uses layered folders. Paper Flow is the initial selection for review. The owner has yet to choose a direction.
+
+**Scope and files.** Baseline `cae6d64`. Created `design/mockups/landing/` with `index.html`, `landing.css`, `landing.js`, `preview.test.mjs` and three desktop captures (`paper.png`, `network.png`, `stack.png`). Updated this log. All remain uncommitted. Pre-existing untracked `.claude/`, `apps/admin/AGENTS.md` and `apps/web/AGENTS.md` remain untouched.
+
+**Checks**
+
+- `node --check design/mockups/landing/landing.js` exited 0.
+- `node --test design/mockups/landing/preview.test.mjs` exited 0. All nine tests passed in Chromium, including switching at 320, 375, 390, 768, 1024 and 1440 px, replay and reduced motion, dialog keyboard focus and account link targets. Inspected desktop, tablet, phone and intermediate animation captures. Other browsers and screen readers remain unverified.
+- `pnpm.cmd docs:check` exited 0 for 110 documents, 302 requirements, 748 criteria and 227 test cases. `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check` exited 0.
+- Application lint, typecheck, build, full tests, architecture and API checks, breaking-change comparison, runtime permissions, requests, responses and Swagger were inapplicable. This standalone design study changes no application files, dependencies, module boundaries, migrations, contracts or criteria. D99 entry behavior and M02 identity flows are unchanged.
+
+**Manual review.** Open the HTML file in a browser from this checkout. Select each concept in the footer and use Replay to watch its motion once. With reduced motion enabled the artwork should be still and Replay hidden. Open How it works and FAQ, then press Escape to return focus. Sign in and Get started lead to the existing design mockups.
+
+**Security and performance.** The hero uses local fonts, styles and original SVG artwork. It reads no customer data and makes no API requests. The dark network illustration and large display text are marketing experiments. No product theme or routing decision has been made.
+
+**Next.** Await the owner's concept selection before extending it to the rest of the landing page. Replacing the app entry point would need separate review.
+
+### 2026-12-28 · Combined landing page design · REVIEW
+
+The owner asked to combine the three concepts. The [interactive prototype](../design/mockups/landing/combined.html) connects the paper flight, a four-step sales walkthrough with layered folders and a dark team network. It also includes mobile navigation, FAQs and a closing invitation. There is no test video or dependency on CRM screenshots. Pricing remains undecided and is omitted. Account links open the existing design mockups. The original [concept comparison](../design/mockups/landing/index.html) remains available.
+
+**Files and baseline.** Based on `cae6d64` and the previous uncommitted study. Created `combined.html`, `combined.css`, `combined.js`, shared `artwork.js`, [desktop](../design/mockups/landing/combined-desktop.png) and [phone](../design/mockups/landing/combined-mobile.png) captures in `design/mockups/landing/`. Updated that folder’s `index.html`, `landing.js`, `preview.test.mjs` and this log. The study and log remain uncommitted. Concurrent billing, database, contracts and OpenAPI edits, local agent files and unrelated work are outside this review.
+
+**Checks**
+
+- `node --check design/mockups/landing/artwork.js`, `node --check design/mockups/landing/landing.js` and `node --check design/mockups/landing/combined.js` each exited 0.
+- `node --test design/mockups/landing/preview.test.mjs` exited 0. All 13 tests passed across the two previews. Chromium checked replay, scroll triggers, keyboard controls, the menu, folder steps, FAQ, reduced motion and widths 320, 375, 390, 768, 1024 and 1440 px. Visually inspected desktop, tablet and phone captures. No screen reader or other browser testing.
+- `pnpm.cmd docs:check` and `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check -- docs/review-log.md` exited 0.
+- No app lint, typecheck, build, backend suite, architecture, breaking-change, runtime contract, permission or Swagger checks for this isolated prototype. No app, API, module, migration, dependency or requirement changes are part of the study. The entry route and D99 remain unchanged.
+
+**Manual review.** Open the combined HTML locally. Replay the flight, then use How it works to switch sales steps. The top folder symbol follows the selection. Scroll to Teamwork, expand a question and return to the top. On a phone, open the menu and select a section. Reduced motion leaves still illustrations. The page runs local scripts, uses no customer data and makes no API calls.
+
+**Next.** Owner review of the combined direction before any production integration.
+
+### 2026-12-28 · M02 entry page follow-up · IN_PROGRESS
+
+The owner requested the complete website based on the combined design. D219 proposes revising D99 for the public entry only. In Identity §J and UI/UX §4 the card description would exclude `/`. The traceability matrix still maps R01 registration and sign-in to M02. No change to acceptance criteria or account permissions. Baseline `cae6d64`.
+
+- **Implementation.** Serve the combined design at `/` with real account links, server-rendered content, responsive artwork, keyboard navigation and a scoped loading layout. Change the web entry route, its presentation, the home and registration tests and review records only.
+- **Security.** Keep the public page independent of sessions, tenant data, pricing and external media. Preserve the existing CSP and auth flows. No new table, public call, event, dependency or migration.
+- **QA.** Verify links with and without JavaScript, mobile and desktop layouts, motion preferences, FAQ, menu and walkthrough. Run web checks, browser and registration tests and document outstanding limitations.
+
+### 2026-12-28 · M02 entry page follow-up · REVIEW
+
+Implemented D219 for R01 on the public web entry. The combined design uses original SVG illustrations, a replayable paper flight, four selectable sales steps, a teamwork scene, FAQs and links to the existing account screens. The test video and sample prices are excluded. Baseline `cae6d64`.
+
+- **Created** `apps/web/app/(marketing)/page.tsx`, `loading.tsx` in the same group and `apps/web/features/marketing/{artwork.tsx,home.module.css,illustration.tsx,navigation.tsx}`. The group replaces `apps/web/app/page.tsx` and scopes the loading state to the homepage.
+- **Updated** `tests/workspace.test.mjs`, `apps/api/tests/auth-layout.mjs`, `apps/api/tests/registration.test.mjs`, `docs/decisions.md`, `docs/progress.md` and this log. The homepage has its own layout assertions. Account form checks remain in place.
+- **Security and performance** — Identity still owns the account routes. No session or tenant lookup on the homepage, no remote media, no new dependency or migration. The motion runs once on entry, finishes within 3.05 seconds and respects reduced motion. Event handlers and observers clean up on unmount.
+- **API gate** — No change to public operations, DTOs, permissions, tables, transactions or events. OpenAPI generation, breaking-change comparisons, new request/response and permission cases and Swagger verification are inapplicable to this presentation change. Existing registration is covered by the integration suite.
+
+Checks, all exit 0 on the successful runs
+
+- `pnpm.cmd --filter @folio/web build` — production build. The sandbox blocked the existing Google font download. The permitted network retry succeeded after correcting a TypeScript guard.
+- `pnpm.cmd --filter @folio/web typecheck` — passed.
+- `pnpm.cmd lint` — passed after correcting CSS specificity and running against a stable build directory. One overlapping run encountered changing build output.
+- `pnpm.cmd architecture:check` — seven checks passed.
+- `pnpm.cmd docs:check` — 110 documents, 302 requirements, 748 criteria and 227 test cases checked.
+- `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check -- apps/web apps/api/tests/auth-layout.mjs apps/api/tests/registration.test.mjs tests/workspace.test.mjs docs/review-log.md docs/progress.md docs/decisions.md` — clean, with line-ending warnings only.
+- `node --test apps/api/tests/registration.test.mjs` — four tests passed with disposable services after granting Docker access. The sandbox alone could not reach the container runtime.
+- `$env:FOLIO_UI_CAPTURE_DIR=(Join-Path $PWD '.turbo/home-check'); node --test --test-name-pattern="web serves the Folio home page" tests/workspace.test.mjs` — production Chromium test passed. A no-script check initially timed out on the streaming skeleton. The fallback now offers account links. Enlarged text initially clipped the header on narrow screens. The responsive header and the 200% regression check passed on the final build.
+
+Manual verification
+
+1. Open `http://localhost:3000/`. Review the plane and replay it. Enable reduced motion and reload to see the completed artwork without replay. Chromium review covered 320, 375, 390, 768, 1024 and 1440 px widths, including 200% text. Desktop and mobile captures are under `.turbo/home-check/`.
+2. Use the mobile menu by keyboard. Escape closes it and returns focus. Follow How it works, select each stage and check the description and symbol. Scroll to Teamwork and expand an FAQ.
+3. Sign in should open `/login`. Get started and Create account should both open `/register`. Verified all three in Chromium. With scripting off the fallback provides account links. Using the CRM still requires JavaScript.
+
+Uncommitted and awaiting owner review. No deployment. The full monorepo suite, other browser engines and screen readers were outside this focused check. Next step is owner review of D219 and the page, then reconciliation of the entry layout in Identity §J and UI/UX §4 if approved. Existing milestone order is unchanged.
+
+### 2026-12-28 · M02 public website follow-up · IN_PROGRESS
+
+The owner requested the multi-page expansion of D219. Baseline `cae6d64`. Scope is the marketing route group and features, associated browser checks and review records. Keep R01 and existing Identity routes unchanged. No new dependency, table, event, API, billing access or migration.
+
+Acceptance covers shared navigation, eight new public destinations, useful help and contact flows, independent artwork, mobile layouts and reduced motion. Verify direct routes, links and account paths in Chromium. Keep unpublished commercial terms, contact destinations and policies out of public claims.
+
+### 2026-12-28 · M02 public website follow-up · REVIEW
+
+D221 extends D219 to nine public pages. Baseline `cae6d64`. The shared layout keeps the existing home artwork and account links. Features and Solutions explain the product. Pricing, About, Contact, Help Center, Privacy and Terms are direct routes with individual titles, descriptions and animated SVG illustrations. Contact prepares a local draft for either owner-supplied address. It never sends an email itself.
+
+- **Created** `apps/web/app/(marketing)/layout.tsx`, the eight route pages in `{features,solutions,pricing,about,contact,help,privacy,terms}/page.tsx` in that group, and `apps/web/features/marketing/{enquiry.tsx,guide-search.tsx,page-parts.tsx,pages.module.css,scene.tsx,workflows.tsx}`.
+- **Updated** the group’s `page.tsx` and `loading.tsx`, `home.module.css` and `navigation.tsx` under marketing, `apps/api/tests/auth-layout.mjs`, `tests/workspace.test.mjs`, `docs/{decisions,progress,review-log}.md` and `docs/governance/readiness-checklist.md`. Uncommitted website work awaits owner review. No push or deployment.
+- **Boundaries** — Identity owns registration and sign-in. The public site makes no account or tenant requests. The authenticated Billing list remains private. No schema, migration, dependency, event, permission, API or operation ID change. OpenAPI generation, breaking-change comparison, new API runtime/permission cases and Swagger verification are inapplicable. The existing CSP remains intact. Local guide filtering and finite animations respect user input and reduced motion.
+- **Open items** — Public prices and the privacy policy and terms await approval (readiness 9a and 21). Informational pages state this. No email was sent or mailbox delivery verified. Full monorepo tests, non-Chromium engines and screen readers were outside the focused check.
+
+Verification, final runs exited 0
+
+- `pnpm.cmd --filter @folio/web build` — production build including all eight new routes. Fixed a missing Pricing import found on the first run. Existing Google font download allowed for the build.
+- `pnpm.cmd --filter @folio/web typecheck` — passed.
+- `pnpm.cmd exec biome lint "apps/web/app/(marketing)" apps/web/features/marketing tests/workspace.test.mjs apps/api/tests/auth-layout.mjs apps/api/tests/registration.test.mjs --error-on-warnings` — passed after correcting CSS selector order and using native fieldsets.
+- `pnpm.cmd lint` — passed.
+- `pnpm.cmd architecture:check` — seven tests passed.
+- `$env:FOLIO_UI_CAPTURE_DIR=(Join-Path $PWD '.turbo/home-check'); node --test --test-name-pattern="web serves the (Folio home page|public product pages)" tests/workspace.test.mjs` — both production Chromium tests passed. Includes the no-script account fallback, mobile menu, desktop resources, workflow selection, search and empty results, pricing questions, both mail links and clipboard.
+- `node --test apps/api/tests/registration.test.mjs` — four tests passed using isolated Docker services.
+- `pnpm.cmd docs:check` — passed.
+- `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check -- apps/web apps/api/tests/auth-layout.mjs apps/api/tests/registration.test.mjs tests/workspace.test.mjs docs/review-log.md docs/progress.md docs/decisions.md docs/governance/readiness-checklist.md` — clean apart from line-ending warnings.
+
+Manual review
+
+1. Open `http://localhost:3000/` and follow the footer links to all eight pages and back. Verified this on the dev server. In production Chromium the layout held from 320 to 1440 px, including 200% text. Desktop and phone captures are in `.turbo/home-check/`. The header menu should dismiss on Escape. Reduced motion shows finished artwork.
+2. Switch from Agencies to Retailers and B2B sales under Solutions. The three steps should change. In Help Center search for “pipeline”, expand the match, then try an unmatched string and clear it to restore all eight guides.
+3. From Pricing, choose Ask about pricing. Enter a message and verify that the email link targets `sales@folio.com`, then switch to Support and check `info@folio.com`. Copy message should copy the draft. Review the addresses without sending.
+4. Review the Pricing, Privacy and Terms notices. Next step is owner review of D219 and D221 and provision of the publishable details before release. No milestone advanced.
+
+### 2026-12-28 · M02 public website motion · IN_PROGRESS
+
+The owner requested page transitions, smooth scrolling and animated expansion on the D221 site. Baseline `cae6d64`. Treat this as a narrow exception to the UI/UX page transition rule for public pages. Keep navigation immediate and leave R01 and the workspace unchanged. Scope covers the marketing template, styles, navigation, homepage, workflows, root scroll hint, shared popover motion, browser tests and review records. No new dependency, data, public API, event or migration. Check smooth anchors, route changes, scroll reveals, disclosure reversal, keyboard use, mobile layout and reduced motion.
+
+### 2026-12-28 · M02 public website motion · REVIEW
+
+D222, baseline `cae6d64`. Marketing pages share a 200 ms entrance and reveal sections once as they come into view. The new How it works link and Back to top use smooth browser scrolling. Native details elements retain keyboard support. Menus, disclosures and team changes use the existing motion tokens. Reduced motion disables these effects. The account screens keep automatic scroll behavior.
+
+- **Created** `apps/web/app/(marketing)/template.tsx`.
+- **Updated** `apps/web/app/{layout.tsx,design-system.css}`, the marketing homepage and Features page, `apps/web/features/marketing/{home.module.css,pages.module.css,navigation.tsx,workflows.tsx}`, `tests/workspace.test.mjs` and `docs/{decisions,progress,review-log}.md`. Uncommitted for review. No deployment.
+- **Boundaries** — Presentation only. No Identity or other module behavior, permission, table, migration, event, API, dependency or CSP change. OpenAPI generation, breaking-change comparisons, API request/response and permission cases, and Swagger checks are inapplicable. No custom scroll event processing or delay before navigation. Observers disconnect on unmount and content stays readable without observation.
+
+Final checks, exit 0
+
+- `pnpm.cmd --filter @folio/web build` — production build using the existing font download.
+- `pnpm.cmd --filter @folio/web typecheck` — passed.
+- `pnpm.cmd lint` — passed after CSS module selector and specificity corrections.
+- `pnpm.cmd architecture:check` — seven passed.
+- `$env:FOLIO_UI_CAPTURE_DIR=(Join-Path $PWD '.turbo/home-check'); node --test --test-name-pattern="web serves the (Folio home page|public product pages)" tests/workspace.test.mjs` — both passed. The initial reveal assertion reused an already focused FAQ. Reloading after keyboard checks verifies the first scroll independently.
+- `pnpm.cmd docs:check` — passed.
+- `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check -- apps/web tests/workspace.test.mjs docs/decisions.md docs/progress.md docs/review-log.md` — passed with line-ending warnings.
+
+Manual review
+
+1. Visit `http://localhost:3000/`. Use How it works, switch sales stages, scroll through Teamwork, toggle the FAQ quickly and use Back to top. In Chromium, a mobile answer animated from 56 to 157 pixels and back. Reversing midway restored its original height.
+2. Open Resources or the mobile menu, then use Escape. Frame sampling at 1440 and 375 px showed the menu originally only faded out. Adding the starting style verified both directions. Navigate via the footer to check that the new page starts at the top. Switch examples on Solutions and expand an answer in Help Center. The dev server also passed the homepage to Help Center walkthrough.
+3. Enable reduced motion and repeat. Verify instant changes and keyboard operation. The production checks covered the nine public pages, layout and account links. Other engines, assistive technology and the full monorepo suite were outside this focused check. Browsers without animated details support retain the native instant disclosure. The registration service suite passed for D221 and was not repeated for these presentation changes.
+
+Next step is owner review of the public motion exception alongside D221. No release or subsequent chore started.
+
+### 2026-12-28 · M02 public website commits · REVIEW
+
+The owner requested local commits grouped by purpose. The website work from `cae6d64` is recorded in `da7dd71` (design studies), `065feef` (public site), `af7075b` (motion), `bc8280e` (browser and registration coverage) and this documentation commit (D219, D221, D222, readiness 9a, progress and review records). The earlier uncommitted notes describe the state at the time of each review.
+
+No new implementation, dependency, migration or API change in this handoff. The preceding verification and manual review instructions apply. `node --test design/mockups/landing/preview.test.mjs` passed all 13 checks and `git diff --check cae6d64 HEAD` passed on the implementation commits. Each commit used a separate index with a path check to preserve the unrelated staged admin rename. Billing changes, including D220, are outside these commits. No push or deployment. The site remains in REVIEW.

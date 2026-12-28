@@ -3771,3 +3771,37 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0091. BR-BIL-005, BR-BIL-014, BR-OPS-026 and 027 say so. "Money saved" waits for the copies of invoices (M34-C10).
 
 **Status.** In review.
+
+## D219 · Folio product homepage · 2026-12-28
+
+**Context.** After reviewing the three hero concepts and asking for a combined design, the owner requested the full website. The previous entry card under D99 offered sign-in and registration without explaining Folio.
+
+**Choice.** Use the combined design at `/`. Link to the existing sign-in and registration screens. Keep the account screens, workspace selection and session behavior intact. Illustrate the sales process with original vector artwork independent of the current CRM screens. Leave sample prices and the test video out.
+
+**Alternatives.** Keeping the entry card and adding a separate product URL would give prospective customers two starting points. Reusing the video would require editing it as the application changes.
+
+**Consequences.** Only the public entry layout changes. The owner’s instruction revises D99 for this page alone. The Identity §J and UI/UX §4 descriptions of the entry card should be reconciled at review. R01 and the existing M02 acceptance criteria remain unchanged. This does not authorize deployment.
+
+**Status.** In review.
+
+## D221 · Folio public product website · 2026-12-28
+
+**Context.** The owner requested a multi-page site following D219 and supplied two public contact addresses. Billing BR-BIL-001 identifies the initial prices as samples. The plan endpoint requires sign-in. W10 and the pricing decisions remain open.
+
+**Choice.** Share the homepage navigation, footer and artwork style with Features, Solutions, Pricing, About, Contact, Help Center, Privacy and Terms. The contact page prepares a draft for the visitor’s mail app. Sales and pricing use `sales@folio.com`. Support and general enquiries use `info@folio.com`. The visitor decides whether to send. Help search uses local guide text.
+
+**Alternatives.** A server-side contact form would introduce storage or mail handling and abuse controls. Publishing the workspace plan list would require separate public access rules and approved prices.
+
+**Consequences.** R01, M02 acceptance criteria and account screens remain unchanged. The site explains billing and account controls. `[OPEN]` Owner-approved prices, privacy policy and terms of service are needed for publication of those details. No new data collection, external service or deployment.
+
+**Status.** In review.
+
+## D222 · Public website motion · 2026-12-28
+
+**Context.** The owner explicitly requested transitions on the D221 site. UI/UX normally excludes page transitions to keep application navigation immediate.
+
+**Choice.** Limit the exception to marketing content. Use the existing motion tokens for page entry, disclosure changes and menus. Keep browser scrolling, keyboard controls and reduced motion. Preserve the header and footer between pages.
+
+**Consequences.** No route delay, scroll interception, animation dependency or change to Identity, the authenticated application or R01. Review the public exception with D221 before reconciling the UI/UX motion guidance.
+
+**Status.** In review.

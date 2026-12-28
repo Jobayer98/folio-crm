@@ -124,6 +124,7 @@ From each specification's section N. A module is **Ready** when every box its ne
 | 7 | Accept D06 (onboarding task) and D07 (outbox and queue); choose the email provider (D11) | M07 | [decisions](../decisions.md) |
 | 8 | Decide Identity gaps I-1 and I-2 | M10 production | [Identity §I](../modules/identity/specification.md#i-authorization-and-security) |
 | 9 | Jurisdiction, data retention, account deletion; erasure waiting period (W10) | M11 and real customers | [security](../security.md), [workflows W10](../workflows/README.md) |
+| 9a | `[OPEN]` Owner-approved privacy policy and terms of service for the public site. See item 21 for pricing | Publication of the policies | [D221](../decisions.md) |
 | 10 | Review D13 cutover; accept D04, D09–D12, D18, D19, D21 | Nothing immediately; the build already follows them | [decisions](../decisions.md) |
 | 11 | Target segments (D20); vision targets and business model | Post-MVP prioritization, billing | [vision](../product/vision.md#open-questions-for-the-owner) |
 | 12 | Accept or reject D51 (configurable lead statuses inside fixed categories) as a Post-MVP capability; if accepted, choose its transition model, limits and wave | Post-MVP only; the MVP keeps BR-LEA-013 | [decisions](../decisions.md) |
