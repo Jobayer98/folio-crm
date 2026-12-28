@@ -84,6 +84,7 @@ function Value({ field, value, names }: { field: string; value: unknown; names: 
   if (value === null || value === undefined || value === "") return field.endsWith("MembershipId") ? "Nobody" : "Empty";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) {
+    if (value.length === 0) return "Empty";
     return value.map((item, place) => (
       // biome-ignore lint/suspicious/noArrayIndexKey: a recorded list never changes.
       <span key={place}>

@@ -8,6 +8,7 @@ import { Payments } from "../dist/billing/payments.js";
 import { BillingProvider } from "../dist/billing/provider.js";
 import { DAY, startBilling } from "./billing-stack.mjs";
 import { STRIPE_KEY, STRIPE_WEBHOOK_SECRET, fakeStripe } from "./fake-stripe.mjs";
+import { addAddons, writeCoupon } from "./plan-rows.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -169,6 +170,77 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
     await page.getByText("3 of 2").waitFor();
     assert.equal(await banner().count(), 0, "the banner went with the lock");
     assert.equal(await page.getByRole("button", { name: "Choose a plan" }).count(), 0);
+  });
+
+  await t.test("AC-OPS-055 add-ons and a coupon: chosen, refused where they should be, paid and shown", async () => {
+    await addAddons(admin, "starter", [
+      { name: "Three more seats", entitlement: "seats", amount: 3, monthly: 2000 },
+      { name: "API pack", entitlement: "api_keys", amount: 5, monthly: 700 },
+    ]);
+    const plans = ["starter"];
+    const coupon = await writeCoupon(admin, { code: "SPRING20", percent: 20, duration: "MONTHS", months: 3, plans });
+    await writeCoupon(admin, { code: "OFFNOW", percent: 20, enabled: false, plans });
+    await writeCoupon(admin, { code: "PASTDAY", percent: 20, days: -1, plans });
+    await writeCoupon(admin, { code: "OTHERPLAN", percent: 20, plans: ["growth"] });
+    const id = await company("Add-on Co");
+    await page.goto(billingUrl(id));
+    await page.getByRole("button", { name: "Choose a plan" }).click();
+    await dialog.getByRole("radio", { name: /Growth/ }).waitFor();
+    assert.equal(await dialog.getByRole("group", { name: "Add-ons" }).count(), 0, "this plan has none");
+    await dialog.getByRole("radio", { name: /Starter/ }).click();
+    const seatPack = dialog.getByRole("checkbox", { name: /Three more seats/ });
+    await seatPack.waitFor();
+    await dialog.getByText("3 more seats, US$20.00 a month").waitFor();
+    const cost = async () => (await dialog.getByLabel("Cost").textContent()).replace(/\s+/g, " ");
+    assert.match(await cost(), /3 seats of Starter.*45\.00.*Total.*45\.00/);
+    await tabTo(seatPack);
+    await page.keyboard.press("Space");
+    await dialog.getByRole("checkbox", { name: /API pack/ }).click();
+    assert.match(await cost(), /Three more seats.*20\.00.*API pack.*7\.00.*Total.*72\.00/);
+    await dialog.getByText(/can be canceled online/).waitFor();
+    // What was picked for one plan is not bought with another one.
+    await dialog.getByRole("radio", { name: /Growth/ }).click();
+    assert.match(await cost(), /Total.*87\.00/);
+    await dialog.getByRole("radio", { name: /Starter/ }).click();
+    assert.match(await cost(), /Total.*72\.00/);
+
+    const code = dialog.getByRole("textbox", { name: "Coupon code" });
+    const before = stripe.sessions.size;
+    for (const [value, message] of [["ab", /4 to 20 letters and digits/], ["SPRING-20", /4 to 20 letters and digits/], ["NOSUCH1", /code isn't valid/], ["OFFNOW", /code isn't valid/], ["PASTDAY", /expired/i], ["OTHERPLAN", /plan/i]]) {
+      await code.fill(value);
+      await page.keyboard.press("Enter");
+      await dialog.getByRole("alert").getByText(message).waitFor();
+      assert.equal(await code.getAttribute("aria-invalid"), "true", value);
+    }
+    assert.equal(await dialog.getByRole("alert").count(), 1, "said once, at the field");
+    assert.equal(stripe.sessions.size, before, "nothing was asked for");
+    await both("billing-coupon-refused");
+    await code.fill(" spring20 ");
+    assert.match(await cost(), /Total before the coupon.*72\.00/);
+    await both("billing-addons");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/checkout\.stripe\.com/);
+    const session = [...stripe.sessions.values()].at(-1);
+    assert.deepEqual(session.lines, [{ price: "price_starter", quantity: 3 }, { price: "price_addon_month_0", quantity: 1 }, { price: "price_addon_month_1", quantity: 1 }]);
+    assert.equal(session.form["metadata[coupon_id]"] ?? session.form["subscription_data[metadata][coupon_id]"], coupon);
+
+    stripe.subscribe(session.customer);
+    await app.get(Payments).ask(id);
+    await page.goto(billingUrl(id));
+    await plan().getByText("Active", { exact: true }).waitFor();
+    const text = (await plan().textContent()).replace(/\s+/g, " ");
+    assert.match(text, /per seat a month · 3 seats/, "the seats that have the plan's price");
+    assert.match(text, /Three more seats.*3 more seats.*20\.00 a month.*API pack.*5 more API keys.*7\.00 a month/);
+    assert.match(text, /Coupon SPRING20.*20% off until \d/);
+    assert.match(text, /To change the plan, seats or add-ons, contact Folio/);
+    await page.getByText("3 of 6").waitFor();
+    await page.getByText("Included in Starter (sample) with add-ons").waitFor();
+    await both("billing-with-addons");
+
+    await page.goto(`${web.origin}/w/${id}/settings/audit`);
+    await page.getByText("Changed the add-ons").first().waitFor();
+    await page.getByText("Used a coupon").first().waitFor();
+    await both("billing-audit");
   });
 
   await t.test("invoices, and the way to the provider's portal", async () => {

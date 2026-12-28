@@ -1,5 +1,5 @@
 import { UNLIMITED } from "@folio/contracts/billing";
-import type { Billing, BillingInvoice, BillingPlan } from "./api";
+import type { Billing, BillingAddon, BillingInvoice, BillingPlan } from "./api";
 
 type State = Billing["state"];
 type Tone = "neutral" | "info" | "warning" | "success" | "danger";
@@ -30,6 +30,23 @@ export const seatPrice = (plan: BillingPlan) => `${formatMinor(plan.priceMinor, 
 
 const number = new Intl.NumberFormat("en-GB");
 export const count = (value: number) => (value === UNLIMITED ? "Unlimited" : number.format(value));
+
+const gains: Record<BillingAddon["entitlement"], (amount: number) => string> = {
+  seats: (amount) => (amount === 1 ? "1 more seat" : `${count(amount)} more seats`),
+  storage_bytes: (amount) => `${number.format(Math.round((amount / 1024 ** 3) * 10) / 10)} GB more storage`,
+  campaign_emails_month: (amount) => `${count(amount)} more campaign emails a month`,
+  whatsapp_conversations_month: (amount) => `${count(amount)} more WhatsApp conversations a month`,
+  ai_credits_month: (amount) => `${count(amount)} more AI credits a month`,
+  sites: (amount) => (amount === 1 ? "1 more site" : `${count(amount)} more sites`),
+  automation_rules: (amount) => (amount === 1 ? "1 more active automation rule" : `${count(amount)} more active automation rules`),
+  automation_runs_hour: (amount) => `${count(amount)} more automation runs an hour`,
+  api_keys: (amount) => (amount === 1 ? "1 more API key" : `${count(amount)} more API keys`),
+};
+/** What an add-on brings, such as "5 more seats". */
+export const gain = ({ entitlement, amount }: Pick<BillingAddon, "entitlement" | "amount">, quantity = 1) => gains[entitlement](amount * quantity);
+
+export const discountText = ({ percent, amountMinor, currency }: NonNullable<Billing["discount"]>) =>
+  percent !== null ? `${percent}% off` : amountMinor !== null && currency ? `${formatMinor(amountMinor, currency)} off each invoice` : "Discount";
 
 export const meterLabel: Record<Billing["meters"][number]["key"], string> = {
   campaign_emails_month: "Campaign emails",

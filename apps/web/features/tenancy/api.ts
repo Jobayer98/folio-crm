@@ -32,6 +32,8 @@ const messages: Record<string, string> = {
   PLAN_LIMIT: "Your plan has no room for more of these. Remove or pause one, or choose a larger plan.",
   BILLING_OFF: "This server does not use billing.",
   PLAN_NOT_AVAILABLE: "This plan can't be bought right now. Choose another plan.",
+  ADDON_NOT_AVAILABLE: "An add-on can't be bought with this plan right now. Close this window and choose again.",
+  COUPON_NOT_AVAILABLE: "This coupon can't be used.",
   SUBSCRIPTION_EXISTS: "This workspace already has a subscription. Close this window and change it under Manage payment.",
   NO_SUBSCRIPTION: "There is no subscription yet. Choose a plan first.",
   PAYMENT_PROVIDER_UNAVAILABLE: "The payment provider can't be reached. Try again in a minute.",

@@ -16,7 +16,7 @@ import { formatDay } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { billingApi, type Billing } from "./api";
 import { Invoices, InvoicesSkeleton } from "./invoices";
-import { count, includedIn, meterLabel, seatPrice, stateBadge } from "./labels";
+import { count, discountText, formatMinor, gain, includedIn, interval, meterLabel, seatPrice, stateBadge } from "./labels";
 import { PlanDialog } from "./plan-dialog";
 import { useBilling, useProviderPage } from "./queries";
 
@@ -161,7 +161,10 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
   const workspaceId = useWorkspaceId();
   const [choosing, setChoosing] = useState(false);
   const portal = useProviderPage(() => billingApi.portal(workspaceId));
-  const { plan, state, hasPaymentAccount } = billing;
+  const { plan, state, hasPaymentAccount, addons, discount } = billing;
+  const extraSeats = addons.reduce((sum, { entitlement, amount, quantity }) => (entitlement === "seats" ? sum + amount * quantity : sum), 0);
+  // The price is per seat of the plan; seats from add-ons have their own price.
+  const planSeats = billing.seats.limit === UNLIMITED ? UNLIMITED : billing.seats.limit - extraSeats;
   const badge = stateBadge[state];
   const next = nextDate(billing);
   const unpaid = state === "TRIALING" || state === "LOCKED";
@@ -173,10 +176,39 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
         <span className="text-lg font-semibold text-ink [overflow-wrap:anywhere]">{plan.name}</span>
         <span className="text-ink-muted tabular-nums">
           {seatPrice(plan)}
-          {!unpaid && ` · ${count(billing.seats.limit)} ${billing.seats.limit === 1 ? "seat" : "seats"}`}
+          {!unpaid && ` · ${count(planSeats)} ${planSeats === 1 ? "seat" : "seats"}`}
         </span>
         {plan.sample && <span className="text-meta text-ink-subtle">Sample plan, price and limits. Pricing isn't decided yet.</span>}
       </div>
+      {addons.length > 0 && (
+        <div className="grid gap-1.5">
+          <span id="billing-addons" className="text-xs text-ink-subtle">
+            Add-ons
+          </span>
+          <ul aria-labelledby="billing-addons" className="m-0 grid list-none gap-1.5 p-0">
+            {addons.map((addon) => (
+              <li key={addon.id} className="flex items-baseline justify-between gap-4">
+                <span className="grid min-w-0">
+                  <span className="text-ink [overflow-wrap:anywhere]">{addon.quantity > 1 ? `${count(addon.quantity)} × ${addon.name}` : addon.name}</span>
+                  <span className="text-meta text-ink-subtle">{gain(addon, addon.quantity)}</span>
+                </span>
+                <span className="shrink-0 text-ink-muted tabular-nums">
+                  {formatMinor(addon.priceMinor * addon.quantity, plan.currency)} {interval(plan)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {discount && (
+        <dl className="m-0 grid gap-0.5">
+          <dt className="text-xs text-ink-subtle">Coupon {discount.code}</dt>
+          <dd className="m-0 text-ink tabular-nums">
+            {discountText(discount)}
+            {discount.endsAt && ` until ${formatDay(discount.endsAt, zone)}`}
+          </dd>
+        </dl>
+      )}
       {next.at && (
         <dl className="m-0 grid gap-0.5">
           <dt className="text-xs text-ink-subtle">{next.label}</dt>
@@ -206,7 +238,13 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
               </Button>
             )}
           </div>
-          {!canChoose && <p className="m-0 text-meta text-ink-subtle">Change the plan, seats or card, or cancel, on the payment provider's page.</p>}
+          {!canChoose && (
+            <p className="m-0 text-meta text-ink-subtle">
+              {addons.length > 0
+                ? "Change the card, or cancel, on the payment provider's page. To change the plan, seats or add-ons, contact Folio."
+                : "Change the plan, seats or card, or cancel, on the payment provider's page."}
+            </p>
+          )}
           {portal.error && <ErrorState message={failureMessage(portal.error)} requestId={failureReference(portal.error)} />}
         </>
       ) : (
@@ -262,7 +300,7 @@ function UsagePanel({ billing, zone }: { billing: Billing; zone: string }) {
       {billing.meters.length > 0 && <p className="m-0 text-meta text-ink-subtle">Monthly amounts start again on {formatDay(resets, zone)}.</p>}
       {included.length > 0 && (
         <div className="grid gap-2 border-t border-border-subtle pt-4">
-          <span className="text-xs text-ink-subtle">Included in {billing.plan.name}</span>
+          <span className="text-xs text-ink-subtle">Included in {billing.plan.name}{billing.addons.length > 0 && " with add-ons"}</span>
           <dl className="m-0 grid gap-2">
             {included.map(({ label, value }) => (
               <div key={label} className="flex justify-between gap-3">

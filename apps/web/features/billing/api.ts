@@ -2,6 +2,7 @@ import { request, type Schema } from "../tenancy/public";
 
 export type Billing = Schema["Billing"];
 export type BillingPlan = Schema["BillingPlan"];
+export type BillingAddon = Schema["BillingAddon"];
 export type BillingInvoice = Schema["BillingInvoice"];
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/billing`;
