@@ -5844,6 +5844,210 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List subscriptions */
+        get: operations["listSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the filtered subscriptions as CSV */
+        get: operations["exportSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count subscriptions, and list what can be sold */
+        get: operations["getSubscriptionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a subscription */
+        get: operations["getSubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/plan-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Work out what another plan would do */
+        post: operations["previewPlanChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the plan, or start a new subscription */
+        post: operations["changeSubscriptionPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/remove-planned-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove the change planned for the renewal */
+        post: operations["removePlannedChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extend or reopen a trial */
+        post: operations["extendTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause a subscription */
+        post: operations["pauseSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a paused subscription */
+        post: operations["resumeSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a subscription */
+        post: operations["cancelSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a planned cancellation */
+        post: operations["keepSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9545,7 +9749,7 @@ export interface components {
                 endsAt: string | null;
             } | null;
             /** @enum {string} */
-            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED";
             seats: components["schemas"]["BillingSeats"];
             meters: components["schemas"]["BillingMeter"][];
             /** Format: date-time */
@@ -10479,7 +10683,7 @@ export interface components {
             planCode: string | null;
             planName: string | null;
             /** @enum {string|null} */
-            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED" | null;
+            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
             /** Format: date-time */
             registeredAt: string;
             /** Format: date-time */
@@ -10524,7 +10728,7 @@ export interface components {
             planCode: string | null;
             planName: string | null;
             /** @enum {string|null} */
-            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED" | null;
+            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
             /** Format: date-time */
             registeredAt: string;
             /** Format: date-time */
@@ -10545,7 +10749,7 @@ export interface components {
                 planName: string;
                 planVersion: number;
                 /** @enum {string} */
-                state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
+                state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED";
                 /** @enum {string} */
                 interval: "MONTH" | "YEAR";
                 priceMinor: number;
@@ -11243,7 +11447,7 @@ export interface components {
             name: string;
             number: number;
             /** @enum {string} */
-            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING";
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED";
             /** @enum {string} */
             interval: "MONTH" | "YEAR";
             seats: number;
@@ -11597,6 +11801,246 @@ export interface components {
             data: components["schemas"]["OperatorRefund"][];
             total: number;
             more: boolean;
+        };
+        OperatorSubscriptionSummary: {
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** @enum {string} */
+            businessStatus: "ACTIVE" | "SUSPENDED" | "ERASING";
+            planCode: string;
+            planName: string;
+            planVersion: number;
+            currency: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            seats: number;
+            /** @enum {string} */
+            status: "TRIALING" | "ACTIVE" | "PAST_DUE" | "PAUSED" | "CANCELED" | "EXPIRED";
+            ending: boolean;
+            readOnly: boolean;
+            mrrMinor: number;
+            /** @enum {string|null} */
+            nextKind: "TRIAL_ENDS" | "RENEWS" | "ENDS" | "READ_ONLY" | "PAUSED" | "CANCELED" | "EXPIRED" | null;
+            /** Format: date-time */
+            nextAt: string | null;
+            /** @enum {string|null} */
+            pending: "TRIAL_STARTED" | "TRIAL_EXTENDED" | "TRIAL_REOPENED" | "TRIAL_ENDED" | "STARTED" | "PLAN_CHANGED" | "CHANGE_PLANNED" | "CHANGE_REMOVED" | "PAYMENT_FAILED" | "RECOVERED" | "LOCKED" | "PAUSED" | "RESUMED" | "CANCEL_PLANNED" | "CANCEL_REMOVED" | "CANCELED" | null;
+            actions: ("CHANGE_PLAN" | "REMOVE_CHANGE" | "EXTEND_TRIAL" | "PAUSE" | "RESUME" | "CANCEL_AT_END" | "CANCEL_NOW" | "KEEP")[];
+        };
+        OperatorSubscriptionListResponse: {
+            data: components["schemas"]["OperatorSubscriptionSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorSubscriptionMrr: {
+            currency: string;
+            mrrMinor: number;
+        };
+        OperatorSubscriptionPlanName: {
+            code: string;
+            name: string;
+        };
+        OperatorSubscriptionOffer: {
+            code: string;
+            name: string;
+            version: number;
+            currency: string;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+        };
+        OperatorSubscriptionCounts: {
+            mrr: components["schemas"]["OperatorSubscriptionMrr"][];
+            active: number;
+            ending: number;
+            trialing: number;
+            pastDue: number;
+            paused: number;
+            canceled: number;
+            expired: number;
+            plans: components["schemas"]["OperatorSubscriptionPlanName"][];
+            offers: components["schemas"]["OperatorSubscriptionOffer"][];
+        };
+        OperatorSubscriptionCountsResponse: {
+            data: components["schemas"]["OperatorSubscriptionCounts"];
+        };
+        OperatorSubscriptionAddon: {
+            name: string;
+            quantity: number;
+            priceMinor: number;
+        };
+        OperatorSubscriptionEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "TRIAL_STARTED" | "TRIAL_EXTENDED" | "TRIAL_REOPENED" | "TRIAL_ENDED" | "STARTED" | "PLAN_CHANGED" | "CHANGE_PLANNED" | "CHANGE_REMOVED" | "PAYMENT_FAILED" | "RECOVERED" | "LOCKED" | "PAUSED" | "RESUMED" | "CANCEL_PLANNED" | "CANCEL_REMOVED" | "CANCELED";
+            /** @enum {string} */
+            state: "SENDING" | "DONE" | "FAILED";
+            from: string | null;
+            to: string | null;
+            /** @enum {string|null} */
+            interval: "MONTH" | "YEAR" | null;
+            prorationMinor: number | null;
+            currency: string | null;
+            days: number | null;
+            /** Format: date-time */
+            at: string | null;
+            /** @enum {string|null} */
+            category: "CUSTOMER_REQUEST" | "NON_PAYMENT" | "OTHER_PRODUCT" | "OTHER" | null;
+            reason: string | null;
+            by: string | null;
+            failureCode: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        OperatorSubscription: {
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** @enum {string} */
+            businessStatus: "ACTIVE" | "SUSPENDED" | "ERASING";
+            planCode: string;
+            planName: string;
+            planVersion: number;
+            currency: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            seats: number;
+            /** @enum {string} */
+            status: "TRIALING" | "ACTIVE" | "PAST_DUE" | "PAUSED" | "CANCELED" | "EXPIRED";
+            ending: boolean;
+            readOnly: boolean;
+            mrrMinor: number;
+            /** @enum {string|null} */
+            nextKind: "TRIAL_ENDS" | "RENEWS" | "ENDS" | "READ_ONLY" | "PAUSED" | "CANCELED" | "EXPIRED" | null;
+            /** Format: date-time */
+            nextAt: string | null;
+            /** @enum {string|null} */
+            pending: "TRIAL_STARTED" | "TRIAL_EXTENDED" | "TRIAL_REOPENED" | "TRIAL_ENDED" | "STARTED" | "PLAN_CHANGED" | "CHANGE_PLANNED" | "CHANGE_REMOVED" | "PAYMENT_FAILED" | "RECOVERED" | "LOCKED" | "PAUSED" | "RESUMED" | "CANCEL_PLANNED" | "CANCEL_REMOVED" | "CANCELED" | null;
+            actions: ("CHANGE_PLAN" | "REMOVE_CHANGE" | "EXTEND_TRIAL" | "PAUSE" | "RESUME" | "CANCEL_AT_END" | "CANCEL_NOW" | "KEEP")[];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            periodEndsAt: string | null;
+            ownerEmail: string | null;
+            priceMinor: number;
+            addons: components["schemas"]["OperatorSubscriptionAddon"][];
+            coupon: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                percent: number | null;
+                amountMinor: number | null;
+                currency: string | null;
+                /** Format: date-time */
+                endsAt: string | null;
+            } | null;
+            planned: {
+                planCode: string;
+                planName: string;
+                planVersion: number;
+                /** @enum {string} */
+                interval: "MONTH" | "YEAR";
+                amountMinor: number;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            renewal: {
+                /** Format: date-time */
+                at: string;
+                amountMinor: number;
+                discountMinor: number;
+                differenceMinor: number;
+                method: string | null;
+                cardLast4: string | null;
+            } | null;
+            unpaid: {
+                invoices: number;
+                amountMinor: number;
+                currency: string;
+                /** Format: uuid */
+                invoiceId: string;
+            } | null;
+            events: components["schemas"]["OperatorSubscriptionEvent"][];
+        };
+        OperatorSubscriptionResponse: {
+            data: components["schemas"]["OperatorSubscription"];
+        };
+        OperatorPlanChoiceInput: {
+            planCode: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+        };
+        OperatorSubscriptionChangeLimit: {
+            /** @enum {string} */
+            key: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "automation_history_days" | "api_keys";
+            used: number;
+            limit: number;
+        };
+        OperatorSubscriptionChange: {
+            /** @enum {string} */
+            timing: "NOW" | "RENEWAL" | "START";
+            /** Format: date-time */
+            at: string | null;
+            planCode: string;
+            planName: string;
+            planVersion: number;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            currency: string;
+            seats: number;
+            currentMinor: number;
+            totalMinor: number;
+            chargedMinor: number;
+            prorationMinor: number | null;
+            /** Format: date-time */
+            prorationAt: string | null;
+            exceeded: components["schemas"]["OperatorSubscriptionChangeLimit"][];
+            modulesLost: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            addonsKept: string[];
+            addonsLost: string[];
+            replacesPlanned: boolean;
+            payable: boolean;
+            version: number;
+        };
+        OperatorSubscriptionChangeResponse: {
+            data: components["schemas"]["OperatorSubscriptionChange"];
+        };
+        OperatorSubscriptionChangeInput: {
+            /** Format: uuid */
+            requestId: string;
+            planCode: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            version: number;
+            /** Format: date-time */
+            prorationAt: string | null;
+            reason: string;
+        };
+        OperatorSubscriptionRequestInput: {
+            /** Format: uuid */
+            requestId: string;
+        };
+        OperatorTrialInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {integer} */
+            days: 3 | 7 | 14;
+            reason: string;
+        };
+        OperatorSubscriptionReasonInput: {
+            /** Format: uuid */
+            requestId: string;
+            reason: string;
+        };
+        OperatorSubscriptionCancelInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {string} */
+            when: "NOW" | "PERIOD_END";
+            /** @enum {string} */
+            category: "CUSTOMER_REQUEST" | "NON_PAYMENT" | "OTHER_PRODUCT" | "OTHER";
+            reason: string;
         };
     };
     responses: never;
@@ -46666,6 +47110,1047 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                plan?: string;
+                interval?: "MONTH" | "YEAR";
+                from?: string;
+                to?: string;
+                sort?: "business" | "-business" | "plan" | "-plan" | "interval" | "-interval" | "status" | "-status" | "mrr" | "-mrr" | "next" | "-next";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionListResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    exportSubscriptions: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                plan?: string;
+                interval?: "MONTH" | "YEAR";
+                from?: string;
+                to?: string;
+                sort?: "business" | "-business" | "plan" | "-plan" | "interval" | "-interval" | "status" | "-status" | "mrr" | "-mrr" | "next" | "-next";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSubscriptionSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionCountsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    previewPlanChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanChoiceInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionChangeResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    changeSubscriptionPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionChangeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    removePlannedChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionRequestInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    extendTrial: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorTrialInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    pauseSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionReasonInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    resumeSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionReasonInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cancelSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionCancelInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    keepSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionRequestInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

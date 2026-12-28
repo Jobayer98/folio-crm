@@ -98,7 +98,7 @@ Billing:
     plan: {$ref: "#/BillingPlan"}
     addons: {type: array, items: {$ref: "#/BillingHeldAddon"}}
     discount: {$ref: "#/BillingDiscount"}
-    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED]}
+    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED]}
     seats: {$ref: "#/BillingSeats"}
     meters: {type: array, items: {$ref: "#/BillingMeter"}}
     trialEndsAt: {type: string, format: date-time, nullable: true}

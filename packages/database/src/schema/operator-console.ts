@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, customType, date, doublePrecision, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { securityEventKinds } from "./auth.js";
+import type { CancelCategory, SubscriptionEventDetails, SubscriptionEventKind } from "./billing.js";
 import { workspaces } from "./tenancy.js";
 
 // The people who run Folio, apart from `users`. These tables belong to no workspace, so access is by database role: the
@@ -244,7 +245,7 @@ export const operatorBusinesses = pgView("operator_businesses", {
   priceMinor: integer("price_minor"),
   priceCurrency: text("price_currency"),
   entitlements: jsonb("entitlements").$type<Record<string, number>>(),
-  subscriptionState: text("subscription_state").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED">(),
+  subscriptionState: text("subscription_state").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED">(),
   seats: integer("seats"),
   trialEndsAt: instant("trial_ends_at"),
   periodEndsAt: instant("period_ends_at"),
@@ -283,7 +284,7 @@ export const operatorBusinesses = pgView("operator_businesses", {
 export const operatorSubscriptions = pgView("operator_subscriptions", {
   businessId: uuid("business_id").notNull(),
   planCode: text("plan_code").notNull(),
-  state: text("state").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED">().notNull(),
+  state: text("state").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED">().notNull(),
   seats: integer("seats").notNull(),
   trialEndsAt: instant("trial_ends_at"),
   graceEndsAt: instant("grace_ends_at"),
@@ -305,6 +306,72 @@ export const operatorSubscriptions = pgView("operator_subscriptions", {
     select coalesce(sum(h.quantity * coalesce(case s.interval when 'YEAR' then a.yearly_minor else a.monthly_minor end, 0)::numeric), 0) as minor
     from subscription_addons h join billing_addons a on a.id = h.addon_id where h.workspace_id = s.workspace_id
   ) x`);
+
+/**
+ * One row per subscription as staff read it. One whose trial ran out reads as expired, one that was canceled as canceled,
+ * and one that is not paid as past due for as long as the provider still has it, also after its business became read-only.
+ */
+export const operatorSubscriptionList = pgView("operator_subscription_list", {
+  businessId: uuid("business_id").notNull(),
+  businessName: text("business_name").notNull(),
+  businessStatus: text("business_status").$type<"ACTIVE" | "SUSPENDED" | "ERASING">().notNull(),
+  planCode: text("plan_code").notNull(),
+  planName: text("plan_name").notNull(),
+  planVersion: integer("plan_version").notNull(),
+  currency: text("currency").notNull(),
+  interval: text("interval").$type<"MONTH" | "YEAR">().notNull(),
+  seats: integer("seats").notNull(),
+  status: text("status").$type<"TRIALING" | "ACTIVE" | "PAST_DUE" | "PAUSED" | "CANCELED" | "EXPIRED">().notNull(),
+  ending: boolean("ending").notNull(),
+  readOnly: boolean("read_only").notNull(),
+  mrrMinor: doublePrecision("mrr_minor").notNull(),
+  nextKind: text("next_kind").$type<"TRIAL_ENDS" | "RENEWS" | "ENDS" | "READ_ONLY" | "PAUSED" | "CANCELED" | "EXPIRED">(),
+  nextAt: instant("next_at"),
+  pendingKind: text("pending_kind").$type<SubscriptionEventKind>(),
+  startedAt: instant("started_at").notNull(),
+  periodEndsAt: instant("period_ends_at"),
+  plannedPlanCode: text("planned_plan_code"),
+  plannedPlanName: text("planned_plan_name"),
+  plannedPlanVersion: integer("planned_plan_version"),
+  plannedInterval: text("planned_interval").$type<"MONTH" | "YEAR">(),
+  plannedMinor: doublePrecision("planned_minor"),
+  plannedAt: instant("planned_at"),
+  couponId: uuid("coupon_id"),
+  discountEndsAt: instant("discount_ends_at"),
+}).with({ securityInvoker: true }).as(sql`
+  select x.workspace_id as business_id, w.name as business_name, case when w.status <> 'ACTIVE' then 'ERASING' when w.suspended_at is not null then 'SUSPENDED' else 'ACTIVE' end as business_status,
+    x.plan_code, p.name as plan_name, v.number as plan_version, p.currency, x.interval, x.seats, x.status, x.now_state = 'CANCELING' as ending, x.now_state in ('PAUSED', 'LOCKED') as read_only,
+    case when x.now_state in ('ACTIVE', 'CANCELING', 'PAST_DUE') then round(r.recurring_minor::numeric / case x.interval when 'YEAR' then 12 else 1 end) else 0 end::double precision as mrr_minor,
+    case when x.now_state = 'CANCELING' then 'ENDS' else case x.status when 'TRIALING' then 'TRIAL_ENDS' when 'ACTIVE' then case when x.period_ends_at is not null then 'RENEWS' end when 'PAST_DUE' then case when x.now_state = 'PAST_DUE' then 'READ_ONLY' end else x.status end end as next_kind,
+    case x.status when 'TRIALING' then x.trial_ends_at when 'ACTIVE' then x.period_ends_at when 'PAST_DUE' then case when x.now_state = 'PAST_DUE' then x.grace_ends_at end when 'PAUSED' then x.paused_at
+      when 'CANCELED' then coalesce(x.ended_at, x.period_ends_at) else coalesce(x.ended_at, x.trial_ends_at) end as next_at,
+    e.kind as pending_kind, x.created_at as started_at, x.period_ends_at, x.planned_plan_code, q.name as planned_plan_name, n.number as planned_plan_version, x.planned_interval, x.planned_minor::double precision as planned_minor, x.planned_at,
+    r.coupon_id, x.discount_ends_at
+  from (
+    select s.*, ${subscriptionState} as now_state,
+      case ${subscriptionState} when 'LOCKED' then case when s.state = 'TRIALING' or s.ended_as = 'EXPIRED' then 'EXPIRED' when s.state = 'CANCELING' or s.ended_as = 'CANCELED' then 'CANCELED' else 'PAST_DUE' end
+        when 'CANCELING' then 'ACTIVE' else s.state end as status
+    from (select workspace_id, plan_code, plan_version_id, interval, state, seats, trial_ends_at, period_ends_at, grace_ends_at, paused_at, ended_at, ended_as, planned_plan_code, planned_plan_version_id, planned_interval, planned_minor, planned_at, discount_ends_at, created_at from subscriptions) s
+  ) x
+  join workspaces w on w.id = x.workspace_id join billing_plans p on p.code = x.plan_code join billing_plan_versions v on v.id = x.plan_version_id join operator_subscriptions r on r.business_id = x.workspace_id
+  left join billing_plans q on q.code = x.planned_plan_code left join billing_plan_versions n on n.id = x.planned_plan_version_id
+  left join subscription_events e on e.workspace_id = x.workspace_id and e.state = 'SENDING'`);
+
+/** The history of every subscription with the names of the operators who asked for something. */
+export const operatorSubscriptionEvents = pgView("operator_subscription_events", {
+  id: uuid("id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  kind: text("kind").$type<SubscriptionEventKind>().notNull(),
+  state: text("state").$type<"SENDING" | "DONE" | "FAILED">().notNull(),
+  details: jsonb("details").$type<SubscriptionEventDetails>().notNull(),
+  category: text("category").$type<CancelCategory>(),
+  reason: text("reason"),
+  requestedBy: text("requested_by"),
+  failureCode: text("failure_code"),
+  occurredAt: instant("occurred_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select e.id, e.workspace_id as business_id, e.kind, e.state, e.details, e.category, e.reason, o.name as requested_by, e.failure_code, e.occurred_at
+  from subscription_events e left join operators o on o.id = e.requested_by`);
 
 /** Every coupon with how often it is used and what can be done with it now. A use that a checkout holds counts as taken. */
 export const operatorCoupons = pgView("operator_coupons", {

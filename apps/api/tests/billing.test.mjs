@@ -250,7 +250,7 @@ test("TC-BIL-001, TC-BIL-003 subscriptions and what a plan allows", async (t) =>
     const purger = app.get(Participants).find(ErasurePurgers, "billing.workspace");
     const removed = [];
     while (removed.at(-1) !== 0) removed.push(await purger.purge(drizzle(admin), id, 2));
-    assert.deepEqual(removed, [2, 1, 1, 0]);
+    assert.deepEqual(removed, [1, 2, 1, 1, 0], "its history, its meters and itself");
     assert.ok((await count("select count(*) from subscriptions")) > 0, "nobody else's");
   });
 

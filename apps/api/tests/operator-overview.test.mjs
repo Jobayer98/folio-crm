@@ -142,11 +142,15 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     await subscribe("Month ends", "basic", "TRIALING", 5, { trial: later(3.1) });
     await subscribe("Eleven months", "basic", "TRIALING", 5, { trial: later(-1) });
     await subscribe("Before the chart", "basic", "LOCKED", 5);
+    // Open invoices of past-due subscriptions are what is unpaid; paid ones and those of others are not.
+    for (const [name, number, status, due] of [["Before midnight", 1, "OPEN", 7000], ["Before midnight", 2, "OPEN", 500], ["Before midnight", 3, "PAID", 0], ["Today", 4, "OPEN", 900]]) {
+      await admin.query("insert into billing_invoices (workspace_id, provider_invoice_id, status, currency, subtotal_minor, discount_minor, total_minor, due_minor, lines, attempts, issued_at) values ($1, 'in_' || $2::int, $3, 'EUR', 10000, 0, 10000, $4, '[]', 1, now())", [spaces[name].id, number, status, due]);
+    }
     const { subscriptions, revenue, attention } = await get();
     assert.deepEqual([subscriptions.active, subscriptions.trialing, subscriptions.pastDue].map(({ value }) => value), [3, 2, 1]);
     assert.deepEqual(subscriptions.plans.map(({ code, active, trialing, pastDue, trialsEnding }) => [code, active, trialing, pastDue, trialsEnding]), [["basic", 1, 2, 0, 1], ["dollar", 1, 0, 0, 0], ["yearly", 1, 0, 1, 0]]);
     // 3 × 19.00 and 8 × 100.00 / 12 in euro; 2 × 25.00 in dollars.
-    assert.deepEqual(revenue.currencies.map(({ currency, mrr, pastDueMinor }) => [currency, mrr.value, pastDueMinor]), [["EUR", 5700 + 6667, 833], ["USD", 5000, 0]]);
+    assert.deepEqual(revenue.currencies.map(({ currency, mrr, pastDueMinor }) => [currency, mrr.value, pastDueMinor]), [["EUR", 5700 + 6667, 7500], ["USD", 5000, 0]]);
     assert.deepEqual(revenue.plans, [{ code: "basic", currency: "EUR", mrrMinor: 5700 }, { code: "dollar", currency: "USD", mrrMinor: 5000 }, { code: "yearly", currency: "EUR", mrrMinor: 6667 }]);
     assert.deepEqual([attention.pastDue, attention.trialsEnding], [1, 1]);
   });

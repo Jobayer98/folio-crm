@@ -265,6 +265,30 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorRefunds"
   "/api/v1/operator/billing/refunds/export":
     $ref: "./modules/operator-console/paths.yaml#/operatorRefundsExport"
+  "/api/v1/operator/subscriptions":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptions"
+  "/api/v1/operator/subscriptions/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionsExport"
+  "/api/v1/operator/subscriptions-summary":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionsSummary"
+  "/api/v1/operator/subscriptions/{businessId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscription"
+  "/api/v1/operator/subscriptions/{businessId}/plan-preview":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionPlanPreview"
+  "/api/v1/operator/subscriptions/{businessId}/plan":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionPlan"
+  "/api/v1/operator/subscriptions/{businessId}/remove-planned-change":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionPlannedChange"
+  "/api/v1/operator/subscriptions/{businessId}/trial":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionTrial"
+  "/api/v1/operator/subscriptions/{businessId}/pause":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionPause"
+  "/api/v1/operator/subscriptions/{businessId}/resume":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionResume"
+  "/api/v1/operator/subscriptions/{businessId}/cancel":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionCancel"
+  "/api/v1/operator/subscriptions/{businessId}/keep":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSubscriptionKeep"
   "/api/v1/operator/coupons":
     $ref: "./modules/operator-console/paths.yaml#/operatorCoupons"
   "/api/v1/operator/coupons/export":
@@ -961,6 +985,46 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorBusinessAddon"
     OperatorBusinessCoupon:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorBusinessCoupon"
+    OperatorSubscriptionSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionSummary"
+    OperatorSubscriptionListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionListResponse"
+    OperatorSubscriptionMrr:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionMrr"
+    OperatorSubscriptionOffer:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionOffer"
+    OperatorSubscriptionPlanName:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionPlanName"
+    OperatorSubscriptionCounts:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionCounts"
+    OperatorSubscriptionCountsResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionCountsResponse"
+    OperatorSubscriptionAddon:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionAddon"
+    OperatorSubscriptionEvent:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionEvent"
+    OperatorSubscription:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscription"
+    OperatorSubscriptionResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionResponse"
+    OperatorSubscriptionChangeLimit:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionChangeLimit"
+    OperatorSubscriptionChange:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionChange"
+    OperatorSubscriptionChangeResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionChangeResponse"
+    OperatorPlanChoiceInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanChoiceInput"
+    OperatorSubscriptionChangeInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionChangeInput"
+    OperatorSubscriptionRequestInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionRequestInput"
+    OperatorSubscriptionReasonInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionReasonInput"
+    OperatorTrialInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorTrialInput"
+    OperatorSubscriptionCancelInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorSubscriptionCancelInput"
     OperatorCouponPlan:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponPlan"
     OperatorCoupon:

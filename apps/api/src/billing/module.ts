@@ -8,13 +8,14 @@ import { Payments } from "./payments.js";
 import { PlanPrices } from "./plan-prices.js";
 import { BillingProvider } from "./provider.js";
 import { Stripe } from "./stripe.js";
+import { SubscriptionActions } from "./subscription-actions.js";
 import { Subscriptions } from "./subscriptions.js";
 
 /** Billing: which plan a workspace has, whether it is paid, and what it allows. Others ask through Platform. */
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [BillingController, BillingPlansController, BillingWebhookController],
-  providers: [Subscriptions, Payments, NoticeMail, PlanPrices, MoneyActions, { provide: BillingProvider, useClass: Stripe }],
-  exports: [PlanPrices, MoneyActions],
+  providers: [Subscriptions, Payments, NoticeMail, PlanPrices, MoneyActions, SubscriptionActions, { provide: BillingProvider, useClass: Stripe }],
+  exports: [PlanPrices, MoneyActions, SubscriptionActions],
 })
 export class BillingModule {}

@@ -23,7 +23,7 @@ export type PlanEntitlements = Partial<Record<(typeof entitlementKeys)[number], 
 export const planIntervals = ["MONTH", "YEAR"] as const;
 export type PlanInterval = (typeof planIntervals)[number];
 
-export const subscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] as const;
+export const subscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED", "LOCKED"] as const;
 export type SubscriptionState = (typeof subscriptionStates)[number];
 
 /** The parts of Folio a plan can include (BR-OPS-030). What each one needs, and whether it can be sold, is Billing's to say. */
@@ -284,6 +284,16 @@ export const subscriptions = pgTable(
     trialEndsAt: instant("trial_ends_at"),
     periodEndsAt: instant("period_ends_at"),
     graceEndsAt: instant("grace_ends_at"),
+    pausedAt: instant("paused_at"),
+    /** When it ended and how: a trial that nobody paid for, or a subscription that was canceled. An unpaid one has not ended. */
+    endedAt: instant("ended_at"),
+    endedAs: text("ended_as").$type<"EXPIRED" | "CANCELED">(),
+    // What the provider changes at the next renewal, and what one interval costs then before a coupon (BR-OPS-023).
+    plannedPlanCode: text("planned_plan_code"),
+    plannedPlanVersionId: uuid("planned_plan_version_id"),
+    plannedInterval: text("planned_interval").$type<PlanInterval>(),
+    plannedMinor: bigint("planned_minor", { mode: "number" }),
+    plannedAt: instant("planned_at"),
     // The plan whose longer run history still applies for a while after a change (BR-BIL-011).
     previousPlanCode: text("previous_plan_code").references(() => billingPlans.code, { onDelete: "restrict" }),
     previousPlanVersionId: uuid("previous_plan_version_id").references(() => billingPlanVersions.id, { onDelete: "restrict" }),
@@ -305,11 +315,15 @@ export const subscriptions = pgTable(
     version: integer("version").notNull().default(1),
   },
   (t) => [
-    check("subscriptions_state", sql`${t.state} in ('TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELING', 'LOCKED')`),
+    check("subscriptions_state", sql`${t.state} in ('TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELING', 'PAUSED', 'LOCKED')`),
     check(
       "subscriptions_dates",
       sql`(${t.state} <> 'TRIALING' or ${t.trialEndsAt} is not null) and (${t.state} <> 'PAST_DUE' or ${t.graceEndsAt} is not null) and (${t.state} <> 'CANCELING' or ${t.periodEndsAt} is not null)`,
     ),
+    check("subscriptions_paused", sql`(${t.state} = 'PAUSED') = (${t.pausedAt} is not null)`),
+    check("subscriptions_ended", sql`(${t.endedAt} is null) = (${t.endedAs} is null) and ${t.endedAs} in ('EXPIRED', 'CANCELED')`),
+    check("subscriptions_planned", sql`num_nonnulls(${t.plannedPlanCode}, ${t.plannedPlanVersionId}, ${t.plannedInterval}, ${t.plannedMinor}, ${t.plannedAt}) in (0, 5) and ${t.plannedInterval} in ('MONTH', 'YEAR')`),
+    foreignKey({ name: "subscriptions_planned_version", columns: [t.plannedPlanCode, t.plannedPlanVersionId], foreignColumns: [billingPlanVersions.planCode, billingPlanVersions.id] }).onDelete("restrict"),
     check("subscriptions_previous", sql`(${t.previousPlanCode} is null) = (${t.planChangedAt} is null) and (${t.previousPlanCode} is null) = (${t.previousPlanVersionId} is null)`),
     check("subscriptions_interval", sql`${t.interval} in ('MONTH', 'YEAR')`),
     foreignKey({ name: "subscriptions_plan_version", columns: [t.planCode, t.planVersionId], foreignColumns: [billingPlanVersions.planCode, billingPlanVersions.id] }).onDelete("restrict"),
@@ -320,6 +334,79 @@ export const subscriptions = pgTable(
     uniqueIndex("subscriptions_provider_customer").on(t.providerCustomerId),
     index("subscriptions_coupon").on(t.couponId),
     check("subscriptions_discount", sql`${t.discountEndsAt} is null or ${t.couponId} is not null`),
+  ],
+);
+
+/** What happened to a subscription: by itself, at the provider, or because an operator asked for it. */
+export const subscriptionEventKinds = [
+  "TRIAL_STARTED",
+  "TRIAL_EXTENDED",
+  "TRIAL_REOPENED",
+  "TRIAL_ENDED",
+  "STARTED",
+  "PLAN_CHANGED",
+  "CHANGE_PLANNED",
+  "CHANGE_REMOVED",
+  "PAYMENT_FAILED",
+  "RECOVERED",
+  "LOCKED",
+  "PAUSED",
+  "RESUMED",
+  "CANCEL_PLANNED",
+  "CANCEL_REMOVED",
+  "CANCELED",
+] as const;
+export type SubscriptionEventKind = (typeof subscriptionEventKinds)[number];
+export const cancelCategories = ["CUSTOMER_REQUEST", "NON_PAYMENT", "OTHER_PRODUCT", "OTHER"] as const;
+export type CancelCategory = (typeof cancelCategories)[number];
+/** For people to read. Prices are in the smallest unit of `currency`, times in ISO form. */
+export interface SubscriptionEventDetails {
+  from?: string;
+  to?: string;
+  interval?: PlanInterval;
+  /** What the change adds to the next invoice. */
+  prorationMinor?: number;
+  currency?: string;
+  days?: number;
+  at?: string;
+}
+
+/**
+ * The history of a subscription. A request of an operator is written here before the provider hears of it: `SENDING` until
+ * a reading of the subscription shows whether it was carried out, and until then no other one can be made (BR-OPS-022).
+ */
+export const subscriptionEvents = pgTable(
+  "subscription_events",
+  {
+    /** Of a request: chosen by whoever asks, so that a repeat is the same request. */
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    kind: text("kind").$type<SubscriptionEventKind>().notNull(),
+    state: text("state").$type<"SENDING" | "DONE" | "FAILED">().notNull().default("DONE"),
+    details: jsonb("details").$type<SubscriptionEventDetails>().notNull().default({}),
+    /** The version of a plan that a request is about. */
+    planVersionId: uuid("plan_version_id").references(() => billingPlanVersions.id, { onDelete: "restrict" }),
+    /** The provider's price or subscription that tells whether the request was carried out. */
+    providerRef: text("provider_ref"),
+    category: text("category").$type<CancelCategory>(),
+    reason: text("reason"),
+    /** The operator, without a foreign key, because Billing does not know the console. */
+    requestedBy: uuid("requested_by"),
+    failureCode: text("failure_code"),
+    occurredAt: instant("occurred_at").default(sql`clock_timestamp()`).notNull(),
+  },
+  (t) => [
+    check("subscription_events_kind", sql`${t.kind} in (${sql.raw(subscriptionEventKinds.map((kind) => `'${kind}'`).join(", "))})`),
+    check("subscription_events_state", sql`${t.state} = 'DONE' or (${t.state} in ('SENDING', 'FAILED') and ${t.requestedBy} is not null)`),
+    check("subscription_events_details", sql`jsonb_typeof(${t.details}) = 'object' and octet_length(${t.details}::text) <= 4096`),
+    check("subscription_events_category", sql`${t.category} in ('CUSTOMER_REQUEST', 'NON_PAYMENT', 'OTHER_PRODUCT', 'OTHER')`),
+    check("subscription_events_reason", sql`char_length(${t.reason}) between 10 and 500 and (${t.reason} is null or ${t.requestedBy} is not null)`),
+    check("subscription_events_failure", sql`char_length(${t.failureCode}) <= 100 and (${t.failureCode} is null or ${t.state} = 'FAILED')`),
+    check("subscription_events_provider", sql`${t.providerRef} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    index("subscription_events_time").on(t.workspaceId, t.occurredAt),
+    uniqueIndex("subscription_events_one_sending").on(t.workspaceId).where(sql`${t.state} = 'SENDING'`),
   ],
 );
 

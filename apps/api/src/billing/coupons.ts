@@ -90,6 +90,10 @@ export async function redeemCoupon(tx: Transaction, workspaceId: string, couponI
 
 export const couponExists = async (tx: Transaction, id: string) => (await tx.select({ id: coupons.id }).from(coupons).where(eq(coupons.id, id))).length > 0;
 
+/** What is left of an amount after a coupon. */
+export const discounted = (minor: number, coupon: Pick<CouponTerms, "percent" | "amountMinor"> | null) =>
+  coupon ? Math.max(0, Math.round((minor * (100 - (coupon.percent ?? 0))) / 100) - (coupon.amountMinor ?? 0)) : minor;
+
 /** The discount that runs now, for the workspace's own page. */
 export async function runningDiscount(tx: Transaction, workspaceId: string) {
   const [found] = await tx

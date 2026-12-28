@@ -69,6 +69,14 @@ export const operatorActions = [
   "session.end",
   "session.revoke",
   "session.start",
+  "subscription.cancel",
+  "subscription.change-plan",
+  "subscription.export",
+  "subscription.extend-trial",
+  "subscription.keep",
+  "subscription.pause",
+  "subscription.remove-planned-change",
+  "subscription.resume",
   "user.disable",
   "user.enable",
   "user.end-session",
@@ -78,7 +86,7 @@ export const operatorActions = [
   "user.unlock",
 ] as const;
 /** The kinds of things an entry can be about. */
-export const operatorResources = ["business", "coupon", "delivery", "invoice", "job", "operator", "payment", "plan", "role", "session", "user"] as const;
+export const operatorResources = ["business", "coupon", "delivery", "invoice", "job", "operator", "payment", "plan", "role", "session", "subscription", "user"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;

@@ -9338,6 +9338,1144 @@
         }
       }
     },
+    "/api/v1/operator/subscriptions": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listSubscriptions",
+        "x-operator-permission": "subscriptions.view",
+        "summary": "List subscriptions",
+        "description": "`from` and `to` are about the next date: the end of a trial or period, or the day it ended or was paused.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTH",
+                "YEAR"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "-business",
+                "plan",
+                "-plan",
+                "interval",
+                "-interval",
+                "status",
+                "-status",
+                "mrr",
+                "-mrr",
+                "next",
+                "-next"
+              ],
+              "default": "-mrr"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of subscriptions.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/export": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "exportSubscriptions",
+        "x-operator-permission": "subscriptions.view",
+        "summary": "Download the filtered subscriptions as CSV",
+        "description": "Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "plan",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTH",
+                "YEAR"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "-business",
+                "plan",
+                "-plan",
+                "interval",
+                "-interval",
+                "status",
+                "-status",
+                "mrr",
+                "-mrr",
+                "next",
+                "-next"
+              ],
+              "default": "-mrr"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 CSV with a byte-order mark.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Rows": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Export-Complete": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions-summary": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getSubscriptionSummary",
+        "x-operator-permission": "subscriptions.view",
+        "summary": "Count subscriptions, and list what can be sold",
+        "description": "MRR for each currency on its own (BR-OPS-028), the subscriptions in each state, and the plans on sale with their prices.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figures.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionCountsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getSubscription",
+        "x-operator-permission": "subscriptions.view",
+        "summary": "Read a subscription",
+        "description": "Its plan, next renewal, planned change and latest 200 events. The owner's email needs `businesses.view`.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subscription.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/plan-preview": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "previewPlanChange",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Work out what another plan would do",
+        "description": "Changes nothing. Price, timing, the difference that Stripe would add, limits already exceeded and modules lost (BR-OPS-023). 409 PLAN_NOT_AVAILABLE, PLAN_UNCHANGED, SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorPlanChoiceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the change does.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/plan": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "changeSubscriptionPlan",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Change the plan, or start a new subscription",
+        "description": "An upgrade applies now, a downgrade and another interval at the next renewal, and an ended subscription starts again and is paid at once (BR-OPS-023). 409 VERSION_CONFLICT, PLAN_NOT_AVAILABLE, PLAN_UNCHANGED, SUBSCRIPTION_STATE, SUBSCRIPTION_EXISTS, NO_PAYMENT_METHOD, PAYMENT_DECLINED or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSubscriptionChangeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/remove-planned-change": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "removePlannedChange",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Remove the change planned for the renewal",
+        "description": "The plan stays as it is. 409 SUBSCRIPTION_STATE when nothing is planned. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSubscriptionRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/trial": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "extendTrial",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Extend or reopen a trial",
+        "description": "3, 7 or 14 days more; an expired trial goes on from now (BR-OPS-024). 409 SUBSCRIPTION_STATE. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorTrialInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/pause": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "pauseSubscription",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Pause a subscription",
+        "description": "Nothing is charged and the business is read-only until it is resumed (BR-OPS-024). 409 SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSubscriptionReasonInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/resume": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "resumeSubscription",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Resume a paused subscription",
+        "description": "A new period starts today and is paid at once (BR-OPS-024). 409 SUBSCRIPTION_STATE, PAYMENT_DECLINED or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSubscriptionReasonInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/cancel": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "cancelSubscription",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Cancel a subscription",
+        "description": "At the end of the paid period, or now without a refund (BR-OPS-024). Where no paid period runs, only now. 409 SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSubscriptionCancelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/subscriptions/{businessId}/keep": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "keepSubscription",
+        "x-operator-permission": "subscriptions.manage",
+        "summary": "Take back a planned cancellation",
+        "description": "The subscription renews as before. 409 SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSubscriptionRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription as it is now. `pending` names the request while its result is unknown.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/coupons": {
       "get": {
         "tags": [
@@ -40165,7 +41303,8 @@
               "TRIALING",
               "ACTIVE",
               "PAST_DUE",
-              "CANCELING"
+              "CANCELING",
+              "PAUSED"
             ]
           },
           "interval": {
@@ -40510,6 +41649,1139 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        }
+      },
+      "OperatorSubscriptionSummary": {
+        "type": "object",
+        "required": [
+          "businessId",
+          "businessName",
+          "businessStatus",
+          "planCode",
+          "planName",
+          "planVersion",
+          "currency",
+          "interval",
+          "seats",
+          "status",
+          "ending",
+          "readOnly",
+          "mrrMinor",
+          "nextKind",
+          "nextAt",
+          "pending",
+          "actions"
+        ],
+        "properties": {
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "businessName": {
+            "type": "string"
+          },
+          "businessStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ERASING"
+            ]
+          },
+          "planCode": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "planVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "currency": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIALING",
+              "ACTIVE",
+              "PAST_DUE",
+              "PAUSED",
+              "CANCELED",
+              "EXPIRED"
+            ]
+          },
+          "ending": {
+            "type": "boolean"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "mrrMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextKind": {
+            "type": "string",
+            "enum": [
+              "TRIAL_ENDS",
+              "RENEWS",
+              "ENDS",
+              "READ_ONLY",
+              "PAUSED",
+              "CANCELED",
+              "EXPIRED",
+              null
+            ],
+            "nullable": true
+          },
+          "nextAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pending": {
+            "type": "string",
+            "enum": [
+              "TRIAL_STARTED",
+              "TRIAL_EXTENDED",
+              "TRIAL_REOPENED",
+              "TRIAL_ENDED",
+              "STARTED",
+              "PLAN_CHANGED",
+              "CHANGE_PLANNED",
+              "CHANGE_REMOVED",
+              "PAYMENT_FAILED",
+              "RECOVERED",
+              "LOCKED",
+              "PAUSED",
+              "RESUMED",
+              "CANCEL_PLANNED",
+              "CANCEL_REMOVED",
+              "CANCELED",
+              null
+            ],
+            "nullable": true,
+            "description": "A request whose result Stripe has not confirmed yet."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CHANGE_PLAN",
+                "REMOVE_CHANGE",
+                "EXTEND_TRIAL",
+                "PAUSE",
+                "RESUME",
+                "CANCEL_AT_END",
+                "CANCEL_NOW",
+                "KEEP"
+              ]
+            },
+            "description": "What the state allows now."
+          }
+        }
+      },
+      "OperatorSubscriptionListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorSubscriptionMrr": {
+        "type": "object",
+        "required": [
+          "currency",
+          "mrrMinor"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "mrrMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorSubscriptionOffer": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "version",
+          "currency",
+          "monthlyMinor",
+          "yearlyMinor"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "currency": {
+            "type": "string"
+          },
+          "monthlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "yearlyMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        }
+      },
+      "OperatorSubscriptionPlanName": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorSubscriptionCounts": {
+        "type": "object",
+        "required": [
+          "mrr",
+          "active",
+          "ending",
+          "trialing",
+          "pastDue",
+          "paused",
+          "canceled",
+          "expired",
+          "plans",
+          "offers"
+        ],
+        "properties": {
+          "mrr": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionMrr"
+            }
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "trialing": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pastDue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paused": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "canceled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expired": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionPlanName"
+            }
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionOffer"
+            }
+          }
+        }
+      },
+      "OperatorSubscriptionCountsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorSubscriptionCounts"
+          }
+        }
+      },
+      "OperatorSubscriptionAddon": {
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "priceMinor"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorSubscriptionEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "from",
+          "to",
+          "interval",
+          "prorationMinor",
+          "currency",
+          "days",
+          "at",
+          "category",
+          "reason",
+          "by",
+          "failureCode",
+          "occurredAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TRIAL_STARTED",
+              "TRIAL_EXTENDED",
+              "TRIAL_REOPENED",
+              "TRIAL_ENDED",
+              "STARTED",
+              "PLAN_CHANGED",
+              "CHANGE_PLANNED",
+              "CHANGE_REMOVED",
+              "PAYMENT_FAILED",
+              "RECOVERED",
+              "LOCKED",
+              "PAUSED",
+              "RESUMED",
+              "CANCEL_PLANNED",
+              "CANCEL_REMOVED",
+              "CANCELED"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SENDING",
+              "DONE",
+              "FAILED"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR",
+              null
+            ],
+            "nullable": true
+          },
+          "prorationMinor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "days": {
+            "type": "integer",
+            "nullable": true
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUEST",
+              "NON_PAYMENT",
+              "OTHER_PRODUCT",
+              "OTHER",
+              null
+            ],
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "by": {
+            "type": "string",
+            "nullable": true,
+            "description": "The operator who asked for it."
+          },
+          "failureCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OperatorSubscription": {
+        "type": "object",
+        "required": [
+          "businessId",
+          "businessName",
+          "businessStatus",
+          "planCode",
+          "planName",
+          "planVersion",
+          "currency",
+          "interval",
+          "seats",
+          "status",
+          "ending",
+          "readOnly",
+          "mrrMinor",
+          "nextKind",
+          "nextAt",
+          "pending",
+          "actions",
+          "startedAt",
+          "periodEndsAt",
+          "ownerEmail",
+          "priceMinor",
+          "addons",
+          "coupon",
+          "planned",
+          "renewal",
+          "unpaid",
+          "events"
+        ],
+        "properties": {
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "businessName": {
+            "type": "string"
+          },
+          "businessStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ERASING"
+            ]
+          },
+          "planCode": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "planVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "currency": {
+            "type": "string"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIALING",
+              "ACTIVE",
+              "PAST_DUE",
+              "PAUSED",
+              "CANCELED",
+              "EXPIRED"
+            ]
+          },
+          "ending": {
+            "type": "boolean"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "mrrMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextKind": {
+            "type": "string",
+            "enum": [
+              "TRIAL_ENDS",
+              "RENEWS",
+              "ENDS",
+              "READ_ONLY",
+              "PAUSED",
+              "CANCELED",
+              "EXPIRED",
+              null
+            ],
+            "nullable": true
+          },
+          "nextAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pending": {
+            "type": "string",
+            "enum": [
+              "TRIAL_STARTED",
+              "TRIAL_EXTENDED",
+              "TRIAL_REOPENED",
+              "TRIAL_ENDED",
+              "STARTED",
+              "PLAN_CHANGED",
+              "CHANGE_PLANNED",
+              "CHANGE_REMOVED",
+              "PAYMENT_FAILED",
+              "RECOVERED",
+              "LOCKED",
+              "PAUSED",
+              "RESUMED",
+              "CANCEL_PLANNED",
+              "CANCEL_REMOVED",
+              "CANCELED",
+              null
+            ],
+            "nullable": true,
+            "description": "A request whose result Stripe has not confirmed yet."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CHANGE_PLAN",
+                "REMOVE_CHANGE",
+                "EXTEND_TRIAL",
+                "PAUSE",
+                "RESUME",
+                "CANCEL_AT_END",
+                "CANCEL_NOW",
+                "KEEP"
+              ]
+            },
+            "description": "What the state allows now."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "periodEndsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ownerEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "addons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionAddon"
+            }
+          },
+          "coupon": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "id",
+              "code",
+              "percent",
+              "amountMinor",
+              "currency",
+              "endsAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "code": {
+                "type": "string"
+              },
+              "percent": {
+                "type": "integer",
+                "nullable": true
+              },
+              "amountMinor": {
+                "type": "integer",
+                "nullable": true
+              },
+              "currency": {
+                "type": "string",
+                "nullable": true
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          },
+          "planned": {
+            "type": "object",
+            "nullable": true,
+            "description": "What changes at the next renewal.",
+            "required": [
+              "planCode",
+              "planName",
+              "planVersion",
+              "interval",
+              "amountMinor",
+              "at"
+            ],
+            "properties": {
+              "planCode": {
+                "type": "string"
+              },
+              "planName": {
+                "type": "string"
+              },
+              "planVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "interval": {
+                "type": "string",
+                "enum": [
+                  "MONTH",
+                  "YEAR"
+                ]
+              },
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "renewal": {
+            "type": "object",
+            "nullable": true,
+            "description": "The next invoice, before tax.",
+            "required": [
+              "at",
+              "amountMinor",
+              "discountMinor",
+              "differenceMinor",
+              "method",
+              "cardLast4"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "discountMinor": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "differenceMinor": {
+                "type": "integer",
+                "description": "From upgrades since the last invoice."
+              },
+              "method": {
+                "type": "string",
+                "nullable": true
+              },
+              "cardLast4": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "unpaid": {
+            "type": "object",
+            "nullable": true,
+            "description": "Open invoices.",
+            "required": [
+              "invoices",
+              "amountMinor",
+              "currency",
+              "invoiceId"
+            ],
+            "properties": {
+              "invoices": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "currency": {
+                "type": "string"
+              },
+              "invoiceId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionEvent"
+            }
+          }
+        }
+      },
+      "OperatorSubscriptionResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorSubscription"
+          }
+        }
+      },
+      "OperatorSubscriptionChangeLimit": {
+        "type": "object",
+        "required": [
+          "key",
+          "used",
+          "limit"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "seats",
+              "storage_bytes",
+              "campaign_emails_month",
+              "whatsapp_conversations_month",
+              "ai_credits_month",
+              "sites",
+              "automation_rules",
+              "automation_runs_hour",
+              "automation_history_days",
+              "api_keys"
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorSubscriptionChange": {
+        "type": "object",
+        "required": [
+          "timing",
+          "at",
+          "planCode",
+          "planName",
+          "planVersion",
+          "interval",
+          "currency",
+          "seats",
+          "currentMinor",
+          "totalMinor",
+          "chargedMinor",
+          "prorationMinor",
+          "prorationAt",
+          "exceeded",
+          "modulesLost",
+          "addonsKept",
+          "addonsLost",
+          "replacesPlanned",
+          "payable",
+          "version"
+        ],
+        "properties": {
+          "timing": {
+            "type": "string",
+            "enum": [
+              "NOW",
+              "RENEWAL",
+              "START"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "planCode": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "planVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "seats": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "currentMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "chargedMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "prorationMinor": {
+            "type": "integer",
+            "nullable": true,
+            "description": "What Stripe would add to the next invoice. Null when nothing is added or it is not known before."
+          },
+          "prorationAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "exceeded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSubscriptionChangeLimit"
+            }
+          },
+          "modulesLost": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "addonsKept": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "addonsLost": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replacesPlanned": {
+            "type": "boolean"
+          },
+          "payable": {
+            "type": "boolean",
+            "description": "False when a new subscription cannot be paid because no payment method is saved."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorSubscriptionChangeResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorSubscriptionChange"
+          }
+        }
+      },
+      "OperatorPlanChoiceInput": {
+        "type": "object",
+        "required": [
+          "planCode",
+          "interval"
+        ],
+        "properties": {
+          "planCode": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          }
+        }
+      },
+      "OperatorSubscriptionChangeInput": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "planCode",
+          "interval",
+          "version",
+          "prorationAt",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A new ID for each request, and the same one when it is sent again."
+          },
+          "planCode": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "MONTH",
+              "YEAR"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "prorationAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "From the preview."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorSubscriptionRequestInput": {
+        "type": "object",
+        "required": [
+          "requestId"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A new ID for each request, and the same one when it is sent again."
+          }
+        }
+      },
+      "OperatorSubscriptionReasonInput": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A new ID for each request, and the same one when it is sent again."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorTrialInput": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "days",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A new ID for each request, and the same one when it is sent again."
+          },
+          "days": {
+            "type": "integer",
+            "enum": [
+              3,
+              7,
+              14
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorSubscriptionCancelInput": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "when",
+          "category",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A new ID for each request, and the same one when it is sent again."
+          },
+          "when": {
+            "type": "string",
+            "enum": [
+              "NOW",
+              "PERIOD_END"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUEST",
+              "NON_PAYMENT",
+              "OTHER_PRODUCT",
+              "OTHER"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
           }
         }
       },
@@ -43227,6 +45499,7 @@
               "ACTIVE",
               "PAST_DUE",
               "CANCELING",
+              "PAUSED",
               "LOCKED"
             ]
           },
@@ -47384,6 +49657,7 @@
               "ACTIVE",
               "PAST_DUE",
               "CANCELING",
+              "PAUSED",
               "LOCKED",
               null
             ],
@@ -47573,6 +49847,7 @@
               "ACTIVE",
               "PAST_DUE",
               "CANCELING",
+              "PAUSED",
               "LOCKED"
             ]
           },
@@ -47681,6 +49956,7 @@
               "ACTIVE",
               "PAST_DUE",
               "CANCELING",
+              "PAUSED",
               "LOCKED",
               null
             ],

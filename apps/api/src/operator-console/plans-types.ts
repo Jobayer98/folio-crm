@@ -163,7 +163,7 @@ export class OperatorPlanHistoryResponse {
   @ApiProperty({ type: Boolean }) more!: boolean;
 }
 
-const subscriberStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING"] as const;
+const subscriberStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED"] as const;
 export class OperatorPlanSubscriber {
   @ApiProperty({ type: String, format: "uuid" }) businessId!: string;
   @ApiProperty({ type: String }) name!: string;

@@ -663,7 +663,7 @@ OperatorBusinessSubscription:
     planCode: {type: string}
     planName: {type: string}
     planVersion: {type: integer, minimum: 1}
-    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED]}
+    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED]}
     interval: {type: string, enum: [MONTH, YEAR]}
     priceMinor: {type: integer, minimum: 0}
     currency: {type: string}
@@ -713,7 +713,7 @@ OperatorBusinessSummary:
     members: {type: integer, minimum: 0}
     planCode: {type: string, nullable: true}
     planName: {type: string, nullable: true}
-    subscription: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED, null], nullable: true}
+    subscription: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED, null], nullable: true}
     registeredAt: {type: string, format: date-time}
     lastActivityAt: {type: string, format: date-time, nullable: true}
     version: {type: integer, minimum: 1}
@@ -735,7 +735,7 @@ OperatorBusiness:
     members: {type: integer, minimum: 0}
     planCode: {type: string, nullable: true}
     planName: {type: string, nullable: true}
-    subscription: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, LOCKED, null], nullable: true}
+    subscription: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED, null], nullable: true}
     registeredAt: {type: string, format: date-time}
     lastActivityAt: {type: string, format: date-time, nullable: true}
     version: {type: integer, minimum: 1}
@@ -1438,7 +1438,7 @@ OperatorPlanSubscriber:
     businessId: {type: string, format: uuid}
     name: {type: string}
     number: {type: integer, minimum: 1}
-    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING]}
+    state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED]}
     interval: {type: string, enum: [MONTH, YEAR]}
     seats: {type: integer, minimum: 0}
 OperatorPlanSubscriberListResponse:
@@ -1883,3 +1883,268 @@ OperatorFoundInvoice:
     number: {type: string, nullable: true}
     businessName: {type: string}
     status: {type: string, enum: [OPEN, PAID, VOID, UNCOLLECTIBLE]}
+OperatorSubscriptionSummary:
+  type: object
+  required: [businessId, businessName, businessStatus, planCode, planName, planVersion, currency, interval, seats, status, ending, readOnly, mrrMinor, nextKind, nextAt, pending, actions]
+  properties:
+    businessId: {type: string, format: uuid}
+    businessName: {type: string}
+    businessStatus: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    planCode: {type: string}
+    planName: {type: string}
+    planVersion: {type: integer, minimum: 1}
+    currency: {type: string}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    seats: {type: integer, minimum: 1}
+    status: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, PAUSED, CANCELED, EXPIRED]}
+    ending: {type: boolean}
+    readOnly: {type: boolean}
+    mrrMinor: {type: integer, minimum: 0}
+    nextKind: {type: string, enum: [TRIAL_ENDS, RENEWS, ENDS, READ_ONLY, PAUSED, CANCELED, EXPIRED, null], nullable: true}
+    nextAt: {type: string, format: date-time, nullable: true}
+    pending: {type: string, enum: [TRIAL_STARTED, TRIAL_EXTENDED, TRIAL_REOPENED, TRIAL_ENDED, STARTED, PLAN_CHANGED, CHANGE_PLANNED, CHANGE_REMOVED, PAYMENT_FAILED, RECOVERED, LOCKED, PAUSED, RESUMED, CANCEL_PLANNED, CANCEL_REMOVED, CANCELED, null], nullable: true, description: A request whose result Stripe has not confirmed yet.}
+    actions: {type: array, items: {type: string, enum: [CHANGE_PLAN, REMOVE_CHANGE, EXTEND_TRIAL, PAUSE, RESUME, CANCEL_AT_END, CANCEL_NOW, KEEP]}, description: What the state allows now.}
+OperatorSubscriptionListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorSubscriptionSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorSubscriptionMrr:
+  type: object
+  required: [currency, mrrMinor]
+  properties:
+    currency: {type: string}
+    mrrMinor: {type: integer, minimum: 0}
+OperatorSubscriptionOffer:
+  type: object
+  required: [code, name, version, currency, monthlyMinor, yearlyMinor]
+  properties:
+    code: {type: string}
+    name: {type: string}
+    version: {type: integer, minimum: 1}
+    currency: {type: string}
+    monthlyMinor: {type: integer, minimum: 0, nullable: true}
+    yearlyMinor: {type: integer, minimum: 0, nullable: true}
+OperatorSubscriptionPlanName:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string}
+    name: {type: string}
+OperatorSubscriptionCounts:
+  type: object
+  required: [mrr, active, ending, trialing, pastDue, paused, canceled, expired, plans, offers]
+  properties:
+    mrr: {type: array, items: {$ref: "#/OperatorSubscriptionMrr"}}
+    active: {type: integer, minimum: 0}
+    ending: {type: integer, minimum: 0}
+    trialing: {type: integer, minimum: 0}
+    pastDue: {type: integer, minimum: 0}
+    paused: {type: integer, minimum: 0}
+    canceled: {type: integer, minimum: 0}
+    expired: {type: integer, minimum: 0}
+    plans: {type: array, items: {$ref: "#/OperatorSubscriptionPlanName"}}
+    offers: {type: array, items: {$ref: "#/OperatorSubscriptionOffer"}}
+OperatorSubscriptionCountsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorSubscriptionCounts"}
+OperatorSubscriptionAddon:
+  type: object
+  required: [name, quantity, priceMinor]
+  properties:
+    name: {type: string}
+    quantity: {type: integer, minimum: 1}
+    priceMinor: {type: integer, minimum: 0}
+OperatorSubscriptionEvent:
+  type: object
+  required: [id, kind, state, from, to, interval, prorationMinor, currency, days, at, category, reason, by, failureCode, occurredAt]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [TRIAL_STARTED, TRIAL_EXTENDED, TRIAL_REOPENED, TRIAL_ENDED, STARTED, PLAN_CHANGED, CHANGE_PLANNED, CHANGE_REMOVED, PAYMENT_FAILED, RECOVERED, LOCKED, PAUSED, RESUMED, CANCEL_PLANNED, CANCEL_REMOVED, CANCELED]}
+    state: {type: string, enum: [SENDING, DONE, FAILED]}
+    from: {type: string, nullable: true}
+    to: {type: string, nullable: true}
+    interval: {type: string, enum: [MONTH, YEAR, null], nullable: true}
+    prorationMinor: {type: integer, nullable: true}
+    currency: {type: string, nullable: true}
+    days: {type: integer, nullable: true}
+    at: {type: string, format: date-time, nullable: true}
+    category: {type: string, enum: [CUSTOMER_REQUEST, NON_PAYMENT, OTHER_PRODUCT, OTHER, null], nullable: true}
+    reason: {type: string, nullable: true}
+    by: {type: string, nullable: true, description: The operator who asked for it.}
+    failureCode: {type: string, nullable: true}
+    occurredAt: {type: string, format: date-time}
+OperatorSubscription:
+  type: object
+  required: [businessId, businessName, businessStatus, planCode, planName, planVersion, currency, interval, seats, status, ending, readOnly, mrrMinor, nextKind, nextAt, pending, actions, startedAt, periodEndsAt, ownerEmail, priceMinor, addons, coupon, planned, renewal, unpaid, events]
+  properties:
+    businessId: {type: string, format: uuid}
+    businessName: {type: string}
+    businessStatus: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    planCode: {type: string}
+    planName: {type: string}
+    planVersion: {type: integer, minimum: 1}
+    currency: {type: string}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    seats: {type: integer, minimum: 1}
+    status: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, PAUSED, CANCELED, EXPIRED]}
+    ending: {type: boolean}
+    readOnly: {type: boolean}
+    mrrMinor: {type: integer, minimum: 0}
+    nextKind: {type: string, enum: [TRIAL_ENDS, RENEWS, ENDS, READ_ONLY, PAUSED, CANCELED, EXPIRED, null], nullable: true}
+    nextAt: {type: string, format: date-time, nullable: true}
+    pending: {type: string, enum: [TRIAL_STARTED, TRIAL_EXTENDED, TRIAL_REOPENED, TRIAL_ENDED, STARTED, PLAN_CHANGED, CHANGE_PLANNED, CHANGE_REMOVED, PAYMENT_FAILED, RECOVERED, LOCKED, PAUSED, RESUMED, CANCEL_PLANNED, CANCEL_REMOVED, CANCELED, null], nullable: true, description: A request whose result Stripe has not confirmed yet.}
+    actions: {type: array, items: {type: string, enum: [CHANGE_PLAN, REMOVE_CHANGE, EXTEND_TRIAL, PAUSE, RESUME, CANCEL_AT_END, CANCEL_NOW, KEEP]}, description: What the state allows now.}
+    startedAt: {type: string, format: date-time}
+    periodEndsAt: {type: string, format: date-time, nullable: true}
+    ownerEmail: {type: string, nullable: true}
+    priceMinor: {type: integer, minimum: 0}
+    addons: {type: array, items: {$ref: "#/OperatorSubscriptionAddon"}}
+    coupon: 
+      type: object
+      nullable: true
+      required: [id, code, percent, amountMinor, currency, endsAt]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        percent: {type: integer, nullable: true}
+        amountMinor: {type: integer, nullable: true}
+        currency: {type: string, nullable: true}
+        endsAt: {type: string, format: date-time, nullable: true}
+    planned: 
+      type: object
+      nullable: true
+      description: What changes at the next renewal.
+      required: [planCode, planName, planVersion, interval, amountMinor, at]
+      properties:
+        planCode: {type: string}
+        planName: {type: string}
+        planVersion: {type: integer, minimum: 1}
+        interval: {type: string, enum: [MONTH, YEAR]}
+        amountMinor: {type: integer, minimum: 0}
+        at: {type: string, format: date-time}
+    renewal: 
+      type: object
+      nullable: true
+      description: The next invoice, before tax.
+      required: [at, amountMinor, discountMinor, differenceMinor, method, cardLast4]
+      properties:
+        at: {type: string, format: date-time}
+        amountMinor: {type: integer, minimum: 0}
+        discountMinor: {type: integer, minimum: 0}
+        differenceMinor: {type: integer, description: From upgrades since the last invoice.}
+        method: {type: string, nullable: true}
+        cardLast4: {type: string, nullable: true}
+    unpaid: 
+      type: object
+      nullable: true
+      description: Open invoices.
+      required: [invoices, amountMinor, currency, invoiceId]
+      properties:
+        invoices: {type: integer, minimum: 1}
+        amountMinor: {type: integer, minimum: 0}
+        currency: {type: string}
+        invoiceId: {type: string, format: uuid}
+    events: {type: array, items: {$ref: "#/OperatorSubscriptionEvent"}}
+OperatorSubscriptionResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorSubscription"}
+OperatorSubscriptionChangeLimit:
+  type: object
+  required: [key, used, limit]
+  properties:
+    key: {type: string, enum: [seats, storage_bytes, campaign_emails_month, whatsapp_conversations_month, ai_credits_month, sites, automation_rules, automation_runs_hour, automation_history_days, api_keys]}
+    used: {type: integer, minimum: 0}
+    limit: {type: integer, minimum: 0}
+OperatorSubscriptionChange:
+  type: object
+  required: [timing, at, planCode, planName, planVersion, interval, currency, seats, currentMinor, totalMinor, chargedMinor, prorationMinor, prorationAt, exceeded, modulesLost, addonsKept, addonsLost, replacesPlanned, payable, version]
+  properties:
+    timing: {type: string, enum: [NOW, RENEWAL, START]}
+    at: {type: string, format: date-time, nullable: true}
+    planCode: {type: string}
+    planName: {type: string}
+    planVersion: {type: integer, minimum: 1}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    currency: {type: string}
+    seats: {type: integer, minimum: 1}
+    currentMinor: {type: integer, minimum: 0}
+    totalMinor: {type: integer, minimum: 0}
+    chargedMinor: {type: integer, minimum: 0}
+    prorationMinor: {type: integer, nullable: true, description: What Stripe would add to the next invoice. Null when nothing is added or it is not known before.}
+    prorationAt: {type: string, format: date-time, nullable: true}
+    exceeded: {type: array, items: {$ref: "#/OperatorSubscriptionChangeLimit"}}
+    modulesLost: {type: array, items: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}}
+    addonsKept: {type: array, items: {type: string}}
+    addonsLost: {type: array, items: {type: string}}
+    replacesPlanned: {type: boolean}
+    payable: {type: boolean, description: False when a new subscription cannot be paid because no payment method is saved.}
+    version: {type: integer, minimum: 1}
+OperatorSubscriptionChangeResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorSubscriptionChange"}
+OperatorPlanChoiceInput:
+  type: object
+  required: [planCode, interval]
+  properties:
+    planCode: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
+    interval: {type: string, enum: [MONTH, YEAR]}
+OperatorSubscriptionChangeInput:
+  type: object
+  required: [requestId, planCode, interval, version, prorationAt, reason]
+  properties:
+    requestId: 
+      type: string
+      format: uuid
+      description: A new ID for each request, and the same one when it is sent again.
+    planCode: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    version: {type: integer, minimum: 1}
+    prorationAt: {type: string, format: date-time, nullable: true, description: From the preview.}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorSubscriptionRequestInput:
+  type: object
+  required: [requestId]
+  properties:
+    requestId: 
+      type: string
+      format: uuid
+      description: A new ID for each request, and the same one when it is sent again.
+OperatorSubscriptionReasonInput:
+  type: object
+  required: [requestId, reason]
+  properties:
+    requestId: 
+      type: string
+      format: uuid
+      description: A new ID for each request, and the same one when it is sent again.
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorTrialInput:
+  type: object
+  required: [requestId, days, reason]
+  properties:
+    requestId: 
+      type: string
+      format: uuid
+      description: A new ID for each request, and the same one when it is sent again.
+    days: {type: integer, enum: [3, 7, 14]}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorSubscriptionCancelInput:
+  type: object
+  required: [requestId, when, category, reason]
+  properties:
+    requestId: 
+      type: string
+      format: uuid
+      description: A new ID for each request, and the same one when it is sent again.
+    when: {type: string, enum: [NOW, PERIOD_END]}
+    category: {type: string, enum: [CUSTOMER_REQUEST, NON_PAYMENT, OTHER_PRODUCT, OTHER]}
+    reason: {type: string, minLength: 10, maxLength: 500}

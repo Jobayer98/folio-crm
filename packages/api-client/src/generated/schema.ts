@@ -1988,6 +1988,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List subscriptions
+         * @description `from` and `to` are about the next date: the end of a trial or period, or the day it ended or was paused.
+         */
+        get: operations["listSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered subscriptions as CSV
+         * @description Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+         */
+        get: operations["exportSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count subscriptions, and list what can be sold
+         * @description MRR for each currency on its own (BR-OPS-028), the subscriptions in each state, and the plans on sale with their prices.
+         */
+        get: operations["getSubscriptionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a subscription
+         * @description Its plan, next renewal, planned change and latest 200 events. The owner's email needs `businesses.view`.
+         */
+        get: operations["getSubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/plan-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Work out what another plan would do
+         * @description Changes nothing. Price, timing, the difference that Stripe would add, limits already exceeded and modules lost (BR-OPS-023). 409 PLAN_NOT_AVAILABLE, PLAN_UNCHANGED, SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED.
+         */
+        post: operations["previewPlanChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the plan, or start a new subscription
+         * @description An upgrade applies now, a downgrade and another interval at the next renewal, and an ended subscription starts again and is paid at once (BR-OPS-023). 409 VERSION_CONFLICT, PLAN_NOT_AVAILABLE, PLAN_UNCHANGED, SUBSCRIPTION_STATE, SUBSCRIPTION_EXISTS, NO_PAYMENT_METHOD, PAYMENT_DECLINED or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["changeSubscriptionPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/remove-planned-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the change planned for the renewal
+         * @description The plan stays as it is. 409 SUBSCRIPTION_STATE when nothing is planned. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["removePlannedChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend or reopen a trial
+         * @description 3, 7 or 14 days more; an expired trial goes on from now (BR-OPS-024). 409 SUBSCRIPTION_STATE. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["extendTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a subscription
+         * @description Nothing is charged and the business is read-only until it is resumed (BR-OPS-024). 409 SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["pauseSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused subscription
+         * @description A new period starts today and is paid at once (BR-OPS-024). 409 SUBSCRIPTION_STATE, PAYMENT_DECLINED or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["resumeSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a subscription
+         * @description At the end of the paid period, or now without a refund (BR-OPS-024). Where no paid period runs, only now. 409 SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["cancelSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/subscriptions/{businessId}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a planned cancellation
+         * @description The subscription renews as before. 409 SUBSCRIPTION_STATE or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         */
+        post: operations["keepSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/coupons": {
         parameters: {
             query?: never;
@@ -7851,7 +8091,7 @@ export interface components {
             name: string;
             number: number;
             /** @enum {string} */
-            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING";
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED";
             /** @enum {string} */
             interval: "MONTH" | "YEAR";
             seats: number;
@@ -7922,6 +8162,279 @@ export interface components {
             /** Format: date-time */
             endsAt: string | null;
         } | null;
+        OperatorSubscriptionSummary: {
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** @enum {string} */
+            businessStatus: "ACTIVE" | "SUSPENDED" | "ERASING";
+            planCode: string;
+            planName: string;
+            planVersion: number;
+            currency: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            seats: number;
+            /** @enum {string} */
+            status: "TRIALING" | "ACTIVE" | "PAST_DUE" | "PAUSED" | "CANCELED" | "EXPIRED";
+            ending: boolean;
+            readOnly: boolean;
+            mrrMinor: number;
+            /** @enum {string|null} */
+            nextKind: "TRIAL_ENDS" | "RENEWS" | "ENDS" | "READ_ONLY" | "PAUSED" | "CANCELED" | "EXPIRED" | null;
+            /** Format: date-time */
+            nextAt: string | null;
+            /**
+             * @description A request whose result Stripe has not confirmed yet.
+             * @enum {string|null}
+             */
+            pending: "TRIAL_STARTED" | "TRIAL_EXTENDED" | "TRIAL_REOPENED" | "TRIAL_ENDED" | "STARTED" | "PLAN_CHANGED" | "CHANGE_PLANNED" | "CHANGE_REMOVED" | "PAYMENT_FAILED" | "RECOVERED" | "LOCKED" | "PAUSED" | "RESUMED" | "CANCEL_PLANNED" | "CANCEL_REMOVED" | "CANCELED" | null;
+            /** @description What the state allows now. */
+            actions: ("CHANGE_PLAN" | "REMOVE_CHANGE" | "EXTEND_TRIAL" | "PAUSE" | "RESUME" | "CANCEL_AT_END" | "CANCEL_NOW" | "KEEP")[];
+        };
+        OperatorSubscriptionListResponse: {
+            data: components["schemas"]["OperatorSubscriptionSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorSubscriptionMrr: {
+            currency: string;
+            mrrMinor: number;
+        };
+        OperatorSubscriptionOffer: {
+            code: string;
+            name: string;
+            version: number;
+            currency: string;
+            monthlyMinor: number | null;
+            yearlyMinor: number | null;
+        };
+        OperatorSubscriptionPlanName: {
+            code: string;
+            name: string;
+        };
+        OperatorSubscriptionCounts: {
+            mrr: components["schemas"]["OperatorSubscriptionMrr"][];
+            active: number;
+            ending: number;
+            trialing: number;
+            pastDue: number;
+            paused: number;
+            canceled: number;
+            expired: number;
+            plans: components["schemas"]["OperatorSubscriptionPlanName"][];
+            offers: components["schemas"]["OperatorSubscriptionOffer"][];
+        };
+        OperatorSubscriptionCountsResponse: {
+            data: components["schemas"]["OperatorSubscriptionCounts"];
+        };
+        OperatorSubscriptionAddon: {
+            name: string;
+            quantity: number;
+            priceMinor: number;
+        };
+        OperatorSubscriptionEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "TRIAL_STARTED" | "TRIAL_EXTENDED" | "TRIAL_REOPENED" | "TRIAL_ENDED" | "STARTED" | "PLAN_CHANGED" | "CHANGE_PLANNED" | "CHANGE_REMOVED" | "PAYMENT_FAILED" | "RECOVERED" | "LOCKED" | "PAUSED" | "RESUMED" | "CANCEL_PLANNED" | "CANCEL_REMOVED" | "CANCELED";
+            /** @enum {string} */
+            state: "SENDING" | "DONE" | "FAILED";
+            from: string | null;
+            to: string | null;
+            /** @enum {string|null} */
+            interval: "MONTH" | "YEAR" | null;
+            prorationMinor: number | null;
+            currency: string | null;
+            days: number | null;
+            /** Format: date-time */
+            at: string | null;
+            /** @enum {string|null} */
+            category: "CUSTOMER_REQUEST" | "NON_PAYMENT" | "OTHER_PRODUCT" | "OTHER" | null;
+            reason: string | null;
+            /** @description The operator who asked for it. */
+            by: string | null;
+            failureCode: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        OperatorSubscription: {
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** @enum {string} */
+            businessStatus: "ACTIVE" | "SUSPENDED" | "ERASING";
+            planCode: string;
+            planName: string;
+            planVersion: number;
+            currency: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            seats: number;
+            /** @enum {string} */
+            status: "TRIALING" | "ACTIVE" | "PAST_DUE" | "PAUSED" | "CANCELED" | "EXPIRED";
+            ending: boolean;
+            readOnly: boolean;
+            mrrMinor: number;
+            /** @enum {string|null} */
+            nextKind: "TRIAL_ENDS" | "RENEWS" | "ENDS" | "READ_ONLY" | "PAUSED" | "CANCELED" | "EXPIRED" | null;
+            /** Format: date-time */
+            nextAt: string | null;
+            /**
+             * @description A request whose result Stripe has not confirmed yet.
+             * @enum {string|null}
+             */
+            pending: "TRIAL_STARTED" | "TRIAL_EXTENDED" | "TRIAL_REOPENED" | "TRIAL_ENDED" | "STARTED" | "PLAN_CHANGED" | "CHANGE_PLANNED" | "CHANGE_REMOVED" | "PAYMENT_FAILED" | "RECOVERED" | "LOCKED" | "PAUSED" | "RESUMED" | "CANCEL_PLANNED" | "CANCEL_REMOVED" | "CANCELED" | null;
+            /** @description What the state allows now. */
+            actions: ("CHANGE_PLAN" | "REMOVE_CHANGE" | "EXTEND_TRIAL" | "PAUSE" | "RESUME" | "CANCEL_AT_END" | "CANCEL_NOW" | "KEEP")[];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            periodEndsAt: string | null;
+            ownerEmail: string | null;
+            priceMinor: number;
+            addons: components["schemas"]["OperatorSubscriptionAddon"][];
+            coupon: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                percent: number | null;
+                amountMinor: number | null;
+                currency: string | null;
+                /** Format: date-time */
+                endsAt: string | null;
+            } | null;
+            /** @description What changes at the next renewal. */
+            planned: {
+                planCode: string;
+                planName: string;
+                planVersion: number;
+                /** @enum {string} */
+                interval: "MONTH" | "YEAR";
+                amountMinor: number;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            /** @description The next invoice, before tax. */
+            renewal: {
+                /** Format: date-time */
+                at: string;
+                amountMinor: number;
+                discountMinor: number;
+                /** @description From upgrades since the last invoice. */
+                differenceMinor: number;
+                method: string | null;
+                cardLast4: string | null;
+            } | null;
+            /** @description Open invoices. */
+            unpaid: {
+                invoices: number;
+                amountMinor: number;
+                currency: string;
+                /** Format: uuid */
+                invoiceId: string;
+            } | null;
+            events: components["schemas"]["OperatorSubscriptionEvent"][];
+        };
+        OperatorSubscriptionResponse: {
+            data: components["schemas"]["OperatorSubscription"];
+        };
+        OperatorSubscriptionChangeLimit: {
+            /** @enum {string} */
+            key: "seats" | "storage_bytes" | "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month" | "sites" | "automation_rules" | "automation_runs_hour" | "automation_history_days" | "api_keys";
+            used: number;
+            limit: number;
+        };
+        OperatorSubscriptionChange: {
+            /** @enum {string} */
+            timing: "NOW" | "RENEWAL" | "START";
+            /** Format: date-time */
+            at: string | null;
+            planCode: string;
+            planName: string;
+            planVersion: number;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            currency: string;
+            seats: number;
+            currentMinor: number;
+            totalMinor: number;
+            chargedMinor: number;
+            /** @description What Stripe would add to the next invoice. Null when nothing is added or it is not known before. */
+            prorationMinor: number | null;
+            /** Format: date-time */
+            prorationAt: string | null;
+            exceeded: components["schemas"]["OperatorSubscriptionChangeLimit"][];
+            modulesLost: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            addonsKept: string[];
+            addonsLost: string[];
+            replacesPlanned: boolean;
+            /** @description False when a new subscription cannot be paid because no payment method is saved. */
+            payable: boolean;
+            version: number;
+        };
+        OperatorSubscriptionChangeResponse: {
+            data: components["schemas"]["OperatorSubscriptionChange"];
+        };
+        OperatorPlanChoiceInput: {
+            planCode: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+        };
+        OperatorSubscriptionChangeInput: {
+            /**
+             * Format: uuid
+             * @description A new ID for each request, and the same one when it is sent again.
+             */
+            requestId: string;
+            planCode: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            version: number;
+            /**
+             * Format: date-time
+             * @description From the preview.
+             */
+            prorationAt: string | null;
+            reason: string;
+        };
+        OperatorSubscriptionRequestInput: {
+            /**
+             * Format: uuid
+             * @description A new ID for each request, and the same one when it is sent again.
+             */
+            requestId: string;
+        };
+        OperatorSubscriptionReasonInput: {
+            /**
+             * Format: uuid
+             * @description A new ID for each request, and the same one when it is sent again.
+             */
+            requestId: string;
+            reason: string;
+        };
+        OperatorTrialInput: {
+            /**
+             * Format: uuid
+             * @description A new ID for each request, and the same one when it is sent again.
+             */
+            requestId: string;
+            /** @enum {integer} */
+            days: 3 | 7 | 14;
+            reason: string;
+        };
+        OperatorSubscriptionCancelInput: {
+            /**
+             * Format: uuid
+             * @description A new ID for each request, and the same one when it is sent again.
+             */
+            requestId: string;
+            /** @enum {string} */
+            when: "NOW" | "PERIOD_END";
+            /** @enum {string} */
+            category: "CUSTOMER_REQUEST" | "NON_PAYMENT" | "OTHER_PRODUCT" | "OTHER";
+            reason: string;
+        };
         OperatorCouponPlan: {
             code: string;
             name: string;
@@ -8672,7 +9185,7 @@ export interface components {
             addons: components["schemas"]["BillingHeldAddon"][];
             discount: components["schemas"]["BillingDiscount"];
             /** @enum {string} */
-            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED";
             seats: components["schemas"]["BillingSeats"];
             meters: components["schemas"]["BillingMeter"][];
             /** Format: date-time */
@@ -9866,7 +10379,7 @@ export interface components {
             planCode: string | null;
             planName: string | null;
             /** @enum {string|null} */
-            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED" | null;
+            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
             /** Format: date-time */
             registeredAt: string;
             /** Format: date-time */
@@ -9908,7 +10421,7 @@ export interface components {
             planName: string;
             planVersion: number;
             /** @enum {string} */
-            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED";
+            state: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED";
             /** @enum {string} */
             interval: "MONTH" | "YEAR";
             priceMinor: number;
@@ -9936,7 +10449,7 @@ export interface components {
             planCode: string | null;
             planName: string | null;
             /** @enum {string|null} */
-            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "LOCKED" | null;
+            subscription: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
             /** Format: date-time */
             registeredAt: string;
             /** Format: date-time */
@@ -17309,6 +17822,469 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                plan?: string;
+                interval?: "MONTH" | "YEAR";
+                from?: string;
+                to?: string;
+                sort?: "business" | "-business" | "plan" | "-plan" | "interval" | "-interval" | "status" | "-status" | "mrr" | "-mrr" | "next" | "-next";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of subscriptions. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportSubscriptions: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                plan?: string;
+                interval?: "MONTH" | "YEAR";
+                from?: string;
+                to?: string;
+                sort?: "business" | "-business" | "plan" | "-plan" | "interval" | "-interval" | "status" | "-status" | "mrr" | "-mrr" | "next" | "-next";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSubscriptionSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionCountsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewPlanChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPlanChoiceInput"];
+            };
+        };
+        responses: {
+            /** @description What the change does. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionChangeResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    changeSubscriptionPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionChangeInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    removePlannedChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    extendTrial: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorTrialInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    pauseSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resumeSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionCancelInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    keepSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSubscriptionRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The subscription as it is now. `pending` names the request while its result is unknown. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

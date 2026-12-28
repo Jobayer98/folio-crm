@@ -16,7 +16,6 @@ export interface PlanFigures {
   pastDue: number;
   trialsEnding: number;
   mrrMinor: number;
-  pastDueMinor: number;
 }
 
 /**
@@ -39,7 +38,6 @@ export function planFigures(tx: Transaction): Promise<PlanFigures[]> {
       pastDue: count(sql`${state} = 'PAST_DUE'`),
       trialsEnding: count(sql`${state} = 'TRIALING' and ${subscriptions.trialEndsAt} <= statement_timestamp() + make_interval(days => ${TRIAL_ENDING_DAYS})`),
       mrrMinor: monthly(sql`${state} in ('ACTIVE', 'CANCELING', 'PAST_DUE')`),
-      pastDueMinor: monthly(sql`${state} = 'PAST_DUE'`),
     })
     .from(plans)
     .leftJoin(subscriptions, eq(subscriptions.planCode, plans.code))

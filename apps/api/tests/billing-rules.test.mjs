@@ -10,14 +10,15 @@ const file = () => JSON.parse(readFileSync(new URL("../../../packages/database/b
 // TC-BIL-001: the state machine, the month a use counts in, the plan file and the settings.
 test("TC-BIL-001 every state takes exactly the changes of BR-BIL-003", () => {
   const expected = {
-    TRIALING: { PAID: "ACTIVE", TIME_OVER: "LOCKED" },
-    ACTIVE: { PAYMENT_FAILED: "PAST_DUE", CANCELED: "CANCELING" },
-    PAST_DUE: { PAID: "ACTIVE", TIME_OVER: "LOCKED" },
-    CANCELING: { CANCELLATION_UNDONE: "ACTIVE", TIME_OVER: "LOCKED" },
-    LOCKED: { PAID: "ACTIVE" },
+    TRIALING: { PAID: "ACTIVE", PAUSED: "PAUSED", ENDED: "LOCKED", TIME_OVER: "LOCKED" },
+    ACTIVE: { PAYMENT_FAILED: "PAST_DUE", CANCELED: "CANCELING", PAUSED: "PAUSED", ENDED: "LOCKED" },
+    PAST_DUE: { PAID: "ACTIVE", PAUSED: "PAUSED", ENDED: "LOCKED", TIME_OVER: "LOCKED" },
+    CANCELING: { CANCELLATION_UNDONE: "ACTIVE", PAUSED: "PAUSED", ENDED: "LOCKED", TIME_OVER: "LOCKED" },
+    PAUSED: { PAID: "ACTIVE", PAYMENT_FAILED: "PAST_DUE", ENDED: "LOCKED" },
+    LOCKED: { PAID: "ACTIVE", PAUSED: "PAUSED" },
   };
   for (const [state, changes] of Object.entries(expected)) {
-    for (const change of ["PAID", "PAYMENT_FAILED", "CANCELED", "CANCELLATION_UNDONE", "TIME_OVER"]) assert.equal(nextState(state, change), changes[change] ?? null, `${state} ${change}`);
+    for (const change of ["PAID", "PAYMENT_FAILED", "CANCELED", "CANCELLATION_UNDONE", "PAUSED", "ENDED", "TIME_OVER"]) assert.equal(nextState(state, change), changes[change] ?? null, `${state} ${change}`);
   }
 });
 
@@ -74,15 +75,17 @@ test("AC-BIL-006 whatever the state, the changes end in what the provider says",
     paid: { standing: "PAID", periodEndsAt, cancelsAt: null },
     ending: { standing: "PAID", periodEndsAt, cancelsAt },
     unpaid: { standing: "UNPAID", periodEndsAt, cancelsAt: null },
+    paused: { standing: "PAUSED" },
     ended: { standing: "ENDED", endedAt },
   };
   // A trial nobody paid and a lock stay as they are when a subscription ended or was not paid.
   const expected = {
-    TRIALING: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "TRIALING" },
-    ACTIVE: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "LOCKED" },
-    PAST_DUE: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "PAST_DUE" },
-    CANCELING: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", ended: "LOCKED" },
-    LOCKED: { paid: "ACTIVE", ending: "CANCELING", unpaid: "LOCKED", ended: "LOCKED" },
+    TRIALING: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", paused: "PAUSED", ended: "TRIALING" },
+    ACTIVE: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", paused: "PAUSED", ended: "LOCKED" },
+    PAST_DUE: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", paused: "PAUSED", ended: "PAST_DUE" },
+    CANCELING: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", paused: "PAUSED", ended: "LOCKED" },
+    PAUSED: { paid: "ACTIVE", ending: "CANCELING", unpaid: "PAST_DUE", paused: "PAUSED", ended: "LOCKED" },
+    LOCKED: { paid: "ACTIVE", ending: "CANCELING", unpaid: "LOCKED", paused: "PAUSED", ended: "LOCKED" },
   };
   for (const [state, results] of Object.entries(expected)) {
     for (const [name, result] of Object.entries(results)) {

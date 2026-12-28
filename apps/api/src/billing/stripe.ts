@@ -8,6 +8,7 @@ import {
   BillingProviderRefused,
   BillingProviderUnavailable,
   type CheckoutRequest,
+  type ItemsChange,
   type PayResult,
   type PriceRequest,
   type ProviderInvoice,
@@ -16,8 +17,9 @@ import {
   type ProviderNews,
   type ProviderPaymentCopy,
   type ProviderRefundCopy,
+  type StartRequest,
 } from "./provider.js";
-import type { ProviderSubscription } from "./subscriptions.js";
+import type { ProviderItem, ProviderSubscription } from "./subscriptions.js";
 
 const API = "https://api.stripe.com/v1";
 /** Answers have the shape of this version, whatever the account's default is. */
@@ -72,6 +74,17 @@ interface StripeDiscount {
   end: number | null;
   source?: { coupon?: string | { id: string } | null };
 }
+interface StripePhase {
+  start_date: number;
+  end_date: number;
+  items: Array<{ price: string | { id: string }; quantity?: number }>;
+  discounts?: Array<{ coupon?: string | { id: string } | null; discount?: string | { id: string } | null }>;
+}
+interface StripeSchedule {
+  id: string;
+  end_behavior: string;
+  phases: StripePhase[];
+}
 interface StripeSubscription {
   id: string;
   status: string;
@@ -79,8 +92,10 @@ interface StripeSubscription {
   cancel_at: number | null;
   cancel_at_period_end: boolean;
   ended_at: number | null;
-  items: List<{ quantity?: number; current_period_end: number; price: { id: string } }>;
+  items: List<{ id: string; quantity?: number; current_period_end: number; price: { id: string } }>;
   discounts?: Array<string | StripeDiscount>;
+  default_payment_method?: string | { id: string } | null;
+  schedule?: string | StripeSchedule | null;
   metadata?: Record<string, string>;
 }
 interface StripeInvoice {
@@ -129,6 +144,38 @@ const at = (seconds: number) => new Date(seconds * 1000);
 const newestFirst = (a: { created: number }, b: { created: number }) => b.created - a.created;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const missing = (error: unknown) => error instanceof BillingProviderRefused && (error.code === "resource_missing" || error.status === 404);
+
+const idOf = (value: string | { id: string } | null | undefined) => (typeof value === "string" ? value : (value?.id ?? null));
+
+const itemsOf = ({ items }: StripePhase): ProviderItem[] => items.map(({ price, quantity }) => ({ priceId: idOf(price) ?? "", quantity: quantity ?? 1 }));
+/** The first part of the schedule that has not begun yet. */
+function plannedOf(schedule: StripeSubscription["schedule"]): ProviderSubscription["schedule"] {
+  if (!schedule || typeof schedule === "string") return null;
+  const next = schedule.phases.find(({ start_date: start }) => start * 1000 > Date.now());
+  return { id: schedule.id, spent: !next && schedule.end_behavior === "release", next: next ? { at: at(next.start_date), items: itemsOf(next) } : null };
+}
+
+/** The items of a request, each new one in the place of an old one, so that the difference is counted between the two. */
+function replaced(prefix: string, { from, to }: Pick<ItemsChange, "from" | "to">): Record<string, string> {
+  const left = [...from];
+  const take = (index: number) => (index < 0 ? undefined : left.splice(index, 1)[0]);
+  const kept = to.map((wanted) => take(left.findIndex(({ priceId }) => priceId === wanted.priceId)));
+  const fields: Record<string, string> = {};
+  let count = 0;
+  const add = (item: Record<string, string>) => {
+    for (const [name, value] of Object.entries(item)) fields[`${prefix}[${count}][${name}]`] = value;
+    count += 1;
+  };
+  to.forEach(({ priceId, quantity }, index) => {
+    const old = kept[index] ?? take(left.length > 0 ? 0 : -1);
+    add({ ...(old && { id: old.id }), price: priceId, quantity: String(quantity) });
+  });
+  for (const { id } of left) add({ id, deleted: "true" });
+  return fields;
+}
+/** The same for a list that has only new items. */
+const listed = (prefix: string, items: readonly ProviderItem[]) =>
+  Object.fromEntries(items.flatMap(({ priceId, quantity }, index) => [[`${prefix}[${index}][price]`, priceId], [`${prefix}[${index}][quantity]`, String(quantity)]]));
 
 /** A coupon's name at Stripe tells which one it is and what it gives, so nothing about it has to be stored here. */
 function couponName({ id, code, percent, amountMinor, currency, duration, months }: CouponTerms): string {
@@ -267,7 +314,7 @@ export class Stripe extends BillingProvider {
   async subscription(workspaceId: string, customerId: string): Promise<ProviderSubscription | null> {
     let list: List<StripeSubscription>;
     try {
-      list = await this.call(workspaceId, "GET", "/subscriptions", { customer: customerId, status: "all", limit: "100", "expand[]": "data.discounts" });
+      list = await this.call(workspaceId, "GET", "/subscriptions", { customer: customerId, status: "all", limit: "100", "expand[0]": "data.discounts", "expand[1]": "data.schedule" });
     } catch (error) {
       if (missing(error)) return null;
       throw error;
@@ -281,11 +328,14 @@ export class Stripe extends BillingProvider {
     const redeemed = found.metadata?.coupon_id;
     const base = {
       id: found.id,
-      items: found.items.data.map(({ price, quantity }) => ({ priceId: price.id, quantity: quantity ?? 1 })),
+      items: found.items.data.map(({ id, price, quantity }) => ({ id, priceId: price.id, quantity: quantity ?? 1 })),
+      schedule: plannedOf(found.schedule),
+      paymentMethodId: idOf(found.default_payment_method),
       discount,
       couponId: isUuid(redeemed) ? redeemed : (discount?.couponId ?? null),
     };
     if (found.status === "canceled") return { ...base, standing: "ENDED", endedAt: found.ended_at === null ? new Date() : at(found.ended_at) };
+    if (found.status === "paused") return { ...base, standing: "PAUSED" };
     const periodEndsAt = at(item.current_period_end);
     // A cancellation can come as a date or as "at the period's end".
     const cancelsAt = found.cancel_at !== null ? at(found.cancel_at) : found.cancel_at_period_end ? periodEndsAt : null;
@@ -444,6 +494,119 @@ export class Stripe extends BillingProvider {
       if (missing(error)) return null;
       throw error;
     }
+  }
+
+  async previewChange(workspaceId: string, change: ItemsChange, from: Date): Promise<number | null> {
+    const since = Math.floor(from.getTime() / 1000);
+    const { lines } = await this.call<{ lines: List<{ amount: number; period?: { start: number }; parent?: { subscription_item_details?: { proration?: boolean } | null; invoice_item_details?: { proration?: boolean } | null } | null }> }>(
+      workspaceId, "POST", "/invoices/create_preview",
+      { subscription: change.subscriptionId, ...replaced("subscription_details[items]", change), "subscription_details[proration_behavior]": "create_prorations", "subscription_details[proration_date]": String(since) },
+    );
+    if (lines.has_more) return null;
+    // Differences of earlier changes wait for the same invoice. Those of this one begin with it.
+    return lines.data
+      .filter(({ parent, period }) => (parent?.subscription_item_details?.proration || parent?.invoice_item_details?.proration) && period?.start === since)
+      .reduce((sum, { amount }) => sum + amount, 0);
+  }
+
+  async changeItems(workspaceId: string, change: ItemsChange, from: Date | null, requestId: string): Promise<void> {
+    await this.call(
+      workspaceId, "POST", `/subscriptions/${encodeURIComponent(change.subscriptionId)}`,
+      { ...replaced("items", change), ...(from ? { proration_behavior: "create_prorations", proration_date: String(Math.floor(from.getTime() / 1000)) } : { proration_behavior: "none" }) },
+      `folio-items-${requestId}`,
+    );
+  }
+
+  async planChange(workspaceId: string, { subscriptionId, to }: ItemsChange, interval: "MONTH" | "YEAR", requestId: string): Promise<void> {
+    // Stripe takes the running period from the subscription in one request and what follows it only in a second one.
+    const { id, phases } = await this.call<StripeSchedule>(workspaceId, "POST", "/subscription_schedules", { from_subscription: subscriptionId }, `folio-schedule-${requestId}`);
+    const running = phases[0];
+    if (!running) throw new BillingProviderUnavailable("The schedule has no period.");
+    // A discount goes on unless it is left out.
+    const discounts = (phase: number) =>
+      Object.fromEntries(
+        (running.discounts ?? []).flatMap(({ discount, coupon }, index) => {
+          const [kind, value] = discount ? ["discount", idOf(discount)] : ["coupon", idOf(coupon)];
+          return value ? [[`phases[${phase}][discounts][${index}][${kind}]`, value]] : [];
+        }),
+      );
+    await this.call(
+      workspaceId, "POST", `/subscription_schedules/${encodeURIComponent(id)}`,
+      {
+        end_behavior: "release",
+        proration_behavior: "none",
+        "phases[0][start_date]": String(running.start_date),
+        "phases[0][end_date]": String(running.end_date),
+        "phases[0][proration_behavior]": "none",
+        ...listed("phases[0][items]", itemsOf(running)),
+        ...discounts(0),
+        "phases[1][duration][interval]": interval.toLowerCase(),
+        "phases[1][duration][interval_count]": "1",
+        "phases[1][proration_behavior]": "none",
+        ...listed("phases[1][items]", to),
+        ...discounts(1),
+      },
+      `folio-phases-${requestId}`,
+    );
+  }
+
+  async releaseSchedule(workspaceId: string, scheduleId: string): Promise<void> {
+    await this.call(workspaceId, "POST", `/subscription_schedules/${encodeURIComponent(scheduleId)}/release`, {}, `folio-release-${scheduleId}`);
+  }
+
+  async pause(workspaceId: string, subscriptionId: string, requestId: string): Promise<void> {
+    await this.call(
+      workspaceId, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}/pause`,
+      { type: "subscription", "bill_for[unused_time_from]": "none", "bill_for[outstanding_usage_through]": "none", invoicing_behavior: "pending_invoice_item" },
+      `folio-pause-${requestId}`,
+    );
+  }
+
+  async resume(workspaceId: string, subscriptionId: string, requestId: string): Promise<boolean> {
+    const { status } = await this.call<StripeSubscription>(
+      workspaceId, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}/resume`,
+      { billing_cycle_anchor: "now", payment_behavior: "resume_on_payment_success" },
+      `folio-resume-${requestId}`,
+    );
+    return status !== "paused";
+  }
+
+  async cancel(workspaceId: string, subscriptionId: string, when: "NOW" | "PERIOD_END", requestId: string): Promise<void> {
+    const path = `/subscriptions/${encodeURIComponent(subscriptionId)}`;
+    if (when === "PERIOD_END") {
+      await this.call(workspaceId, "POST", path, { cancel_at_period_end: "true" }, `folio-cancel-${requestId}`);
+      return;
+    }
+    try {
+      await this.call(workspaceId, "DELETE", path);
+    } catch (error) {
+      if (!missing(error)) throw error;
+    }
+  }
+
+  async keep(workspaceId: string, subscriptionId: string, requestId: string): Promise<void> {
+    const path = `/subscriptions/${encodeURIComponent(subscriptionId)}`;
+    // Stripe's portal sets a date, and a date is taken back by itself.
+    const { cancel_at_period_end: atPeriodEnd } = await this.call<StripeSubscription>(workspaceId, "GET", path);
+    await this.call(workspaceId, "POST", path, atPeriodEnd ? { cancel_at_period_end: "false" } : { cancel_at: "" }, `folio-keep-${requestId}`);
+  }
+
+  async paymentMethod(workspaceId: string, customerId: string): Promise<string | null> {
+    try {
+      const customer = await this.call<{ invoice_settings?: { default_payment_method?: string | { id: string } | null } }>(workspaceId, "GET", `/customers/${encodeURIComponent(customerId)}`);
+      return idOf(customer.invoice_settings?.default_payment_method);
+    } catch (error) {
+      if (missing(error)) return null;
+      throw error;
+    }
+  }
+
+  async start(workspaceId: string, { customerId, items, paymentMethodId }: StartRequest, requestId: string): Promise<void> {
+    await this.call(
+      workspaceId, "POST", "/subscriptions",
+      { customer: customerId, ...listed("items", items), default_payment_method: paymentMethodId, payment_behavior: "error_if_incomplete", off_session: "true", "metadata[workspace_id]": workspaceId },
+      `folio-start-${requestId}`,
+    );
   }
 
   /** Every page of a list, or nothing: a list that is cut off would look complete. */

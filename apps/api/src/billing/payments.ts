@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings, readInboundPayloadDays } from "@folio/config/env";
 import type { CreateCheckoutInput } from "@folio/contracts/billing";
-import { billingEvents, billingRedemptions, subscriptions } from "@folio/database/schema/billing";
+import { billingEvents, billingRedemptions, subscriptionEvents, subscriptions } from "@folio/database/schema/billing";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   Database,
@@ -81,6 +81,7 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     });
     if (!this.enabled || !this.provider.ready) return;
     this.jobs.every({ name: "billing.provider-news", everySeconds: 15, run: () => this.applyNews() });
+    this.jobs.every({ name: "billing.subscription-requests", everySeconds: 15, run: () => this.settleRequests() });
     this.jobs.every({ name: "billing.provider-money", everySeconds: 15, run: () => this.readMoneyDue() });
     this.jobs.every({ name: "billing.provider-check", everySeconds: 3600, run: () => this.checkOverdue() });
     this.jobs.every({ name: "billing.coupon-reservations", everySeconds: 900, run: () => this.settleReservations() });
@@ -152,6 +153,8 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
         throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { seats: `This workspace has ${members} active members. Choose at least ${members - extra} seats.` });
       }
       // Said before anything is asked of the provider. The use itself is only held once the way is clear.
+      const [starting] = await tx.select({ id: subscriptionEvents.id }).from(subscriptionEvents).where(and(eq(subscriptionEvents.state, "SENDING"), eq(subscriptionEvents.kind, "STARTED")));
+      if (starting) throw apiError(409, "SUBSCRIPTION_EXISTS", "A subscription is being started for this workspace. Look again in a minute.");
       if (input.couponCode) await usableCoupon(tx, workspaceId, input.couponCode, plan);
       return { plan, priceId: plan.providerPriceId, addonPriceIds: addons.flatMap(({ providerPriceId }) => providerPriceId ?? []), known: (await this.subscriptions.current(tx, workspaceId)).subscription.providerCustomerId };
     });
@@ -234,15 +237,28 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     );
   }
 
-  /** Subscriptions whose last news may be lost: a period that ended without a word, or a payment that is overdue. */
+  /** Subscriptions whose last news may be lost: a period that ended without a word, or a payment that is overdue. An unpaid one may have been given up. */
   async checkOverdue(): Promise<void> {
     const silent = and(eq(subscriptions.state, "ACTIVE"), sql`${subscriptions.periodEndsAt} < statement_timestamp() - interval '1 hour'`);
+    const unpaid = and(eq(subscriptions.state, "LOCKED"), isNull(subscriptions.endedAt), isNotNull(subscriptions.providerSubscriptionId));
     await this.askAbout((tx, after) =>
       tx
         .select({ id: subscriptions.workspaceId })
         .from(subscriptions)
-        .where(and(isNotNull(subscriptions.providerCustomerId), or(silent, eq(subscriptions.state, "PAST_DUE")), after === null ? undefined : gt(subscriptions.workspaceId, after)))
+        .where(and(isNotNull(subscriptions.providerCustomerId), or(silent, eq(subscriptions.state, "PAST_DUE"), unpaid), after === null ? undefined : gt(subscriptions.workspaceId, after)))
         .orderBy(asc(subscriptions.workspaceId))
+        .limit(BATCH),
+    );
+  }
+
+  /** Requests of operators whose result is not known yet. */
+  async settleRequests(): Promise<void> {
+    await this.askAbout((tx, after) =>
+      tx
+        .select({ id: subscriptionEvents.workspaceId })
+        .from(subscriptionEvents)
+        .where(and(eq(subscriptionEvents.state, "SENDING"), after === null ? undefined : gt(subscriptionEvents.workspaceId, after)))
+        .orderBy(asc(subscriptionEvents.workspaceId))
         .limit(BATCH),
     );
   }
@@ -309,19 +325,30 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
 
   /** Asks the provider for the workspace's subscription and applies the answer, unless something changed meanwhile. */
   async ask(workspaceId: string): Promise<boolean> {
-    const { subscription, news } = await this.database.run({ workspaceId }, async (tx) => ({
+    const { subscription, news, startedAt, waiting } = await this.database.run({ workspaceId }, async (tx) => ({
       subscription: (await this.subscriptions.current(tx, workspaceId)).subscription,
       news: await tx.select({ id: billingEvents.providerEventId }).from(billingEvents).where(isNull(billingEvents.appliedAt)),
+      startedAt: await readingStart(tx),
+      waiting: (await tx.select({ id: subscriptionEvents.id }).from(subscriptionEvents).where(eq(subscriptionEvents.state, "SENDING"))).length > 0,
     }));
     const { providerCustomerId, providerSubscriptionId, version } = subscription;
     let found: ProviderSubscription | null = null;
     if (providerCustomerId) {
       found = await this.provider.subscription(workspaceId, providerCustomerId);
       // Known here and unknown there, as after a deletion by hand: it has ended.
-      if (!found && providerSubscriptionId) found = { id: providerSubscriptionId, items: [], couponId: null, discount: null, standing: "ENDED", endedAt: new Date() };
+      if (!found && providerSubscriptionId) found = { id: providerSubscriptionId, items: [], schedule: null, paymentMethodId: null, couponId: null, discount: null, standing: "ENDED", endedAt: new Date() };
+    }
+    // A schedule with nothing more to do only stands in the way of the next change. One in the making is left alone.
+    if (found?.schedule?.spent && !waiting) {
+      try {
+        await this.provider.releaseSchedule(workspaceId, found.schedule.id);
+      } catch (error) {
+        log.warn("A schedule with nothing to do could not be released at the payment provider.", { workspaceId, errorCode: failureCode(error) });
+      }
     }
     return this.database.run({ workspaceId }, async (tx) => {
       if (found && !(await this.subscriptions.follow(tx, workspaceId, found, version))) return false;
+      if (providerCustomerId) await this.subscriptions.settle(tx, workspaceId, found, startedAt);
       await releaseOverdue(tx, workspaceId);
       // Only the news from before the question: later news may be about something the answer did not know.
       const ids = news.map(({ id }) => id);
@@ -369,12 +396,12 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     if (!can(caller, permission)) throw forbidden();
   }
 
-  private assertOn() {
+  assertOn() {
     if (!this.enabled) throw off();
   }
 
   /** BR-BIL-001: a sample can be bought in the provider's test mode only. */
-  private sells(plan: Plan) {
+  sells(plan: Plan) {
     // Prices of the provider's test mode do not exist in its live mode, nor the other way round.
     const priced = plan.providerPriceId !== null && (plan.pricesLive ?? this.provider.live) === this.provider.live;
     return this.provider.ready && plan.active && priced && !(plan.sample && this.provider.live);
@@ -386,6 +413,8 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
   }
 }
 
+const readingStart = async (tx: Transaction) => (await tx.execute<{ at: string }>(sql`select clock_timestamp()::text as at`)).rows[0]?.at ?? new Date().toISOString();
+
 /** Its price for the plan's interval exists at the provider. */
-const sellable = ({ priceMinor, providerPriceId }: Addon) => priceMinor !== null && providerPriceId !== null;
+export const sellable = ({ priceMinor, providerPriceId }: Addon) => priceMinor !== null && providerPriceId !== null;
 const shownAddon = ({ id, name, entitlement, amount, priceMinor }: Addon): BillingAddon => ({ id, name, entitlement, amount, priceMinor: priceMinor ?? 0 });

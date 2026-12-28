@@ -69,7 +69,7 @@ export class Billing {
   @ApiProperty({ type: BillingPlan }) plan!: BillingPlan;
   @ApiProperty({ type: [BillingHeldAddon] }) addons!: BillingHeldAddon[];
   @ApiProperty(discount) discount!: BillingDiscount | null;
-  @ApiProperty({ type: String, enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] }) state!: SubscriptionState;
+  @ApiProperty({ type: String, enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED", "LOCKED"] }) state!: SubscriptionState;
   @ApiProperty({ type: BillingSeats }) seats!: BillingSeats;
   @ApiProperty({ type: [BillingMeter] }) meters!: BillingMeter[];
   @ApiProperty(instant) trialEndsAt!: string | null;

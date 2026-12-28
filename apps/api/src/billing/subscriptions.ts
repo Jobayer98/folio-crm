@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
-import { billingEvents, billingInvoices, billingPayments, billingRedemptions, billingRefunds, subscriptionAddons, subscriptions, usageMeters, type PlanInterval, type SubscriptionState } from "@folio/database/schema/billing";
+import { billingEvents, billingInvoices, billingPayments, billingRedemptions, billingRefunds, subscriptionAddons, subscriptionEvents, subscriptions, usageMeters, type PlanInterval, type SubscriptionEventDetails, type SubscriptionEventKind, type SubscriptionState } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { webOrigin } from "../auth/public.js";
@@ -18,16 +18,24 @@ import {
   type Transaction,
 } from "../platform/public.js";
 import { WorkspaceCreatedParticipants, activeWorkspaceIds, workspaceSettings } from "../tenancy/public.js";
-import { addonsByPrice, addonsHeld, extraOf, raise } from "./addons.js";
+import { addonsByPrice, addonsHeld, addonsOf, extraOf, raise } from "./addons.js";
 import { couponExists, redeemCoupon } from "./coupons.js";
 import { LOCK_NOTICE_DAYS, TRIAL_NOTICE_DAYS, tellOwners } from "./notices.js";
 import { currentPlan, defaultPlan, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
 import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
+export interface ProviderItem {
+  priceId: string;
+  quantity: number;
+}
 /** What the payment provider says a workspace has: which subscription, for which prices and how many of each. */
 export type ProviderSubscription = {
   id: string;
-  items: ReadonlyArray<{ priceId: string; quantity: number }>;
+  items: ReadonlyArray<ProviderItem & { id: string }>;
+  /** What it changes to by itself, and when. `spent`: nothing is left to do, and the subscription goes on as it is. */
+  schedule: { id: string; spent: boolean; next: { at: Date; items: readonly ProviderItem[] } | null } | null;
+  /** The saved card or account that it is paid with, if it has one of its own. */
+  paymentMethodId: string | null;
   /** The coupon it was bought with, whether or not its discount still runs. */
   couponId: string | null;
   /** The discount that applies now. */
@@ -35,8 +43,22 @@ export type ProviderSubscription = {
 } & ProviderStanding;
 export type Subscription = typeof subscriptions.$inferSelect;
 
+/**
+ * What staff call it: a locked one has expired, was canceled, or is unpaid while the provider still has it. One that is
+ * about to end is still active.
+ */
+export type SubscriptionStatus = Exclude<SubscriptionState, "LOCKED" | "CANCELING"> | "EXPIRED" | "CANCELED" | "UNPAID";
+export function statusOf({ state, endedAs }: Subscription, now: SubscriptionState): SubscriptionStatus {
+  if (now === "CANCELING") return "ACTIVE";
+  if (now !== "LOCKED") return now;
+  if (state === "TRIALING" || endedAs === "EXPIRED") return "EXPIRED";
+  return state === "CANCELING" || endedAs === "CANCELED" ? "CANCELED" : "UNPAID";
+}
+
 const ENTITY = "subscription";
 const BATCH = 500;
+/** After this long without a trace at the provider, a request surely was not carried out. */
+const LOST_AFTER = sql.raw("interval '2 minutes'");
 /** How long the longer run history of an earlier plan still applies (BR-BIL-011). */
 const HISTORY_GRACE_DAYS = 30;
 const now = sql`statement_timestamp()`;
@@ -96,7 +118,9 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
       })
       .onConflictDoNothing()
       .returning({ state: subscriptions.state });
-    if (started) await audit(tx, workspaceId, "billing.state-changed", { state: { old: null, new: started.state }, plan: plan.code });
+    if (!started) return;
+    await this.note(tx, workspaceId, "TRIAL_STARTED", { to: labelOf(plan) });
+    await audit(tx, workspaceId, "billing.state-changed", { state: { old: null, new: started.state }, plan: plan.code });
   }
 
   /** BR-BIL-012: workspaces from before billing get their trial. One that fails is taken up again by the next round. */
@@ -169,13 +193,13 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
 
   /**
    * Applies what happened (BR-BIL-003) and audits a new state. A change that does not apply to the state is ignored, so
-   * the same news twice changes nothing; a further payment only moves the paid period.
+   * the same news twice changes nothing; a further payment only moves the paid period. `tell`: the history has to say so.
    */
-  async change(tx: Transaction, workspaceId: string, change: SubscriptionChange): Promise<SubscriptionState> {
+  async change(tx: Transaction, workspaceId: string, change: SubscriptionChange, tell = true): Promise<SubscriptionState> {
     const { subscription, isOver } = await this.lock(tx, workspaceId);
     if (change.type === "TIME_OVER" && !isOver) return subscription.state;
     // A period that is over locks at once, so only a payment gets past it even before the job has recorded it.
-    const next = nextState(isOver && change.type !== "TIME_OVER" ? "LOCKED" : subscription.state, change.type);
+    const next = nextState(isOver && change.type !== "TIME_OVER" && change.type !== "ENDED" ? "LOCKED" : subscription.state, change.type);
     const paid = change.type === "PAID" ? { periodEndsAt: change.periodEndsAt } : {};
     if (next === null) {
       const moves = change.type === "PAID" || (change.type === "CANCELED" && subscription.state === "CANCELING" && !isOver);
@@ -187,10 +211,15 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
       state: next,
       trialEndsAt: subscription.trialEndsAt,
       graceEndsAt: next === "PAST_DUE" ? inDays(this.settings.graceDays) : null,
+      pausedAt: next === "PAUSED" ? now : null,
+      ...endOf(subscription, change, next),
+      ...(next === "LOCKED" ? nothingPlanned : {}),
       ...(change.type === "CANCELED" ? { periodEndsAt: change.periodEndsAt } : {}),
       // A short grace period is announced by the notice about the payment itself.
       ...(next === "PAST_DUE" && this.settings.graceDays <= LOCK_NOTICE_DAYS ? { lockNoticedFor: inDays(this.settings.graceDays) } : {}),
     });
+    const said = tell ? eventOf(subscription, change) : null;
+    if (said) await this.note(tx, workspaceId, said, change.type === "CANCELED" ? { at: change.periodEndsAt.toISOString() } : {});
     if (next === "PAST_DUE") await tellOwners(tx, workspaceId, "PAYMENT_FAILED");
     await audit(tx, workspaceId, change.type === "CANCELED" ? "billing.canceled" : "billing.state-changed", { state: { old: subscription.state, new: next } });
     return next;
@@ -206,7 +235,8 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     if (found.standing !== "ENDED") {
       if (found.id !== subscription.providerSubscriptionId) await this.store(tx, subscription, { providerSubscriptionId: found.id });
       // One that runs keeps its version; a new one is for what is on offer.
-      const held = found.id === subscription.providerSubscriptionId ? subscription.planVersionId : null;
+      const same = found.id === subscription.providerSubscriptionId;
+      const held = same ? subscription.planVersionId : null;
       const addons = await addonsByPrice(tx, found.items.map(({ priceId }) => priceId));
       const others = found.items.filter(({ priceId }) => !addons.has(priceId));
       let sold = false;
@@ -214,15 +244,99 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
         const plan = await planByPrice(tx, priceId, held);
         if (!plan) continue;
         sold = true;
-        await this.take(tx, workspaceId, plan, Math.min(quantity, plan.entitlements.seats ?? 1));
+        // A new one says with its start which plan it is for.
+        await this.take(tx, workspaceId, plan, Math.min(quantity, plan.entitlements.seats ?? 1), same);
         break;
       }
       if (!sold) log.error("The provider charges a price that no plan has; the workspace keeps its plan.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
       else if (others.length > 1) log.error("The provider charges a price that is neither the plan's nor an add-on's.", { workspaceId, errorCode: "UNKNOWN_PRICE" });
     }
     await this.takeExtras(tx, workspaceId, found);
+    await this.takePlanned(tx, workspaceId, found);
     for (const change of changesTo(isOver ? "LOCKED" : subscription.state, found)) await this.change(tx, workspaceId, change);
+    if (found.standing === "ENDED") await this.closeUnpaid(tx, workspaceId, found.endedAt);
     return true;
+  }
+
+  /** An unpaid subscription has ended when the provider gives it up. Its grace period goes on. */
+  private async closeUnpaid(tx: Transaction, workspaceId: string, endedAt: Date): Promise<void> {
+    const { subscription } = await this.lock(tx, workspaceId);
+    if (subscription.endedAs || (subscription.state !== "PAST_DUE" && subscription.state !== "LOCKED")) return;
+    await this.store(tx, subscription, { endedAt, endedAs: "CANCELED" });
+    await this.note(tx, workspaceId, "CANCELED");
+  }
+
+  /** The change that the provider makes at the next renewal, whoever planned it. One that ends has no renewal. */
+  private async takePlanned(tx: Transaction, workspaceId: string, found: ProviderSubscription): Promise<void> {
+    const next = (found.standing === "PAID" || found.standing === "UNPAID") && !found.cancelsAt ? found.schedule?.next : null;
+    let planned: { plan: Plan; minor: number; at: Date } | null = null;
+    for (const { priceId, quantity } of next?.items ?? []) {
+      const plan = await planByPrice(tx, priceId, null);
+      if (!plan || !next) continue;
+      const addons = (await addonsOf(tx, [plan.versionId]))(plan.versionId, plan.interval);
+      const extras = next.items.reduce((sum, item) => sum + (addons.find(({ providerPriceId }) => providerPriceId === item.priceId)?.priceMinor ?? 0) * item.quantity, 0);
+      planned = { plan, minor: plan.priceMinor * quantity + extras, at: next.at };
+      break;
+    }
+    const { subscription } = await this.lock(tx, workspaceId);
+    const { plannedPlanVersionId, plannedInterval, plannedMinor, plannedAt } = subscription;
+    if (!planned) {
+      if (!plannedPlanVersionId) return;
+      await this.store(tx, subscription, nothingPlanned);
+      // One that was carried out is gone as well, and the change of the plan says so.
+      if (plannedPlanVersionId !== subscription.planVersionId || plannedInterval !== subscription.interval) await this.note(tx, workspaceId, "CHANGE_REMOVED");
+      return;
+    }
+    const { plan, minor, at } = planned;
+    const same = plan.versionId === plannedPlanVersionId && plan.interval === plannedInterval;
+    if (same && minor === plannedMinor && at.getTime() === plannedAt?.getTime()) return;
+    await this.store(tx, subscription, { plannedPlanCode: plan.code, plannedPlanVersionId: plan.versionId, plannedInterval: plan.interval, plannedMinor: minor, plannedAt: at });
+    if (!same) await this.note(tx, workspaceId, "CHANGE_PLANNED", { to: labelOf(plan), interval: plan.interval, at: at.toISOString() });
+  }
+
+  /**
+   * Whether the request that waits for its result was carried out, by a reading of the subscription that began at
+   * `startedAt`. One that left no trace for long enough has failed (BR-OPS-022).
+   */
+  async settle(tx: Transaction, workspaceId: string, found: ProviderSubscription | null, startedAt: string): Promise<void> {
+    const [request] = await tx
+      .select({ id: subscriptionEvents.id, kind: subscriptionEvents.kind, planVersionId: subscriptionEvents.planVersionId, providerRef: subscriptionEvents.providerRef, lost: sql<boolean>`${subscriptionEvents.occurredAt} < ${startedAt}::timestamptz - ${LOST_AFTER}` })
+      .from(subscriptionEvents)
+      .where(and(eq(subscriptionEvents.workspaceId, workspaceId), eq(subscriptionEvents.state, "SENDING")))
+      .for("update");
+    if (!request) return;
+    const done = found !== null && carriedOut(request, found);
+    if (!done && !request.lost) return;
+    if (done && request.kind === "PLAN_CHANGED" && request.planVersionId) {
+      // Two versions can have the same price, and then only the request knows which one was meant.
+      const { subscription } = await this.lock(tx, workspaceId);
+      const plan = await planOf(tx, request.planVersionId, subscription.interval);
+      await this.take(tx, workspaceId, plan, Math.min(subscription.seats, plan.entitlements.seats ?? 1), false);
+    }
+    // At once, without what is left of the period or of the grace period.
+    if (done && request.kind === "CANCELED") await this.change(tx, workspaceId, { type: "ENDED" }, false);
+    await tx.update(subscriptionEvents).set(done ? { state: "DONE" } : { state: "FAILED", failureCode: "NOT_CARRIED_OUT" }).where(eq(subscriptionEvents.id, request.id));
+  }
+
+  /** Adds to the history what happened by itself or at the provider. What a waiting request asked for is there already. */
+  private async note(tx: Transaction, workspaceId: string, kind: SubscriptionEventKind, details: SubscriptionEventDetails = {}): Promise<void> {
+    const [asked] = await tx
+      .select({ id: subscriptionEvents.id })
+      .from(subscriptionEvents)
+      .where(and(eq(subscriptionEvents.workspaceId, workspaceId), eq(subscriptionEvents.state, "SENDING"), eq(subscriptionEvents.kind, kind)));
+    if (!asked) await tx.insert(subscriptionEvents).values({ workspaceId, kind, details });
+  }
+
+  /** A trial goes on for some days more, or again from now if it was over. Returns when it ends. */
+  async extendTrial(tx: Transaction, workspaceId: string, days: number): Promise<Date> {
+    const { subscription, isOver } = await this.lock(tx, workspaceId);
+    await this.store(tx, subscription, {
+      state: "TRIALING", endedAt: null, endedAs: null, trialEndsAt: sql`greatest(${subscriptions.trialEndsAt}, statement_timestamp()) + make_interval(days => ${days})`,
+    });
+    if (isOver || subscription.state !== "TRIALING") await audit(tx, workspaceId, "billing.state-changed", { state: { old: "LOCKED", new: "TRIALING" } });
+    const { subscription: extended } = await this.lock(tx, workspaceId);
+    if (!extended.trialEndsAt) throw new Error("A trial without an end.");
+    return extended.trialEndsAt;
   }
 
   /** The subscription and its plan for a page to show; a workspace that has none yet starts its trial. */
@@ -263,16 +377,19 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     const seats = choice.seats ?? most;
     if (!same && !plan.active) throw new Error(`Plan ${plan.code} is not offered.`);
     if (!Number.isSafeInteger(seats) || seats < 1 || seats > most) throw new Error(`Plan ${plan.code} has 1 to ${most} seats.`);
-    await this.take(tx, workspaceId, plan, seats);
+    await this.take(tx, workspaceId, plan, seats, false);
   }
 
   /**
    * Gives the workspace this version of a plan. What it has beyond the new limits stays and works (BR-BIL-011): limits are
-   * read only when something is added.
+   * read only when something is added. `tell`: the history has to say so, because nothing else does.
    */
-  private async take(tx: Transaction, workspaceId: string, plan: Plan, seats: number): Promise<void> {
+  private async take(tx: Transaction, workspaceId: string, plan: Plan, seats: number, tell: boolean): Promise<void> {
     const { subscription } = await this.lock(tx, workspaceId);
     const { interval } = plan;
+    if (tell && (plan.versionId !== subscription.planVersionId || interval !== subscription.interval)) {
+      await this.note(tx, workspaceId, "PLAN_CHANGED", { from: labelOf(await planHeld(tx, subscription)), to: labelOf(plan), interval });
+    }
     if (plan.versionId !== subscription.planVersionId) {
       const old = await planHeld(tx, subscription);
       const earlier = await earlierPlan(tx, subscription);
@@ -362,7 +479,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   async isLocked(workspaceId: string, tx?: Transaction): Promise<boolean> {
     if (!tx) return this.database.run({ workspaceId }, (own) => this.isLocked(workspaceId, own));
     const [row] = await tx
-      .select({ locked: sql<boolean>`${subscriptions.state} = 'LOCKED' or ${over}` })
+      .select({ locked: sql<boolean>`${subscriptions.state} in ('LOCKED', 'PAUSED') or ${over}` })
       .from(subscriptions)
       .where(eq(subscriptions.workspaceId, workspaceId));
     return row?.locked ?? false;
@@ -389,7 +506,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
 
   /** Deletes up to `limit` of the workspace's rows. */
   async erase(tx: Transaction, workspaceId: string, limit: number): Promise<number> {
-    for (const table of [billingRefunds, billingPayments, billingInvoices, usageMeters, billingEvents, subscriptionAddons, billingRedemptions]) {
+    for (const table of [subscriptionEvents, billingRefunds, billingPayments, billingInvoices, usageMeters, billingEvents, subscriptionAddons, billingRedemptions]) {
       const some = tx.select({ row: sql`ctid` }).from(table).where(eq(table.workspaceId, workspaceId)).limit(limit);
       const removed = (await tx.delete(table).where(sql`ctid in ${some}`)).rowCount ?? 0;
       if (removed > 0) return removed;
@@ -404,6 +521,65 @@ const planHeld = (tx: Transaction, { planVersionId, interval }: Subscription) =>
 async function earlierPlan(tx: Transaction, { previousPlanVersionId, planChangedAt, interval }: Subscription): Promise<Plan | null> {
   if (!previousPlanVersionId || !planChangedAt || planChangedAt.getTime() + HISTORY_GRACE_DAYS * 86_400_000 <= Date.now()) return null;
   return planOf(tx, previousPlanVersionId, interval);
+}
+
+/** As staff know it: the name and the version. */
+export const labelOf = ({ name, number }: Pick<Plan, "name" | "number">) => `${name} v${number}`;
+
+const nothingPlanned = { plannedPlanCode: null, plannedPlanVersionId: null, plannedInterval: null, plannedMinor: null, plannedAt: null };
+
+/** When it ended and how, for the state it goes to. An unpaid one ends when the provider gives it up. */
+function endOf({ state, trialEndsAt, periodEndsAt, endedAt, endedAs }: Subscription, change: SubscriptionChange, next: SubscriptionState) {
+  if (next !== "LOCKED") return { endedAt: null, endedAs: null };
+  if (change.type === "ENDED") return { endedAt: now, endedAs: "CANCELED" as const };
+  if (state === "TRIALING") return { endedAt: trialEndsAt ?? now, endedAs: "EXPIRED" as const };
+  return state === "CANCELING" ? { endedAt: periodEndsAt ?? now, endedAs: "CANCELED" as const } : { endedAt, endedAs };
+}
+
+/** What the history says about a change that gave `subscription` a new state. */
+function eventOf({ state, endedAs }: Subscription, change: SubscriptionChange): SubscriptionEventKind | null {
+  switch (change.type) {
+    case "PAID":
+      if (state === "PAUSED") return "RESUMED";
+      return state === "PAST_DUE" || (state === "LOCKED" && !endedAs) ? "RECOVERED" : "STARTED";
+    case "CANCELED":
+      // It is over already, and the end follows.
+      return change.periodEndsAt.getTime() > Date.now() ? "CANCEL_PLANNED" : null;
+    case "CANCELLATION_UNDONE":
+      return "CANCEL_REMOVED";
+    case "TIME_OVER":
+      return state === "TRIALING" ? "TRIAL_ENDED" : state === "PAST_DUE" ? "LOCKED" : "CANCELED";
+    case "ENDED":
+      return "CANCELED";
+    default:
+      return change.type;
+  }
+}
+
+/** Whether the provider's subscription is as a request wanted it. */
+function carriedOut({ kind, providerRef }: Pick<typeof subscriptionEvents.$inferSelect, "kind" | "providerRef">, found: ProviderSubscription): boolean {
+  if (found.standing === "ENDED") return kind === "CANCELED" || kind === "CANCEL_PLANNED" || kind === "CHANGE_REMOVED";
+  const cancelsAt = found.standing === "PAUSED" ? null : found.cancelsAt;
+  switch (kind) {
+    case "STARTED":
+      return found.id !== providerRef;
+    case "PLAN_CHANGED":
+      return found.items.some(({ priceId }) => priceId === providerRef);
+    case "CHANGE_PLANNED":
+      return found.schedule?.next?.items.some(({ priceId }) => priceId === providerRef) ?? false;
+    case "CHANGE_REMOVED":
+      return !found.schedule?.next;
+    case "PAUSED":
+      return found.standing === "PAUSED";
+    case "RESUMED":
+      return found.standing !== "PAUSED";
+    case "CANCEL_PLANNED":
+      return cancelsAt !== null;
+    case "CANCEL_REMOVED":
+      return cancelsAt === null;
+    default:
+      return false;
+  }
 }
 
 const historyOf = (plan: Plan) => plan.entitlements.automation_history_days ?? 0;

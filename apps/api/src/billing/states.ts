@@ -6,15 +6,21 @@ export type SubscriptionChange =
   | { type: "PAYMENT_FAILED" }
   | { type: "CANCELED"; periodEndsAt: Date }
   | { type: "CANCELLATION_UNDONE" }
+  /** Nothing is charged and nothing can be changed until it is resumed. */
+  | { type: "PAUSED" }
+  /** It was ended before its time. */
+  | { type: "ENDED" }
   /** The trial, the grace period or the last paid period is over. */
   | { type: "TIME_OVER" };
 
 const transitions: Record<SubscriptionChange["type"], Partial<Record<SubscriptionState, SubscriptionState>>> = {
   // A payment while a cancellation waits for the period's end does not undo it.
-  PAID: { TRIALING: "ACTIVE", PAST_DUE: "ACTIVE", LOCKED: "ACTIVE" },
-  PAYMENT_FAILED: { ACTIVE: "PAST_DUE" },
+  PAID: { TRIALING: "ACTIVE", PAST_DUE: "ACTIVE", PAUSED: "ACTIVE", LOCKED: "ACTIVE" },
+  PAYMENT_FAILED: { ACTIVE: "PAST_DUE", PAUSED: "PAST_DUE" },
   CANCELED: { ACTIVE: "CANCELING" },
   CANCELLATION_UNDONE: { CANCELING: "ACTIVE" },
+  PAUSED: { TRIALING: "PAUSED", ACTIVE: "PAUSED", PAST_DUE: "PAUSED", CANCELING: "PAUSED", LOCKED: "PAUSED" },
+  ENDED: { TRIALING: "LOCKED", ACTIVE: "LOCKED", PAST_DUE: "LOCKED", CANCELING: "LOCKED", PAUSED: "LOCKED" },
   TIME_OVER: { TRIALING: "LOCKED", PAST_DUE: "LOCKED", CANCELING: "LOCKED" },
 };
 
@@ -26,6 +32,7 @@ export type ProviderStanding =
   | { standing: "PAID"; periodEndsAt: Date; cancelsAt: Date | null }
   /** The latest payment failed; the provider still tries. */
   | { standing: "UNPAID"; periodEndsAt: Date; cancelsAt: Date | null }
+  | { standing: "PAUSED" }
   | { standing: "ENDED"; endedAt: Date };
 
 /**
@@ -34,7 +41,9 @@ export type ProviderStanding =
  * LOCKED.
  */
 export function changesTo(state: SubscriptionState, found: ProviderStanding): SubscriptionChange[] {
+  if (found.standing === "PAUSED") return state === "PAUSED" ? [] : [{ type: "PAUSED" }];
   if (found.standing === "ENDED") {
+    if (state === "PAUSED") return [{ type: "ENDED" }];
     return state === "ACTIVE" || state === "CANCELING" ? [{ type: "CANCELED", periodEndsAt: found.endedAt }, { type: "TIME_OVER" }] : [];
   }
   const paid: SubscriptionChange = { type: "PAID", periodEndsAt: found.periodEndsAt };

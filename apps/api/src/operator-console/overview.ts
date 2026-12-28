@@ -1,9 +1,9 @@
 import type { OperatorOverviewRange, OperatorPermission } from "@folio/contracts/operator-console";
 import {
-  operatorAuditLogs as logs, operatorBusinessLives as lives, operatorUsers as users, subscriptionStatistics as history, workspaceStatistics as daily,
+  operatorAuditLogs as logs, operatorBusinessLives as lives, operatorInvoices as invoices, operatorSubscriptions as subscriptions, operatorUsers as users, subscriptionStatistics as history, workspaceStatistics as daily,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable } from "@nestjs/common";
-import { type SQL, notInArray, sql } from "drizzle-orm";
+import { type SQL, and, eq, notInArray, sql } from "drizzle-orm";
 import { HealthRecords, OperatorDatabase, notFound, toCsv, type Transaction } from "../platform/public.js";
 import { BillingRecords } from "./billing.js";
 import { Businesses } from "./businesses.js";
@@ -147,6 +147,13 @@ async function businessFigures(tx: Transaction, range: Range, now: Date): Promis
 /** Now from the subscriptions themselves, any other day from the note of how that day ended. */
 async function subscriptionFigures(tx: Transaction, range: Range, now: Date) {
   const plans = await planFigures(tx);
+  // What the open invoices of past-due subscriptions still ask for.
+  const unpaid = await tx
+    .select({ currency: invoices.currency, minor: sql<number>`sum(${invoices.dueMinor})::double precision` })
+    .from(invoices)
+    .innerJoin(subscriptions, eq(subscriptions.businessId, invoices.businessId))
+    .where(and(eq(invoices.status, "OPEN"), eq(subscriptions.state, "PAST_DUE")))
+    .groupBy(invoices.currency);
   const months = monthsUntil(now).map(dayOf);
   const startDay = dayOf(range.start - DAY_MS);
   const rows = await tx
@@ -181,7 +188,7 @@ async function subscriptionFigures(tx: Transaction, range: Range, now: Date) {
       currencies: currencies.map((currency) => ({
         currency,
         mrr: compared("mrrMinor", currency),
-        pastDueMinor: plans.reduce((total, plan) => (plan.currency === currency ? total + plan.pastDueMinor : total), 0),
+        pastDueMinor: unpaid.find((one) => one.currency === currency)?.minor ?? 0,
         months: months.map((first, index) => ({ month: first.slice(0, 7), mrrMinor: sum(endOfMonth[index] ?? [], "mrrMinor", currency) })),
       })),
       plans: plans.filter(({ mrrMinor }) => mrrMinor > 0).map(({ code, currency, mrrMinor }) => ({ code, currency, mrrMinor })),

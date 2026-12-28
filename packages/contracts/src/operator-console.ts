@@ -158,7 +158,7 @@ export type OperatorIncidentsPage = z.output<typeof operatorIncidentsQuery>;
 
 export const operatorBusinessStatuses = ["ACTIVE", "SUSPENDED", "ERASING"] as const;
 export type OperatorBusinessStatus = (typeof operatorBusinessStatuses)[number];
-export const operatorSubscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "LOCKED"] as const;
+export const operatorSubscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED", "LOCKED"] as const;
 /** BR-OPS-014: why a business is suspended. */
 export const suspensionCategories = ["TERMS_VIOLATION", "PAYMENT_ABUSE", "SECURITY_INCIDENT", "OWNER_REQUEST", "OTHER"] as const;
 export type SuspensionCategory = (typeof suspensionCategories)[number];
@@ -335,7 +335,7 @@ export const operatorPlanComparison = z.strictObject({ drafts: z.enum(["true", "
 export const operatorPlanSubscribersQuery = z.strictObject({
   search: searchText,
   number: several(z.string().regex(/^[1-9][0-9]{0,5}$/)),
-  state: several(z.enum(["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING"])),
+  state: several(z.enum(["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED"])),
   sort: z.enum(["name", "-name", "number", "-number"]).default("name"),
   ...pages,
 });
@@ -391,6 +391,46 @@ export const operatorCouponQuery = z.strictObject({ ...couponFilters, ...pages }
 export type OperatorCouponPage = z.output<typeof operatorCouponQuery>;
 export const operatorCouponRedemptionsQuery = z.strictObject({ search: searchText, sort: z.enum(["redeemed", "-redeemed", "name", "-name"]).default("-redeemed"), ...pages });
 export type OperatorCouponRedemptionsPage = z.output<typeof operatorCouponRedemptionsQuery>;
+
+/** As staff read it: `ACTIVE` also while it is about to end, `PAST_DUE` for as long as Stripe still has it. */
+export const operatorSubscriptionStatuses = ["TRIALING", "ACTIVE", "PAST_DUE", "PAUSED", "CANCELED", "EXPIRED"] as const;
+export type OperatorSubscriptionStatus = (typeof operatorSubscriptionStatuses)[number];
+export const operatorSubscriptionSorts = ["business", "-business", "plan", "-plan", "interval", "-interval", "status", "-status", "mrr", "-mrr", "next", "-next"] as const;
+const subscriptionFilters = {
+  search: searchText, status: several(z.enum(operatorSubscriptionStatuses)), plan: several(planCode), interval: z.enum(["MONTH", "YEAR"]).optional(), ...days, sort: z.enum(operatorSubscriptionSorts).default("-mrr"),
+};
+export const operatorSubscriptionExport = z.strictObject(subscriptionFilters).refine(inOrder, order);
+export type OperatorSubscriptionFilter = z.output<typeof operatorSubscriptionExport>;
+export const operatorSubscriptionQuery = z.strictObject({ ...subscriptionFilters, ...pages }).refine(inOrder, order);
+export type OperatorSubscriptionPage = z.output<typeof operatorSubscriptionQuery>;
+/** What an operator can do with a subscription; the server says which of them its state allows. */
+export const operatorSubscriptionActions = ["CHANGE_PLAN", "REMOVE_CHANGE", "EXTEND_TRIAL", "PAUSE", "RESUME", "CANCEL_AT_END", "CANCEL_NOW", "KEEP"] as const;
+export type OperatorSubscriptionAction = (typeof operatorSubscriptionActions)[number];
+export const operatorCancelCategories = ["CUSTOMER_REQUEST", "NON_PAYMENT", "OTHER_PRODUCT", "OTHER"] as const;
+export type OperatorCancelCategory = (typeof operatorCancelCategories)[number];
+export const operatorTrialDays = [3, 7, 14] as const;
+
+/** What the history of a subscription can say. */
+export const operatorSubscriptionEventKinds = [
+  "TRIAL_STARTED", "TRIAL_EXTENDED", "TRIAL_REOPENED", "TRIAL_ENDED", "STARTED", "PLAN_CHANGED", "CHANGE_PLANNED", "CHANGE_REMOVED", "PAYMENT_FAILED", "RECOVERED", "LOCKED", "PAUSED", "RESUMED", "CANCEL_PLANNED", "CANCEL_REMOVED", "CANCELED",
+] as const;
+export type OperatorSubscriptionEventKind = (typeof operatorSubscriptionEventKinds)[number];
+
+const choice = { planCode, interval: z.enum(["MONTH", "YEAR"], "Choose an interval.") };
+export const operatorPlanChoice = z.strictObject(choice);
+export type OperatorPlanChoice = z.output<typeof operatorPlanChoice>;
+/** `requestId`: a new one for each request, and the same one when it is sent again. */
+export const operatorSubscriptionRequest = z.strictObject({ requestId: z.uuid() });
+export type OperatorSubscriptionRequest = z.output<typeof operatorSubscriptionRequest>;
+export const operatorSubscriptionReason = z.strictObject({ requestId: z.uuid(), reason });
+export type OperatorSubscriptionReason = z.output<typeof operatorSubscriptionReason>;
+/** `version` and `prorationAt` come from the preview, so that what was shown is what happens. */
+export const operatorSubscriptionChange = z.strictObject({ requestId: z.uuid(), ...choice, version, prorationAt: z.iso.datetime().nullable(), reason });
+export type OperatorSubscriptionChange = z.output<typeof operatorSubscriptionChange>;
+export const operatorTrialExtension = z.strictObject({ requestId: z.uuid(), days: z.union(operatorTrialDays.map((days) => z.literal(days)), "Choose 3, 7 or 14 days."), reason });
+export type OperatorTrialExtension = z.output<typeof operatorTrialExtension>;
+export const operatorSubscriptionCancel = z.strictObject({ requestId: z.uuid(), when: z.enum(["NOW", "PERIOD_END"], "Choose when."), category: z.enum(operatorCancelCategories, "Choose a category."), reason });
+export type OperatorSubscriptionCancel = z.output<typeof operatorSubscriptionCancel>;
 
 /** What came in and went back: payments, invoices and refunds as Stripe reports them. */
 export const operatorPaymentStatuses = ["SUCCEEDED", "PENDING", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED"] as const;

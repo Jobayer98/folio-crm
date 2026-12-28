@@ -1,6 +1,6 @@
 import type { InvoiceLine, InvoiceStatus, PaymentStatus, RefundState } from "@folio/database/schema/billing";
 import type { CouponTerms } from "./coupons.js";
-import type { ProviderSubscription } from "./subscriptions.js";
+import type { ProviderItem, ProviderSubscription } from "./subscriptions.js";
 
 export interface ProviderInvoice {
   number: string | null;
@@ -93,6 +93,18 @@ export interface ProviderMoney {
 /** `OPEN`: the provider took the request and has no result yet. */
 export type PayResult = { result: "PAID" | "OPEN" } | { result: "DECLINED"; failureCode: string };
 
+/** What a subscription is made of, before and after a change. The plan comes first in both. */
+export interface ItemsChange {
+  subscriptionId: string;
+  from: ProviderSubscription["items"];
+  to: readonly ProviderItem[];
+}
+export interface StartRequest {
+  customerId: string;
+  items: readonly ProviderItem[];
+  paymentMethodId: string;
+}
+
 /** The provider did not answer, or not in a way that can be used. Trying again later may work. */
 export class BillingProviderUnavailable extends Error {
   constructor(
@@ -149,6 +161,27 @@ export abstract class BillingProvider {
   abstract pay(workspaceId: string, invoiceId: string, requestId: string): Promise<PayResult>;
   /** The address of the invoice as a file, which works for some days. Null when there is none. */
   abstract invoiceFile(workspaceId: string, invoiceId: string): Promise<string | null>;
+  /** What a change of the items at `at` would add to the next invoice, or null when that cannot be told. */
+  abstract previewChange(workspaceId: string, change: ItemsChange, at: Date): Promise<number | null>;
+  // Each of the following changes a subscription once for a request ID, however often it is sent within a day.
+  /** Changes the items now. `at`: from when the difference is counted; null: there is none. */
+  abstract changeItems(workspaceId: string, change: ItemsChange, at: Date | null, requestId: string): Promise<void>;
+  /** Changes the items at the end of the running period, without a difference. */
+  abstract planChange(workspaceId: string, change: ItemsChange, interval: "MONTH" | "YEAR", requestId: string): Promise<void>;
+  /** Forgets what was planned. The subscription goes on as it is. */
+  abstract releaseSchedule(workspaceId: string, scheduleId: string): Promise<void>;
+  /** No invoice and no new period until it is resumed. Nothing is credited for the rest of the period. */
+  abstract pause(workspaceId: string, subscriptionId: string, requestId: string): Promise<void>;
+  /** Begins a new period now and collects its invoice. False when that was not paid: the subscription stays paused. */
+  abstract resume(workspaceId: string, subscriptionId: string, requestId: string): Promise<boolean>;
+  /** Ends it now without a refund, or when the paid period is over. Ending one that has ended is no failure. */
+  abstract cancel(workspaceId: string, subscriptionId: string, when: "NOW" | "PERIOD_END", requestId: string): Promise<void>;
+  /** Takes back a cancellation that waits for the end of the period. */
+  abstract keep(workspaceId: string, subscriptionId: string, requestId: string): Promise<void>;
+  /** The payment method that the customer's invoices use when a subscription has none of its own. */
+  abstract paymentMethod(workspaceId: string, customerId: string): Promise<string | null>;
+  /** A new subscription, paid at once. If the payment fails there is none. */
+  abstract start(workspaceId: string, request: StartRequest, requestId: string): Promise<void>;
   /** Removes the customer, which ends every subscription at once. Repeating it is no failure. */
   abstract forgetCustomer(workspaceId: string, customerId: string): Promise<void>;
   /** The news in a webhook request, or null when its signature does not prove the sender. */
