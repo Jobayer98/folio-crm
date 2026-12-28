@@ -316,6 +316,7 @@ test("TC-OPS-019 administrators and roles in the platform admin", async (t) => {
     await page.keyboard.press("Enter");
     await settled(page.getByRole("menu"));
     await page.keyboard.press("End");
+    assert.ok(await hasFocus(page.getByRole("menuitem", { name: "Suspend" })), "End goes to the last action");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Suspend Theo Marsh?" });
     assert.ok(await focusWithin(dialog));
