@@ -14,7 +14,7 @@ import { chromium } from "playwright";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { checkRecovery } from "./recovery.mjs";
 import { checkSessions } from "./sessions.mjs";
-import { checkAuthLayout } from "./auth-layout.mjs";
+import { checkAuthLayout, checkHomeLayout } from "./auth-layout.mjs";
 import { createApp } from "../dist/app.js";
 import { startWorker } from "../dist/worker.js";
 import { freePort } from "./free-port.mjs";
@@ -195,7 +195,7 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
           });
           const page = await context.newPage();
           await page.goto(web.origin);
-          await checkAuthLayout(page, "entry");
+          await checkHomeLayout(page);
           assert.equal(await page.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/login");
           await page.getByRole("link", { name: "Create account" }).click();
           await page.getByRole("button", { name: "Create account", exact: true }).waitFor();

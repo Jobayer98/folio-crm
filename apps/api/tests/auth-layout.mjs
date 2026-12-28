@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
+export async function checkHomeLayout(page) {
+  for (const width of [320, 375, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 768 ? 812 : 900 });
+    await page.getByRole("heading", { level: 1, name: "Sales, beautifully organized." }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    assert.equal(await page.locator("header .auth-logo").isVisible(), true);
+    assert.equal(await page.locator("nav > details > summary").isVisible(), width < 768);
+    const heading = await page.locator("h1").boundingBox();
+    const action = page.getByRole("link", { name: "Get started" });
+    const box = await action.boundingBox();
+    assert.ok(box.y > heading.y + heading.height && box.height >= 44 && box.y + box.height <= page.viewportSize().height);
+    assert.equal(await action.getAttribute("href"), "/register");
+    assert.equal(await page.getByRole("link", { name: "Sign in" }).getAttribute("href"), "/login");
+    assert.equal(await page.locator("main div > svg[aria-hidden=true]:visible").count(), 3);
+    if (process.env.FOLIO_UI_CAPTURE_DIR) {
+      await page.screenshot({ path: join(process.env.FOLIO_UI_CAPTURE_DIR, `entry-${width}.png`), fullPage: true });
+    }
+  }
+}
+
 // Capture public screens only, before entry of credentials or after the verification fragment is cleared.
 export async function checkAuthLayout(page, route) {
   for (const width of [375, 768, 1024, 1440]) {
