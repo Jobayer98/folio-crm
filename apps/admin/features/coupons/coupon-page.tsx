@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { DataTable, type TableConfig, specOf } from "../../components/table/data-table";
 import { Badge, Button, Callout, ErrorState, KeyValues, LinkButton, NotFoundState, PageHeader, Panel, RefreshFailure } from "../../components/ui";
 import { type Schema, isMissing } from "../../lib/api";
-import { date, dateTime, plural } from "../../lib/format";
+import { date, dateTime, money, plural } from "../../lib/format";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { useCouponActions } from "./actions";
 import { type Coupon, CouponBadge, discountText, durationText, useCoupon, usedText } from "./data";
@@ -40,7 +40,7 @@ export function CouponPage() {
 function Terms({ coupon }: { coupon: Coupon }) {
   const { can } = useSession();
   const { manage, toggle, dialog } = useCouponActions();
-  const { id, code, name, status, plans, validFrom, validUntil, maxUses, pending, createdAt, updatedAt } = coupon;
+  const { id, code, name, status, plans, validFrom, validUntil, maxUses, pending, saved, createdAt, updatedAt } = coupon;
   const enable = status === "DISABLED";
   return (
     <>
@@ -69,6 +69,7 @@ function Terms({ coupon }: { coupon: Coupon }) {
             ["Applies to", durationText(coupon)],
             ["Valid", `${date(validFrom)} to ${date(validUntil)}, both days included (UTC)`],
             ["Used", maxUses === null ? `${usedText(coupon)}, no limit` : usedText(coupon)],
+            ["Money saved", saved.length === 0 ? "Nothing yet" : `${saved.map(({ currency, amountMinor }) => money(amountMinor, currency)).join(" and ")} on paid invoices`],
             [
               "Plans",
               <span key="plans" className="row-wrap">

@@ -39,6 +39,8 @@ export function failureText(error: unknown): string {
       return `Too many attempts. Try again in ${minutes <= 1 ? "about a minute" : `about ${minutes} minutes`}.`;
     }
     if (error.code === "INVALID_INPUT") return "Check the marked fields.";
+    // It says that nothing was changed, which matters where money is concerned.
+    if (error.code === "PAYMENT_PROVIDER_UNAVAILABLE") return error.message;
     if (error.status >= 500) return "The service did not answer as expected. Try again.";
     return error.message;
   }

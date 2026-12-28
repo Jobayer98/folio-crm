@@ -6,16 +6,17 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { ChartPanel } from "../../components/chart-panel";
+import { CurrencySwitch } from "../../components/currency-switch";
 import { components, incidentStates, states } from "../../components/health-state";
+import { type DayRange, rangeFrom, rangeQuery } from "../../components/range";
+import { RangeControl } from "../../components/range-control";
 import { ExportButton } from "../../components/table/data-table";
-import { datePresets } from "../../components/table/view";
 import { Badge, Callout, ErrorState, Icon, Loading, type Metric, Metrics, PageHeader, Panel, Person, RefreshFailure, Skeleton, State } from "../../components/ui";
 import { type Schema, api } from "../../lib/api";
 import { actionLabel, clock, date, money, moneyShort, monthName, number, percent, plural, relative } from "../../lib/format";
 import { entryResults } from "../audit/public";
 import { SubscriptionBadge } from "../businesses/public";
 import { Page, type Session, useSession } from "../shell/public";
-import { type OverviewRange, rangeFrom, rangeQuery } from "./range";
 
 type Overview = Schema["OperatorOverview"];
 type Compared = Schema["OperatorComparedFigure"];
@@ -101,28 +102,6 @@ function Row({ children, wide = false }: { children: ReadonlyArray<ReactNode>; w
   return <div className={`grid align-start ${columns}`}>{shown}</div>;
 }
 
-function RangeControl({ range, onChange }: { range: OverviewRange; onChange: (range: Pick<OverviewRange, "date" | "from" | "to">) => void }) {
-  return (
-    <span className="daterange">
-      <select className="select" aria-label="Days shown" value={range.date} onChange={(event) => onChange({ ...range, date: event.target.value })}>
-        {datePresets.map(({ value, label }) => (
-          <option key={value} value={value}>
-            {label.charAt(0).toUpperCase() + label.slice(1)}
-          </option>
-        ))}
-        <option value="custom">Own dates</option>
-      </select>
-      {range.date === "custom" && (
-        <>
-          <input className="input" type="date" aria-label="From" value={range.from} max={range.to} onChange={(event) => event.target.value && onChange({ ...range, from: event.target.value })} />
-          <span className="muted">to</span>
-          <input className="input" type="date" aria-label="To" value={range.to} min={range.from} onChange={(event) => event.target.value && onChange({ ...range, to: event.target.value })} />
-        </>
-      )}
-    </span>
-  );
-}
-
 const signed = (change: number, format: (value: number) => string) => `${change > 0 ? "+" : "−"}${format(Math.abs(change))}`;
 /** The figure and how it changed. A time that nobody measured is not compared. */
 function compare(figure: Compared | undefined, since: string, format: (value: number) => string = number): Pick<Metric, "value" | "trend" | "hint"> {
@@ -134,7 +113,7 @@ function compare(figure: Compared | undefined, since: string, format: (value: nu
   return { value: format(value), trend: { up: value > before, text: signed(value - before, format) }, hint: since };
 }
 
-function metricsOf(can: Session["can"], overview: Overview | undefined, range: OverviewRange): Metric[] {
+function metricsOf(can: Session["can"], overview: Overview | undefined, range: DayRange): Metric[] {
   const { businesses, subscriptions, revenue, users } = overview ?? {};
   const inPeriod = "in period";
   const onBefore = "on prior period";
@@ -193,14 +172,7 @@ function Revenue({ overview }: PartProps) {
       actions={
         currencies &&
         currencies.length > 1 && (
-          <fieldset className="segmented">
-            <legend className="sr-only">Currency</legend>
-            {currencies.map((one) => (
-              <button key={one.currency} type="button" aria-pressed={one === shown} onClick={() => setChosen(one.currency)}>
-                {one.currency}
-              </button>
-            ))}
-          </fieldset>
+          <CurrencySwitch currencies={currencies.map((one) => one.currency)} chosen={currency} onChange={setChosen} />
         )
       }
     />

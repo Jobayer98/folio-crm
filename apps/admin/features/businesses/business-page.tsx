@@ -10,6 +10,7 @@ import { UserStatusBadge } from "../../components/user-status";
 import { type Schema, api, isMissing } from "../../lib/api";
 import { actionLabel, date, dateTime, money, number, relative, sentence } from "../../lib/format";
 import { type Entry, entryResults, entrySpec, entryTable } from "../audit/public";
+import { BusinessInvoices } from "../billing/public";
 import { discountText } from "../coupons/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { useBusinessActions } from "./actions";
@@ -321,7 +322,16 @@ function Members({ id, name }: { id: string; name: string }) {
   );
 }
 
-function Subscription({ business: { billing, suspension } }: { business: BusinessDetail }) {
+function Subscription({ business }: { business: BusinessDetail }) {
+  const { can } = useSession();
+  return (
+    <div className="stack-lg">
+      <Terms business={business} />
+      {can("billing.view") && <BusinessInvoices businessId={business.id} name={business.name} />}
+    </div>
+  );
+}
+function Terms({ business: { billing, suspension } }: { business: BusinessDetail }) {
   return (
     <Panel title="Subscription" actions={billing && <SubscriptionBadge state={billing.state} />}>
       {billing ? (

@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Building2, CircleUser, Package, Search, User } from "lucide-react";
+import { Building2, CircleUser, Package, ReceiptText, Search, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog as RadixDialog } from "radix-ui";
 import { type KeyboardEvent, useEffect, useState } from "react";
@@ -34,7 +34,7 @@ export const SearchDialog = ({ open, onOpenChange, groups }: Props) => (
 
 /** Names only what the operator may find. */
 export function searchWords(can: Session["can"]): string {
-  const found = [can("businesses.view") && "businesses", can("users.view") && "users", can("plans.view") && "plans"].filter(Boolean);
+  const found = [can("businesses.view") && "businesses", can("users.view") && "users", can("plans.view") && "plans", can("billing.view") && "invoices"].filter(Boolean);
   return found.length === 1 ? `Search pages and ${found[0]}…` : `Search ${["pages", ...found].join(", ")}…`;
 }
 
@@ -46,7 +46,7 @@ interface Entry {
 }
 const SHORTEST = 2;
 
-/** Businesses, users and plans by name, email or ID, once the typing pauses. */
+/** Businesses, users, plans and invoices by name, email, number or ID, once the typing pauses. */
 function useRecords(text: string) {
   const { can } = useSession();
   const [settled, setSettled] = useState("");
@@ -55,7 +55,7 @@ function useRecords(text: string) {
     const timer = setTimeout(() => setSettled(wanted), 250);
     return () => clearTimeout(timer);
   }, [wanted]);
-  const searchable = wanted.length >= SHORTEST && (can("businesses.view") || can("users.view") || can("plans.view"));
+  const searchable = wanted.length >= SHORTEST && (can("businesses.view") || can("users.view") || can("plans.view") || can("billing.view"));
   const query = useQuery({
     queryKey: ["search", settled],
     queryFn: ({ signal }) => api<Schema["OperatorSearchResponse"]>("GET", `search?search=${encodeURIComponent(settled)}`, { signal }),
@@ -83,6 +83,7 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
     { title: "Businesses", entries: (found?.businesses ?? []).map(({ id, name, ownerEmail, status }): Entry => ({ href: `/businesses/${id}`, label: name, icon: Building2, sub: status === "ACTIVE" ? (ownerEmail ?? "") : status === "SUSPENDED" ? "Suspended" : "Being erased" })) },
     { title: "Users", entries: (found?.users ?? []).map(({ id, name, email }): Entry => ({ href: `/users/${id}`, label: name, icon: User, sub: email })) },
     { title: "Plans", entries: (found?.plans ?? []).map(({ code, name, status }): Entry => ({ href: `/plans/${code}`, label: name, icon: Package, sub: sentence(status) })) },
+    { title: "Invoices", entries: (found?.invoices ?? []).map(({ id, number, businessName, status }): Entry => ({ href: `/billing/invoices/${id}`, label: number ?? "Invoice without a number", icon: ReceiptText, sub: `${businessName} · ${sentence(status)}` })) },
   ].filter(({ entries }) => entries.length > 0);
   const results = sections.flatMap(({ entries }) => entries);
   const chosen = Math.min(selected, results.length - 1);
@@ -152,7 +153,7 @@ function Palette({ groups, close }: { groups: readonly NavGroup[]; close: () => 
         )}
         {failed && (
           <div className="palette-item" role="alert">
-            <span>Businesses, users and plans could not be searched.</span>
+            <span>Businesses, users, plans and invoices could not be searched.</span>
             <Button small onClick={() => retry()}>
               Try again
             </Button>

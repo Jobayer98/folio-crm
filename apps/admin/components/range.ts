@@ -1,4 +1,4 @@
-import { datePresets } from "../../components/table/view";
+import { datePresets } from "./table/view";
 
 const DAY_MS = 86_400_000;
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -6,7 +6,7 @@ const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 const isDay = (value: string | null): value is string => value !== null && /^\d{4}-\d\d-\d\d$/.test(value) && !Number.isNaN(Date.parse(value)) && dayOf(Date.parse(value)) === value;
 const DEFAULT = "30";
 
-export interface OverviewRange {
+export interface DayRange {
   /** A number of days up to today, or "custom". */
   date: string;
   from: string;
@@ -16,7 +16,7 @@ export interface OverviewRange {
 }
 
 /** The days the address names, whole and in UTC. What makes no sense becomes the last 30 days. */
-export function rangeFrom(query: URLSearchParams, now = Date.now()): OverviewRange {
+export function rangeFrom(query: URLSearchParams, now = Date.now()): DayRange {
   const [date, from, to] = [query.get("date"), query.get("from"), query.get("to")];
   const today = dayOf(now);
   if (date === "custom" && isDay(from) && isDay(to)) {
@@ -28,7 +28,7 @@ export function rangeFrom(query: URLSearchParams, now = Date.now()): OverviewRan
 }
 
 /** The address of a range; the usual one needs none. */
-export function rangeQuery({ date, from, to }: Pick<OverviewRange, "date" | "from" | "to">): string {
+export function rangeQuery({ date, from, to }: Pick<DayRange, "date" | "from" | "to">): string {
   if (date === DEFAULT) return "";
   return date === "custom" ? `?date=custom&from=${from}&to=${to}` : `?date=${date}`;
 }
