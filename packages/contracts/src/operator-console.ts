@@ -391,3 +391,45 @@ export const operatorCouponQuery = z.strictObject({ ...couponFilters, ...pages }
 export type OperatorCouponPage = z.output<typeof operatorCouponQuery>;
 export const operatorCouponRedemptionsQuery = z.strictObject({ search: searchText, sort: z.enum(["redeemed", "-redeemed", "name", "-name"]).default("-redeemed"), ...pages });
 export type OperatorCouponRedemptionsPage = z.output<typeof operatorCouponRedemptionsQuery>;
+
+/** What came in and went back: payments, invoices and refunds as Stripe reports them. */
+export const operatorPaymentStatuses = ["SUCCEEDED", "PENDING", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED"] as const;
+export const operatorInvoiceStatuses = ["OPEN", "PAID", "VOID", "UNCOLLECTIBLE"] as const;
+export const operatorRefundStates = ["UNKNOWN", "PENDING", "SUCCEEDED", "FAILED", "CANCELED"] as const;
+export const operatorPaymentSorts = ["time", "-time", "amount", "-amount", "business", "-business", "status", "-status", "invoice", "-invoice"] as const;
+export const operatorInvoiceSorts = ["issued", "-issued", "amount", "-amount", "business", "-business", "number", "-number", "status", "-status", "due", "-due", "paid", "-paid"] as const;
+export const operatorFailedPaymentSorts = ["failed", "-failed", "amount", "-amount", "business", "-business", "attempts", "-attempts", "next", "-next"] as const;
+export const operatorRefundSorts = ["time", "-time", "amount", "-amount", "business", "-business", "state", "-state"] as const;
+const billingFilters = { search: searchText, businessId: z.uuid().optional() };
+
+const paymentFilters = { ...billingFilters, ...days, status: several(z.enum(operatorPaymentStatuses)), sort: z.enum(operatorPaymentSorts).default("-time") };
+export const operatorPaymentExport = z.strictObject(paymentFilters).refine(inOrder, order);
+export type OperatorPaymentFilter = z.output<typeof operatorPaymentExport>;
+export const operatorPaymentQuery = z.strictObject({ ...paymentFilters, ...pages }).refine(inOrder, order);
+export type OperatorPaymentPage = z.output<typeof operatorPaymentQuery>;
+
+const invoiceFilters = { ...billingFilters, ...days, status: several(z.enum(operatorInvoiceStatuses)), sort: z.enum(operatorInvoiceSorts).default("-issued") };
+export const operatorInvoiceExport = z.strictObject(invoiceFilters).refine(inOrder, order);
+export type OperatorInvoiceFilter = z.output<typeof operatorInvoiceExport>;
+export const operatorInvoiceQuery = z.strictObject({ ...invoiceFilters, ...pages }).refine(inOrder, order);
+export type OperatorInvoicePage = z.output<typeof operatorInvoiceQuery>;
+
+const failedPaymentFilters = { ...billingFilters, sort: z.enum(operatorFailedPaymentSorts).default("-failed") };
+export const operatorFailedPaymentExport = z.strictObject(failedPaymentFilters);
+export type OperatorFailedPaymentFilter = z.output<typeof operatorFailedPaymentExport>;
+export const operatorFailedPaymentQuery = z.strictObject({ ...failedPaymentFilters, ...pages });
+export type OperatorFailedPaymentPage = z.output<typeof operatorFailedPaymentQuery>;
+
+const refundFilters = { ...billingFilters, ...days, state: several(z.enum(operatorRefundStates)), sort: z.enum(operatorRefundSorts).default("-time") };
+export const operatorRefundExport = z.strictObject(refundFilters).refine(inOrder, order);
+export type OperatorRefundFilter = z.output<typeof operatorRefundExport>;
+export const operatorRefundQuery = z.strictObject({ ...refundFilters, ...pages }).refine(inOrder, order);
+export type OperatorRefundPage = z.output<typeof operatorRefundQuery>;
+
+/** The smallest amount depends on the currency, so the server checks it (BR-OPS-025). */
+export const operatorRefund = z.strictObject({
+  requestId: z.uuid(),
+  amountMinor: z.int("Enter an amount.").min(1, "Enter an amount.").max(99_999_999, "This amount is too large."),
+  reason: z.string().trim().min(10, "Write at least 10 characters.").max(300, "Use up to 300 characters.").refine((value) => !/[\p{Cs}\0]/u.test(value), "Leave out control characters."),
+});
+export type OperatorRefundInput = z.output<typeof operatorRefund>;

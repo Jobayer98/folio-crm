@@ -4576,3 +4576,740 @@ operatorCouponRedemptions:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorRevenue:
+  get:
+    tags: [operator-console]
+    operationId: getRevenue
+    x-operator-permission: billing.view
+    summary: "Read what came in and went back"
+    description: >-
+      Payments, refunds and failed attempts of the days, what is outstanding now, and net revenue of twelve calendar months in UTC, for each currency on its own (BR-OPS-028). Without days: the last 30.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+    responses:
+      "200":
+        description: The figures.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorRevenueResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorPayments:
+  get:
+    tags: [operator-console]
+    operationId: listPayments
+    x-operator-permission: billing.view
+    summary: "List payments"
+    description: >-
+      Every attempt to collect money as Stripe reports it, failed ones included. `status` takes several values, separated by commas.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [time, -time, amount, -amount, business, -business, status, -status, invoice, -invoice], default: -time}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: One page of the list.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorPaymentListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorPaymentsExport:
+  get:
+    tags: [operator-console]
+    operationId: exportPayments
+    x-operator-permission: billing.view
+    summary: "List payments as CSV"
+    description: >-
+      Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [time, -time, amount, -amount, business, -business, status, -status, invoice, -invoice], default: -time}
+    responses:
+      "200":
+        description: UTF-8 CSV with a byte-order mark.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Export-Rows:
+            schema: {type: string}
+          X-Export-Complete:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorPaymentRefund:
+  post:
+    tags: [operator-console]
+    operationId: refundPayment
+    x-operator-permission: billing.refund
+    summary: "Give back a payment or a part of it"
+    description: >-
+      At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/PaymentId"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorRefundInput"}
+    responses:
+      "200":
+        description: The refund as it stands.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorRefundResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorInvoices:
+  get:
+    tags: [operator-console]
+    operationId: listInvoices
+    x-operator-permission: billing.view
+    summary: "List invoices"
+    description: >-
+      Every invoice as Stripe has it, without drafts. `status` takes several values, separated by commas.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [issued, -issued, amount, -amount, business, -business, number, -number, status, -status, due, -due, paid, -paid], default: -issued}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: One page of the list.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorInvoiceListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorInvoicesExport:
+  get:
+    tags: [operator-console]
+    operationId: exportInvoices
+    x-operator-permission: billing.view
+    summary: "List invoices as CSV"
+    description: >-
+      Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [issued, -issued, amount, -amount, business, -business, number, -number, status, -status, due, -due, paid, -paid], default: -issued}
+    responses:
+      "200":
+        description: UTF-8 CSV with a byte-order mark.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Export-Rows:
+            schema: {type: string}
+          X-Export-Complete:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorInvoice:
+  get:
+    tags: [operator-console]
+    operationId: getInvoice
+    x-operator-permission: billing.view
+    summary: "Read an invoice"
+    description: >-
+      Its lines, payment attempts and refunds.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorInvoiceId"
+    responses:
+      "200":
+        description: The invoice.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorInvoiceResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorInvoiceFile:
+  get:
+    tags: [operator-console]
+    operationId: getInvoiceFile
+    x-operator-permission: billing.view
+    summary: "Get the address of the PDF"
+    description: >-
+      Stripe is asked for a fresh address, which works for some days. 503 PAYMENT_PROVIDER_UNAVAILABLE.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorInvoiceId"
+    responses:
+      "200":
+        description: The address at Stripe.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorInvoiceFileResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorInvoiceRetry:
+  post:
+    tags: [operator-console]
+    operationId: retryPayment
+    x-operator-permission: billing.refund
+    summary: "Charge the saved payment method again"
+    description: >-
+      Only for an open invoice (BR-OPS-025). Result UNKNOWN: Stripe did not answer; asking again repeats the same attempt and never charges twice. 409 INVOICE_NOT_OPEN or RETRY_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was tried.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorInvoiceId"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "200":
+        description: What Stripe answered.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorRetryResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorInvoiceEmail:
+  post:
+    tags: [operator-console]
+    operationId: emailInvoiceCopy
+    x-operator-permission: billing.refund
+    summary: "Email the Owners about an invoice"
+    description: >-
+      Each Owner gets its figures and the way to the billing page, where the PDF is. Five times an hour for one invoice.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorInvoiceId"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "200":
+        description: How many emails were queued.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorInvoiceEmailResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorFailedPayments:
+  get:
+    tags: [operator-console]
+    operationId: listFailedPayments
+    x-operator-permission: billing.view
+    summary: "List open invoices with a failed payment"
+    description: >-
+      Open invoices whose payment failed at least once, with the last reason and the next automatic attempt.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [failed, -failed, amount, -amount, business, -business, attempts, -attempts, next, -next], default: -failed}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: One page of the list.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorInvoiceListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorFailedPaymentsExport:
+  get:
+    tags: [operator-console]
+    operationId: exportFailedPayments
+    x-operator-permission: billing.view
+    summary: "List open invoices with a failed payment as CSV"
+    description: >-
+      Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [failed, -failed, amount, -amount, business, -business, attempts, -attempts, next, -next], default: -failed}
+    responses:
+      "200":
+        description: UTF-8 CSV with a byte-order mark.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Export-Rows:
+            schema: {type: string}
+          X-Export-Complete:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorRefunds:
+  get:
+    tags: [operator-console]
+    operationId: listRefunds
+    x-operator-permission: billing.view
+    summary: "List refunds"
+    description: >-
+      Refunds asked for here and refunds made at Stripe. `state` takes several values, separated by commas.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: state
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [time, -time, amount, -amount, business, -business, state, -state], default: -time}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: One page of the list.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorRefundListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorRefundsExport:
+  get:
+    tags: [operator-console]
+    operationId: exportRefunds
+    x-operator-permission: billing.view
+    summary: "List refunds as CSV"
+    description: >-
+      Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+    security:
+      - operatorCookie: []
+    parameters:
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: state
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: businessId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+      - name: from
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: false
+        schema: {type: string, format: date}
+      - name: sort
+        in: query
+        required: false
+        schema: {type: string, enum: [time, -time, amount, -amount, business, -business, state, -state], default: -time}
+    responses:
+      "200":
+        description: UTF-8 CSV with a byte-order mark.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Content-Disposition:
+            schema: {type: string}
+          X-Export-Rows:
+            schema: {type: string}
+          X-Export-Complete:
+            schema: {type: string}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          text/csv:
+            schema: {type: string}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

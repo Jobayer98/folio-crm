@@ -237,6 +237,34 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorPlanPublish"
   "/api/v1/operator/plans/{planCode}/archive":
     $ref: "./modules/operator-console/paths.yaml#/operatorPlanArchive"
+  "/api/v1/operator/billing/revenue":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRevenue"
+  "/api/v1/operator/billing/payments":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPayments"
+  "/api/v1/operator/billing/payments/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPaymentsExport"
+  "/api/v1/operator/billing/payments/{paymentId}/refund":
+    $ref: "./modules/operator-console/paths.yaml#/operatorPaymentRefund"
+  "/api/v1/operator/billing/invoices":
+    $ref: "./modules/operator-console/paths.yaml#/operatorInvoices"
+  "/api/v1/operator/billing/invoices/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorInvoicesExport"
+  "/api/v1/operator/billing/invoices/{invoiceId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorInvoice"
+  "/api/v1/operator/billing/invoices/{invoiceId}/file":
+    $ref: "./modules/operator-console/paths.yaml#/operatorInvoiceFile"
+  "/api/v1/operator/billing/invoices/{invoiceId}/retry":
+    $ref: "./modules/operator-console/paths.yaml#/operatorInvoiceRetry"
+  "/api/v1/operator/billing/invoices/{invoiceId}/email":
+    $ref: "./modules/operator-console/paths.yaml#/operatorInvoiceEmail"
+  "/api/v1/operator/billing/failed-payments":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFailedPayments"
+  "/api/v1/operator/billing/failed-payments/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFailedPaymentsExport"
+  "/api/v1/operator/billing/refunds":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRefunds"
+  "/api/v1/operator/billing/refunds/export":
+    $ref: "./modules/operator-console/paths.yaml#/operatorRefundsExport"
   "/api/v1/operator/coupons":
     $ref: "./modules/operator-console/paths.yaml#/operatorCoupons"
   "/api/v1/operator/coupons/export":
@@ -955,6 +983,54 @@ components:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponUpdateInput"
     OperatorCouponEnabledInput:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponEnabledInput"
+    OperatorNetRevenueMonth:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorNetRevenueMonth"
+    OperatorNetRevenueCurrency:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorNetRevenueCurrency"
+    OperatorRevenueRange:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRevenueRange"
+    OperatorRevenue:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRevenue"
+    OperatorRevenueResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRevenueResponse"
+    OperatorPayment:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPayment"
+    OperatorPaymentListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorPaymentListResponse"
+    OperatorInvoiceSummary:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceSummary"
+    OperatorInvoiceListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceListResponse"
+    OperatorRefund:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRefund"
+    OperatorRefundResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRefundResponse"
+    OperatorRefundListResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRefundListResponse"
+    OperatorInvoiceLine:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceLine"
+    OperatorInvoice:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoice"
+    OperatorInvoiceResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceResponse"
+    OperatorInvoiceFile:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceFile"
+    OperatorInvoiceFileResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceFileResponse"
+    OperatorRefundInput:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRefundInput"
+    OperatorRetry:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRetry"
+    OperatorRetryResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorRetryResponse"
+    OperatorInvoiceEmail:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceEmail"
+    OperatorInvoiceEmailResponse:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorInvoiceEmailResponse"
+    OperatorCouponSaving:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorCouponSaving"
+    OperatorFoundInvoice:
+      $ref: "./modules/operator-console/schemas.yaml#/OperatorFoundInvoice"
     OperatorPlanEntitlements:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorPlanEntitlements"
     FileRights:

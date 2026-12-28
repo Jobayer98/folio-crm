@@ -166,7 +166,11 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
     assert.deepEqual((await deliver(event)).body, { received: true });
     assert.equal((await of(id)).state, "TRIALING", "applied by the worker, not by the request");
     await settle();
-    const stored = async () => (await admin.query("select * from subscriptions where workspace_id = $1", [id])).rows[0];
+    // Each report has the invoices read again, which is noted beside the subscription.
+    const stored = async () => {
+      const { money_due_at: _due, ...row } = (await admin.query("select * from subscriptions where workspace_id = $1", [id])).rows[0];
+      return row;
+    };
     const paid = await stored();
     assert.deepEqual([paid.state, paid.plan_code, paid.seats], ["ACTIVE", "growth", 4]);
     assert.ok(paid.period_ends_at.getTime() > Date.now() + 29 * DAY);
@@ -466,8 +470,8 @@ test("TC-BIL-002, TC-BIL-004 paying through the provider", async (t) => {
   await t.test("reports about others are taken and change nothing, and no names are kept", async () => {
     const before = await count("select count(*) from inbound_deliveries");
     assert.equal((await deliver(stripe.event("product.created", undefined))).status, 200);
-    assert.equal((await deliver(stripe.event("charge.succeeded", "cus_000001"))).status, 200);
-    assert.equal(await count("select count(*) from inbound_deliveries"), before, "not about a subscription");
+    assert.equal((await deliver(stripe.event("charge.dispute.created", "cus_000001"))).status, 200);
+    assert.equal(await count("select count(*) from inbound_deliveries"), before, "not about a subscription or its money");
     const foreign = stripe.event("invoice.paid", "cus_somebodyelse");
     assert.equal((await deliver(foreign)).status, 200);
     const { rows } = await admin.query("select status, error_code, workspace_id from inbound_deliveries where external_id = $1", [foreign.eventId]);

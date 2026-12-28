@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { rangeOf } from "../dist/operator-console/overview.js";
+import { rangeOf } from "../dist/operator-console/periods.js";
 import { SubscriptionStatistics } from "../dist/operator-console/subscription-statistics.js";
 import { HealthMonitor } from "../dist/platform/public.js";
 import { startConsole } from "./operator-stack.mjs";
@@ -252,10 +252,11 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     assert.deepEqual(both.users, [{ id: olga.id, name: "Olga Owner", email: "olga@northwind.test", status: "ACTIVE" }]);
     assert.equal(both.businesses.length, 5, "the first five, all owned by olga@");
     assert.deepEqual((await find("0%")).data.businesses.map(({ name }) => name), ["100% Olga"], "a wildcard is text");
-    assert.deepEqual((await find(olga.id)).data, { businesses: [], users: both.users, plans: [] });
-    assert.deepEqual((await find("DOLL")).data, { businesses: [], users: [], plans: [{ code: "dollar", name: "Dollar", status: "ACTIVE" }] });
+    assert.deepEqual((await find(olga.id)).data, { businesses: [], users: both.users, plans: [], invoices: [] });
+    assert.deepEqual((await find("DOLL")).data, { businesses: [], users: [], plans: [{ code: "dollar", name: "Dollar", status: "ACTIVE" }], invoices: [] });
     assert.equal((await find("DOLL", operations)).data.plans, undefined, "a role that does not see plans");
-    assert.deepEqual((await find("nobody at all")).data, { businesses: [], users: [], plans: [] });
+    assert.equal((await find("DOLL", support)).data.invoices, undefined, "a role that does not see invoices");
+    assert.deepEqual((await find("nobody at all")).data, { businesses: [], users: [], plans: [], invoices: [] });
     for (const text of ["", " ", "o", " o ", "x".repeat(101)]) assert.equal((await find(text)).error?.code, "INVALID_INPUT", JSON.stringify(text));
     assert.equal((await viewer.call("GET", "search")).status, 400);
   });

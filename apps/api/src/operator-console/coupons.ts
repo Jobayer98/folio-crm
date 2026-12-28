@@ -1,7 +1,7 @@
 import { type OperatorCouponEnabled, type OperatorCouponFields, type OperatorCouponFilter, type OperatorCouponPage, type OperatorCouponRedemptionsPage, type OperatorCouponUpdate, operatorListLimit } from "@folio/contracts/operator-console";
-import { operatorCouponRedemptions as redemptions, operatorCoupons as coupons, operatorPlans as plans, operatorSubscriptions as subscriptions } from "@folio/database/schema/operator-console";
+import { operatorCouponRedemptions as redemptions, operatorCoupons as coupons, operatorInvoices as invoices, operatorPlans as plans, operatorSubscriptions as subscriptions } from "@folio/database/schema/operator-console";
 import { Inject, Injectable } from "@nestjs/common";
-import { type SQL, and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { type CouponRow, couponRow, createCoupon, setCouponEnabled, updateCoupon } from "../billing/public.js";
 import { OperatorDatabase, notFound, textMatch, toCsv, type Transaction } from "../platform/public.js";
 import type { OperatorCoupon, OperatorCouponPlan } from "./coupons-types.js";
@@ -35,8 +35,18 @@ function order(sort: OperatorCouponFilter["sort"]): SQL[] {
 async function shown(tx: Transaction, rows: readonly Row[]): Promise<OperatorCoupon[]> {
   const codes = [...new Set(rows.flatMap(({ planCodes }) => planCodes))];
   const named: OperatorCouponPlan[] = codes.length === 0 ? [] : await tx.select({ code: plans.code, name: plans.name }).from(plans).where(inArray(plans.code, codes)).orderBy(asc(plans.name), asc(plans.code));
+  const ids = rows.map(({ id }) => id);
+  const savings =
+    ids.length === 0
+      ? []
+      : await tx
+          .select({ couponId: invoices.couponId, currency: invoices.currency, amountMinor: sql<number>`sum(${invoices.couponMinor})::double precision` })
+          .from(invoices)
+          .where(and(inArray(invoices.couponId, ids), eq(invoices.status, "PAID"), gt(invoices.couponMinor, 0)))
+          .groupBy(invoices.couponId, invoices.currency)
+          .orderBy(asc(invoices.currency));
   return rows.map(({ enabled: _enabled, createdBy: _createdBy, planCodes, createdAt, updatedAt, ...row }) => ({
-    ...row, plans: named.filter(({ code }) => planCodes.includes(code)), createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(),
+    ...row, saved: savings.filter(({ couponId }) => couponId === row.id).map(({ currency, amountMinor }) => ({ currency, amountMinor })), plans: named.filter(({ code }) => planCodes.includes(code)), createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString(),
   }));
 }
 

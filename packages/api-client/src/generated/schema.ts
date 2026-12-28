@@ -1708,6 +1708,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/billing/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what came in and went back
+         * @description Payments, refunds and failed attempts of the days, what is outstanding now, and net revenue of twelve calendar months in UTC, for each currency on its own (BR-OPS-028). Without days: the last 30.
+         */
+        get: operations["getRevenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List payments
+         * @description Every attempt to collect money as Stripe reports it, failed ones included. `status` takes several values, separated by commas.
+         */
+        get: operations["listPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/payments/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List payments as CSV
+         * @description Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+         */
+        get: operations["exportPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/payments/{paymentId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give back a payment or a part of it
+         * @description At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.
+         */
+        post: operations["refundPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List invoices
+         * @description Every invoice as Stripe has it, without drafts. `status` takes several values, separated by commas.
+         */
+        get: operations["listInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/invoices/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List invoices as CSV
+         * @description Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+         */
+        get: operations["exportInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an invoice
+         * @description Its lines, payment attempts and refunds.
+         */
+        get: operations["getInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/invoices/{invoiceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the address of the PDF
+         * @description Stripe is asked for a fresh address, which works for some days. 503 PAYMENT_PROVIDER_UNAVAILABLE.
+         */
+        get: operations["getInvoiceFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/invoices/{invoiceId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Charge the saved payment method again
+         * @description Only for an open invoice (BR-OPS-025). Result UNKNOWN: Stripe did not answer; asking again repeats the same attempt and never charges twice. 409 INVOICE_NOT_OPEN or RETRY_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was tried.
+         */
+        post: operations["retryPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/invoices/{invoiceId}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email the Owners about an invoice
+         * @description Each Owner gets its figures and the way to the billing page, where the PDF is. Five times an hour for one invoice.
+         */
+        post: operations["emailInvoiceCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/failed-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open invoices with a failed payment
+         * @description Open invoices whose payment failed at least once, with the last reason and the next automatic attempt.
+         */
+        get: operations["listFailedPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/failed-payments/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List open invoices with a failed payment as CSV
+         * @description Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+         */
+        get: operations["exportFailedPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List refunds
+         * @description Refunds asked for here and refunds made at Stripe. `state` takes several values, separated by commas.
+         */
+        get: operations["listRefunds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/billing/refunds/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List refunds as CSV
+         * @description Up to 10,000 rows with the filters of the list; the export is logged. Ten files an hour per operator.
+         */
+        get: operations["exportRefunds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/coupons": {
         parameters: {
             query?: never;
@@ -7669,6 +7949,8 @@ export interface components {
             used: number;
             /** @description Held by checkouts that are open now. */
             pending: number;
+            /** @description Taken off paid invoices, without businesses that were erased. */
+            saved: components["schemas"]["OperatorCouponSaving"][];
             plans: components["schemas"]["OperatorCouponPlan"][];
             /** Format: date-time */
             createdAt: string;
@@ -7749,6 +8031,230 @@ export interface components {
         OperatorCouponEnabledInput: {
             version: number;
             enabled: boolean;
+        };
+        OperatorNetRevenueMonth: {
+            month: string;
+            collectedMinor: number;
+            refundedMinor: number;
+            netMinor: number;
+        };
+        OperatorNetRevenueCurrency: {
+            currency: string;
+            collectedMinor: number;
+            refundedMinor: number;
+            failed: number;
+            failedMinor: number;
+            /** @description Open invoices now. */
+            outstanding: number;
+            outstandingMinor: number;
+            months: components["schemas"]["OperatorNetRevenueMonth"][];
+        };
+        OperatorRevenueRange: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
+        OperatorRevenue: {
+            range: components["schemas"]["OperatorRevenueRange"];
+            currencies: components["schemas"]["OperatorNetRevenueCurrency"][];
+        };
+        OperatorRevenueResponse: {
+            data: components["schemas"]["OperatorRevenue"];
+        };
+        OperatorPayment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** Format: uuid */
+            invoiceId: string | null;
+            invoiceNumber: string | null;
+            /** @enum {string} */
+            status: "SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED";
+            currency: string;
+            amountMinor: number;
+            refundedMinor: number;
+            /** @description What can still be given back; 0 when that is less than 0.50. */
+            refundableMinor: number;
+            /** @description The result of a refund is not known yet. */
+            refundOpen: boolean;
+            method: string | null;
+            cardBrand: string | null;
+            cardLast4: string | null;
+            failureCode: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        OperatorPaymentListResponse: {
+            data: components["schemas"]["OperatorPayment"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorInvoiceSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            number: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
+            currency: string;
+            totalMinor: number;
+            /** @description Still to be paid. */
+            dueMinor: number;
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            /** Format: date-time */
+            dueAt: string | null;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            failedAt: string | null;
+            /** @description The bank's or Stripe's word for the last failure. */
+            failureCode: string | null;
+            /**
+             * Format: date-time
+             * @description An attempt was asked for whose result is not known yet.
+             */
+            retryAskedAt: string | null;
+        };
+        OperatorInvoiceListResponse: {
+            data: components["schemas"]["OperatorInvoiceSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorRefund: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            invoiceId: string | null;
+            invoiceNumber: string | null;
+            /** @enum {string} */
+            state: "UNKNOWN" | "PENDING" | "SUCCEEDED" | "FAILED" | "CANCELED";
+            currency: string;
+            amountMinor: number;
+            /** @description Null for a refund that was made at Stripe. */
+            reason: string | null;
+            requestedBy: string | null;
+            failureCode: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        OperatorRefundResponse: {
+            data: components["schemas"]["OperatorRefund"];
+        };
+        OperatorRefundListResponse: {
+            data: components["schemas"]["OperatorRefund"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorInvoiceLine: {
+            description: string;
+            quantity: number | null;
+            amountMinor: number;
+            /** Format: date-time */
+            from: string | null;
+            /** Format: date-time */
+            to: string | null;
+        };
+        OperatorInvoice: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            businessId: string;
+            businessName: string;
+            number: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
+            currency: string;
+            totalMinor: number;
+            /** @description Still to be paid. */
+            dueMinor: number;
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            /** Format: date-time */
+            dueAt: string | null;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            failedAt: string | null;
+            /** @description The bank's or Stripe's word for the last failure. */
+            failureCode: string | null;
+            /**
+             * Format: date-time
+             * @description An attempt was asked for whose result is not known yet.
+             */
+            retryAskedAt: string | null;
+            subtotalMinor: number;
+            discountMinor: number;
+            /** Format: uuid */
+            couponId: string | null;
+            couponCode: string | null;
+            couponMinor: number;
+            lines: components["schemas"]["OperatorInvoiceLine"][];
+            moreLines: boolean;
+            /** @description Only for those who may see businesses. */
+            ownerEmail: string | null;
+            payments: components["schemas"]["OperatorPayment"][];
+            refunds: components["schemas"]["OperatorRefund"][];
+        };
+        OperatorInvoiceResponse: {
+            data: components["schemas"]["OperatorInvoice"];
+        };
+        OperatorInvoiceFile: {
+            url: string;
+        };
+        OperatorInvoiceFileResponse: {
+            data: components["schemas"]["OperatorInvoiceFile"];
+        };
+        OperatorRefundInput: {
+            /**
+             * Format: uuid
+             * @description A new ID for each refund, and the same one when it is sent again.
+             */
+            requestId: string;
+            amountMinor: number;
+            reason: string;
+        };
+        OperatorRetry: {
+            /** @enum {string} */
+            result: "PAID" | "DECLINED" | "UNKNOWN";
+            failureCode: string | null;
+        };
+        OperatorRetryResponse: {
+            data: components["schemas"]["OperatorRetry"];
+        };
+        OperatorInvoiceEmail: {
+            sent: number;
+        };
+        OperatorInvoiceEmailResponse: {
+            data: components["schemas"]["OperatorInvoiceEmail"];
+        };
+        OperatorCouponSaving: {
+            currency: string;
+            amountMinor: number;
+        };
+        OperatorFoundInvoice: {
+            /** Format: uuid */
+            id: string;
+            number: string | null;
+            businessName: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
         };
         /** @description Limits by key. 0 or missing: not included. 9007199254740991: unlimited. */
         OperatorPlanEntitlements: {
@@ -9805,6 +10311,7 @@ export interface components {
             businesses?: components["schemas"]["OperatorFoundBusiness"][];
             users?: components["schemas"]["OperatorFoundUser"][];
             plans?: components["schemas"]["OperatorFoundPlan"][];
+            invoices?: components["schemas"]["OperatorFoundInvoice"][];
         };
         OperatorSearchResponse: {
             data: components["schemas"]["OperatorSearchResults"];
@@ -13116,6 +13623,8 @@ export interface components {
         BusinessId: string;
         PlatformUserId: string;
         PlanCode: string;
+        PaymentId: string;
+        OperatorInvoiceId: string;
         CouponId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
@@ -16301,6 +16810,505 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getRevenue: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRevenueResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listPayments: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "time" | "-time" | "amount" | "-amount" | "business" | "-business" | "status" | "-status" | "invoice" | "-invoice";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the list. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPaymentListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportPayments: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "time" | "-time" | "amount" | "-amount" | "business" | "-business" | "status" | "-status" | "invoice" | "-invoice";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    refundPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                paymentId: components["parameters"]["PaymentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRefundInput"];
+            };
+        };
+        responses: {
+            /** @description The refund as it stands. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRefundResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listInvoices: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "issued" | "-issued" | "amount" | "-amount" | "business" | "-business" | "number" | "-number" | "status" | "-status" | "due" | "-due" | "paid" | "-paid";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the list. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorInvoiceListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportInvoices: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "issued" | "-issued" | "amount" | "-amount" | "business" | "-business" | "number" | "-number" | "status" | "-status" | "due" | "-due" | "paid" | "-paid";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: components["parameters"]["OperatorInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorInvoiceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getInvoiceFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: components["parameters"]["OperatorInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address at Stripe. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorInvoiceFileResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    retryPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                invoiceId: components["parameters"]["OperatorInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Stripe answered. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRetryResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    emailInvoiceCopy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                invoiceId: components["parameters"]["OperatorInvoiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many emails were queued. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorInvoiceEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listFailedPayments: {
+        parameters: {
+            query?: {
+                search?: string;
+                businessId?: string;
+                sort?: "failed" | "-failed" | "amount" | "-amount" | "business" | "-business" | "attempts" | "-attempts" | "next" | "-next";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the list. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorInvoiceListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportFailedPayments: {
+        parameters: {
+            query?: {
+                search?: string;
+                businessId?: string;
+                sort?: "failed" | "-failed" | "amount" | "-amount" | "business" | "-business" | "attempts" | "-attempts" | "next" | "-next";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listRefunds: {
+        parameters: {
+            query?: {
+                search?: string;
+                state?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "time" | "-time" | "amount" | "-amount" | "business" | "-business" | "state" | "-state";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the list. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRefundListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    exportRefunds: {
+        parameters: {
+            query?: {
+                search?: string;
+                state?: string;
+                businessId?: string;
+                from?: string;
+                to?: string;
+                sort?: "time" | "-time" | "amount" | "-amount" | "business" | "-business" | "state" | "-state";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 CSV with a byte-order mark. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Content-Disposition"?: string;
+                    "X-Export-Rows"?: string;
+                    "X-Export-Complete"?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

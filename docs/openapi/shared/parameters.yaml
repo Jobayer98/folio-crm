@@ -390,3 +390,13 @@ CouponId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+PaymentId:
+  name: paymentId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
+OperatorInvoiceId:
+  name: invoiceId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { SafeHttpError } from "../dist/platform/public.js";
 import { fakeHttp } from "./mailbox-contract.mjs";
 
 export const STRIPE_KEY = "sk_test_folio0000";
@@ -21,12 +22,46 @@ export function fakeStripe() {
   const sessions = new Map();
   const subscriptions = new Map();
   const invoices = [];
+  const charges = [];
+  const refunds = [];
   const products = new Map();
   const prices = new Map();
   const coupons = new Map();
   const byKey = new Map();
   const refused = (status, code) => ({ status, json: { error: { type: "invalid_request_error", code } } });
   const missing = refused(404, "resource_missing");
+  const newestFirst = (a, b) => b.created - a.created || (a.id < b.id ? 1 : -1);
+  /** One page of a list, newest first, as Stripe pages. */
+  const paged = (rows, { limit = "10", starting_after: after }) => {
+    const sorted = [...rows].sort(newestFirst);
+    const from = after ? sorted.findIndex((row) => row.id === after) + 1 : 0;
+    return { json: { object: "list", data: sorted.slice(from, from + Number(limit)), has_more: sorted.length > from + Number(limit) } };
+  };
+  /** The first answer to a key is the answer to every repeat, whatever happened since. */
+  const once = (key, form, work) => {
+    assert.ok(key, "a request for money without an idempotency key");
+    if (!answers.has(key)) answers.set(key, { form: JSON.stringify(form), answer: work() });
+    const { form: first, answer } = answers.get(key);
+    return first === JSON.stringify(form) ? answer : refused(400, "idempotency_key_in_use");
+  };
+  const answers = new Map();
+  const state = { decline: null, silent: null };
+  const collect = (invoice, { failure = null, created = now(), amount = invoice.amount_remaining, card = { brand: "visa", last4: "4242" } } = {}) => {
+    const charge = {
+      id: id("ch"), object: "charge", customer: invoice.customer, created, currency: invoice.currency, amount, amount_refunded: 0, payment_intent: invoice.intent, status: failure ? "failed" : "succeeded",
+      failure_code: failure ? "card_declined" : null, outcome: { reason: failure }, payment_method_details: { type: "card", card },
+    };
+    charges.push(charge);
+    invoice.attempt_count = Math.max(1, invoice.attempt_count);
+    if (!failure) Object.assign(invoice, { status: "paid", amount_paid: amount, amount_remaining: 0, next_payment_attempt: null, status_transitions: { ...invoice.status_transitions, paid_at: created } });
+    return charge;
+  };
+  const giveBack = (charge, amount, metadata = {}, created = now()) => {
+    const refund = { id: id("re"), object: "refund", charge: charge.id, customer: charge.customer, amount, currency: charge.currency, created, status: "succeeded", failure_reason: null, metadata };
+    charge.amount_refunded += amount;
+    refunds.push(refund);
+    return refund;
+  };
 
   const http = fakeHttp(({ method, url, headers, body }) => {
     assert.equal(headers.Authorization, `Bearer ${STRIPE_KEY}`);
@@ -90,7 +125,40 @@ export function fakeStripe() {
       return { json: sessions.get(expired) };
     }
     if (route === "POST /billing_portal/sessions") return known(form.customer) ? { json: { id: id("bps"), url: `https://billing.stripe.com/p/session/${form.customer}`, form } } : refused(400, "resource_missing");
-    if (route === "GET /invoices") return known(query.customer) ? { json: { object: "list", data: invoices.filter((each) => each.customer === query.customer) } } : missing;
+    if (route === "GET /invoices") {
+      if (!known(query.customer)) return missing;
+      const expanded = Object.entries(query).filter(([name]) => name.startsWith("expand")).map(([, value]) => value);
+      const answer = paged(invoices.filter((each) => each.customer === query.customer), query);
+      answer.json.data = structuredClone(answer.json.data).map(({ payments, intent: _intent, ...each }) => ({
+        ...each,
+        ...(expanded.includes("data.payments") ? { payments } : {}),
+        total_discount_amounts: each.total_discount_amounts.map((one) => (expanded.includes("data.total_discount_amounts.discount") ? one : { ...one, discount: one.discount.id })),
+      }));
+      return answer;
+    }
+    const invoice = /^GET \/invoices\/(\w+)$/.exec(route)?.[1];
+    if (invoice) return invoices.some((each) => each.id === invoice) ? { json: invoices.find((each) => each.id === invoice) } : missing;
+    const payable = /^POST \/invoices\/(\w+)\/pay$/.exec(route)?.[1];
+    if (payable) {
+      return once(headers["Idempotency-Key"], { payable }, () => {
+        const due = invoices.find((each) => each.id === payable);
+        if (due?.status !== "open") return refused(400, undefined);
+        if (state.decline === "no_card") return refused(400, "missing_payment_method");
+        collect(due, { failure: state.decline });
+        return state.decline ? { status: 402, json: { error: { type: "card_error", code: "card_declined", decline_code: state.decline } } } : { json: structuredClone(due) };
+      });
+    }
+    if (route === "GET /charges") return known(query.customer) ? paged(charges.filter((each) => each.customer === query.customer), query) : missing;
+    if (route === "GET /refunds") return paged(refunds.filter((each) => each.charge === query.charge), query);
+    if (route === "POST /refunds") {
+      return once(headers["Idempotency-Key"], form, () => {
+        const charge = charges.find((each) => each.id === form.charge);
+        const left = charge.amount - charge.amount_refunded;
+        if (left === 0) return refused(400, "charge_already_refunded");
+        if (Number(form.amount) > left) return refused(400, undefined);
+        return { json: structuredClone(giveBack(charge, Number(form.amount), { folio_refund_id: form["metadata[folio_refund_id]"] })) };
+      });
+    }
     if (route === "GET /prices") return { json: { object: "list", data: [...prices.values()].filter((each) => each.lookup_key === query["lookup_keys[0]"] && String(each.active) === query.active) } };
     if (route === "POST /prices") {
       if (!products.has(form.product)) return refused(400, "resource_missing");
@@ -116,6 +184,16 @@ export function fakeStripe() {
     throw new Error(`Folio asked Stripe something new: ${route}`);
   });
 
+  // A request that gets no answer: `before` it arrived, or `after` it was carried out.
+  const request = http.request;
+  http.request = async (endpoint, input) => {
+    const when = state.silent?.(`${input.method} ${new URL(input.url).pathname.replace("/v1", "")}`);
+    if (when === "before") throw new SafeHttpError("TIMEOUT");
+    const answer = await request(endpoint, input);
+    if (when === "after") throw new SafeHttpError("TIMEOUT");
+    return answer;
+  };
+
   const change = (subscription, fields) => {
     const { quantity, price, current_period_end: end, ...rest } = fields;
     const item = subscription.items.data[0];
@@ -134,6 +212,13 @@ export function fakeStripe() {
     coupons,
     subscriptions,
     change,
+    invoices,
+    charges,
+    refunds,
+    /** `decline`: why the bank refuses a card. `silent`: which requests get no answer. */
+    state,
+    collect,
+    giveBack,
     /** Stripe's other mode knows nothing of this one: no price, no product, no earlier request. */
     otherMode() {
       for (const known of [products, prices, coupons, byKey]) known.clear();
@@ -162,7 +247,19 @@ export function fakeStripe() {
       return change(subscription, fields);
     },
     invoice(customer, fields = {}) {
-      invoices.push({ customer, number: id("FOLIO"), created: now(), total: 0, currency: "usd", status: "paid", invoice_pdf: `https://pay.stripe.com/invoice/${sequence}/pdf`, ...fields });
+      const intent = id("pi");
+      const { total = 0, status = "paid", created = now(), subtotal = total, discount = null } = fields;
+      const invoice = {
+        id: id("in"), object: "invoice", customer, number: id("FOLIO"), created, total, subtotal, currency: "usd", status, invoice_pdf: `https://pay.stripe.com/invoice/${sequence}/pdf`, intent,
+        amount_paid: status === "paid" ? total : 0, amount_remaining: status === "paid" ? 0 : total, attempt_count: 0, next_payment_attempt: null, due_date: null,
+        status_transitions: { finalized_at: created, paid_at: status === "paid" ? created : null, voided_at: null, marked_uncollectible_at: null },
+        total_discount_amounts: discount ? [{ amount: discount.amount, discount: { id: id("di"), object: "discount", end: null, source: { type: "coupon", coupon: discount.coupon } } }] : [],
+        lines: { object: "list", has_more: false, data: [{ description: "1 × Folio", quantity: 1, amount: subtotal, subtotal, period: { start: created, end: created + 30 * DAY } }] },
+        payments: { object: "list", data: [{ payment: { type: "payment_intent", payment_intent: intent } }] },
+        ...Object.fromEntries(Object.entries(fields).filter(([name]) => name !== "discount")),
+      };
+      invoices.push(invoice);
+      return invoice;
     },
     /** A webhook request: the body with the names Stripe would send, and its signature. */
     event(type, customer, { eventId = id("evt"), secret = STRIPE_WEBHOOK_SECRET, time = now(), body, extra = [] } = {}) {

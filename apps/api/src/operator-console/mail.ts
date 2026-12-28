@@ -4,7 +4,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { EventHandlers, HealthRecords, OperatorDatabase, mailBody, type MailMessage, type StoredEvent } from "../platform/public.js";
 import { adminOrigin } from "./http.js";
 import { noticeEmailDue, noticeFor } from "./notices.js";
-import { Overview, rangeOf } from "./overview.js";
+import { Overview } from "./overview.js";
+import { rangeOf } from "./periods.js";
 import { issueToken } from "./sign-in.js";
 
 /**

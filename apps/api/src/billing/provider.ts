@@ -1,3 +1,4 @@
+import type { InvoiceLine, InvoiceStatus, PaymentStatus, RefundState } from "@folio/database/schema/billing";
 import type { CouponTerms } from "./coupons.js";
 import type { ProviderSubscription } from "./subscriptions.js";
 
@@ -43,14 +44,73 @@ export interface PriceRequest {
   currency: string;
 }
 
+/** An invoice, a payment or a refund as the provider has it now. IDs are the provider's own. */
+export interface ProviderInvoiceCopy {
+  id: string;
+  number: string | null;
+  status: InvoiceStatus;
+  currency: string;
+  subtotalMinor: number;
+  discountMinor: number;
+  totalMinor: number;
+  dueMinor: number;
+  coupon: { id: string; amountMinor: number } | null;
+  lines: InvoiceLine[];
+  moreLines: boolean;
+  attempts: number;
+  nextAttemptAt: Date | null;
+  issuedAt: Date;
+  dueAt: Date | null;
+  paidAt: Date | null;
+}
+export interface ProviderPaymentCopy {
+  id: string;
+  invoiceId: string | null;
+  status: PaymentStatus;
+  currency: string;
+  amountMinor: number;
+  method: string | null;
+  cardBrand: string | null;
+  cardLast4: string | null;
+  failureCode: string | null;
+  occurredAt: Date;
+}
+export interface ProviderRefundCopy {
+  id: string;
+  paymentId: string;
+  /** The ID under which Folio asked for it; null when it was made at the provider. */
+  requestId: string | null;
+  state: Exclude<RefundState, "SENDING">;
+  amountMinor: number;
+  failureCode: string | null;
+  occurredAt: Date;
+}
+export interface ProviderMoney {
+  invoices: ProviderInvoiceCopy[];
+  payments: ProviderPaymentCopy[];
+  refunds: ProviderRefundCopy[];
+}
+/** `OPEN`: the provider took the request and has no result yet. */
+export type PayResult = { result: "PAID" | "OPEN" } | { result: "DECLINED"; failureCode: string };
+
 /** The provider did not answer, or not in a way that can be used. Trying again later may work. */
-export class BillingProviderUnavailable extends Error {}
+export class BillingProviderUnavailable extends Error {
+  constructor(
+    message: string,
+    /** The request surely changed nothing: it was never sent, or turned away unread. */
+    readonly untouched = false,
+  ) {
+    super(message);
+  }
+}
 
 /** The provider answered no to this one request. The code is the provider's own. */
 export class BillingProviderRefused extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Why the bank said no. */
+    readonly declineCode: string | null = null,
   ) {
     super(`The payment provider answered ${status} ${code}.`);
   }
@@ -81,6 +141,14 @@ export abstract class BillingProvider {
   abstract price(request: PriceRequest): Promise<string>;
   /** The latest invoices, newest first, without drafts. */
   abstract invoices(workspaceId: string, customerId: string, limit: number): Promise<ProviderInvoice[]>;
+  /** Everything a customer was asked for, paid and got back, without drafts. Refunds of `payments` are read in any case. */
+  abstract money(workspaceId: string, customerId: string, payments: readonly string[]): Promise<ProviderMoney>;
+  /** Gives back a part of a payment. The same request ID gives it back once, for at least a day. */
+  abstract refund(workspaceId: string, request: { id: string; paymentId: string; amountMinor: number }): Promise<ProviderRefundCopy>;
+  /** Charges the saved payment method for an open invoice. The same request ID charges once, for at least a day. */
+  abstract pay(workspaceId: string, invoiceId: string, requestId: string): Promise<PayResult>;
+  /** The address of the invoice as a file, which works for some days. Null when there is none. */
+  abstract invoiceFile(workspaceId: string, invoiceId: string): Promise<string | null>;
   /** Removes the customer, which ends every subscription at once. Repeating it is no failure. */
   abstract forgetCustomer(workspaceId: string, customerId: string): Promise<void>;
   /** The news in a webhook request, or null when its signature does not prove the sender. */

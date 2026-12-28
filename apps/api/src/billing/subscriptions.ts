@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
-import { billingEvents, billingRedemptions, subscriptionAddons, subscriptions, usageMeters, type PlanInterval, type SubscriptionState } from "@folio/database/schema/billing";
+import { billingEvents, billingInvoices, billingPayments, billingRedemptions, billingRefunds, subscriptionAddons, subscriptions, usageMeters, type PlanInterval, type SubscriptionState } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { webOrigin } from "../auth/public.js";
@@ -389,7 +389,7 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
 
   /** Deletes up to `limit` of the workspace's rows. */
   async erase(tx: Transaction, workspaceId: string, limit: number): Promise<number> {
-    for (const table of [usageMeters, billingEvents, subscriptionAddons, billingRedemptions]) {
+    for (const table of [billingRefunds, billingPayments, billingInvoices, usageMeters, billingEvents, subscriptionAddons, billingRedemptions]) {
       const some = tx.select({ row: sql`ctid` }).from(table).where(eq(table.workspaceId, workspaceId)).limit(limit);
       const removed = (await tx.delete(table).where(sql`ctid in ${some}`)).rowCount ?? 0;
       if (removed > 0) return removed;

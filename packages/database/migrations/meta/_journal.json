@@ -645,6 +645,13 @@
       "when": 1798272894643,
       "tag": "0091_coupons_and_addons",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798463720789,
+      "tag": "0092_invoices_and_payments",
+      "breakpoints": true
     }
   ]
 }

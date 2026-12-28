@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
 import { TenancyModule } from "../tenancy/module.js";
 import { BillingController, BillingPlansController, BillingWebhookController } from "./controller.js";
+import { MoneyActions } from "./money-actions.js";
 import { NoticeMail } from "./notice-mail.js";
 import { Payments } from "./payments.js";
 import { PlanPrices } from "./plan-prices.js";
@@ -13,7 +14,7 @@ import { Subscriptions } from "./subscriptions.js";
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [BillingController, BillingPlansController, BillingWebhookController],
-  providers: [Subscriptions, Payments, NoticeMail, PlanPrices, { provide: BillingProvider, useClass: Stripe }],
-  exports: [PlanPrices],
+  providers: [Subscriptions, Payments, NoticeMail, PlanPrices, MoneyActions, { provide: BillingProvider, useClass: Stripe }],
+  exports: [PlanPrices, MoneyActions],
 })
 export class BillingModule {}

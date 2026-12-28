@@ -356,6 +356,104 @@ export const operatorCouponRedemptions = pgView("operator_coupon_redemptions", {
   from billing_redemptions r join workspaces w on w.id = r.workspace_id join billing_plans p on p.code = r.plan_code left join subscriptions s on s.workspace_id = r.workspace_id
   where r.state = 'REDEEMED'`);
 
+/** Every invoice. The provider counts only automatic attempts, so a failed payment that is known counts as well. */
+export const operatorInvoices = pgView("operator_invoices", {
+  id: uuid("id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  businessName: text("business_name").notNull(),
+  number: text("number"),
+  status: text("status").$type<"OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE">().notNull(),
+  currency: text("currency").notNull(),
+  subtotalMinor: doublePrecision("subtotal_minor").notNull(),
+  discountMinor: doublePrecision("discount_minor").notNull(),
+  totalMinor: doublePrecision("total_minor").notNull(),
+  dueMinor: doublePrecision("due_minor").notNull(),
+  couponId: uuid("coupon_id"),
+  couponCode: text("coupon_code"),
+  couponMinor: doublePrecision("coupon_minor").notNull(),
+  lines: jsonb("lines").$type<Array<{ description: string; quantity: number | null; amountMinor: number; from: string | null; to: string | null }>>().notNull(),
+  moreLines: boolean("more_lines").notNull(),
+  attempts: integer("attempts").notNull(),
+  nextAttemptAt: instant("next_attempt_at"),
+  issuedAt: instant("issued_at").notNull(),
+  dueAt: instant("due_at"),
+  paidAt: instant("paid_at"),
+  retryAskedAt: instant("retry_asked_at"),
+  failedAt: instant("failed_at"),
+  failureCode: text("failure_code"),
+}).with({ securityInvoker: true }).as(sql`
+  select i.id, i.workspace_id as business_id, w.name as business_name, i.number, i.status, i.currency, i.subtotal_minor::double precision as subtotal_minor, i.discount_minor::double precision as discount_minor,
+    i.total_minor::double precision as total_minor, i.due_minor::double precision as due_minor, i.coupon_id, c.code as coupon_code, i.coupon_minor::double precision as coupon_minor, i.lines, i.more_lines,
+    greatest(i.attempts, f.failures) as attempts, i.next_attempt_at, i.issued_at, i.due_at, i.paid_at, i.retry_asked_at, f.failed_at, f.failure_code
+  from billing_invoices i join workspaces w on w.id = i.workspace_id left join billing_coupons c on c.id = i.coupon_id
+  cross join lateral (
+    select count(*)::int as failures, max(p.occurred_at) as failed_at, (array_agg(p.failure_code order by p.occurred_at desc, p.id))[1] as failure_code
+    from billing_payments p where p.workspace_id = i.workspace_id and p.invoice_id = i.id and p.status = 'FAILED'
+  ) f`);
+
+/** Every attempt to collect money. A refund takes its amount from the payment until it is known to have failed. */
+export const operatorPayments = pgView("operator_payments", {
+  id: uuid("id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  businessName: text("business_name").notNull(),
+  invoiceId: uuid("invoice_id"),
+  invoiceNumber: text("invoice_number"),
+  status: text("status").$type<"SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED">().notNull(),
+  currency: text("currency").notNull(),
+  amountMinor: doublePrecision("amount_minor").notNull(),
+  refundedMinor: doublePrecision("refunded_minor").notNull(),
+  refundOpen: boolean("refund_open").notNull(),
+  method: text("method"),
+  cardBrand: text("card_brand"),
+  cardLast4: text("card_last4"),
+  failureCode: text("failure_code"),
+  occurredAt: instant("occurred_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select p.id, p.workspace_id as business_id, w.name as business_name, p.invoice_id, i.number as invoice_number,
+    case when p.status <> 'SUCCEEDED' or r.returned = 0 then p.status when r.returned >= p.amount_minor then 'REFUNDED' else 'PARTIALLY_REFUNDED' end as status,
+    p.currency, p.amount_minor::double precision as amount_minor, r.taken::double precision as refunded_minor, r.open as refund_open, p.method, p.card_brand, p.card_last4, p.failure_code, p.occurred_at
+  from billing_payments p join workspaces w on w.id = p.workspace_id left join billing_invoices i on i.id = p.invoice_id
+  cross join lateral (
+    select coalesce(sum(x.amount_minor) filter (where x.state in ('SENDING', 'PENDING', 'SUCCEEDED')), 0) as taken, coalesce(sum(x.amount_minor) filter (where x.state in ('PENDING', 'SUCCEEDED')), 0) as returned,
+      coalesce(bool_or(x.state = 'SENDING'), false) as open
+    from billing_refunds x where x.workspace_id = p.workspace_id and x.payment_id = p.id
+  ) r`);
+
+/** Every refund with who asked for it. One whose answer is still missing reads as unknown. */
+export const operatorRefunds = pgView("operator_refunds", {
+  id: uuid("id").notNull(),
+  businessId: uuid("business_id").notNull(),
+  businessName: text("business_name").notNull(),
+  paymentId: uuid("payment_id").notNull(),
+  invoiceId: uuid("invoice_id"),
+  invoiceNumber: text("invoice_number"),
+  state: text("state").$type<"UNKNOWN" | "PENDING" | "SUCCEEDED" | "FAILED" | "CANCELED">().notNull(),
+  currency: text("currency").notNull(),
+  amountMinor: doublePrecision("amount_minor").notNull(),
+  reason: text("reason"),
+  requestedBy: text("requested_by"),
+  failureCode: text("failure_code"),
+  occurredAt: instant("occurred_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select r.id, r.workspace_id as business_id, w.name as business_name, r.payment_id, p.invoice_id, i.number as invoice_number, case r.state when 'SENDING' then 'UNKNOWN' else r.state end as state,
+    p.currency, r.amount_minor::double precision as amount_minor, r.reason, o.name as requested_by, r.failure_code, r.occurred_at
+  from billing_refunds r join billing_payments p on p.id = r.payment_id join workspaces w on w.id = r.workspace_id left join billing_invoices i on i.id = p.invoice_id left join operators o on o.id = r.requested_by`);
+
+/** What came in and went back on each day in UTC, in each currency, with the sums of businesses that were erased since. */
+export const operatorRevenueDays = pgView("operator_revenue_days", {
+  day: date("day").notNull(),
+  currency: text("currency").notNull(),
+  collectedMinor: doublePrecision("collected_minor").notNull(),
+  refundedMinor: doublePrecision("refunded_minor").notNull(),
+  failed: integer("failed").notNull(),
+  failedMinor: doublePrecision("failed_minor").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select (p.occurred_at at time zone 'UTC')::date as day, p.currency, coalesce(sum(p.amount_minor) filter (where p.status = 'SUCCEEDED'), 0)::double precision as collected_minor, 0::double precision as refunded_minor,
+    count(*) filter (where p.status = 'FAILED')::int as failed, coalesce(sum(p.amount_minor) filter (where p.status = 'FAILED'), 0)::double precision as failed_minor
+  from billing_payments p group by 1, 2
+  union all select (r.occurred_at at time zone 'UTC')::date, p.currency, 0, sum(r.amount_minor)::double precision, 0, 0 from billing_refunds r join billing_payments p on p.id = r.payment_id where r.state = 'SUCCEEDED' group by 1, 2
+  union all select e.day, e.currency, e.paid_minor::double precision, e.refunded_minor::double precision, 0, 0 from billing_erased_revenue e`);
+
 /** What a business has on top of its plan, at the price of its own interval. */
 export const operatorBusinessAddons = pgView("operator_business_addons", {
   businessId: uuid("business_id").notNull(),

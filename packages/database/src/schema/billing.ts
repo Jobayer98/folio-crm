@@ -297,6 +297,9 @@ export const subscriptions = pgTable(
     /** The coupon whose discount the provider applies now, and when that ends if it is known. */
     couponId: uuid("coupon_id").references(() => billingCoupons.id, { onDelete: "restrict" }),
     discountEndsAt: instant("discount_ends_at"),
+    // Its invoices and payments are read from the provider again when something was heard since the last reading began.
+    moneyDueAt: instant("money_due_at").defaultNow().notNull(),
+    moneyReadAt: instant("money_read_at"),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
     version: integer("version").notNull().default(1),
@@ -400,4 +403,155 @@ export const billingEvents = pgTable(
     index("billing_events_workspace").on(t.workspaceId),
     index("billing_events_waiting").on(t.workspaceId).where(sql`${t.appliedAt} is null`),
   ],
+);
+
+export const invoiceStatuses = ["OPEN", "PAID", "VOID", "UNCOLLECTIBLE"] as const;
+export type InvoiceStatus = (typeof invoiceStatuses)[number];
+export interface InvoiceLine {
+  description: string;
+  quantity: number | null;
+  amountMinor: number;
+  /** ISO times. */
+  from: string | null;
+  to: string | null;
+}
+const minor = (name: string) => bigint(name, { mode: "number" });
+
+/** A copy of an invoice that the provider wrote, for lists and sums (BR-OPS-022). The provider's own is the one that counts. */
+export const billingInvoices = pgTable(
+  "billing_invoices",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    providerInvoiceId: text("provider_invoice_id").notNull(),
+    number: text("number"),
+    status: text("status").$type<InvoiceStatus>().notNull(),
+    currency: text("currency").notNull(),
+    subtotalMinor: minor("subtotal_minor").notNull(),
+    discountMinor: minor("discount_minor").notNull(),
+    totalMinor: minor("total_minor").notNull(),
+    /** What is still to be paid. */
+    dueMinor: minor("due_minor").notNull(),
+    /** The coupon of Folio's that lowered it, and by how much. */
+    couponId: uuid("coupon_id").references(() => billingCoupons.id, { onDelete: "restrict" }),
+    couponMinor: minor("coupon_minor").notNull().default(0),
+    lines: jsonb("lines").$type<InvoiceLine[]>().notNull(),
+    /** The provider has more lines than are kept here. */
+    moreLines: boolean("more_lines").notNull().default(false),
+    attempts: integer("attempts").notNull(),
+    nextAttemptAt: instant("next_attempt_at"),
+    issuedAt: instant("issued_at").notNull(),
+    dueAt: instant("due_at"),
+    paidAt: instant("paid_at"),
+    // An operator's new attempt whose result is not known yet. Asking again repeats the same request.
+    retryId: uuid("retry_id"),
+    retryAskedAt: instant("retry_asked_at"),
+  },
+  (t) => [
+    uniqueIndex("billing_invoices_provider_key").on(t.providerInvoiceId),
+    unique("billing_invoices_of_workspace").on(t.workspaceId, t.id),
+    index("billing_invoices_issued").on(t.issuedAt, t.id),
+    index("billing_invoices_coupon").on(t.couponId),
+    index("billing_invoices_open").on(t.workspaceId).where(sql`${t.status} = 'OPEN'`),
+    index("billing_invoices_retry").on(t.workspaceId).where(sql`${t.retryId} is not null`),
+    check("billing_invoices_provider", sql`${t.providerInvoiceId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    check("billing_invoices_number", sql`char_length(${t.number}) between 1 and 100`),
+    check("billing_invoices_status", sql`${t.status} in ('OPEN', 'PAID', 'VOID', 'UNCOLLECTIBLE')`),
+    check("billing_invoices_currency", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check("billing_invoices_amounts", sql`${t.discountMinor} >= 0 and ${t.dueMinor} >= 0 and ${t.couponMinor} >= 0 and ${t.attempts} >= 0`),
+    check("billing_invoices_lines", sql`jsonb_typeof(${t.lines}) = 'array' and octet_length(${t.lines}::text) <= 65536`),
+    check("billing_invoices_retry", sql`(${t.retryId} is null) = (${t.retryAskedAt} is null)`),
+  ],
+);
+
+export const paymentStatuses = ["SUCCEEDED", "PENDING", "FAILED"] as const;
+export type PaymentStatus = (typeof paymentStatuses)[number];
+
+/** A copy of one attempt to collect money, failed ones included. Of a card only the brand and the last four digits. */
+export const billingPayments = pgTable(
+  "billing_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    invoiceId: uuid("invoice_id"),
+    providerChargeId: text("provider_charge_id").notNull(),
+    status: text("status").$type<PaymentStatus>().notNull(),
+    currency: text("currency").notNull(),
+    amountMinor: minor("amount_minor").notNull(),
+    /** The provider's word for the kind, such as `card`. */
+    method: text("method"),
+    cardBrand: text("card_brand"),
+    cardLast4: text("card_last4"),
+    failureCode: text("failure_code"),
+    occurredAt: instant("occurred_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("billing_payments_provider_key").on(t.providerChargeId),
+    unique("billing_payments_of_workspace").on(t.workspaceId, t.id),
+    foreignKey({ name: "billing_payments_invoice", columns: [t.workspaceId, t.invoiceId], foreignColumns: [billingInvoices.workspaceId, billingInvoices.id] }).onDelete("restrict"),
+    index("billing_payments_invoice_time").on(t.workspaceId, t.invoiceId, t.occurredAt),
+    index("billing_payments_time").on(t.occurredAt, t.id),
+    check("billing_payments_provider", sql`${t.providerChargeId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    check("billing_payments_status", sql`${t.status} in ('SUCCEEDED', 'PENDING', 'FAILED')`),
+    check("billing_payments_amount", sql`${t.amountMinor} >= 0 and ${t.currency} ~ '^[A-Z]{3}$'`),
+    check("billing_payments_card", sql`${t.cardLast4} ~ '^[0-9]{4}$' and char_length(${t.cardBrand}) <= 40 and char_length(${t.method}) <= 40`),
+    check("billing_payments_failure", sql`char_length(${t.failureCode}) <= 100`),
+  ],
+);
+
+export const refundStates = ["SENDING", "PENDING", "SUCCEEDED", "FAILED", "CANCELED"] as const;
+export type RefundState = (typeof refundStates)[number];
+
+/**
+ * Money given back (BR-OPS-025). One that an operator asks for is written before the provider hears of it, so its amount is
+ * taken from the payment at once; it stays `SENDING` until the provider's answer is known. Others were made at the provider.
+ */
+export const billingRefunds = pgTable(
+  "billing_refunds",
+  {
+    /** Also the name under which the provider is asked, so that repeating a request gives the money back once. */
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    paymentId: uuid("payment_id").notNull(),
+    providerRefundId: text("provider_refund_id"),
+    state: text("state").$type<RefundState>().notNull(),
+    amountMinor: minor("amount_minor").notNull(),
+    /** Null for a refund that was made at the provider. */
+    reason: text("reason"),
+    /** The operator, without a foreign key, because Billing does not know the console. */
+    requestedBy: uuid("requested_by"),
+    failureCode: text("failure_code"),
+    occurredAt: instant("occurred_at").defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("billing_refunds_provider_key").on(t.providerRefundId),
+    foreignKey({ name: "billing_refunds_payment", columns: [t.workspaceId, t.paymentId], foreignColumns: [billingPayments.workspaceId, billingPayments.id] }).onDelete("restrict"),
+    index("billing_refunds_of_payment").on(t.workspaceId, t.paymentId),
+    index("billing_refunds_time").on(t.occurredAt, t.id),
+    uniqueIndex("billing_refunds_one_sending").on(t.paymentId).where(sql`${t.state} = 'SENDING'`),
+    check("billing_refunds_provider", sql`${t.providerRefundId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    check("billing_refunds_state", sql`${t.state} in ('SENDING', 'PENDING', 'SUCCEEDED', 'FAILED', 'CANCELED')`),
+    check("billing_refunds_known", sql`${t.providerRefundId} is not null or ${t.state} in ('SENDING', 'FAILED')`),
+    check("billing_refunds_amount", sql`${t.amountMinor} >= 1`),
+    check("billing_refunds_asked", sql`(${t.requestedBy} is null) = (${t.reason} is null) and char_length(${t.reason}) between 10 and 300`),
+    check("billing_refunds_failure", sql`char_length(${t.failureCode}) <= 100`),
+  ],
+);
+
+/** What erased businesses paid and got back on a day, naming none of them, so that past revenue stays as it was. Triggers fill it. */
+export const billingErasedRevenue = pgTable(
+  "billing_erased_revenue",
+  {
+    day: date("day").notNull(),
+    currency: text("currency").notNull(),
+    paidMinor: minor("paid_minor").notNull().default(0),
+    refundedMinor: minor("refunded_minor").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.currency] })],
 );

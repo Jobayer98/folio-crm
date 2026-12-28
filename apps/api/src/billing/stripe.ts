@@ -8,9 +8,14 @@ import {
   BillingProviderRefused,
   BillingProviderUnavailable,
   type CheckoutRequest,
+  type PayResult,
   type PriceRequest,
   type ProviderInvoice,
+  type ProviderInvoiceCopy,
+  type ProviderMoney,
   type ProviderNews,
+  type ProviderPaymentCopy,
+  type ProviderRefundCopy,
 } from "./provider.js";
 import type { ProviderSubscription } from "./subscriptions.js";
 
@@ -22,8 +27,18 @@ const endpoint: ProviderEndpoint = { provider: "stripe", allowedHosts: ["api.str
 const PLANS = "plans";
 /** Signed requests older or newer than this are refused. */
 const SIGNATURE_WINDOW_SECONDS = 300;
-/** Reports after which a subscription may be different. */
+/** Lists are read page by page up to this many pages, which no customer's invoices come near. */
+const MOST_PAGES = 50;
+const PAGE = 100;
+/** Refusals of our own client, before anything is sent. */
+const NOT_SENT = new Set(["HOST_NOT_ALLOWED", "ADDRESS_DENIED", "CIRCUIT_OPEN", "THROTTLED"]);
+/** Reports after which a subscription, an invoice, a payment or a refund may be different. */
 const RELEVANT = new Set([
+  "charge.failed",
+  "charge.pending",
+  "charge.refunded",
+  "charge.succeeded",
+  "charge.updated",
   "checkout.session.completed",
   "customer.deleted",
   "customer.subscription.created",
@@ -31,15 +46,27 @@ const RELEVANT = new Set([
   "customer.subscription.paused",
   "customer.subscription.resumed",
   "customer.subscription.updated",
+  "invoice.finalized",
+  "invoice.marked_uncollectible",
   "invoice.paid",
   "invoice.payment_failed",
+  "invoice.updated",
+  "invoice.voided",
+  "refund.created",
+  "refund.failed",
+  "refund.updated",
 ]);
+/** Refusals that are the card's or the bank's, whatever their status. */
+const DECLINED = new Set(["card_declined", "expired_card", "authentication_required", "invoice_payment_intent_requires_action"]);
 /** Everything but a first payment that never came and a subscription that ended. */
 const RUNNING = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
+const paymentStates: Record<string, ProviderPaymentCopy["status"] | undefined> = { succeeded: "SUCCEEDED", pending: "PENDING", failed: "FAILED" };
+const refundStates: Record<string, ProviderRefundCopy["state"] | undefined> = { succeeded: "SUCCEEDED", pending: "PENDING", requires_action: "PENDING", failed: "FAILED", canceled: "CANCELED" };
 const invoiceStates: Record<string, ProviderInvoice["status"] | undefined> = { open: "OPEN", paid: "PAID", uncollectible: "UNCOLLECTIBLE", void: "VOID" };
 
 interface List<T> {
   data: T[];
+  has_more?: boolean;
 }
 interface StripeDiscount {
   end: number | null;
@@ -57,12 +84,45 @@ interface StripeSubscription {
   metadata?: Record<string, string>;
 }
 interface StripeInvoice {
+  id: string;
   number: string | null;
   created: number;
   total: number;
   currency: string;
   status: string | null;
   invoice_pdf?: string | null;
+}
+interface StripeInvoiceInFull extends StripeInvoice {
+  subtotal: number;
+  amount_remaining: number;
+  attempt_count: number;
+  next_payment_attempt: number | null;
+  due_date: number | null;
+  status_transitions: { finalized_at: number | null; paid_at: number | null };
+  total_discount_amounts?: Array<{ amount: number; discount: string | StripeDiscount }> | null;
+  lines: List<{ description: string | null; quantity: number | null; amount: number; subtotal?: number | null; period?: { start: number; end: number } | null }>;
+  payments?: List<{ payment?: { payment_intent?: string | { id: string } | null } }>;
+}
+interface StripeCharge {
+  id: string;
+  status: string;
+  created: number;
+  amount: number;
+  amount_refunded: number;
+  currency: string;
+  payment_intent: string | null;
+  failure_code: string | null;
+  outcome?: { reason?: string | null } | null;
+  payment_method_details?: { type?: string; card?: { brand?: string | null; last4?: string | null } | null } | null;
+}
+interface StripeRefund {
+  id: string;
+  status: string | null;
+  created: number;
+  amount: number;
+  charge: string | null;
+  failure_reason?: string | null;
+  metadata?: Record<string, string> | null;
 }
 
 const at = (seconds: number) => new Date(seconds * 1000);
@@ -80,13 +140,85 @@ const uuidOf = (hex: string) => hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
 function discountOf(discounts: StripeSubscription["discounts"] = []): { couponId: string; endsAt: Date | null } | null {
   for (const discount of discounts) {
     if (typeof discount === "string") continue;
-    const coupon = discount.source?.coupon;
-    const hex = /^folio_([0-9a-f]{32})_/.exec((typeof coupon === "string" ? coupon : coupon?.id) ?? "")?.[1];
-    if (hex) return { couponId: uuidOf(hex), endsAt: discount.end === null ? null : at(discount.end) };
+    const couponId = couponOf(discount);
+    if (couponId) return { couponId, endsAt: discount.end === null ? null : at(discount.end) };
   }
   return null;
 }
+function couponOf(discount: string | StripeDiscount): string | null {
+  const coupon = typeof discount === "string" ? null : discount.source?.coupon;
+  const hex = /^folio_([0-9a-f]{32})_/.exec((typeof coupon === "string" ? coupon : coupon?.id) ?? "")?.[1];
+  return hex ? uuidOf(hex) : null;
+}
 const isUuid = (text: string | undefined): text is string => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(text ?? "");
+
+const time = (seconds: number | null | undefined) => (seconds === null || seconds === undefined ? null : at(seconds));
+/** A word of the provider's, short enough to keep. */
+const word = (text: string | null | undefined, most = 100) => text?.slice(0, most) || null;
+
+function invoiceCopy(invoice: StripeInvoiceInFull): ProviderInvoiceCopy | null {
+  const status = invoiceStates[invoice.status ?? ""];
+  if (!status) return null;
+  const discounts = invoice.total_discount_amounts ?? [];
+  const ours = discounts.flatMap(({ amount, discount }) => {
+    const id = couponOf(discount);
+    return id ? [{ id, amountMinor: amount }] : [];
+  });
+  return {
+    id: invoice.id,
+    number: word(invoice.number),
+    status,
+    currency: invoice.currency.toUpperCase(),
+    subtotalMinor: invoice.subtotal,
+    discountMinor: discounts.reduce((sum, { amount }) => sum + amount, 0),
+    totalMinor: invoice.total,
+    // Nobody is asked for what is left of an invoice that is void.
+    dueMinor: status === "VOID" ? 0 : Math.max(0, invoice.amount_remaining),
+    coupon: ours[0] ?? null,
+    lines: invoice.lines.data.map(({ description, quantity, amount, subtotal, period }) => ({
+      description: word(description, 500) ?? "", quantity, amountMinor: subtotal ?? amount, from: time(period?.start)?.toISOString() ?? null, to: time(period?.end)?.toISOString() ?? null,
+    })),
+    moreLines: invoice.lines.has_more === true,
+    attempts: invoice.attempt_count,
+    nextAttemptAt: status === "OPEN" ? time(invoice.next_payment_attempt) : null,
+    issuedAt: at(invoice.status_transitions.finalized_at ?? invoice.created),
+    dueAt: time(invoice.due_date),
+    paidAt: time(invoice.status_transitions.paid_at),
+  };
+}
+
+function paymentCopy(charge: StripeCharge, invoiceId: string | null): ProviderPaymentCopy | null {
+  const status = paymentStates[charge.status];
+  if (!status) return null;
+  const details = charge.payment_method_details;
+  const last4 = details?.card?.last4;
+  return {
+    id: charge.id,
+    invoiceId,
+    status,
+    currency: charge.currency.toUpperCase(),
+    amountMinor: charge.amount,
+    method: word(details?.type, 40),
+    cardBrand: word(details?.card?.brand, 40),
+    cardLast4: last4 && /^\d{4}$/.test(last4) ? last4 : null,
+    // The bank's reason says more than "card_declined".
+    failureCode: status === "FAILED" ? (word(charge.outcome?.reason) ?? word(charge.failure_code)) : null,
+    occurredAt: at(charge.created),
+  };
+}
+
+function refundCopy(refund: StripeRefund, paymentId: string): ProviderRefundCopy {
+  const requestId = refund.metadata?.folio_refund_id;
+  return {
+    id: refund.id,
+    paymentId,
+    requestId: isUuid(requestId) ? requestId : null,
+    state: refundStates[refund.status ?? ""] ?? "PENDING",
+    amountMinor: refund.amount,
+    failureCode: word(refund.failure_reason),
+    occurredAt: at(refund.created),
+  };
+}
 
 /** Another request made it since. */
 function ignoreExisting(failure: unknown) {
@@ -265,6 +397,73 @@ export class Stripe extends BillingProvider {
     return invoices.slice(0, limit);
   }
 
+  async money(workspaceId: string, customerId: string, payments: readonly string[]): Promise<ProviderMoney> {
+    const invoices = await this.all<StripeInvoiceInFull>(workspaceId, "/invoices", { customer: customerId, "expand[0]": "data.payments", "expand[1]": "data.total_discount_amounts.discount" });
+    const charges = await this.all<StripeCharge>(workspaceId, "/charges", { customer: customerId });
+    // A charge does not name its invoice. Both name the payment intent.
+    const invoiceOf = new Map<string, string>();
+    for (const { id, payments: paid } of invoices) {
+      for (const { payment } of paid?.data ?? []) {
+        const intent = payment?.payment_intent;
+        if (intent) invoiceOf.set(typeof intent === "string" ? intent : intent.id, id);
+      }
+    }
+    // Refunds cannot be listed by customer. A refund that failed is taken off the charge again, so what was asked about is read too.
+    const refunded = new Set([...payments, ...charges.filter(({ amount_refunded: refunded }) => refunded > 0).map(({ id }) => id)]);
+    const refunds: ProviderRefundCopy[] = [];
+    for (const charge of refunded) {
+      for (const refund of await this.all<StripeRefund>(workspaceId, "/refunds", { charge })) refunds.push(refundCopy(refund, charge));
+    }
+    return {
+      invoices: invoices.flatMap((invoice) => invoiceCopy(invoice) ?? []),
+      payments: charges.flatMap((charge) => paymentCopy(charge, (charge.payment_intent && invoiceOf.get(charge.payment_intent)) || null) ?? []),
+      refunds,
+    };
+  }
+
+  async refund(workspaceId: string, { id, paymentId, amountMinor }: { id: string; paymentId: string; amountMinor: number }): Promise<ProviderRefundCopy> {
+    const refund = await this.call<StripeRefund>(workspaceId, "POST", "/refunds", { charge: paymentId, amount: String(amountMinor), "metadata[folio_refund_id]": id }, `folio-refund-${id}`);
+    return refundCopy(refund, paymentId);
+  }
+
+  async pay(workspaceId: string, invoiceId: string, requestId: string): Promise<PayResult> {
+    try {
+      const { status } = await this.call<StripeInvoice>(workspaceId, "POST", `/invoices/${encodeURIComponent(invoiceId)}/pay`, {}, `folio-pay-${requestId}`);
+      return { result: status === "paid" ? "PAID" : "OPEN" };
+    } catch (error) {
+      if (error instanceof BillingProviderRefused && (error.status === 402 || DECLINED.has(error.code))) return { result: "DECLINED", failureCode: (error.declineCode ?? error.code).slice(0, 100) };
+      throw error;
+    }
+  }
+
+  async invoiceFile(workspaceId: string, invoiceId: string): Promise<string | null> {
+    try {
+      const { invoice_pdf: file } = await this.call<StripeInvoice>(workspaceId, "GET", `/invoices/${encodeURIComponent(invoiceId)}`);
+      return file ? page(file) : null;
+    } catch (error) {
+      if (missing(error)) return null;
+      throw error;
+    }
+  }
+
+  /** Every page of a list, or nothing: a list that is cut off would look complete. */
+  private async all<T extends { id: string }>(workspaceId: string, path: string, fields: Record<string, string>): Promise<T[]> {
+    const found: T[] = [];
+    for (let read = 0; read < MOST_PAGES; read += 1) {
+      const last = found.at(-1);
+      let list: List<T>;
+      try {
+        list = await this.call(workspaceId, "GET", path, { ...fields, limit: String(PAGE), ...(last && { starting_after: last.id }) });
+      } catch (error) {
+        if (missing(error)) return found;
+        throw error;
+      }
+      found.push(...list.data);
+      if (!list.has_more || list.data.length === 0) return found;
+    }
+    throw new BillingProviderRefused(200, "list_too_long");
+  }
+
   async forgetCustomer(workspaceId: string, customerId: string): Promise<void> {
     try {
       await this.call(workspaceId, "DELETE", `/customers/${encodeURIComponent(customerId)}`);
@@ -289,7 +488,7 @@ export class Stripe extends BillingProvider {
 
   /** One request. The fields of a GET go to the query, those of a POST to the form body. */
   private async call<T>(workspaceId: string, method: "GET" | "POST" | "DELETE", path: string, fields: Record<string, string> = {}, idempotencyKey?: string): Promise<T> {
-    if (!this.settings) throw new BillingProviderUnavailable("The server has no provider keys.");
+    if (!this.settings) throw new BillingProviderUnavailable("The server has no provider keys.", true);
     const form = new URLSearchParams(fields).toString();
     let answer: { status: number; body: Buffer };
     try {
@@ -306,7 +505,7 @@ export class Stripe extends BillingProvider {
         ...(method === "POST" ? { body: form } : {}),
       });
     } catch (error) {
-      if (error instanceof SafeHttpError) throw new BillingProviderUnavailable(error.code);
+      if (error instanceof SafeHttpError) throw new BillingProviderUnavailable(error.code, NOT_SENT.has(error.code));
       throw error;
     }
     let body: unknown;
@@ -317,9 +516,13 @@ export class Stripe extends BillingProvider {
     }
     if (answer.status >= 200 && answer.status < 300) return body as T;
     // Wrong keys, too many requests and Stripe's own failures concern every workspace, not this request.
-    if ([401, 403, 409, 429].includes(answer.status) || answer.status >= 500) throw new BillingProviderUnavailable(`Stripe answered ${answer.status}.`);
-    const code = isObject(body) && isObject(body.error) && typeof body.error.code === "string" ? body.error.code : "refused";
-    throw new BillingProviderRefused(answer.status, code);
+    if ([401, 403, 409, 429].includes(answer.status) || answer.status >= 500) {
+      // After 409 or 5xx the request may have been carried out all the same.
+      throw new BillingProviderUnavailable(`Stripe answered ${answer.status}.`, [401, 403, 429].includes(answer.status));
+    }
+    const failure = isObject(body) && isObject(body.error) ? body.error : {};
+    const text = (value: unknown) => (typeof value === "string" ? value : null);
+    throw new BillingProviderRefused(answer.status, text(failure.code) ?? "refused", text(failure.decline_code));
   }
 }
 

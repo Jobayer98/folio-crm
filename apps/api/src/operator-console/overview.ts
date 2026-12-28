@@ -4,41 +4,23 @@ import {
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable } from "@nestjs/common";
 import { type SQL, notInArray, sql } from "drizzle-orm";
-import { HealthRecords, OperatorDatabase, apiError, notFound, toCsv, type Transaction } from "../platform/public.js";
+import { HealthRecords, OperatorDatabase, notFound, toCsv, type Transaction } from "../platform/public.js";
+import { BillingRecords } from "./billing.js";
 import { Businesses } from "./businesses.js";
 import { SystemHealth, verdict } from "./health.js";
 import type { Source } from "./http.js";
 import { writeLog, type LogActor } from "./log.js";
 import type { OperatorOverview } from "./overview-types.js";
+import { DAY_MS, type Range, dayOf, major, monthsUntil, rangeOf } from "./periods.js";
 import { Plans } from "./plans.js";
 import type { OperatorContext } from "./sign-in.js";
 import { planFigures } from "./subscription-statistics.js";
 import { Users } from "./users.js";
 
-const DAY_MS = 86_400_000;
-const DEFAULT_DAYS = 30;
-const MONTHS = 12;
 const LATEST = 6;
 const FOUND = 5;
 
-const dayOf = (time: number | Date) => new Date(time).toISOString().slice(0, 10);
 const at = (time: number) => sql`${new Date(time).toISOString()}::timestamptz`;
-
-/** Whole days in UTC, and as many before them to compare with. */
-export function rangeOf({ from, to }: OperatorOverviewRange, now = new Date()) {
-  const today = dayOf(now);
-  const last = to && to < today ? to : today;
-  const end = Date.parse(last) + DAY_MS;
-  const start = from ? Date.parse(from) : end - DEFAULT_DAYS * DAY_MS;
-  if (start >= end) throw apiError(400, "INVALID_INPUT", "Check the dates.", { from: `Choose a start up to today, ${today} in UTC.` });
-  return { from: dayOf(start), to: last, days: (end - start) / DAY_MS, start, end, before: start - (end - start), current: last === today };
-}
-type Range = ReturnType<typeof rangeOf>;
-
-/** The first days of this month and of the eleven before it, oldest first. */
-function monthsUntil(now: Date): number[] {
-  return Array.from({ length: MONTHS }, (_, index) => Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - MONTHS + 1 + index, 1));
-}
 
 /**
  * The whole platform on one page. Each part is there only for those who may see its area: what a role does not include is
@@ -53,6 +35,7 @@ export class Overview {
     @Inject(Businesses) private readonly businesses: Businesses,
     @Inject(Users) private readonly users: Users,
     @Inject(Plans) private readonly plans: Plans,
+    @Inject(BillingRecords) private readonly billing: BillingRecords,
   ) {}
 
   async get(query: OperatorOverviewRange, { permissions }: Pick<OperatorContext, "permissions">): Promise<{ data: OperatorOverview }> {
@@ -120,12 +103,11 @@ export class Overview {
         }),
         ...(permissions.has("users.view") && { users: (await this.users.list({ ...page, sort: "name" })).data.map(({ id, name, email, status }) => ({ id, name, email, status })) }),
         ...(permissions.has("plans.view") && { plans: (await this.plans.list({ ...page, sort: "name" })).data.map(({ code, name, status }) => ({ code, name, status })) }),
+        ...(permissions.has("billing.view") && { invoices: await this.billing.find(search, FOUND) }),
       },
     };
   }
 }
-
-const major = (minor: number | null, currency: string) => (minor === null ? null : minor / 10 ** (new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2));
 
 async function businessFigures(tx: Transaction, range: Range, now: Date): Promise<NonNullable<OperatorOverview["businesses"]>> {
   const [start, end, before] = [at(range.start), at(range.end), at(range.before)];

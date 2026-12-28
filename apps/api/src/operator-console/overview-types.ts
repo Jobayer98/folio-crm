@@ -137,10 +137,17 @@ export class OperatorFoundPlan {
   @ApiProperty({ type: String }) name!: string;
   @ApiProperty({ type: String, enum: ["ACTIVE", "DRAFT", "ARCHIVED"] }) status!: "ACTIVE" | "DRAFT" | "ARCHIVED";
 }
+export class OperatorFoundInvoice {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, nullable: true }) number!: string | null;
+  @ApiProperty({ type: String }) businessName!: string;
+  @ApiProperty({ type: String, enum: ["OPEN", "PAID", "VOID", "UNCOLLECTIBLE"] }) status!: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
+}
 export class OperatorSearchResults {
   @ApiPropertyOptional({ type: [OperatorFoundBusiness] }) businesses?: OperatorFoundBusiness[];
   @ApiPropertyOptional({ type: [OperatorFoundUser] }) users?: OperatorFoundUser[];
   @ApiPropertyOptional({ type: [OperatorFoundPlan] }) plans?: OperatorFoundPlan[];
+  @ApiPropertyOptional({ type: [OperatorFoundInvoice] }) invoices?: OperatorFoundInvoice[];
 }
 export class OperatorSearchResponse {
   @ApiProperty({ type: OperatorSearchResults }) data!: OperatorSearchResults;

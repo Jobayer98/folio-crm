@@ -20,6 +20,7 @@ import {
 import { activeMemberCount, can, resolveActor, type ActorContext, type Permission } from "../tenancy/public.js";
 import { type Addon, addonsHeld, addonsOf, withAddons } from "./addons.js";
 import { CHECKOUT_MINUTES, releaseOverdue, releaseReservations, reserveCoupon, runningDiscount, usableCoupon } from "./coupons.js";
+import { beginReading, keepMoney, moneyIsDue, readingDue } from "./money.js";
 import { BillingProvider, BillingProviderRefused, BillingProviderUnavailable, type ProviderNews } from "./provider.js";
 import { hasSamplesOnOffer, type Plan } from "./plans.js";
 import { Subscriptions, billingPage, type ProviderSubscription } from "./subscriptions.js";
@@ -80,6 +81,7 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     });
     if (!this.enabled || !this.provider.ready) return;
     this.jobs.every({ name: "billing.provider-news", everySeconds: 15, run: () => this.applyNews() });
+    this.jobs.every({ name: "billing.provider-money", everySeconds: 15, run: () => this.readMoneyDue() });
     this.jobs.every({ name: "billing.provider-check", everySeconds: 3600, run: () => this.checkOverdue() });
     this.jobs.every({ name: "billing.coupon-reservations", everySeconds: 900, run: () => this.settleReservations() });
   }
@@ -257,16 +259,41 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     );
   }
 
-  private async askAbout(find: (tx: Transaction, after: string | null) => PromiseLike<Array<{ id: string }>>): Promise<void> {
+  /**
+   * Reads invoices, payments and refunds again where something was heard, and once a day everywhere. Apart from the
+   * subscriptions, because what a workspace may do must not wait for it.
+   */
+  async readMoneyDue(): Promise<void> {
+    await this.askAbout(
+      (tx, after) =>
+        tx
+          .select({ id: subscriptions.workspaceId })
+          .from(subscriptions)
+          .where(and(isNotNull(subscriptions.providerCustomerId), readingDue, after === null ? undefined : gt(subscriptions.workspaceId, after)))
+          .orderBy(asc(subscriptions.workspaceId))
+          .limit(BATCH),
+      (id) => this.readMoney(id),
+    );
+  }
+
+  /** Copies what the provider has about the workspace's money now. Returns whether the answer was used. */
+  async readMoney(workspaceId: string): Promise<boolean> {
+    const reading = await this.database.run({ workspaceId }, (tx) => beginReading(tx, workspaceId));
+    if (!reading) return false;
+    const found = await this.provider.money(workspaceId, reading.customerId, reading.payments);
+    return this.database.run({ workspaceId }, (tx) => keepMoney(tx, workspaceId, found, reading));
+  }
+
+  private async askAbout(find: (tx: Transaction, after: string | null) => PromiseLike<Array<{ id: string }>>, ask: (id: string) => Promise<unknown> = (id) => this.ask(id)): Promise<void> {
     let after: string | null = null;
     for (;;) {
       const from = after;
       const page: Array<{ id: string }> = await this.database.run({ systemJob: "billing" }, async (tx) => find(tx, from));
       for (const { id } of page) {
         try {
-          await this.ask(id);
+          await ask(id);
         } catch (error) {
-          log.error("A subscription could not be read from the payment provider.", {
+          log.error("A workspace could not be read from the payment provider.", {
             workspaceId: id,
             errorCode: error instanceof BillingProviderRefused ? error.code : error instanceof BillingProviderUnavailable ? "PROVIDER_UNAVAILABLE" : failureCode(error),
           });
@@ -298,7 +325,10 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
       await releaseOverdue(tx, workspaceId);
       // Only the news from before the question: later news may be about something the answer did not know.
       const ids = news.map(({ id }) => id);
-      if (ids.length > 0) await tx.update(billingEvents).set({ appliedAt: sql`statement_timestamp()` }).where(inArray(billingEvents.providerEventId, ids));
+      if (ids.length > 0) {
+        await tx.update(billingEvents).set({ appliedAt: sql`statement_timestamp()` }).where(inArray(billingEvents.providerEventId, ids));
+        await moneyIsDue(tx, workspaceId);
+      }
       return true;
     });
   }

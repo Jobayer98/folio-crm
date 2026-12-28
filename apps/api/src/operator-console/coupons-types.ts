@@ -20,6 +20,10 @@ export class OperatorCouponPlan {
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;
 }
+export class OperatorCouponSaving {
+  @ApiProperty({ type: String }) currency!: string;
+  @ApiProperty(count) amountMinor!: number;
+}
 export class OperatorCoupon {
   @ApiProperty(uuid) id!: string;
   @ApiProperty(code) code!: string;
@@ -37,6 +41,8 @@ export class OperatorCoupon {
   @ApiProperty(count) used!: number;
   /** Held by checkouts that are open now. */
   @ApiProperty(count) pending!: number;
+  /** Taken off paid invoices, without businesses that were erased. */
+  @ApiProperty({ type: [OperatorCouponSaving] }) saved!: OperatorCouponSaving[];
   @ApiProperty({ type: [OperatorCouponPlan] }) plans!: OperatorCouponPlan[];
   @ApiProperty(dateTime) createdAt!: string;
   @ApiProperty(dateTime) updatedAt!: string;
