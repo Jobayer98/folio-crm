@@ -29,7 +29,7 @@ export default function FeaturesPage() {
             { icon: ChartNoAxesCombined, name: "Reports and forecasts", text: "Compare won value with your open pipeline. Filter by period and check the funnel to see where deals stop moving." },
             { icon: Users, name: "Team access", text: "Organize members into teams and choose roles that control which records they can view and update." },
           ].map(({ icon: Icon, name, text }) => (
-            <article className={styles.row} key={name}>
+            <article className={styles.row} key={name} data-reveal="">
               <Icon size={26} strokeWidth={1.6} aria-hidden="true" />
               <div><h3>{name}</h3><p>{text}</p></div>
             </article>

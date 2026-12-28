@@ -55,7 +55,7 @@ export function Workflows() {
       </div>
       <div>
         <div aria-live="polite" aria-atomic="true">
-          <article>
+          <article className={styles.example} key={example.team}>
             <h3>{example.title}</h3>
             <p>{example.intro}</p>
             <ol className={styles.process}>

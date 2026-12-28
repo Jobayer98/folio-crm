@@ -40,7 +40,7 @@ function MenuPanel({ title, children }: { title: ReactNode; children: ReactNode 
       }}
     >
       <summary>{title}</summary>
-      <div onClickCapture={(event) => {
+      <div className="motion-popover" onClickCapture={(event) => {
         if (event.target instanceof HTMLAnchorElement && menu.current) menu.current.open = false;
       }}>
         {children}

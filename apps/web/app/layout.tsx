@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // browser would refuse all its scripts.
   await connection();
   return (
-    <html lang="en" className={plex.variable}>
+    <html lang="en" className={plex.variable} data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   );

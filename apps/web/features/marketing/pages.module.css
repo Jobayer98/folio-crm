@@ -28,15 +28,19 @@
 }
 .art svg { display: block; width: 100%; }
 @media (prefers-reduced-motion: no-preference) {
+  .example { animation: changeExample var(--motion-normal) var(--ease-enter); }
+  .choices button { transition: color var(--motion-fast), background-color var(--motion-fast), box-shadow var(--motion-quick); }
   .art[data-play] .part { animation: settle .82s var(--ease-standard) backwards; }
   .art[data-play] g:nth-child(2) .part { animation-delay: .1s; }
   .art[data-play] g:nth-child(3) .part { animation-delay: .2s; }
   .art[data-play] g:nth-child(4) .part { animation-delay: .3s; }
   .art[data-play] .line { stroke-dasharray: 1; animation: draw .65s .6s ease-out backwards; }
-  .link svg { transition: transform var(--motion-fast) var(--ease-standard); }
+  .link svg, .choices svg { transition: transform var(--motion-fast) var(--ease-standard); }
+  .choices :where(button[aria-pressed=true]) svg { transform: translateX(.25rem); }
   .link:hover svg { transform: translateX(.25rem); }
 }
 @keyframes settle { from { transform: translateY(24px); opacity: 0; } }
+@keyframes changeExample { from { opacity: .4; translate: 0 .5rem; } }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 .link {
   display: inline-flex;

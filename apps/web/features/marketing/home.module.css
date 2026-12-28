@@ -226,6 +226,32 @@
 .steps:has(details:nth-child(4)[open]) + .folders .seal path:nth-child(4) { display: block; }
 .jet { offset-anchor: 724px 202px; offset-distance: 100%; offset-rotate: auto 44deg; transform-origin: 724px 202px; }
 @media (prefers-reduced-motion: no-preference) {
+  /* Let the browser handle anchors. Next resets scroll immediately on route changes. */
+  html:has(.site) { scroll-behavior: smooth; }
+  .page { animation: pageEnter var(--motion-normal) var(--ease-enter); }
+  .page [data-arrived] { animation: reveal var(--motion-slow) var(--ease-enter); }
+  .heroActions svg, .nav summary svg { transition: transform var(--motion-quick) var(--ease-standard), rotate var(--motion-quick) var(--ease-standard); }
+  .heroActions a:hover svg { transform: translateY(.2rem); }
+  .page summary { transition: color var(--motion-fast); }
+  .page summary::after { transition: background-size var(--motion-quick) var(--ease-standard); }
+  .site .cta { transition: background-color var(--motion-fast), transform var(--motion-quick) var(--ease-standard); }
+  .site .cta:active { transform: scale(.98); }
+  @supports selector(details::details-content) and (transition-behavior: allow-discrete) {
+    .page details::details-content {
+      display: grid;
+      grid-template-rows: minmax(0, 0fr);
+      overflow: clip;
+      opacity: 0;
+      transition:
+        grid-template-rows var(--motion-normal) var(--ease-standard),
+        opacity var(--motion-quick) var(--ease-standard),
+        content-visibility var(--motion-normal) allow-discrete;
+    }
+    .page details[open]::details-content {
+      grid-template-rows: minmax(0, 1fr);
+      opacity: 1;
+    }
+  }
   .flight[data-play] .replay { display: inline-flex; }
   .flight[data-play] :is(.far, .middle, .near) { animation: unfold 1.1s var(--ease-standard) both; }
   .flight[data-play] .middle { animation-delay: 120ms; }
@@ -247,6 +273,8 @@
   .network[data-play] .signals path:nth-child(6) { animation-delay: 1.61s; }
   .network[data-play] .tick { animation: appear .3s 2.74s both; }
 }
+@keyframes pageEnter { from { opacity: .35; translate: 0 .5rem; } }
+@keyframes reveal { from { opacity: .5; translate: 0 1rem; } }
 @keyframes unfold { from { transform: translateY(84px); } }
 @keyframes fly {
   from { offset-distance: 0%; }
