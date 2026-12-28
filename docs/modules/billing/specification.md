@@ -18,7 +18,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | Release | M24, built right after M12 (D149) |
 | In scope | Plan catalogue, add-ons, coupons, trial, checkout and customer portal hosted by the provider, provider webhooks, subscription states, seat count, entitlements and usage meters, grace and read-only lock, billing emails and banner |
 | Out of scope | Card storage, own invoicing engine for Folio's fees (the provider issues them), resellers, usage-based pricing beyond the meters below, tax calculation (the provider's tax feature, `[OPEN]`) |
-| Owned data | `billing_plans`, `billing_plan_versions`, `billing_addons`, `billing_coupons`, `billing_coupon_plans`, `billing_redemptions`, `subscriptions`, `subscription_addons`, `usage_meters`, `billing_events` |
+| Owned data | `billing_plans`, `billing_plan_versions`, `billing_addons`, `billing_coupons`, `billing_coupon_plans`, `billing_redemptions`, `subscriptions`, `subscription_addons`, `usage_meters`, `billing_events`, `billing_invoices`, `billing_payments`, `billing_refunds`, `billing_erased_revenue` |
 
 ## B. Requirements
 
@@ -44,7 +44,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-005 | **Seats** = active memberships. The limit is the smaller of the plan's `seats` and the seats of the subscription, plus the seats of its add-ons. Inviting, accepting an invitation and reactivating a member past `seats` return 402 `SEAT_LIMIT`; the check locks the subscription row, so two people cannot take the last seat; adding seats goes through the portal. Removing a member frees a seat at once |
 | BR-BIL-006 | **Meters** count per calendar month in UTC. A metered action reserves its quantity in the same unit of work and fails with 402 `PLAN_LIMIT` when the meter would pass the limit |
 | BR-BIL-007 | **Webhooks** arrive through the inbound ledger (B7), are verified with the provider's signature, and are applied idempotently by provider event ID; the state always comes from re-reading the subscription from the provider, never from the event, so order does not matter. An event is kept without its content |
-| BR-BIL-008 | **Provider** is Stripe (owner, D192): Stripe Billing with hosted Checkout and Customer Portal. The keys are server settings, like those of the other providers' apps: the vault (B5) seals secrets of a workspace, and these belong to none (D194). Folio stores only the provider's customer and subscription IDs. Details: [Stripe note](../../integrations/providers/stripe.md) |
+| BR-BIL-008 | **Provider** is Stripe (owner, D192): Stripe Billing with hosted Checkout and Customer Portal. The keys are server settings, like those of the other providers' apps: the vault (B5) seals secrets of a workspace, and these belong to none (D194). Folio stores the provider's IDs, and copies of invoices, payments and refunds for the platform admin (D220), with a card's brand and last four digits and nothing else of it. Details: [Stripe note](../../integrations/providers/stripe.md) |
 | BR-BIL-009 | **Permissions**: `billing.read` (Owner, Admin), `billing.manage` (Owner only, not delegable) |
 | BR-BIL-010 | **Notices**: Owners get an email and see a banner in the app (from the billing state) 7 days before trial end, on payment failure and 3 days before lock, whatever leads to it. Each deadline is announced once; a new deadline is announced again. Admins see the banner too. Every member learns that the workspace is read-only, and nothing else about billing (D195) |
 | BR-BIL-011 | **Smaller plan.** Usage above the new limits is kept and keeps working: members, rules and keys stay. Adding or activating more returns 402 until usage is below the limit. A shorter run history applies 30 days after the change, so nothing is deleted at once |
@@ -78,7 +78,11 @@ All tenant tables carry `workspace_id`, composite keys and RLS.
 | `billing_coupons`, `billing_coupon_plans` | `code` unique, `name`, `kind`, `percent` or `amount_minor` and `currency`, `duration`, `months`, `valid_from`, `valid_until`, `max_uses`, `enabled`, `erased_uses`, `version`; plan codes | Global, read-only to the app |
 | `billing_redemptions` | `coupon_id`, `workspace_id`, `plan_code`, `state` (`RESERVED`, `REDEEMED`), `reserved_until`, `redeemed_at` | One per coupon and workspace |
 | `subscription_addons` | `workspace_id`, `addon_id`, `quantity` | What the provider confirmed |
-| `subscriptions` | `workspace_id`, `plan_code`, `plan_version_id`, `interval`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `previous_plan_version_id`, `plan_changed_at`, `trial_noticed_for`, `lock_noticed_for`, `version`, `provider_customer_id`, `provider_subscription_id`, `coupon_id`, `discount_ends_at` | One per workspace |
+| `subscriptions` | `workspace_id`, `plan_code`, `plan_version_id`, `interval`, `state`, `seats`, `trial_ends_at`, `period_ends_at`, `grace_ends_at`, `previous_plan_code`, `previous_plan_version_id`, `plan_changed_at`, `trial_noticed_for`, `lock_noticed_for`, `version`, `provider_customer_id`, `provider_subscription_id`, `coupon_id`, `discount_ends_at`, `money_due_at`, `money_read_at` | One per workspace. The last two say whether its invoices have to be read again |
+| `billing_invoices` | `workspace_id`, `provider_invoice_id` unique, `number`, `status` (`OPEN`, `PAID`, `VOID`, `UNCOLLECTIBLE`), amounts, `lines`, coupon and what it saved, attempts, dates, `retry_id` | Copy, read whole from the provider. Drafts are left out |
+| `billing_payments` | `workspace_id`, `provider_charge_id` unique, `invoice_id`, `status`, amount, method, card brand and last four, `failure_code`, `occurred_at` | Copy; failed attempts too |
+| `billing_refunds` | `id` (also the request's ID), `payment_id`, `provider_refund_id`, `state` (`SENDING`, `PENDING`, `SUCCEEDED`, `FAILED`, `CANCELED`), amount, `reason`, `requested_by`, `failure_code` | Written before the provider is asked. At most one `SENDING` per payment |
+| `billing_erased_revenue` | day, currency, paid, refunded | Global. Filled when a workspace is erased; names nobody |
 | `usage_meters` | `workspace_id`, `key`, `period` (YYYY-MM), `used` | Unique `(workspace_id, key, period)`; updated with row lock |
 | `billing_events` | `provider_event_id` unique, `workspace_id`, `type`, `received_at`, `applied_at` | Idempotency of webhooks. Without `applied_at` it still waits for the provider's answer |
 
@@ -109,7 +113,7 @@ Errors added to the catalogue: 402 `WORKSPACE_LOCKED`, `SEAT_LIMIT`, `PLAN_LIMIT
 | TEN `onWorkspaceCreated` (trial start), active member count | |
 | PLT B7 inbound ledger, B4 safe HTTP, mail | Built in M12 and the MVP |
 
-Events: `billing.notice-due.v1`, used only by Billing itself to send the emails of BR-BIL-010 ([catalog](../../architecture/event-catalog.md#2a-post-mvp-events)). The lock is read as current state; `getMyMembership` tells the app `billingEnabled` and `readOnly`.
+Events: `billing.notice-due.v1` for the emails of BR-BIL-010 and `billing.invoice-copy-due.v1` for a copy that staff send; only Billing itself uses them ([catalog](../../architecture/event-catalog.md#2a-post-mvp-events)). The lock is read as current state; `getMyMembership` tells the app `billingEnabled` and `readOnly`.
 
 ## I. Security
 

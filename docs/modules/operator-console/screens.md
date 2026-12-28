@@ -11,7 +11,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 |---|---|
 | Sidebar | Groups open and close; `[` collapses it to icons. Entries without permission are hidden. Counts: dead jobs, open tickets |
 | Top bar | Breadcrumbs, search, system status, notifications with unread count, profile menu (profile, account settings, shortcuts, sign out) |
-| Search | `Ctrl K` or `/`. Pages, businesses, users, invoices, tickets, plans; grouped; only what the operator may see; arrows and Enter |
+| Search | `Ctrl K` or `/`. Pages, businesses, users, plans, invoices; tickets with C16; grouped; only what the operator may see; arrows and Enter |
 | Shortcuts | `G` then `O` overview, `B` businesses, `U` users, `S` subscriptions; `?` shows the list. Off while typing |
 | Notifications | Newest first, link to the subject, "Mark all as read" (BR-OPS-044) |
 | Phones | Sidebar becomes a drawer below 900 px; tables become cards below 768 px |
@@ -136,18 +136,18 @@ Actions: create, edit draft, discard draft, publish (type the name), archive (re
 
 | Tab | Contents |
 |---|---|
-| Transactions | Collected, refunded, failed attempts, outstanding; net revenue by month; columns: business, amount, status, method, provider, reference, time |
+| Transactions | Collected, refunded, failed attempts, outstanding; net revenue by month; columns: business with payment method, invoice, amount, refunded, status, time; failure reason on demand |
 | Invoices | Number, business, amount, status (paid, open, void, uncollectible), issued, due, paid |
 | Failed payments | Business, amount, reason, attempts, next try; "Retry payment" |
-| Refunds | Payment, business, amount, reason, by, time, state |
-| One invoice | Lines, coupon line, total, payment attempts, billed to, refunds. Download PDF, email a copy, retry payment, refund |
+| Refunds | Business, invoice, amount, reason, by, state, time |
+| One invoice | Lines, coupon line, total, payment attempts, billed to, refunds. Download PDF, email a copy, retry payment, refund. While a result is unknown, a notice says so and the page asks again by itself |
 
 ## Coupons & Discounts
 
 | Screen | Contents |
 |---|---|
 | List | Code, internal name, discount, duration, used of limit, valid until, status (scheduled, active, exhausted, expired, disabled) |
-| Coupon | Terms, applicable plans, who used it. Money saved comes with the invoices (M34-C10) |
+| Coupon | Terms, applicable plans, money saved on paid invoices, who used it |
 | Form | Fields of BR-OPS-026; a suggestion for the code; fixed fields explain why they are fixed |
 
 ## Modules & Features

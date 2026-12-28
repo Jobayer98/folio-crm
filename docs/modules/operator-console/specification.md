@@ -1,6 +1,6 @@
 # MOD-OPS Operator console (Platform Admin): specification
 
-Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Phase 1, M34-C01 to C07, is approved (2026-12-26; D206 to D214). First-start invitations updated 2026-12-26 (D216), in review. Phase 2: plans, M34-C08, are built and in review (D217).
+Status: Proposed 2026-12-24, accepted by the owner the same day (D205). Phase 1, M34-C01 to C07, is approved (2026-12-26; D206 to D214). First-start invitations updated 2026-12-26 (D216), in review. Phase 2: plans, M34-C08 (D217), coupons and add-ons, C09 (D218), and invoices, payments and refunds, C10 (D220), are built and in review.
 Purpose: let Folio's own staff run the service: customers, plans, money, product switches, operations, support and staff access.
 Depends on: [Tenancy](../tenancy/specification.md), [Identity](../identity/specification.md), [Billing](../billing/specification.md), [Integrations](../integrations/specification.md), [Platform](../platform/specification.md), decisions D192, D194, D205.
 Authoritative for: `REQ-OPS-*`, `BR-OPS-*`, operator permissions and roles. Every screen, field and action: [screens](screens.md). Criteria: [acceptance criteria](acceptance-criteria.md).
@@ -90,13 +90,13 @@ A separate website for the people who run Folio. They sign in with their own acc
 | BR-OPS-019 | **Plan versions.** A published version never changes. A plan has at most one draft. Subscribers stay on their version and price until someone changes their plan. Statuses: plan `draft`, `active`, `archived`; version `draft`, `published`, `superseded` |
 | BR-OPS-020 | **Publishing is refused** when: no module is chosen; a module's required module is missing; a module is "planned"; an entitlement has a value but its module is not included; there is no price; seats are below 1. **It warns** when: a module is beta or preview; a quota is 0; the annual price is above 12 or below 7 monthly prices. Publishing asks for the plan's name and shows the changes from the current version |
 | BR-OPS-021 | **Archive** needs a reason; the default plan cannot be archived. Subscribers continue. Discarding the draft of a never-published plan deletes the plan |
-| BR-OPS-022 | **Stripe keeps the truth about money** (BR-BIL-007, BR-BIL-008). Publishing creates the prices there. Each money action goes to Stripe with an idempotency key; the state changes when Stripe confirms it. If Stripe does not answer, the screen says that the result is unknown and shows it once known; it is never sent twice |
+| BR-OPS-022 | **Stripe keeps the truth about money** (BR-BIL-007, BR-BIL-008). Publishing creates the prices there. Each money action goes to Stripe with an idempotency key; the state changes when Stripe confirms it. If Stripe does not answer, the screen says that the result is unknown and shows it once known; it is never sent twice. A refund without a trace at Stripe after 10 minutes counts as failed and frees its amount (D220) |
 | BR-OPS-023 | **Change plan.** An upgrade applies now and its difference goes on the next invoice; a downgrade applies at the next renewal and can be removed before. An ended subscription starts again with a new period. The dialog shows price, timing, limits already exceeded and modules lost. Exceeded limits follow BR-BIL-011 |
 | BR-OPS-024 | **Trial**: 3, 7 or 14 more days with a reason; an expired trial can be reopened. **Pause** stops billing and makes the business read-only; **resume** starts a new period today. **Cancel** at period end or immediately (no automatic refund), with a category (Customer request, Non-payment, Moving to another product, Other) and note. "Keep subscription" removes a planned cancellation |
-| BR-OPS-025 | **Refund**: only a succeeded payment; at least 0.50 and at most what is left of it, also when two operators refund at once; reason of 10 to 300 characters. It cannot be undone and does not change the subscription. **Retry** charges the saved payment method again, only for an unpaid invoice |
+| BR-OPS-025 | **Refund**: only a succeeded payment; at least 0.50 (1 in currencies without cents) and at most what is left of it, also when two operators refund at once; reason of 10 to 300 characters. It cannot be undone and does not change the subscription. **Retry** charges the saved payment method again, only for an unpaid invoice |
 | BR-OPS-026 | **Coupons**: code `[A-Z0-9]{4,20}`, unique; internal name up to 60; percent (1 to 100) or fixed amount; once, 1 to 36 months, or forever; valid from and until; redemption limit not below what is used; at least one plan. Code and discount are fixed after the first use. Disabling stops new use; discounts already given stay. Each business can use a coupon once; an open checkout holds its use. Dates are whole UTC days, both included. The discount applies to the whole invoice |
 | BR-OPS-027 | **Add-ons** raise an entitlement by a fixed amount for a price, are sold per subscription, and are priced and versioned with the plan. Up to 10 per plan; each has a price for every interval the plan is sold in. Automation history cannot be raised |
-| BR-OPS-028 | **MRR** = active and past-due subscriptions, after coupons, annual price divided by 12. **Net revenue** = payments less refunds in a calendar month (UTC). Amounts in different currencies are never added |
+| BR-OPS-028 | **MRR** = active and past-due subscriptions, after coupons, annual price divided by 12. **Net revenue** = payments less refunds in a calendar month (UTC), each on its own day. Disputed payments are not taken off (`[OPEN]`, D220). Amounts in different currencies are never added |
 
 ### Product switches and messages
 
@@ -170,7 +170,8 @@ New tables. They belong to no workspace, so tenant row security does not apply; 
 | BIL | `billing_plans` +, `billing_plan_versions` | version number, state, name, description, note, price per month and year, trial days, `modules`, `entitlements`, provider price IDs | Built, 0090. Plans from before became version 1. A trigger keeps published versions unchanged. Only `folio_operator` writes them |
 | BIL | `billing_addons`, `subscription_addons` | name, entitlement, amount, prices; quantity per subscription | Built, 0091. Fixed with a published version. Only `folio_operator` writes add-ons |
 | BIL | `billing_coupons`, `billing_coupon_plans`, `billing_redemptions` | BR-OPS-026 | Built, 0091. Written only by `folio_operator`; the CRM writes only its own uses |
-| BIL | `billing_invoices`, `billing_payments`, `billing_refunds` | provider ID unique, workspace, amounts, status, failure code | Copy of what Stripe reports, for lists and sums; no card data beyond brand and last four |
+| BIL | `billing_invoices`, `billing_payments`, `billing_refunds` | provider ID unique, workspace, amounts, status, failure code | Built, 0092. Copy of what Stripe reports, for lists and sums; no card data beyond brand and last four. A refund also holds its reason and who asked. Details: [Billing §F](../billing/specification.md#f-database-design) |
+| BIL | `billing_erased_revenue` | day, currency, paid, refunded | Built, 0092. Sums of erased businesses, without saying whose, so that past revenue stays right |
 | BIL | `subscriptions` + , `subscription_events` | `plan_version_id`, `interval`, `coupon_id`, `paused_at`, planned change; timeline entries | `plan_version_id` and `interval` built, 0090; `coupon_id` and `discount_ends_at`, 0091 |
 | PLT | `platform_modules`, `feature_flags`, `feature_flag_targets`, `feature_flag_changes` | BR-OPS-030, 031 | |
 | PLT | `platform_providers` | provider, status, client ID, sealed secrets, last four, `rotated_at` | |
@@ -190,10 +191,10 @@ Indexes: every list by its default sort plus ID; `operator_audit_logs` also by o
 | `workspaces`, memberships, connections without credentials, subscriptions, usage, statistics, billing copies | Leads, contacts, companies, deals, activities, tasks, files, quotes, custom field values |
 | `users` without `password_hash`; sessions without digests; security events, through three views (`operator_user…`, 0088) | Conversations, messages, templates, automation content, API key digests, sealed secrets |
 | State, type, error code and times of webhook deliveries; name of a workspace. Jobs are read from Redis | Body and sender's ID of a delivery. The server works out names of fields and sizes in the workspace's own context |
-| Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087); subscriptions and plans with prices; when each business came and went, from completed erasures only (0089) | Payment provider's IDs, outside accounts; who asked for an erasure |
+| Businesses, their members, connections and monthly use through four views that only this role may read (`operator_business…`, 0087); subscriptions and plans with prices; when each business came and went, from completed erasures only (0089). Invoices, payments, refunds and revenue per day through four views (`operator_invoices`, `operator_payments`, `operator_refunds`, `operator_revenue_days`, 0092) | Payment provider's IDs, outside accounts; who asked for an erasure |
 | `audit_logs` of a workspace: not at all. The business's history is the operator log | |
 
-Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables and to plans (D217), and add OPS events to the outbox. It can write the provider's price IDs but not read them. `folio_app` can only add log entries.
+Changes go through the owning module's public command, on the application's pool, in that workspace's context, with the log entry in the same transaction. `folio_operator` itself can write only to the OPS and health tables and to plans and coupons (D217, D218), and add OPS events to the outbox. It can write the provider's price IDs but not read them. `folio_app` can only add log entries.
 
 ## G. API
 
@@ -213,7 +214,7 @@ Base path `/api/v1/operator`, answered only on the portal's own address. Convent
 | | `createPlan`, `savePlanDraft`, `discardPlanDraft`, `checkPlanDraft` / `publishPlan`, `archivePlan` | `plans.manage` / `plans.publish` |
 | Subscriptions | `listSubscriptions`, `getSubscription` | `subscriptions.view` |
 | | `previewPlanChange`, `changeSubscriptionPlan`, `removePlannedChange`, `extendTrial`, `pauseSubscription`, `resumeSubscription`, `cancelSubscription`, `keepSubscription` | `subscriptions.manage` |
-| Billing | `getRevenue`, `listPayments`, `listInvoices`, `getInvoice`, `listFailedPayments`, `listRefunds` | `billing.view` |
+| Billing | `getRevenue`, `listPayments`, `listInvoices`, `getInvoice`, `getInvoiceFile`, `listFailedPayments`, `listRefunds`, and `exportPayments`, `exportInvoices`, `exportFailedPayments`, `exportRefunds` | `billing.view` |
 | | `refundPayment`, `retryPayment`, `emailInvoiceCopy` | `billing.refund` |
 | Coupons | `listCoupons`, `exportCoupons`, `getCouponSummary`, `getCoupon`, `listCouponRedemptions` / `createCoupon`, `updateCoupon`, `setCouponEnabled` | `coupons.view` / `coupons.manage` |
 | Modules, flags | `listModules`, `getModule`, `listFlags`, `getFlag`, `previewFlagChange` | `features.view` |
@@ -240,7 +241,7 @@ On the CRM's side, under `/{workspaceId}`:
 | `createSupportRequest`, `listSupportRequests`, `getSupportRequest`, `replyToSupportRequest` | The requester; Owners and Admins see all |
 | `listSupportAccess`, `approveSupportAccess`, `denySupportAccess`, `endSupportAccess` | Owner only |
 
-New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `PLAN_NOT_PUBLISHED`, `PLAN_ARCHIVED`, `DEFAULT_PLAN`, `NO_DEFAULT_PLAN`, `NO_DRAFT`, `NAME_TAKEN`, `CODE_TAKEN`, `COUPON_USED`, `LIMIT_BELOW_USES`, `REFUND_TOO_LARGE`, `ALREADY_SUSPENDED`, `NOT_SUSPENDED`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`, `PAYMENT_PROVIDER_UNAVAILABLE`.
+New errors: 400 `INVALID_CODE`, `LINK_INVALID`; 401 `CODE_REQUIRED`, `SESSION_EXPIRED`; 409 `CODE_ALREADY_SET`, `CODE_NOT_SET`; 403 `OPERATOR_FORBIDDEN`, `WORKSPACE_SUSPENDED`; 409 `LAST_SUPER_ADMIN`, `ROLE_IN_USE`, `ROLE_BUILT_IN`, `PLAN_NOT_PUBLISHABLE`, `PLAN_NOT_PUBLISHED`, `PLAN_ARCHIVED`, `DEFAULT_PLAN`, `NO_DEFAULT_PLAN`, `NO_DRAFT`, `NAME_TAKEN`, `CODE_TAKEN`, `COUPON_USED`, `LIMIT_BELOW_USES`, `REFUND_TOO_LARGE`, `REFUND_IN_PROGRESS`, `REFUND_REFUSED`, `PAYMENT_NOT_REFUNDABLE`, `INVOICE_NOT_OPEN`, `RETRY_REFUSED`, `ALREADY_SUSPENDED`, `NOT_SUSPENDED`, `JOB_RUNNING`, `CONTENT_EXPIRED`, `DELIVERY_NOT_REPLAYABLE`, `ACCESS_NOT_ACTIVE`; 503 `MAINTENANCE`, `PAYMENT_PROVIDER_UNAVAILABLE`.
 
 Limits per operator: sign-in 10 per 15 minutes per address and account; reading 300 a minute; changes 60 a minute; exports 10 an hour (proposed).
 

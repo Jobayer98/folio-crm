@@ -3784,6 +3784,31 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Status.** In review.
 
+## D220 · Invoices, payments, refunds and retries · 2026-12-28
+
+**Context.** M34-C10. BR-OPS-022, 025 and 028 say what staff may do with money. How Folio's lists stay in step with Stripe, and what an unknown result means exactly, were open.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Lists | Copies of Stripe's invoices, charges and refunds. A customer's copy is read whole after news, once a day, and while a result is unknown. An older answer never replaces a newer one |
+| 2 | Refund | Written down before Stripe is asked, under a lock on the payment. One unresolved refund per payment |
+| 3 | No answer | The state is "Waiting for Stripe". Within 10 minutes the same request can be sent again with the same key; later Folio only looks it up. Without a trace after 10 minutes it counts as failed |
+| 4 | Retry | Only an open invoice. While a result is unknown, the same attempt is repeated. An invoice is paid once at most |
+| 5 | Smallest refund | 0.50 in the currency's main unit; 1 where there are no cents |
+| 6 | Email copy | Folio's own email to every Owner, with a link to the billing page, not to the PDF |
+| 7 | Failed payments | Open invoices with at least one failed payment |
+| 8 | Log | An entry with the request, and a second one when Stripe refuses or the bank declines |
+| 9 | Erased business | The copies go. Sums per day and currency stay without a name, so past revenue stays right. Money saved by coupons and failed attempts leave them out |
+| 10 | "Reference" on the prototype | The invoice number. The console never reads Stripe's IDs |
+
+**Alternatives.** Asking Stripe for each page: no sorting or sums across businesses, and no page while Stripe is down. Changing the copies from each event: events arrive twice and out of order.
+
+**Consequences.** Migration 0092. More webhook events, and more rights for a restricted key ([Stripe note](integrations/providers/stripe.md)). `[OPEN]`: a payment that a customer disputes at the bank is still counted as collected.
+
+**Status.** In review.
+
 ## D221 · Folio public product website · 2026-12-28
 
 **Context.** The owner requested a multi-page site following D219 and supplied two public contact addresses. Billing BR-BIL-001 identifies the initial prices as samples. The plan endpoint requires sign-in. W10 and the pricing decisions remain open.

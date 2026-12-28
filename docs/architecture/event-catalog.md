@@ -92,6 +92,17 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Consumer re-check | The state still fits the notice, the workspace is active and the member is still an Owner |
 | Milestone | M24 (D195) |
 
+### EVT-billing.invoice-copy-due.v1
+
+| Attribute | Value |
+|---|---|
+| Producer | MOD-BIL, when staff send an invoice from the platform admin; one event for each Owner |
+| Consumers | MOD-BIL delivery handler (email) |
+| Payload | `invoiceId`, `membershipId` |
+| Idempotency | Consumer marker |
+| Consumer re-check | The workspace is active and the member is still an Owner. Amounts are read when the email is sent |
+| Milestone | M34 (D220) |
+
 ### EVT-operator-console: operator-invited.v1, password-reset-requested.v1, code-reset.v1
 
 | Attribute | Value |

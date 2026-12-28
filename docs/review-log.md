@@ -6393,3 +6393,33 @@ Next step is owner review of the public motion exception alongside D221. No rele
 The owner requested local commits grouped by purpose. The website work from `cae6d64` is recorded in `da7dd71` (design studies), `065feef` (public site), `af7075b` (motion), `bc8280e` (browser and registration coverage) and this documentation commit (D219, D221, D222, readiness 9a, progress and review records). The earlier uncommitted notes describe the state at the time of each review.
 
 No new implementation, dependency, migration or API change in this handoff. The preceding verification and manual review instructions apply. `node --test design/mockups/landing/preview.test.mjs` passed all 13 checks and `git diff --check cae6d64 HEAD` passed on the implementation commits. Each commit used a separate index with a path check to preserve the unrelated staged admin rename. Billing changes, including D220, are outside these commits. No push or deployment. The site remains in REVIEW.
+
+### 2026-12-28 · M34-C10 · Invoices, payments, refunds and retries (D220) · REVIEW
+
+Baseline `cae6d64`. REQ-OPS-012, BR-OPS-022, 025 and 028, AC-OPS-056 to 060. Migration 0092. No new dependency.
+
+**Result.** Platform admin: Billing & Transactions (figures, net revenue per month, transactions, invoices, failed payments, refunds, CSV), one invoice with PDF, email copy, retry and refund. Invoices in the search and on a business; money saved on a coupon. The worker keeps copies of Stripe's invoices, charges and refunds.
+
+**Files.** `packages/database` (schema, 0092), `packages/contracts`, `apps/api/src/billing` (`money.ts`, `money-actions.ts`), `apps/api/src/operator-console` (`billing*.ts`, `periods.ts`), `apps/admin/features/billing` and its routes, contract YAML and generated files, tests `operator-billing`, `operator-billing-browser`, `fake-stripe`.
+
+| Check | Result |
+|---|---|
+| `operator-billing` (server, fake Stripe) | 19 of 19. News twice and out of order, late answers, limits, two refunds at once, no answer before and after Stripe acted, retry declined, unknown and paid, wrong roles, erasure, currencies |
+| `operator-billing-browser` (Chromium) | Pass. Wrong amounts, keyboard focus, lost answer, silent Stripe, declined retry, denied, failure; no sideways overflow at 390, 768, 1024 and 1440; screenshots looked at |
+| Full suite in parallel parts | 1,977 tests: 1,944 passed, 1 skipped (symbolic links on Windows), 32 reported failures in 4 files. Another session rebuilt the web app during the run |
+| The 4 files again, after a fresh build | All pass: `acquisition-browser`, `acquisition-forms-browser`, `acquisition-capture-browser`, `operator-overview-browser` |
+| `workspace`, repeated on the final build | Its public home page test (D222) failed once beside other suites, waiting for `#faq[data-arrived]`, and passed alone |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff cae6d64` | No breaking change |
+
+Changed expectations in existing tests: the search answer has `invoices`; a customer's news also marks its invoices as due; the text of a failed search names invoices.
+
+**Security.** `billing.view` reads, `billing.refund` moves money. The console's database role reads four views without Stripe's IDs. The copies are under row-level security. Every request for money is written down and logged before Stripe hears of it.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker and admin site. With Stripe's test keys, pay for a plan with 4242 4242 4242 4242. Within about 20 seconds the invoice is in Billing & Transactions. Refund a part of it: the payment reads "Partly refunded" and Stripe's dashboard shows the same refund once. Pay with 4000 0000 0000 0341 to get a failed payment to retry.
+
+**Not verified.** A real Stripe account (open issues 4 to 6 of the [Stripe note](integrations/providers/stripe.md)); Swagger's page by eye; the owner's local database was not migrated.
+
+**Open.** Disputed payments still count as collected (D220).
+
+**Handoff.** Next proposed: M34-C11, subscriptions and their actions, pause, after the owner's review.

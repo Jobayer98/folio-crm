@@ -27,9 +27,9 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | | |
 |---|---|
 | Provider | Stripe Billing, API version `2026-12-16.endive` |
-| Verified on | 2026-12-23 |
+| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28 |
 | Reviewer | Claude (M24-C02), for the owner's review |
-| Official sources | [versions](https://docs.stripe.com/api/versioning), [webhooks](https://docs.stripe.com/webhooks), [checkout sessions](https://docs.stripe.com/api/checkout/sessions/create), [portal configuration](https://docs.stripe.com/api/customer_portal/configurations/create), [portal sessions](https://docs.stripe.com/api/customer_portal/sessions/create), [subscriptions](https://docs.stripe.com/api/subscriptions/object), [subscription states](https://docs.stripe.com/billing/subscriptions/overview), [invoices](https://docs.stripe.com/api/invoices/object), [deleting customers](https://docs.stripe.com/api/customers/delete), [idempotency](https://docs.stripe.com/api/idempotent_requests), [keys](https://docs.stripe.com/keys) |
+| Official sources | [versions](https://docs.stripe.com/api/versioning), [webhooks](https://docs.stripe.com/webhooks), [checkout sessions](https://docs.stripe.com/api/checkout/sessions/create), [portal configuration](https://docs.stripe.com/api/customer_portal/configurations/create), [portal sessions](https://docs.stripe.com/api/customer_portal/sessions/create), [subscriptions](https://docs.stripe.com/api/subscriptions/object), [subscription states](https://docs.stripe.com/billing/subscriptions/overview), [invoices](https://docs.stripe.com/api/invoices/object), [deleting customers](https://docs.stripe.com/api/customers/delete), [charges](https://docs.stripe.com/api/charges/object), [paying an invoice](https://docs.stripe.com/api/invoices/pay), [refunds](https://docs.stripe.com/refunds), [idempotency](https://docs.stripe.com/api/idempotent_requests), [keys](https://docs.stripe.com/keys) |
 
 | Section | What the official pages say |
 |---|---|
@@ -40,7 +40,11 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | Cancellation | `cancel_at_period_end` or a date in `cancel_at`; `ended_at` once it is over |
 | Checkout | An open session can be expired; without that it lasts 24 hours. Stripe asks for an email address when the customer has none |
 | Customer | Deleting one ends its subscriptions at once and cannot be undone |
-| Idempotency | `Idempotency-Key` on POST, kept at least 24 hours |
+| Idempotency | `Idempotency-Key` on POST, kept at least 24 hours. A repeat gets the first answer, also when that was a 500 |
+| Invoice | Names its payments only in `payments`, which must be expanded. `open` and `uncollectible` can still be paid. `attempt_count` leaves out manual tries after the first |
+| Invoice PDF | The address expires; one that was just read works for at least 10 days |
+| Refund | Several partial ones per payment. One can fail later (`refund.failed`), up to 30 days on. The list cannot be filtered by customer |
+| Retries | Stripe's Smart Retries try up to 8 times in 2 weeks unless set otherwise |
 | Several products | In the portal, a customer can cancel a subscription with several products but not change it |
 
 **Open issues** (to check with a real test account before release):
@@ -48,6 +52,9 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 1. Which of the two cancellation fields the portal sets. The pages do not say; Folio reads both.
 2. How Stripe answers when a customer that is already deleted is deleted again. Folio treats "not found" as done.
 3. Tax: Folio sends no tax setting (`[OPEN]`, Billing §N).
+4. Expanding `data.payments` and `data.total_discount_amounts.discount` in the list of invoices.
+5. That every failed attempt appears as a charge, and that a declined card answers a retry with 402.
+6. Stripe's own smallest refund, and whether a refund that fails later lowers `amount_refunded` again.
 
 **Expiry.** Re-verify before any adapter change and by 2027-12-23 at the latest.
 
@@ -57,8 +64,8 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 |---|---|
 | `allowedHosts` | `api.stripe.com`. Plain HTTP requests through the safe client; no Stripe library |
 | Server settings | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, both or neither. Optional: `STRIPE_PORTAL_CONFIGURATION`, else the account's default portal |
-| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons. Read: subscriptions, invoices |
-| Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `invoice.payment_failed`. Others are acknowledged and dropped |
+| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons, refunds, invoices. Read: subscriptions, charges |
+| Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `.payment_failed`, `.finalized`, `.updated`, `.voided`, `.marked_uncollectible`, `charge.succeeded`, `.failed`, `.pending`, `.refunded`, `.updated`, `refund.created`, `.updated`, `.failed`. Others are acknowledged and dropped |
 
 | Stripe says | Folio's state |
 |---|---|
@@ -69,7 +76,9 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 
 - **Add-ons** are further lines of the subscription, one price each. Folio reads them from the lines Stripe reports.
 - **Coupons** are created in Stripe at their first use, with an ID made from the code and its terms, so a second try creates no second one. A checkout with a coupon can be paid for 60 minutes; its use is held for 120 and given back after Stripe says that the checkout was not paid.
-- **What is kept.** The customer ID, the subscription ID, and the ID and type of each event. The names and addresses in an event are not stored.
+- **Invoices and payments.** Every 15 seconds the worker reads the invoices, charges and refunds of the customers with news, and of each customer once a day. An older answer never replaces a newer one.
+- **Refund and retry.** Written down first, then sent with an idempotency key. Without an answer the state is unknown until Stripe's own list shows it.
+- **What is kept.** The customer ID, the subscription ID, copies of invoices, charges and refunds without names or addresses, and the ID and type of each event. The names and addresses in an event are not stored.
 - **Lost events.** Every hour the worker asks about subscriptions whose period ended without news, and about overdue payments.
 - **Price unknown to Folio.** The workspace keeps its plan and an error is logged. This happens when someone changes a price in Stripe without the plan file.
 - **Moving to live mode.** Customers from test mode are unknown there: their workspaces lock at the next check and can pay again.
