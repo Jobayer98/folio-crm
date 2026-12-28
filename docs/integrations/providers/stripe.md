@@ -27,7 +27,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | | |
 |---|---|
 | Provider | Stripe Billing, API version `2026-12-16.endive` |
-| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28 |
+| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28; schedules, pause, resume and previews 2026-12-28 |
 | Reviewer | Claude (M24-C02), for the owner's review |
 | Official sources | [versions](https://docs.stripe.com/api/versioning), [webhooks](https://docs.stripe.com/webhooks), [checkout sessions](https://docs.stripe.com/api/checkout/sessions/create), [portal configuration](https://docs.stripe.com/api/customer_portal/configurations/create), [portal sessions](https://docs.stripe.com/api/customer_portal/sessions/create), [subscriptions](https://docs.stripe.com/api/subscriptions/object), [subscription states](https://docs.stripe.com/billing/subscriptions/overview), [invoices](https://docs.stripe.com/api/invoices/object), [deleting customers](https://docs.stripe.com/api/customers/delete), [charges](https://docs.stripe.com/api/charges/object), [paying an invoice](https://docs.stripe.com/api/invoices/pay), [refunds](https://docs.stripe.com/refunds), [idempotency](https://docs.stripe.com/api/idempotent_requests), [keys](https://docs.stripe.com/keys) |
 
@@ -45,6 +45,10 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | Invoice PDF | The address expires; one that was just read works for at least 10 days |
 | Refund | Several partial ones per payment. One can fail later (`refund.failed`), up to 30 days on. The list cannot be filtered by customer |
 | Retries | Stripe's Smart Retries try up to 8 times in 2 weeks unless set otherwise |
+| Change now | New items with `proration_behavior=create_prorations` and a `proration_date`; `/invoices/create_preview` with the same date gives the same difference |
+| Change at renewal | A subscription schedule, made in two requests: from the subscription, then with the next phase. While it is attached, the portal cannot change the subscription. Releasing it leaves the subscription as it is |
+| Pause | `/pause` stops invoices and periods; `/resume` with `billing_cycle_anchor=now` starts a new period, and with `resume_on_payment_success` only once it is paid |
+| End now | `DELETE` takes no idempotency key. An ended subscription cannot be started again; a new one is needed |
 | Several products | In the portal, a customer can cancel a subscription with several products but not change it |
 
 **Open issues** (to check with a real test account before release):
@@ -55,6 +59,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 4. Expanding `data.payments` and `data.total_discount_amounts.discount` in the list of invoices.
 5. That every failed attempt appears as a charge, and that a declined card answers a retry with 402.
 6. Stripe's own smallest refund, and whether a refund that fails later lowers `amount_refunded` again.
+7. Pause, resume and schedules with a real account: tried only against Folio's stand-in for Stripe.
 
 **Expiry.** Re-verify before any adapter change and by 2027-12-23 at the latest.
 
@@ -64,13 +69,14 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 |---|---|
 | `allowedHosts` | `api.stripe.com`. Plain HTTP requests through the safe client; no Stripe library |
 | Server settings | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, both or neither. Optional: `STRIPE_PORTAL_CONFIGURATION`, else the account's default portal |
-| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons, refunds, invoices. Read: subscriptions, charges |
+| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons, refunds, invoices, subscriptions (with their schedules). Read: charges |
 | Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `.payment_failed`, `.finalized`, `.updated`, `.voided`, `.marked_uncollectible`, `charge.succeeded`, `.failed`, `.pending`, `.refunded`, `.updated`, `refund.created`, `.updated`, `.failed`. Others are acknowledged and dropped |
 
 | Stripe says | Folio's state |
 |---|---|
 | `active`, `trialing` | `ACTIVE`, or `CANCELING` when an end is set |
-| `past_due`, `unpaid`, `paused` | `PAST_DUE` with Folio's own grace period, then `LOCKED` |
+| `paused` | `PAUSED` |
+| `past_due`, `unpaid` | `PAST_DUE` with Folio's own grace period, then `LOCKED` |
 | `canceled`, or no such customer | `LOCKED` when it was `ACTIVE` or `CANCELING`. During a grace period, that period still runs |
 | `incomplete`, `incomplete_expired` | Nothing: the first payment never came |
 
@@ -78,6 +84,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 - **Coupons** are created in Stripe at their first use, with an ID made from the code and its terms, so a second try creates no second one. A checkout with a coupon can be paid for 60 minutes; its use is held for 120 and given back after Stripe says that the checkout was not paid.
 - **Invoices and payments.** Every 15 seconds the worker reads the invoices, charges and refunds of the customers with news, and of each customer once a day. An older answer never replaces a newer one.
 - **Refund and retry.** Written down first, then sent with an idempotency key. Without an answer the state is unknown until Stripe's own list shows it.
+- **Subscription actions of staff.** Written down first, one at a time per customer. Without an answer the worker reads the subscription every 15 seconds and sees whether it was done; without a trace after 2 minutes it counts as failed. A planned change is copied from Stripe's schedule, whoever made it.
 - **What is kept.** The customer ID, the subscription ID, copies of invoices, charges and refunds without names or addresses, and the ID and type of each event. The names and addresses in an event are not stored.
 - **Lost events.** Every hour the worker asks about subscriptions whose period ended without news, and about overdue payments.
 - **Price unknown to Folio.** The workspace keeps its plan and an error is logged. This happens when someone changes a price in Stripe without the plan file.

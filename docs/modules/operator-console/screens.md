@@ -48,7 +48,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 |---|---|
 | Range | 7, 30 (default), 90, 365 days or own dates; change against the period before; "Export summary" |
 | Metrics | Total businesses, active businesses, active subscriptions, trials, MRR, active users, new registrations; each opens its list |
-| Needs attention | Open incidents, dead jobs, past-due subscriptions with the monthly revenue at risk (the unpaid sum with C11), access requests waiting (C17), tickets without assignee (C16), trials ending in 3 days. Empty: "Nothing needs attention" |
+| Needs attention | Open incidents, dead jobs, past-due subscriptions with the unpaid sum of their open invoices, access requests waiting (C17), tickets without assignee (C16), trials ending in 3 days. Empty: "Nothing needs attention" |
 | Charts | MRR for 12 months; businesses gained and lost; subscriptions by plan. Each can be read as a table |
 | Lists | System health, 6 latest registrations, 6 latest administrator actions |
 | By role | Only the parts of the role's areas. A figure that nobody measured says "Not measured", never 0 |
@@ -61,7 +61,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 | Metrics | All, active, suspended, in trial (with those ending in 7 days), past due |
 | Columns | Business, owner, plan, members, business status, subscription, registered, last activity. No count of workspaces: always one (D210) |
 | Filters | Plan, business status, subscription, registered |
-| Row actions | View, review activity, suspend or reactivate; manage subscription with C09, request support access with C17 |
+| Row actions | View, review activity, suspend or reactivate; manage subscription, request support access with C17 |
 
 | Tab of a business | Contents |
 |---|---|
@@ -121,14 +121,15 @@ Actions: create, edit draft, discard draft, publish (type the name), archive (re
 | Metrics | MRR, active, trialing, past due, paused, canceled or expired |
 | Columns | Business, plan and version, interval, status ("Ending" when canceling), MRR, next date with its meaning, business status |
 | Filters | Status, plan, interval, next date |
-| Detail | Banners (planned downgrade with "Remove", ends on, unpaid amount); summary; next renewal (amount less coupon, method, period); timeline |
+| Detail | Banners (planned change with "Remove", ends on, unpaid amount, waiting for Stripe); summary; next renewal (amount less coupon, method); timeline with reasons and failed requests |
+| Change plan | Plan and interval, then: when it applies, the difference on the next invoice, the price from then on, limits already exceeded, modules and add-ons lost; reason |
 
 | State | Actions |
 |---|---|
-| Trialing | Change plan, extend trial, cancel |
-| Active | Change plan, pause, cancel; when ending: keep subscription |
-| Past due | Change plan, cancel; retry payment is in Billing |
-| Paused | Resume, change plan, cancel |
+| Trialing | Change plan, extend trial, cancel now |
+| Active | Change plan, remove planned change, pause, cancel at the end or now. When ending: keep subscription, cancel now |
+| Past due | Change plan, cancel now; retry payment is in Billing |
+| Paused | Resume, change plan, cancel now |
 | Expired | Start new subscription, reopen trial |
 | Canceled | Start new subscription |
 

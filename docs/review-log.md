@@ -6423,3 +6423,44 @@ Changed expectations in existing tests: the search answer has `invoices`; a cust
 **Open.** Disputed payments still count as collected (D220).
 
 **Handoff.** Next proposed: M34-C11, subscriptions and their actions, pause, after the owner's review.
+
+### 2026-12-29 · M34-C11 · Subscriptions, their actions and pause (D223) · REVIEW
+
+Baseline `2ce517a`. REQ-OPS-011, BR-OPS-023 and 024, AC-OPS-061 to 066. Migration 0093. No new dependency.
+
+**Result.** Platform admin: Subscriptions (figures, list, filters, CSV) and one subscription with its next renewal and timeline. Actions: change plan with a preview, remove a planned change, extend or reopen a trial, pause, resume, cancel, keep, start again. Also from a business. The CRM shows a paused workspace as read-only and says whom to contact.
+
+**Files.** `packages/database` (schema, 0093), `packages/contracts`, `apps/api/src/billing` (`subscription-actions.ts`, `subscriptions.ts`, `stripe.ts`, `payments.ts`, `states.ts`), `apps/api/src/operator-console` (`subscriptions*.ts`, `overview.ts`), `apps/admin/features/subscriptions` and its routes, `apps/admin/components` (`business-status.tsx`, `plan-usage.ts`), `apps/web/features/billing`, contract YAML and generated files, tests.
+
+| Check | Result |
+|---|---|
+| `operator-subscriptions` (server, fake Stripe) | Pass, 23 cases. Every action, refused actions with nothing sent, lost answers, two requests at once, declined payments, wrong roles |
+| `operator-subscriptions-browser` (Chromium) | Pass, 9 cases, at 390, 768, 1024 and 1440 px; screenshots looked at |
+| `billing-rules`, `billing-page-browser` | Pass. New: every change of `PAUSED`; the paused workspace at 390 and 1440 px for an Owner and an Admin |
+| Full suite in parallel parts | 2,012 tests: 2,001 passed, 1 skipped (symbolic links on Windows), 10 reported failures in 4 files, explained below |
+| The 4 files again | All pass |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff 2ce517a` | **Reports a breaking change:** answers have the new value `PAUSED` for the state of a subscription (10 places). Accepted: both clients are Folio's own and are changed with it |
+
+**The four files.**
+
+| File | Cause | Change |
+|---|---|---|
+| `operator-access` | The console's database role reads one more table and two views | Listed; also tested that it cannot read Stripe's IDs there or write |
+| `operator-overview-browser` | "Past due" shows the unpaid sum (D223) | The test has an unpaid invoice and expects its amount |
+| `operator-administrators-browser` | Existing race in the test: End and Enter in the same instant (4 of 60 runs) | It checks that End moved the focus before it presses Enter |
+| `communication-settings-browser` | Timeouts beside the other suites; not explained. Passed alone, 10 of 10 | None |
+
+Other changed expectations: `operator-overview` (unpaid sum) and `billing` (an erasure also removes the timeline).
+
+**Found on the way.** A subscription that was ending could not be kept or canceled; a first payment whose answer was lost was never settled; three import cycles in the admin site. All fixed.
+
+**Security.** `subscriptions.view` reads, `subscriptions.manage` acts. The console's role reads two views without Stripe's IDs. The timeline is under row-level security. Every request is written down and logged before Stripe hears of it.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, web and admin site. With Stripe's test keys and a paying workspace: open Subscriptions, choose it, Manage subscription → Pause. Its members see "read-only". Resume: a new period starts today and the invoice is in Billing. Change to a cheaper plan: a banner names the date and offers "Remove".
+
+**Not verified.** A real Stripe account (open issue 7 of the [Stripe note](integrations/providers/stripe.md)); Swagger's page by eye; the owner's local database was not migrated.
+
+**Open.** Whether a pause credits the rest of the paid period (D223). The refusal of a change in a paused workspace still says "until its subscription is paid"; the banner says it right.
+
+**Handoff.** Phase 2 is complete. Next proposed: M34-C12, modules and feature flags, after the owner's review.

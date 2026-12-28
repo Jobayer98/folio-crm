@@ -3830,3 +3830,29 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** No route delay, scroll interception, animation dependency or change to Identity, the authenticated application or R01. Review the public exception with D221 before reconciling the UI/UX motion guidance.
 
 **Status.** In review.
+
+## D223 · Subscriptions, their actions and pause · 2026-12-29
+
+**Context.** M34-C11. BR-OPS-023 and 024 name the actions. What each does at Stripe, which state allows which, and what happens without an answer were open.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Paused | New state `PAUSED`: read-only like `LOCKED`, no MRR. Only staff pause and resume |
+| 2 | Unused time | Not credited on a pause. Staff can refund the payment. `[OPEN]` |
+| 3 | Now or at renewal | Same interval and at least today's total: now. A lower total, or another interval: at renewal. During a trial or pause: now, without a charge |
+| 4 | Ended subscription | A new one, paid at once with the saved payment method. Without one: 409, and the Owner buys in the CRM. The old coupon is not carried over |
+| 5 | Cancel | At the period's end only for an active one. In a trial, past due or paused: now only |
+| 6 | Resume that is not paid | Stays paused. Its invoice is open in Billing; paying it there resumes |
+| 7 | Seats and add-ons | Seats stay, up to the new plan's maximum. An add-on stays if the new version has one with the same limit and amount; others are named as lost |
+| 8 | No answer from Stripe | The request waits, others get 409 `SUBSCRIPTION_BUSY`. The worker reads Stripe every 15 seconds. No trace after 2 minutes: failed |
+| 9 | Status in the console | Unpaid reads "Past due" also after the business became read-only |
+| 10 | Reason | Needed for change, trial, pause, resume and cancel; not for keep and for removing a planned change |
+| 11 | Overview | "Past due" shows the unpaid sum of open invoices instead of monthly revenue at risk |
+
+**Alternatives.** Stripe's `pause_collection`: periods go on and invoices are written, so it is not a pause. Keeping planned changes in Folio and applying them on the day: a missed job would charge the old price.
+
+**Consequences.** Migration 0093. A restricted key needs to write subscriptions. API answers have the new value `PAUSED`; the only clients are Folio's own two sites. Answers the staff part of D218: staff change the plan of customers with add-ons.
+
+**Status.** In review.
