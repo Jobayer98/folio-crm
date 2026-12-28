@@ -11,7 +11,7 @@ import { dateTime, number, plural } from "../../lib/format";
 import { SubscriptionBadge } from "../businesses/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { editLabel, usePlanActions } from "./actions";
-import { type Catalogue, ChangeList, type PlanDetail, PlanBadge, type PlanVersion, VersionBadge, limitText, priceText, trialText, useCatalogue, usePlan, useVersions } from "./data";
+import { type Catalogue, ChangeList, type PlanDetail, PlanBadge, type PlanVersion, VersionBadge, addonGain, addonPrices, limitText, priceText, trialText, useCatalogue, usePlan, useVersions } from "./data";
 import { type PlanTab, planTabs } from "./tabs";
 
 type Entry = Schema["OperatorPlanHistoryEntry"];
@@ -157,6 +157,22 @@ function Overview({ plan, shown, catalogue }: { plan: PlanDetail; shown: PlanVer
         </Panel>
         <Panel title="Features and limits">
           <KeyValues pairs={catalogue.entitlements.map(({ key, name, kind }) => [kind === "QUOTA" ? `${name} a month` : name, limitText(key, shown.entitlements[key] ?? 0)] as const)} />
+        </Panel>
+        <Panel title="Add-ons" description="Sold on top of the plan, once for the whole subscription">
+          {shown.addons.length > 0 ? (
+            <ul className="stack-sm">
+              {shown.addons.map((addon) => (
+                <li key={addon.name} className="row-wrap between change-line small">
+                  <span className="medium">{addon.name}</span>
+                  <span className="secondary">
+                    {addonGain(addon, catalogue)} · {addonPrices(addon, currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="small muted">None in this version.</p>
+          )}
         </Panel>
       </div>
       <div className="stack">

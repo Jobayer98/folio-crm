@@ -7,7 +7,7 @@ import { Fragment, type ReactNode } from "react";
 import { ErrorState, Icon, Loading, PageHeader, Panel, RefreshFailure, Skeleton, State } from "../../components/ui";
 import { type Schema, api } from "../../lib/api";
 import { Page } from "../shell/public";
-import { type Catalogue, limitText, priceText, trialText, useCatalogue } from "./data";
+import { type Catalogue, addonGain, addonPrices, limitText, priceText, trialText, useCatalogue } from "./data";
 
 type Compared = Schema["OperatorComparedPlan"];
 interface Line {
@@ -26,9 +26,11 @@ export function ComparePage() {
   );
 }
 
-const sections = ({ modules, entitlements }: Catalogue): Array<{ title: string; lines: Line[] }> => {
+const sections = (catalogue: Catalogue, columns: readonly Compared[]): Array<{ title: string; lines: Line[] }> => {
+  const { modules, entitlements } = catalogue;
   const limits = (wanted: (kind: Catalogue["entitlements"][number]["kind"]) => boolean): Line[] =>
     entitlements.filter(({ kind }) => wanted(kind)).map(({ key, name, kind }) => ({ label: kind === "QUOTA" ? `${name} a month` : name, value: ({ contents }) => limitText(key, contents.entitlements[key] ?? 0) }));
+  const addons = [...new Set(columns.flatMap(({ contents }) => contents.addons.map(({ name }) => name)))];
   return [
     {
       title: "Price per seat",
@@ -41,6 +43,20 @@ const sections = ({ modules, entitlements }: Catalogue): Array<{ title: string; 
     { title: "Modules", lines: modules.map(({ key, name }) => ({ label: name, value: ({ contents }) => (contents.modules.includes(key) ? "Included" : "Not included"), render: tick })) },
     { title: "Features", lines: limits((kind) => kind === "NUMBER") },
     { title: "Usage limits", lines: limits((kind) => kind !== "NUMBER") },
+    ...(addons.length > 0
+      ? [
+          {
+            title: "Add-ons",
+            lines: addons.map((name) => ({
+              label: name,
+              value: ({ contents, currency }: Compared) => {
+                const found = contents.addons.find((addon) => addon.name === name);
+                return found ? `${addonGain(found, catalogue)}, ${addonPrices(found, currency)}` : "Not offered";
+              },
+            })),
+          },
+        ]
+      : []),
   ];
 };
 const tick = (value: string) =>
@@ -130,7 +146,7 @@ const Matrix = ({ columns, catalogue }: { columns: readonly Compared[]; catalogu
         </tr>
       </thead>
       <tbody>
-        {sections(catalogue).map(({ title, lines }) => (
+        {sections(catalogue, columns).map(({ title, lines }) => (
           <Fragment key={title}>
             <tr className="matrix-section">
               <th scope="rowgroup" colSpan={columns.length + 1}>

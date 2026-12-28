@@ -181,7 +181,7 @@ function Revenue({ overview }: PartProps) {
   return (
     <ChartPanel
       title="Monthly recurring revenue"
-      description="Paid subscriptions at the end of each month, before coupons. The last point is now."
+      description="Paid subscriptions at the end of each month, with add-ons and after coupons. The last point is now."
       series={currencies && (shown ? [{ label: "MRR", values: shown.months.map(({ mrrMinor }) => mrrMinor) }] : [])}
       times={monthTimes(shown?.months)}
       period="last 12 months"

@@ -1,20 +1,21 @@
 "use client";
-import { UNLIMITED } from "@folio/contracts/billing";
+import { MAX_ADDONS, UNLIMITED } from "@folio/contracts/billing";
 import { type OperatorPlanFields, operatorPlanCreate } from "@folio/contracts/operator-console";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleX, Lock, Package, Rocket, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleX, Lock, Package, Plus, Rocket, Trash2, TriangleAlert } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { TextArea, TextField } from "../../components/fields";
+import { SelectField, TextArea, TextField } from "../../components/fields";
 import { useLeaveGuard } from "../../components/leave-guard";
 import { useToast } from "../../components/overlays";
 import { Badge, Button, Callout, ErrorState, FailureCallout, Icon, LinkButton, Loading, NotFoundState, PageHeader, RefreshFailure, Skeleton, State } from "../../components/ui";
+import { readAmount, symbolOf, typedAmount } from "../../lib/amount";
 import { ApiFailure, type Schema, api, isMissing } from "../../lib/api";
 import { date, plural } from "../../lib/format";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { usePlanActions } from "./actions";
-import { type Catalogue, type LimitKey, type PlanDetail, type PlanIssue, type PlanVersion, VersionBadge, priceText, useCatalogue, usePlan, useRefresh, useVersions } from "./data";
+import { type Catalogue, type LimitKey, type PlanAddon, type PlanDetail, type PlanIssue, type PlanVersion, VersionBadge, priceText, useCatalogue, usePlan, useRefresh, useVersions } from "./data";
 
 const parent = { label: "Plans & Packages", href: "/plans" };
 const GB = 1024 ** 3;
@@ -88,6 +89,15 @@ export function EditPlanPage() {
   );
 }
 
+interface AddonFields {
+  /** Tells the rows apart while they are written; it is not sent. */
+  id: number;
+  name: string;
+  entitlement: PlanAddon["entitlement"];
+  amount: string;
+  monthly: string;
+  yearly: string;
+}
 /** What stands in the form, as typed. */
 interface Fields {
   name: string;
@@ -99,43 +109,37 @@ interface Fields {
   modules: readonly string[];
   limits: Partial<Record<LimitKey, string>>;
   unlimited: readonly LimitKey[];
+  addons: readonly AddonFields[];
 }
 type Problems = Readonly<Record<string, string>>;
 
-const digitsOf = (currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-const symbolOf = (currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).formatToParts(0).find(({ type }) => type === "currency")?.value ?? currency;
-
 function fieldsOf(version: PlanVersion | undefined, catalogue: Catalogue, currency: string): Fields {
-  const digits = digitsOf(currency);
-  const price = (minor: number | null | undefined) => (minor === null || minor === undefined ? "" : minor % 10 ** digits === 0 ? String(minor / 10 ** digits) : (minor / 10 ** digits).toFixed(digits));
   const value = (key: LimitKey) => version?.entitlements[key] ?? 0;
   return {
     name: version?.name ?? "",
     description: version?.description ?? "",
     // Why the version before changed says nothing about the next one.
     note: version?.state === "DRAFT" ? version.note : "",
-    monthly: price(version?.monthlyMinor),
-    yearly: price(version?.yearlyMinor),
+    monthly: typedAmount(version?.monthlyMinor, currency),
+    yearly: typedAmount(version?.yearlyMinor, currency),
     trialDays: String(version?.trialDays ?? catalogue.trialDays),
     modules: catalogue.modules.flatMap(({ key }) => (version?.modules.includes(key) ? [key] : [])),
     limits: Object.fromEntries(catalogue.entitlements.map(({ key }) => [key, value(key) === UNLIMITED ? "0" : String(key === "storage_bytes" ? value(key) / GB : value(key))])),
     unlimited: catalogue.entitlements.flatMap(({ key }) => (value(key) === UNLIMITED ? [key] : [])),
+    addons: (version?.addons ?? []).map(({ name, entitlement, amount, monthlyMinor, yearlyMinor }, id) => ({
+      id, name, entitlement, amount: String(entitlement === "storage_bytes" ? amount / GB : amount), monthly: typedAmount(monthlyMinor, currency), yearly: typedAmount(yearlyMinor, currency),
+    })),
   };
 }
 
 /** Reads the form. What is not a number is a problem here; every other rule is the contract's. */
 function read(fields: Fields, currency: string): { values?: OperatorPlanFields; contents?: Omit<OperatorPlanFields, "name" | "description" | "note">; problems: Problems } {
   const problems: Record<string, string> = {};
-  const digits = digitsOf(currency);
-  const amount = digits === 0 ? /^\d{1,12}$/ : new RegExp(`^\\d{1,12}(\\.\\d{1,${digits}})?$`);
   const price = (name: string, text: string) => {
-    const typed = text.trim();
-    if (typed === "") return null;
-    if (!amount.test(typed)) {
-      problems[name] = digits === 0 ? "Enter a whole amount, such as 2900." : "Enter an amount, such as 29 or 29.50.";
-      return null;
-    }
-    return Math.round(Number(typed) * 10 ** digits);
+    const read = readAmount(text, currency);
+    if ("minor" in read) return read.minor;
+    problems[name] = read.problem;
+    return null;
   };
   const whole = (name: string, text: string, pattern = /^\d{1,15}$/) => {
     const typed = text.trim();
@@ -143,10 +147,8 @@ function read(fields: Fields, currency: string): { values?: OperatorPlanFields; 
     problems[name] = pattern.test("0.5") ? "Enter a number, 0 or more." : "Enter a whole number, 0 or more.";
     return 0;
   };
-  const limit = ([key, text]: [string, string]) => {
-    if ((fields.unlimited as readonly string[]).includes(key)) return [key, UNLIMITED];
-    return [key, key === "storage_bytes" ? Math.round(whole(`entitlements.${key}`, text, /^\d{1,9}(\.\d{1,6})?$/) * GB) : whole(`entitlements.${key}`, text)];
-  };
+  const size = (key: string, name: string, text: string) => (key === "storage_bytes" ? Math.round(whole(name, text, /^\d{1,9}(\.\d{1,6})?$/) * GB) : whole(name, text));
+  const limit = ([key, text]: [string, string]) => [key, (fields.unlimited as readonly string[]).includes(key) ? UNLIMITED : size(key, `entitlements.${key}`, text)];
   const input = {
     name: fields.name,
     description: fields.description,
@@ -156,14 +158,19 @@ function read(fields: Fields, currency: string): { values?: OperatorPlanFields; 
     trialDays: whole("trialDays", fields.trialDays),
     modules: fields.modules,
     entitlements: Object.fromEntries(Object.entries(fields.limits).map(limit)),
+    addons: fields.addons.map(({ name, entitlement, amount, monthly, yearly }, index) => ({
+      name, entitlement, amount: size(entitlement, `addons.${index}.amount`, amount), monthlyMinor: price(`addons.${index}.monthlyMinor`, monthly), yearlyMinor: price(`addons.${index}.yearlyMinor`, yearly),
+    })),
   };
   const checked = operatorPlanCreate.safeParse(input);
   if (!checked.success) for (const { path, message } of checked.error.issues) problems[path.join(".")] ??= message;
-  const { name: _name, description: _description, note: _note, ...contents } = input;
-  const texts = ["name", "description", "note"];
+  const { name: _name, description: _description, note: _note, ...rest } = input;
+  // The checks do not wait for texts: until an add-on has a name of its own, they call it by its place.
+  const contents = { ...rest, addons: input.addons.map((addon, index) => ({ ...addon, name: problems[`addons.${index}.name`] ? `Add-on ${index + 1}` : addon.name })) };
+  const isText = (field: string) => /^(name|description|note|addons\.\d+\.name)$/.test(field);
   return {
     ...(checked.success && Object.keys(problems).length === 0 && { values: checked.data }),
-    ...(Object.keys(problems).every((field) => texts.includes(field)) && { contents: contents as Omit<OperatorPlanFields, "name" | "description" | "note"> }),
+    ...(Object.keys(problems).every(isText) && { contents: contents as Omit<OperatorPlanFields, "name" | "description" | "note"> }),
     problems,
   };
 }
@@ -193,6 +200,7 @@ const sections = [
   { id: "modules", title: "Module access" },
   { id: "features", title: "Feature entitlements" },
   { id: "limits", title: "Usage limits" },
+  { id: "addons", title: "Add-ons" },
   { id: "history", title: "Version history" },
 ] as const;
 type SectionId = (typeof sections)[number]["id"];
@@ -325,7 +333,7 @@ function PlanEditor({ plan: first, catalogue, currency, onReload }: { plan?: Pla
   }
   function show({ field }: PlanIssue) {
     const [group, key] = field.split(".");
-    const selector = group === "prices" ? '[name="monthlyMinor"]' : group === "modules" ? `[name="modules"]${key ? `[value="${key}"]` : ":enabled"}` : `[name="${field}"]`;
+    const selector = group === "addons" ? `[name="${field}.name"]` : group === "prices" ? '[name="monthlyMinor"]' : group === "modules" ? `[name="modules"]${key ? `[value="${key}"]` : ":enabled"}` : `[name="${field}"]`;
     form.current?.querySelector<HTMLElement>(selector)?.focus();
   }
 
@@ -458,6 +466,16 @@ function PlanEditor({ plan: first, catalogue, currency, onReload }: { plan?: Pla
           <Section id="limits" description="0 means not included. Allowances a month start again every month.">
             <div className="form-grid">{catalogue.entitlements.filter(({ kind }) => kind !== "NUMBER").map(limitField)}</div>
           </Section>
+          <Section id="addons" description="What can be bought on top: once for the whole subscription, not for each seat.">
+            <Addons
+              addons={fields.addons}
+              catalogue={catalogue}
+              currency={currency}
+              errors={errors}
+              soldBy={{ month: fields.monthly.trim() !== "", year: fields.yearly.trim() !== "" }}
+              onChange={(addons, ...solved) => set({ addons }, "addons", ...solved)}
+            />
+          </Section>
           {first && (
             <Section id="history">
               <PastVersions code={first.code} currency={currency} />
@@ -492,6 +510,90 @@ function PlanEditor({ plan: first, catalogue, currency, onReload }: { plan?: Pla
       {actions.dialog}
       {guard}
     </>
+  );
+}
+
+interface AddonsProps {
+  addons: readonly AddonFields[];
+  catalogue: Catalogue;
+  currency: string;
+  errors: Problems;
+  /** An add-on needs a price for every way in which the plan is paid. */
+  soldBy: { month: boolean; year: boolean };
+  onChange: (addons: readonly AddonFields[], ...solved: string[]) => void;
+}
+function Addons({ addons, catalogue, currency, errors, soldBy, onChange }: AddonsProps) {
+  const add = useRef<HTMLButtonElement>(null);
+  const choices = catalogue.entitlements.filter(({ kind }) => kind !== "NUMBER");
+  const [initial] = choices;
+  /** With a row, the places of those after it change, so what was wrong with any of them is looked at anew. */
+  const allErrors = () => Object.keys(errors).filter((field) => field.startsWith("addons."));
+  const full = addons.length >= MAX_ADDONS;
+  return (
+    <div className="stack">
+      {addons.length === 0 && <p className="small muted">No add-ons. The plan is sold as it is.</p>}
+      {addons.map((addon, index) => {
+        const field = `addons.${index}`;
+        const storage = addon.entitlement === "storage_bytes";
+        const limit = choices.find(({ key }) => key === addon.entitlement);
+        const change = (part: Partial<AddonFields>, name: string) => onChange(addons.map((each) => (each === addon ? { ...each, ...part } : each)), `${field}.${name}`);
+        const text = (key: "name" | "amount" | "monthly" | "yearly", name: string) => ({ name: `${field}.${name}`, value: addon[key], error: errors[`${field}.${name}`], autoComplete: "off", onChange: ({ target }: { target: { value: string } }) => change({ [key]: target.value }, name) });
+        return (
+          <fieldset key={addon.id} className="addon-card">
+            <legend className="sr-only">Add-on {index + 1}</legend>
+            <div className="row between">
+              <h3 className="small">{addon.name.trim() || `Add-on ${index + 1}`}</h3>
+              <Button
+                small
+                variant="ghost"
+                icon={Trash2}
+                aria-label={`Remove ${addon.name.trim() || `add-on ${index + 1}`}`}
+                onClick={() => {
+                  onChange(addons.filter((each) => each !== addon), ...allErrors());
+                  add.current?.focus();
+                }}
+              >
+                Remove
+              </Button>
+            </div>
+            <div className="form-grid">
+              <TextField label="Add-on name" className="full" required maxLength={40} hint="Shown to customers." {...text("name", "name")} />
+              <SelectField label="Raises" name={`${field}.entitlement`} required value={addon.entitlement} error={errors[`${field}.entitlement`]} onChange={({ target }) => change({ entitlement: target.value as AddonFields["entitlement"] }, "entitlement")}>
+                {choices.map(({ key, name, kind }) => (
+                  <option key={key} value={key}>
+                    {kind === "QUOTA" ? `${name} a month` : name}
+                  </option>
+                ))}
+              </SelectField>
+              <TextField label="By" required inputMode={storage ? "decimal" : "numeric"} {...(storage && { after: "GB" })} {...(limit?.kind === "QUOTA" && { hint: "Every month, also when it is paid by the year." })} {...text("amount", "amount")} />
+              <TextField label="Add-on price per month" inputMode="decimal" before={symbolOf(currency)} required={soldBy.month} {...text("monthly", "monthlyMinor")} />
+              <TextField label="Add-on price per year" inputMode="decimal" before={symbolOf(currency)} required={soldBy.year} {...text("yearly", "yearlyMinor")} />
+            </div>
+          </fieldset>
+        );
+      })}
+      {errors.addons && (
+        <span className="error-text" role="alert">
+          <Icon of={CircleAlert} />
+          {errors.addons}
+        </span>
+      )}
+      <div className="row-wrap">
+        <Button
+          ref={add}
+          icon={Plus}
+          disabled={full || !initial}
+          onClick={() => {
+            const id = Math.max(-1, ...addons.map((addon) => addon.id)) + 1;
+            if (initial) flushSync(() => onChange([...addons, { id, name: "", entitlement: initial.key as AddonFields["entitlement"], amount: "", monthly: "", yearly: "" }]));
+            document.querySelector<HTMLElement>(`[name="addons.${addons.length}.name"]`)?.focus();
+          }}
+        >
+          Add an add-on
+        </Button>
+        {full && <span className="small muted">A plan can have up to {MAX_ADDONS}.</span>}
+      </div>
+    </div>
   );
 }
 

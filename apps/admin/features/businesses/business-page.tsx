@@ -10,6 +10,7 @@ import { UserStatusBadge } from "../../components/user-status";
 import { type Schema, api, isMissing } from "../../lib/api";
 import { actionLabel, date, dateTime, money, number, relative, sentence } from "../../lib/format";
 import { type Entry, entryResults, entrySpec, entryTable } from "../audit/public";
+import { discountText } from "../coupons/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { useBusinessActions } from "./actions";
 import { type BusinessDetail, StatusBadge, SubscriptionBadge, type Usage, categories, roles, usageLabels, usageText } from "./data";
@@ -147,12 +148,16 @@ function Loaded<T>({ query, children }: { query: UseQueryResult<T>; children: (d
 }
 const usePart = <T,>(id: string, part: string) => useQuery({ queryKey: ["business", id, part], queryFn: ({ signal }) => api<T>("GET", `businesses/${id}/${part}`, { signal }) });
 
+/** The total leaves out a coupon that is for the first invoice only. */
 const billingPairs = (billing: NonNullable<BusinessDetail["billing"]>): Array<readonly [string, ReactNode]> => {
-  const { state, interval, priceMinor, currency, seats, trialEndsAt, periodEndsAt, graceEndsAt } = billing;
+  const { state, interval, priceMinor, currency, seats, trialEndsAt, periodEndsAt, graceEndsAt, addons, recurringMinor } = billing;
+  const period = interval === "YEAR" ? "year" : "month";
   return [
     ["Plan", `${billing.planName}, version ${billing.planVersion}`],
-    ["Price", `${money(priceMinor, currency)} per seat a ${interval === "YEAR" ? "year" : "month"}`],
+    ["Price", `${money(priceMinor, currency)} per seat a ${period}`],
     ["Seats", number(seats)],
+    ...(addons.length > 0 ? ([["Add-ons", addons.map(({ name, quantity }) => (quantity === 1 ? name : `${number(quantity)} × ${name}`)).join(", ")]] as const) : []),
+    ...(state === "TRIALING" ? [] : ([[`Total a ${period}`, money(recurringMinor, currency)]] as const)),
     ...(state === "TRIALING" && trialEndsAt ? ([["Trial ends", dateTime(trialEndsAt)]] as const) : []),
     ...(state === "PAST_DUE" && graceEndsAt ? ([["Read-only from", dateTime(graceEndsAt)]] as const) : []),
     ...(periodEndsAt && state !== "TRIALING" ? ([[state === "CANCELING" ? "Ends" : "Paid until", date(periodEndsAt)]] as const) : []),
@@ -322,7 +327,7 @@ function Subscription({ business: { billing, suspension } }: { business: Busines
       {billing ? (
         <div className="stack">
           {suspension && <Callout tone="neutral">The suspension did not change the subscription. It goes on until its Owner cancels it.</Callout>}
-          <KeyValues pairs={billingPairs(billing)} />
+          <KeyValues pairs={[...billingPairs(billing), ...(billing.coupon ? ([["Coupon", <CouponUse key="coupon" coupon={billing.coupon} />]] as const) : [])]} />
         </div>
       ) : (
         <State icon={Repeat} title="No subscription">
@@ -330,6 +335,19 @@ function Subscription({ business: { billing, suspension } }: { business: Busines
         </State>
       )}
     </Panel>
+  );
+}
+
+function CouponUse({ coupon }: { coupon: NonNullable<NonNullable<BusinessDetail["billing"]>["coupon"]> }) {
+  const { can } = useSession();
+  const { id, code, redeemedAt, running, endsAt } = coupon;
+  return (
+    <>
+      {can("coupons.view") ? <Link className="mono" href={`/coupons/${id}`}>{code}</Link> : <span className="mono">{code}</span>} {discountText(coupon)}
+      <span className="xsmall muted block">
+        Used on {date(redeemedAt)}. {running ? (endsAt ? `The discount runs until ${date(endsAt)}.` : "The discount runs on.") : "The discount is over."}
+      </span>
+    </>
   );
 }
 

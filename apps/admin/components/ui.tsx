@@ -165,7 +165,7 @@ export const Titled = ({ title, detail, mono }: { title: string; detail: string;
       <strong title={title} className={mono ? "mono" : undefined}>
         {title}
       </strong>
-      <span title={detail} className="mono">
+      <span title={detail} className={mono ? undefined : "mono"}>
         {detail}
       </span>
     </span>

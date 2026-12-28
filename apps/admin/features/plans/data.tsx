@@ -13,6 +13,7 @@ export type PlanVersion = Schema["OperatorPlanVersion"];
 export type PlanChange = Schema["OperatorPlanChange"];
 export type PlanIssue = Schema["OperatorPlanIssue"];
 export type Catalogue = Schema["OperatorPlanCatalogue"];
+export type PlanAddon = Schema["OperatorPlanAddon"];
 export type LimitKey = Catalogue["entitlements"][number]["key"];
 
 export const planStatuses = {
@@ -50,6 +51,15 @@ export function limitText(key: LimitKey, value: number): string {
   return key === "storage_bytes" ? bytes(value) : number(value);
 }
 
+type AddonTerms = Pick<PlanAddon, "entitlement" | "amount" | "monthlyMinor" | "yearlyMinor">;
+/** What an add-on brings: "+5 Seats", "+10 GB Storage", "+1,000 Campaign emails a month". */
+export function addonGain({ entitlement, amount }: Pick<PlanAddon, "entitlement" | "amount">, { entitlements }: Catalogue): string {
+  const limit = entitlements.find(({ key }) => key === entitlement);
+  return `+${limitText(entitlement, amount)} ${limit?.name ?? entitlement}${limit?.kind === "QUOTA" ? " a month" : ""}`;
+}
+export const addonPrices = ({ monthlyMinor, yearlyMinor }: Pick<PlanAddon, "monthlyMinor" | "yearlyMinor">, currency: string) =>
+  [monthlyMinor !== null && `${money(monthlyMinor, currency)} a month`, yearlyMinor !== null && `${money(yearlyMinor, currency)} a year`].filter(Boolean).join(" or ") || "No price yet";
+
 /** What a version changed, in one line. */
 export function changeText({ kind, key, from, to }: PlanChange, catalogue: Catalogue, currency: string): string {
   const quoted = (value: string | null) => (value === null ? "nothing" : `“${value}”`);
@@ -73,6 +83,16 @@ export function changeText({ kind, key, from, to }: PlanChange, catalogue: Catal
     case "ENTITLEMENT": {
       const limit = catalogue.entitlements.find((entitlement) => entitlement.key === key);
       return pair(limit?.name ?? key ?? "", (value) => (limit ? limitText(limit.key, Number(value)) : (value ?? "")));
+    }
+    case "ADDON": {
+      const terms = (value: string | null) => {
+        if (value === null) return "none";
+        const addon = JSON.parse(value) as AddonTerms;
+        return `${addonGain(addon, catalogue)} for ${addonPrices(addon, currency)}`;
+      };
+      const name = `Add-on ${key}`;
+      if (to === null) return `${name}: removed`;
+      return from === null ? `${name}: added, ${terms(to)}` : pair(name, terms);
     }
   }
 }
