@@ -135,6 +135,7 @@ function Overview({ plan, shown, catalogue }: { plan: PlanDetail; shown: PlanVer
   const { currency, draft, published } = plan;
   const included = catalogue.modules.filter(({ key }) => shown.modules.includes(key));
   const others = catalogue.modules.filter(({ key }) => !shown.modules.includes(key));
+  const { can } = useSession();
   return (
     <div className="grid cols-main align-start">
       <div className="stack">
@@ -144,7 +145,7 @@ function Overview({ plan, shown, catalogue }: { plan: PlanDetail; shown: PlanVer
               <ul className="module-grid">
                 {included.map(({ key, name, description }) => (
                   <li key={key}>
-                    <span className="small medium">{name}</span>
+                    <span className="small medium">{can("features.view") ? <Link href={`/modules/${key}`}>{name}</Link> : name}</span>
                     <span className="xsmall muted block">{description}</span>
                   </li>
                 ))}

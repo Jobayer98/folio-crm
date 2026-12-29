@@ -428,7 +428,7 @@ function PlanEditor({ plan: first, catalogue, currency, onReload }: { plan?: Pla
           </Section>
           <Section id="modules" description="What a business gets. Its own roles still decide what each member may do.">
             <div className="stack">
-              <Callout tone="neutral">The choice is saved with the plan and shown here. It does not switch anything off for customers yet.</Callout>
+              <Callout tone="neutral">Businesses that move to this version can use only these modules. Data of a module they lose is kept, and hidden.</Callout>
               <fieldset>
                 <legend className="sr-only">Modules in this plan</legend>
                 <div className="module-grid">
@@ -452,7 +452,7 @@ function PlanEditor({ plan: first, catalogue, currency, onReload }: { plan?: Pla
                             <span className="xsmall muted block">{requires.length > 0 ? `Needs ${requires.map((each) => catalogue.modules.find((module) => module.key === each)?.name).join(", ")}` : "Needs nothing else"}</span>
                           </span>
                         </label>
-                        {availability !== "GENERAL" && <Badge tone={planned ? "neutral" : "info"}>{planned ? "Not built yet" : availability === "BETA" ? "Beta" : "Preview"}</Badge>}
+                        {availability !== "GENERAL" && <Badge tone={planned ? "neutral" : "info"}>{planned ? "Planned" : availability === "BETA" ? "Beta" : "Preview"}</Badge>}
                       </div>
                     );
                   })}

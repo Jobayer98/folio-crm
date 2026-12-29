@@ -1,6 +1,6 @@
 "use client";
 import type { LucideIcon } from "lucide-react";
-import { CircleCheck, Info, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { Dialog as RadixDialog, DropdownMenu, Popover as RadixPopover, Tooltip as RadixTooltip } from "radix-ui";
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useMemo, useRef, useState } from "react";
@@ -170,8 +170,12 @@ export interface ConfirmProps {
   reasonLabel?: string;
   /** Asks for this text to be typed. */
   type?: string;
-  /** What else to look at before deciding. */
+  /** What else to look at or choose before deciding. */
   children?: ReactNode;
+  /** A field of `children` that is still to be filled, and what to say about it. */
+  missing?: { name: string; message: string };
+  /** What will happen is still being worked out, so nobody can agree to it yet. */
+  waiting?: boolean;
   /** The dialog closes when it succeeds, and keeps what was typed when it fails. */
   onConfirm: (values: Confirmed) => Promise<unknown>;
 }
@@ -184,19 +188,20 @@ export function ConfirmDialog(props: ConfirmProps) {
     </Dialog>
   );
 }
-function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, reasonLabel, type, children, onConfirm }: ConfirmProps) {
-  const [errors, setErrors] = useState<Confirmed>({});
+function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, reason, reasonLabel, type, children, missing, waiting, onConfirm }: ConfirmProps) {
+  const [errors, setErrors] = useState<Readonly<Record<string, string | undefined>>>({});
   const [failed, setFailed] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || waiting) return;
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim();
     const values: Confirmed = { ...(categories && { category: text("category") }), ...(reason && { reason: text("reason") }), ...(type && { typed: text("typed") }) };
-    const problems: Confirmed = {
+    const problems = {
+      ...(missing && { [missing.name]: missing.message }),
       ...(categories && !values.category && { category: "Choose a reason." }),
       ...(reason && (values.reason?.length ?? 0) < 10 && { reason: "Write at least 10 characters." }),
       ...(type && values.typed !== type && { typed: `Type ${type} exactly.` }),
@@ -229,6 +234,12 @@ function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, r
           </ul>
         </Callout>
         {children}
+        {missing && errors[missing.name] && (
+          <p className="error-text" role="alert">
+            <Icon of={CircleAlert} />
+            {missing.message}
+          </p>
+        )}
         {categories && (
           <SelectField label="Reason" name="category" required defaultValue="" error={errors.category}>
             <option value="">Choose a reason</option>
@@ -244,7 +255,7 @@ function ConfirmForm({ onOpenChange, impact, confirmLabel, danger, categories, r
       </div>
       <footer className="modal-foot">
         <Button onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" variant={danger ? "danger" : "primary"} pending={pending} pendingLabel="Working…">
+        <Button type="submit" variant={danger ? "danger" : "primary"} pending={pending} disabled={waiting} pendingLabel="Working…">
           {confirmLabel}
         </Button>
       </footer>

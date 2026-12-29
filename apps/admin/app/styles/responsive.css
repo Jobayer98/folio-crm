@@ -26,7 +26,7 @@
 @media (max-width: 1099.98px) {
   .cols-main, .cols-side { grid-template-columns: minmax(0, 1fr); }
   .chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chain li:nth-child(3)::before { display: none; }
+  .chain-step:nth-child(3)::before { display: none; }
   .sticky { position: static; }
   .components li { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: var(--s-2); }
   .components .uptime { grid-column: 1 / -1; order: 1; }
@@ -88,7 +88,7 @@
   .components li { grid-template-columns: minmax(0, 1fr) auto; }
   .components li > .num { display: none; }
   .chain { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
-  .chain li + li::before { display: none; }
+  .chain-step + .chain-step::before { display: none; }
   .overlay { padding: var(--s-3); }
   .overlay.is-drawer { padding: 0; }
   .drawer { max-width: 100%; }
