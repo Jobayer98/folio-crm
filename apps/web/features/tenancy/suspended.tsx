@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Briefcase, Building2, ChevronRight, Download, Lock, LogOut, Mail, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Briefcase, Building2, ChevronRight, Download, LifeBuoy, Lock, LogOut, Mail, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -16,7 +16,8 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** What an Owner may still open while the workspace is suspended (BR-OPS-014); the server decides the same. */
-const ownerPages = ["/settings/billing", "/exports", "/settings/erase"];
+const ownerPages = ["/settings/billing", "/exports", "/settings/erase", "/support"];
+const isOwnerPage = (path: string) => ownerPages.includes(path) || path.startsWith("/support/");
 
 /**
  * A workspace that Folio suspended: what that means and who can help. An Owner also reaches the pages for the
@@ -49,7 +50,7 @@ export function SuspendedWorkspace({ workspaceId, children }: { workspaceId: str
   }
   const data = suspension.data;
   if (lifted || !data) return <WorkspacesLoading label="Loading workspace" />;
-  if (data.role === "OWNER" && ownerPages.includes(path)) {
+  if (data.role === "OWNER" && isOwnerPage(path)) {
     return (
       <OwnerPage workspaceId={workspaceId} name={data.name}>
         {children}
@@ -75,8 +76,9 @@ export function SuspendedWorkspace({ workspaceId, children }: { workspaceId: str
       <ul className="mt-6 mb-0 grid list-none border-t border-border-subtle p-0 empty:hidden">
         {data.role === "OWNER" && (
           <>
+            <Choice href={`/w/${workspaceId}/support`} icon={LifeBuoy} title="Contact support" text="Ask why, and read the answers" />
             {data.supportEmail && (
-              <Choice href={`mailto:${data.supportEmail}?subject=${encodeURIComponent(`Suspended workspace: ${data.name}`)}`} icon={Mail} title="Contact support" text={`Write to ${data.supportEmail}`} />
+              <Choice href={`mailto:${data.supportEmail}?subject=${encodeURIComponent(`Suspended workspace: ${data.name}`)}`} icon={Mail} title="Write an email" text={`To ${data.supportEmail}`} />
             )}
             {membership.data?.billingEnabled && (
               <Choice href={`/w/${workspaceId}/settings/billing`} icon={Briefcase} title="Open billing" text="Your subscription continues while the workspace is suspended" />

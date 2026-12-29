@@ -144,7 +144,7 @@ const navigation: readonly NavGroup[] = [
 const items = navigation.flatMap((group) => group.items);
 
 /** Pages reached from the header rather than the sidebar, named in the breadcrumb. */
-const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox" };
+const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox", "/support": "Support" };
 
 /** Modules of pages that no navigation item owns, by the first step of their address. */
 const modulesOutsideNavigation: Record<string, ModuleKey> = { mailbox: "conversations", imports: "imports" };
@@ -354,7 +354,8 @@ function Breadcrumb({ pathname, workspaceId }: { pathname: string; workspaceId: 
   const rest = pathname.slice(`/w/${workspaceId}`.length);
   const { group, item, page, parent } = locate(rest);
   const trail: Crumb[] = [];
-  if (!item) trail.push({ label: pagesOutsideNavigation[rest] ?? "Folio" });
+  if (rest.startsWith("/support/")) trail.push({ label: "Support", href: `/w/${workspaceId}/support` }, { label: "Request" });
+  else if (!item) trail.push({ label: pagesOutsideNavigation[rest] ?? "Folio" });
   else {
     if (group && group.id !== "workspace") trail.push({ label: group.label, group: true });
     trail.push({ label: item.label, href: rest === item.href ? undefined : `/w/${workspaceId}${item.href}` });
