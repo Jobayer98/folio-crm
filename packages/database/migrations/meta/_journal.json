@@ -673,6 +673,13 @@
       "when": 1798511217819,
       "tag": "0095_platform_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798519805465,
+      "tag": "0096_platform_system_emails",
+      "breakpoints": true
     }
   ]
 }

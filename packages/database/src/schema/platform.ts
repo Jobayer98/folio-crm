@@ -401,3 +401,47 @@ export const platformProviders = pgTable(
     check("platform_providers_version", sql`${t.version} >= 1`),
   ],
 );
+
+/** The draft of a system email that staff write in the console (BR-OPS-033). Without a row nobody changed it yet. */
+export const systemEmailTemplates = pgTable(
+  "system_email_templates",
+  {
+    /** Known from the code of the module that sends the email. */
+    key: text("key").primaryKey(),
+    draftSubject: text("draft_subject"),
+    draftBody: text("draft_body"),
+    /** An operator. No foreign key: Platform holds no references to the console. */
+    draftBy: uuid("draft_by"),
+    draftAt: instant("draft_at"),
+    version: integer("version").notNull().default(0),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    check("system_email_templates_key", sql`${t.key} ~ '^[a-z]+(-[a-z]+)*$' and char_length(${t.key}) <= 50`),
+    check("system_email_templates_draft", sql`num_nonnulls(${t.draftSubject}, ${t.draftBody}, ${t.draftBy}, ${t.draftAt}) in (0, 4)`),
+    check("system_email_templates_subject", sql`${t.draftSubject} is null or (char_length(${t.draftSubject}) between 1 and 150 and ${t.draftSubject} !~ '[[:cntrl:]]')`),
+    check("system_email_templates_body", sql`${t.draftBody} is null or char_length(${t.draftBody}) between 1 and 5000`),
+    check("system_email_templates_version", sql`${t.version} >= 0`),
+  ],
+);
+
+/** The published texts of a system email; the highest number is the one in use. Never changed or removed. */
+export const systemEmailVersions = pgTable(
+  "system_email_versions",
+  {
+    key: text("key").notNull().references(() => systemEmailTemplates.key, { onDelete: "restrict" }),
+    number: integer("number").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    note: text("note").notNull(),
+    publishedBy: uuid("published_by").notNull(),
+    publishedAt: instant("published_at").defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.key, t.number] }),
+    check("system_email_versions_number", sql`${t.number} >= 1`),
+    check("system_email_versions_subject", sql`char_length(${t.subject}) between 1 and 150 and ${t.subject} !~ '[[:cntrl:]]'`),
+    check("system_email_versions_body", sql`char_length(${t.body}) between 1 and 5000`),
+    check("system_email_versions_note", sql`char_length(${t.note}) between 1 and 120 and ${t.note} !~ '[[:cntrl:]]'`),
+  ],
+);
