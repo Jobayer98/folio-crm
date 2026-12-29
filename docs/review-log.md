@@ -6613,3 +6613,43 @@ Baseline `0b0073b`. REQ-OPS-018, BR-OPS-034, AC-OPS-081 to 083. Migration 0097 (
 **Open.** The API's idle time for connections (see M34-C14) is still proposed as a fix of its own.
 
 **Handoff.** Next proposed: M34-C16, support tickets, after the owner's word.
+
+### 2026-12-29 · M34-C16 · Support tickets and "Contact support" (D228) · REVIEW
+
+Baseline `26717e0`. REQ-OPS-022, BR-OPS-039, AC-OPS-084 to 088. Migration 0098 (two new tables, one wider check). No new dependency.
+
+**Result.** CRM → help menu → Contact support: a member writes to Folio, sees the answers, answers back and says "It's solved". Platform admin → Customer Support: staff see all tickets, reply, write internal notes, and set status, priority and assignee. A reply is emailed to the requester. Tickets are in the search, the overview and the notices. This starts phase 4.
+
+**For the owner to confirm.** Members can write to support while their workspace is read-only. That adds an exception to the approved rule BR-BIL-004 (D228, row 5). The limits of 10 new requests and 60 answers an hour are proposed.
+
+**Files.** `packages/database` (`operator-console.ts`, 0098), `packages/contracts` (`support.ts`, `operator-console.ts`), `apps/api/src/operator-console` (`tickets*`, `member-support`, `cursor`, `mail`, `notices`, `overview`, `log`), `apps/admin/features/support`, `apps/web/features/support`, contract YAML and generated files, tests.
+
+| Check | Result |
+|---|---|
+| `operator-tickets` (server), `operator-tickets-browser` (Chromium, 390 to 1440 px, keyboard only) | Pass |
+| All server test files, in 2 parts | 1,470 passed, 4 failed (two checks, each counted with its parent), 1 skipped; explained below |
+| All browser test files, in 3 parts | 628 passed, 8 failed (five checks, counted with their three parents), explained below |
+| `erasure-runner`, `observability`, `foundation`, `pool`, workspace and architecture | Pass (9, 13, 5, 2, 20) |
+| Rerun of every file that failed | Pass, each. The whole suite was not repeated |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff 26717e0` | Exit 1: 7 new enum values in answers (`SUPPORT` email category 6 times, `UNASSIGNED_TICKET` notice once). Only the platform admin reads them, and it is released together with the API. Accepted as additive |
+
+**Failures.**
+
+| Where | Cause | Outcome |
+|---|---|---|
+| `operator-businesses` | The list of routes open to an Owner of a suspended workspace did not know the support routes | The five routes are added to the list, as BR-OPS-014 says. Admins still reach none |
+| `operator-overview-browser` | The search's error text no longer lists every kind of record | New text in the test |
+| `integrations-browser` (rename) | Older weakness: a refresh that arrives before the save's own answer rebuilds the dialog, which then stays open | Not changed here; passes alone. Proposed as a task of its own |
+| `communication-settings-browser` (3 checks, one cause) | Older weakness: saving members and at once mailboxes sends the old version and gets 409 | As above |
+| `resilience` | Two events used up their 5 quick attempts while PostgreSQL was cut off on purpose. They stay listed and can be replayed | Not changed here; passes alone |
+
+**Changed fixtures and expectations.** `operator-access` and `foundation`: new tables and rights. `billing-lock`, `operator-features`: the new routes. `operator-overview`: the new item. `operator-system-emails*`: the eleventh email. `workspace-suspended-browser`: Contact support.
+
+**Security.** Row policies decide what a member sees; the CRM's role cannot read priority, assignee, operator IDs or notes. Another workspace's request gives 404. Texts are shown as plain text and never logged. Reading and changing need separate permissions; every change is in the operator log.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, web and admin site. In the CRM: help menu → Contact support, send a request. Platform admin → Customer Support: open it, add a note, reply. The requester gets one email and sees the reply but not the note; the ticket is waiting for the customer and is yours. Answer in the CRM: the ticket is open again.
+
+**Not verified.** Staging and production; delivery by a real email provider; Swagger's page by eye; screen readers; the owner's local database was not migrated.
+
+**Handoff.** Next proposed: M34-C17, support access with the Owner's approval, after the owner's word.

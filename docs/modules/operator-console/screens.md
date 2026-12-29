@@ -11,7 +11,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 |---|---|
 | Sidebar | Groups open and close; `[` collapses it to icons. Entries without permission are hidden. Counts: dead jobs, open tickets |
 | Top bar | Breadcrumbs, search, system status, notifications with unread count, profile menu (profile, account settings, shortcuts, sign out) |
-| Search | `Ctrl K` or `/`. Pages, businesses, users, plans, invoices; tickets with C16; grouped; only what the operator may see; arrows and Enter |
+| Search | `Ctrl K` or `/`. Pages, businesses, users, plans, invoices; tickets by number or subject; grouped; only what the operator may see; arrows and Enter |
 | Shortcuts | `G` then `O` overview, `B` businesses, `U` users, `S` subscriptions; `?` shows the list. Off while typing |
 | Notifications | Newest first, link to the subject, "Mark all as read" (BR-OPS-044) |
 | Phones | Sidebar becomes a drawer below 900 px; tables become cards below 768 px |
@@ -48,7 +48,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 |---|---|
 | Range | 7, 30 (default), 90, 365 days or own dates; change against the period before; "Export summary" |
 | Metrics | Total businesses, active businesses, active subscriptions, trials, MRR, active users, new registrations; each opens its list |
-| Needs attention | Open incidents, dead jobs, past-due subscriptions with the unpaid sum of their open invoices, access requests waiting (C17), tickets without assignee (C16), trials ending in 3 days. Empty: "Nothing needs attention" |
+| Needs attention | Open incidents, dead jobs, past-due subscriptions with the unpaid sum of their open invoices, access requests waiting (C17), tickets without assignee, trials ending in 3 days. Empty: "Nothing needs attention" |
 | Charts | MRR for 12 months; businesses gained and lost; subscriptions by plan. Each can be read as a table |
 | Lists | System health, 6 latest registrations, 6 latest administrator actions |
 | By role | Only the parts of the role's areas. A figure that nobody measured says "Not measured", never 0 |
@@ -186,7 +186,7 @@ Saving a secret says "Test and save": the dialog keeps what was typed when the p
 
 ## System Email Templates
 
-List by category (Account, Security, Invitations, Subscriptions, Tasks, and Support once built): name, subject, status, text in use, published, by. Editor: subject, text, list of variables to insert, preview with sample values for desktop and phone, draft, "Send test", publish with "what changed", versions with "Restore as draft".
+List by category (Account, Security, Invitations, Subscriptions, Tasks, Support): name, subject, status, text in use, published, by. Editor: subject, text, list of variables to insert, preview with sample values for desktop and phone, draft, "Send test", publish with "what changed", versions with "Restore as draft".
 
 Status: in use, draft, or not usable, when the published text no longer fits the email and customers get the standard text. The text Folio comes with is called "Standard text"; it can be restored like a version (D226).
 
@@ -222,8 +222,8 @@ Incoming only: Folio sends no webhooks, and it stores neither HTTP code nor head
 
 | Screen | Contents |
 |---|---|
-| Tickets | Metrics: open, unassigned, urgent, waiting for the customer. Columns: number, subject, business, requester, category, priority, status, assignee, updated |
-| Ticket | Conversation, internal notes in another color, business and subscription at a glance, properties; reply, note, assign, mark solved, reopen, "Request access" |
+| Tickets | Built (D228). Metrics: open, unassigned, urgent, waiting for the customer. Columns: number, subject, business, requester, category, priority, status, assignee, updated |
+| Ticket | Built (D228). Conversation, internal notes in another color, business and subscription at a glance; reply, note; status, priority and assignee are saved together with "Save changes". "Request access" comes with C17 |
 | Access requests | Number, business, scopes, duration, state, requested by, ends; filters by state |
 | Access request | Reason, scopes, decision and by whom, time left, what was opened; open a scope, end access, withdraw |
 
@@ -267,8 +267,8 @@ Drawn in `design/mockups`, approved 2026-12-25 (O10).
 
 | Place | Contents |
 |---|---|
-| Suspended page | "This workspace is suspended", without the internal note; Contact support; for Owners also Billing, export and erasure. Other workspaces stay reachable |
+| Suspended page | "This workspace is suspended", without the internal note; for Owners Contact support, Billing, export and erasure; "Write an email" for all when a support address is set. Other workspaces stay reachable |
 | Announcement | Banner above the page and above the billing notice, one at a time, most important first, then the latest; info can be closed. An open tab looks again every 5 minutes. When it can't be read, nothing is shown (D227) |
 | Maintenance | Banner with the message while readable, or a page |
-| Contact support | From the help menu: category, subject, message; list of own requests with answers |
+| Contact support | Built (D228). From the help menu: category, subject, message; list of requests with their state (With Folio, Answered, Solved); a request with its answers, a field to answer, "It's solved" |
 | Settings → Support access | Owner: requests waiting (who, why, what, how long) with Approve and Deny; active access with "End now"; what was opened. Also by email, with a link to this page and never a direct approval |

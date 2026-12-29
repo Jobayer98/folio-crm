@@ -3959,3 +3959,31 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0097. An open tab shows or drops a message up to 5 minutes late; a page load is immediate.
 
 **Status.** In review.
+
+## D228 · Support tickets in the platform admin and "Contact support" in the CRM · 2026-12-29
+
+**Context.** M34-C16. BR-OPS-039 sets the fields, the statuses and what a reply does. Who reads what, the numbers, the limits, and how support works for a read-only or suspended workspace were open.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Number | `FS-1001` and up, one count over all businesses, the same for customer and staff |
+| 2 | Categories | A problem, how to, billing, account, other |
+| 3 | What the customer sees | Three states: With Folio (open, on hold), Answered (pending), Solved (solved, closed). The operator's first name only. Never priority, assignee or notes |
+| 4 | Who sees it | Members their own; Owners and Admins all of their workspace. Decided by the service and by a row policy; the CRM's role cannot read the hidden columns |
+| 5 | Read-only workspace | Members can still write to support. This adds an exception to BR-BIL-004: whoever cannot pay must be able to ask |
+| 6 | Suspended workspace | Only Owners can, as BR-OPS-014 says |
+| 7 | Limits | Subject 120. Per person 10 new requests and 60 answers an hour (proposed); refused when the counter is down |
+| 8 | Customer's answer | Reopens from every status, closed included. "It's solved" sets solved |
+| 9 | Staff's reply | Emails the requester with the text, unless they left the workspace. Refused while the business is being erased |
+| 10 | Status, priority, assignee | Saved together with a button, guarded by the version. The drawing saved each choice at once; with the keyboard, each step through a list would have been stored and logged |
+| 11 | Assignee | An active operator with `support.manage` |
+| 12 | Nobody has it | Shown in the overview and as a notice to operators with `support.view` |
+| 13 | Log | That someone replied, noted or changed, and the number of characters; never the text |
+
+**Alternatives.** An outside help desk: another provider with customer data, and a cost. A number per business: staff could mix up two tickets. Closing solved tickets after some days: a business rule nobody stated.
+
+**Consequences.** Migration 0098. Event `operator-console.ticket-replied.v1`, IDs only. The email holds the answer's text, so support answers also lie in the requester's mailbox. No attachments and no answering by email.
+
+**Status.** In review.
