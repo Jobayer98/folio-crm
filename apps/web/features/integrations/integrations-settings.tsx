@@ -104,7 +104,7 @@ export function IntegrationsSettings() {
             }
             connecting={connect.isPending ? connecting : null}
           />
-          <FormsSection canManage={canManage} />
+          {membership.data?.modules.includes("lead_capture") && <FormsSection canManage={canManage} />}
           <section aria-labelledby="connections-title" className="grid min-w-0 gap-3">
             <div className="grid gap-0.5">
               <h2 id="connections-title" className="m-0 text-base font-semibold text-ink">

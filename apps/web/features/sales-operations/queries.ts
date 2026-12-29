@@ -1,7 +1,7 @@
 "use client";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRefreshDeals } from "../sales/public";
-import { useSession } from "../tenancy/public";
+import { useModule, useSession } from "../tenancy/public";
 import { offeredProducts, productsApi, quoteSettingsApi, quotesApi, targetsApi, type ProductFilters, type Quote } from "./api";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
@@ -10,9 +10,11 @@ const productsKey = (userId: string, workspaceId: string) => ["identity", userId
 /** One numbered page with the total. The previous page stays on screen while the next one loads. */
 export function useProductPage(workspaceId: string, filters: ProductFilters) {
   const { identity } = useSession();
+  const enabled = useModule(workspaceId, "sales_operations");
   return useQuery({
     queryKey: [...productsKey(identity.id, workspaceId), "list", filters],
     queryFn: ({ signal }) => productsApi.list(workspaceId, filters, signal),
+    enabled,
     placeholderData: keepPreviousData,
   });
 }
@@ -41,11 +43,12 @@ export function useOfferedProducts(workspaceId: string, query: string, enabled: 
 const quotesKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "quotes"] as const;
 
 /** A deal's quotes, newest first, without replaced versions. */
-export function useDealQuotes(workspaceId: string, dealId: string) {
+export function useDealQuotes(workspaceId: string, dealId: string, enabled: boolean) {
   const { identity } = useSession();
   return useInfiniteQuery({
     queryKey: [...quotesKey(identity.id, workspaceId), "deal", dealId],
     queryFn: ({ pageParam, signal }) => quotesApi.ofDeal(workspaceId, dealId, pageParam, signal),
+    enabled,
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });
@@ -61,9 +64,11 @@ const pdfWait = (quote: Quote | undefined) => {
 
 export function useQuote(workspaceId: string, quoteId: string) {
   const { identity } = useSession();
+  const enabled = useModule(workspaceId, "sales_operations");
   return useQuery({
     queryKey: [...quotesKey(identity.id, workspaceId), "one", quoteId],
     queryFn: ({ signal }) => quotesApi.get(workspaceId, quoteId, signal),
+    enabled,
     refetchInterval: ({ state }) => pdfWait(state.data),
   });
 }
@@ -99,7 +104,8 @@ const quoteSettingsKey = (userId: string, workspaceId: string) => ["identity", u
 
 export function useQuoteSettings(workspaceId: string) {
   const { identity } = useSession();
-  return useQuery({ queryKey: quoteSettingsKey(identity.id, workspaceId), queryFn: ({ signal }) => quoteSettingsApi.get(workspaceId, signal) });
+  const enabled = useModule(workspaceId, "sales_operations");
+  return useQuery({ queryKey: quoteSettingsKey(identity.id, workspaceId), queryFn: ({ signal }) => quoteSettingsApi.get(workspaceId, signal), enabled });
 }
 
 export function useUpdateQuoteSettings(workspaceId: string) {

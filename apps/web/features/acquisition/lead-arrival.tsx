@@ -7,7 +7,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { TextSkeleton } from "../../components/shared/skeletons";
 import { Badge } from "../../components/ui/badge";
 import { formatInZone } from "../engagement/public";
-import { ApiFailure, failureMessage, failureReference, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { ApiFailure, failureMessage, failureReference, useModule, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { LeadCaptureHistoryItem } from "./api";
 import { targetLabel } from "./labels";
 import { useLeadHistory } from "./queries";
@@ -21,13 +21,15 @@ const card = "grid min-w-0 gap-4 rounded-surface border border-border-subtle bg-
 export function LeadArrivalPanel() {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
-  const history = useLeadHistory(workspaceId, leadId);
+  const open = useModule(workspaceId, "lead_capture");
+  const history = useLeadHistory(workspaceId, leadId, open);
   const settings = useWorkspaceSettings(workspaceId);
   const heading = (
     <h2 id="lead-arrival" className="m-0 text-sm font-semibold">
       How this lead arrived
     </h2>
   );
+  if (!open) return null;
   // A hidden or missing lead is the page's to report.
   if (history.error instanceof ApiFailure && history.error.status === 404) return null;
   if (history.error && !history.data) {

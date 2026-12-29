@@ -35,10 +35,11 @@ export function useFileCommand<I, O>(workspaceId: string, run: (input: I) => Pro
   return useMutation({ mutationFn: run, onSettled: refresh });
 }
 
-export function useStorageUsage(workspaceId: string) {
+export function useStorageUsage(workspaceId: string, enabled: boolean) {
   const { identity } = useSession();
   return useQuery({
     queryKey: [...filesKey(identity.id, workspaceId), "usage"],
     queryFn: ({ signal }) => filesApi.usage(workspaceId, signal),
+    enabled,
   });
 }

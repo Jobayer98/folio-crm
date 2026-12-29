@@ -9,7 +9,7 @@ import { BadgeSkeleton, TextSkeleton, times } from "../../components/shared/skel
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { formatMoney, useDeal } from "../sales/public";
-import { failureMessage, failureReference, failureScope, useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useMembership, useModule, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { quotesApi } from "./api";
 import { useDealQuotes, useQuoteCommand } from "./queries";
 import { calendarDay, quoteFailure, quoteStatus } from "./quote-labels";
@@ -22,7 +22,8 @@ export function DealQuotes() {
   const deal = useDeal(workspaceId, dealId);
   const membership = useMembership(workspaceId);
   const settings = useWorkspaceSettings(workspaceId);
-  const quotes = useDealQuotes(workspaceId, dealId);
+  const open = useModule(workspaceId, "sales_operations");
+  const quotes = useDealQuotes(workspaceId, dealId, open);
   // One key per quote wanted: pressing again after a lost answer finds the quote that was made.
   const [key, setKey] = useState(() => crypto.randomUUID());
   const create = useQuoteCommand(workspaceId, (contactId: string | null) => quotesApi.create(workspaceId, dealId, contactId ? { contactId } : {}, key));
@@ -38,6 +39,7 @@ export function DealQuotes() {
       },
     });
 
+  if (!open) return null;
   return (
     <section aria-labelledby="deal-quotes" className="grid gap-4 rounded-surface border border-border-subtle bg-surface p-5">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">

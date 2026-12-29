@@ -269,7 +269,7 @@ export function DealDetail({ emails, files, quotes }: { emails?: ReactNode; file
                 <DealContacts workspaceId={workspaceId} deal={data} canEdit={can("deals.update")} onToast={setToast} />
               </>
             }
-            main={<RecordTabs activity={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined} emails={emails} files={files} email={undefined} />}
+            main={<RecordTabs activity={can("activities.read") ? <ActivityTimeline target={{ type: "deal", id: data.id }} /> : undefined} emails={me.modules.includes("conversations") && emails} files={me.modules.includes("files") && files} email={undefined} />}
           />
         </div>
       ) : (

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { cn } from "../../lib/cn";
-import { settingsPages, useWorkspaceId } from "./app-shell";
+import { isShown, settingsPages, useWorkspaceId } from "./app-shell";
 import { useMembership, useSuspended } from "./queries";
 
 /** The settings heading and its sections as tabs under it. The tabs scroll sideways on narrow screens. */
@@ -11,12 +11,7 @@ export function SettingsNav() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const membership = useMembership(workspaceId).data;
-  const permissions = membership?.permissions;
-  const pages = settingsPages.filter(
-    (page) =>
-      (!page.permission || [page.permission].flat().some((permission) => permissions?.includes(permission))) &&
-      (!page.needsBilling || membership?.billingEnabled),
-  );
+  const pages = settingsPages.filter((page) => isShown(page, membership ?? { permissions: [], modules: [] }) && (!page.needsBilling || membership?.billingEnabled));
   // On a narrow screen the row scrolls; the open section's tab must not stay outside it.
   const row = useRef<HTMLElement>(null);
   const shown = pages.length;

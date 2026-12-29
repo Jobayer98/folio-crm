@@ -153,6 +153,8 @@ export function ViewsBar({
   const failure = saveChanges.error ?? toggleDefault.error;
   const problems = active?.needsAttention ? active.problems : needsAttention?.problems;
   const attentionName = active?.needsAttention ? active.name : needsAttention?.name;
+  const membership = useMembership(workspaceId).data;
+  if (membership && !membership.modules.includes("customization")) return null;
 
   return (
     <div className="grid min-w-0 gap-3">

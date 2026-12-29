@@ -81,12 +81,12 @@ export function useSourceSubmissions(workspaceId: string, sourceId: string) {
 }
 
 /** How a lead arrived; empty for a lead typed by hand. A hidden or missing lead is the lead page's 404 to show. */
-export function useLeadHistory(workspaceId: string, leadId: string) {
+export function useLeadHistory(workspaceId: string, leadId: string, enabled: boolean) {
   const { identity } = useSession();
   return useQuery({
     queryKey: [...key(identity.id, workspaceId), "lead", leadId],
     queryFn: ({ signal }) => acquisitionApi.leadHistory(workspaceId, leadId, signal),
-    enabled: isRecordId(leadId),
+    enabled: enabled && isRecordId(leadId),
     retry: (count, error) => count < 2 && !(error instanceof ApiFailure && error.status === 404),
   });
 }

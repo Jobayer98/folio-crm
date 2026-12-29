@@ -221,7 +221,7 @@ export function ContactDetail({ emails, files }: { emails?: ReactNode; files?: R
             {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "contact", id: data.id }} targetName={name} />}
           </>
         }
-        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "contact", id: data.id }} /> : undefined} emails={emails} files={files} email={data.email} />}
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "contact", id: data.id }} /> : undefined} emails={me.modules.includes("conversations") && emails} files={me.modules.includes("files") && files} email={data.email} />}
       />
 
       <ContactActionDialogs

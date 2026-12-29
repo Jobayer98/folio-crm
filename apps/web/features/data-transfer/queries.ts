@@ -1,6 +1,6 @@
 "use client";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSession, useSignal } from "../tenancy/public";
+import { useModule, useSession, useSignal } from "../tenancy/public";
 import { dataTransferApi, type ImportJob } from "./api";
 
 const scope = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "imports"] as const;
@@ -58,9 +58,11 @@ export function useImportIssues(workspaceId: string, job: ImportJob) {
 /** Past imports, newest first: the member's own, or every import for an Owner or Admin. */
 export function useImports(workspaceId: string) {
   const { identity } = useSession();
+  const enabled = useModule(workspaceId, "imports");
   return useInfiniteQuery({
     queryKey: [...scope(identity.id, workspaceId), "list"],
     queryFn: ({ pageParam, signal }) => dataTransferApi.listImports(workspaceId, pageParam, signal),
+    enabled,
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
   });

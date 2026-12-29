@@ -2,16 +2,18 @@
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { TextSkeleton } from "../../components/shared/skeletons";
-import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useModule, useWorkspaceId } from "../tenancy/public";
 import { fileSize } from "./labels";
 import { useStorageUsage } from "./queries";
 
 /** What the workspace's files take, for Owners and Admins, in Settings under General. */
 export function StorageUsage() {
   const workspaceId = useWorkspaceId();
-  const usage = useStorageUsage(workspaceId);
+  const open = useModule(workspaceId, "files");
+  const usage = useStorageUsage(workspaceId, open);
   const { data } = usage;
   const full = data && data.usedBytes >= data.quotaBytes;
+  if (!open) return null;
   return (
     <section aria-labelledby="storage-title" className="grid gap-3 border-t border-border-subtle pt-6">
       <h3 id="storage-title" className="m-0 text-base font-semibold text-ink">

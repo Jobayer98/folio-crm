@@ -48,7 +48,16 @@ export function useMembership(id: string) {
   return useQuery({
     queryKey: keys.membership(identity.id, id),
     queryFn: ({ signal }) => tenancyApi.getMyMembership(id, signal),
+    // A tab that was left open finds out about a changed role or plan when its member comes back to it.
+    refetchOnWindowFocus: true,
   });
+}
+
+export type ModuleKey = Schema["MyMembership"]["modules"][number];
+
+/** Whether the workspace has the module (BR-OPS-029); false until its membership is known. */
+export function useModule(id: string, module: ModuleKey): boolean {
+  return useMembership(id).data?.modules.includes(module) ?? false;
 }
 
 /**

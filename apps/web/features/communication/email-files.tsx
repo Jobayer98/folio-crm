@@ -100,7 +100,7 @@ export function AttachFiles({ id, workspaceId, files, sources, disabled, error, 
   const { drafts, uploading, start, bytes, maxBytes } = files;
   const membership = useMembership(workspaceId);
   const quoted = sources.flatMap(({ type, id: recordId }) => (quotesBy[type] ? [{ by: quotesBy[type], id: recordId }] : []));
-  const readsQuotes = quoted.length > 0 && Boolean(membership.data?.permissions.includes("deals.read"));
+  const readsQuotes = quoted.length > 0 && Boolean(membership.data?.permissions.includes("deals.read") && membership.data.modules.includes("sales_operations"));
   const quotes = useQuoteDocuments(workspaceId, quoted, picking && readsQuotes);
   const add = (chosen: File[]) => {
     if (chosen.length === 0) return;

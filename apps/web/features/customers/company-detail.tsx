@@ -225,7 +225,7 @@ export function CompanyDetail({ emails, files }: { emails?: ReactNode; files?: R
             )}
           </>
         }
-        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "company", id: data.id }} /> : undefined} emails={emails} files={files} email={undefined} />}
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "company", id: data.id }} /> : undefined} emails={me.modules.includes("conversations") && emails} files={me.modules.includes("files") && files} email={undefined} />}
       />
 
       <CompanyActionDialogs

@@ -22,9 +22,10 @@ export interface Choice extends ComboboxOption {
 export function useNames(workspaceId: string, triggers: ReadonlyArray<Rule["trigger"]>): NameOf {
   const membership = useMembership(workspaceId);
   const may = (permission: string) => Boolean(membership.data?.permissions.includes(permission));
+  const captures = Boolean(membership.data?.modules.includes("lead_capture"));
   const uses = (key: string) => triggers.some((trigger) => typeof trigger[key] === "string");
   const pipelines = usePipelines(workspaceId, true, uses("pipelineId") || uses("fromStageId") || uses("toStageId"));
-  const sources = useCaptureSources(workspaceId, uses("sourceId") && may("integrations.read"));
+  const sources = useCaptureSources(workspaceId, uses("sourceId") && may("integrations.read") && captures);
   const inboxes = useInboxes(workspaceId, uses("inboxId") && may("inboxes.manage"));
   const leads = useCustomFields(workspaceId, "LEAD");
   const contacts = useCustomFields(workspaceId, "CONTACT");
@@ -89,10 +90,11 @@ export interface Choices {
 export function useChoices(workspaceId: string, entity: RuleEntity | null) {
   const membership = useMembership(workspaceId);
   const may = (permission: string) => Boolean(membership.data?.permissions.includes(permission));
+  const captures = Boolean(membership.data?.modules.includes("lead_capture"));
   const { choices, loading, query: members } = useMemberChoices(workspaceId);
   const tags = useTags(workspaceId);
   const pipelines = usePipelines(workspaceId, true, entity === "DEAL");
-  const sources = useCaptureSources(workspaceId, entity === "LEAD" && may("integrations.read"));
+  const sources = useCaptureSources(workspaceId, entity === "LEAD" && may("integrations.read") && captures);
   const inboxes = useInboxes(workspaceId, (entity === "LEAD" || entity === "CONTACT") && may("inboxes.manage"));
   const fields = useCustomFields(workspaceId, entity ?? "LEAD");
   const queries = [members, tags, pipelines, sources, inboxes, fields];

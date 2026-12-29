@@ -31,6 +31,9 @@ function makeClient() {
   const onError = (error: unknown) => {
     if (error instanceof ApiFailure && error.code === "WORKSPACE_SUSPENDED")
       void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[2] === "workspaces" }, { cancelRefetch: false });
+    // The plan changed while the page was open: the membership says which modules are left.
+    if (error instanceof ApiFailure && error.code === "MODULE_NOT_INCLUDED")
+      void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[4] === "membership" }, { cancelRefetch: false });
   };
   const client = new QueryClient({
     queryCache: new QueryCache({ onError }),

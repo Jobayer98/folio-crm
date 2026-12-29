@@ -47,6 +47,7 @@ export function ConnectionDetail() {
   const settings = useWorkspaceSettings(workspaceId);
   const connection = useConnection(workspaceId, connectionId, allowed);
   const canManage = Boolean(membership.data?.permissions.includes("integrations.manage"));
+  const captures = Boolean(membership.data?.modules.includes("lead_capture"));
   const [dialog, setDialog] = useState<"rename" | "rotate" | "disconnect" | null>(null);
   const reauthorize = useStartConnect();
   const [toast, setToast] = useState<string | null>(null);
@@ -153,10 +154,10 @@ export function ConnectionDetail() {
           </Fact>
         </dl>
       </section>
-      {data.intakePath && data.status !== "REVOKED" && (
+      {data.intakePath && data.status !== "REVOKED" && captures && (
         <LeadCaptureSection connectionId={data.id} connectionReceiving={data.status === "ACTIVE"} canManage={canManage} zone={zone} onDone={setToast} />
       )}
-      {data.intakePath && <Intake path={data.intakePath} />}
+      {data.intakePath && captures && <Intake path={data.intakePath} />}
       <DeliveriesSection connectionId={data.id} zone={zone} canManage={canManage} onDone={setToast} />
       <section aria-labelledby="details-title" className={card}>
         <h3 id="details-title" className="m-0 text-sm font-semibold text-ink">

@@ -307,7 +307,7 @@ export function LeadDetail({ arrival, emails, files }: { arrival?: ReactNode; em
           {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "lead", id: data.id }} targetName={name} />}
           </>
         }
-        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "lead", id: data.id }} /> : undefined} emails={emails} files={files} email={data.email} />}
+        main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "lead", id: data.id }} /> : undefined} emails={me.modules.includes("conversations") && emails} files={me.modules.includes("files") && files} email={data.email} />}
       />
 
 

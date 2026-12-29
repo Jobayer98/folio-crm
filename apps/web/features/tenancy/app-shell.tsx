@@ -45,9 +45,10 @@ import { SignalsProvider } from "./signals";
 import { cn } from "../../lib/cn";
 import { isRecordId } from "../../lib/record-id";
 import { authReference } from "../auth/public";
-import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
+import { ApiFailure, failureMessage, failureReference, failureScope, type Schema } from "./api";
 import { rememberWorkspace } from "./entry";
-import { useMembership, useSuspended } from "./queries";
+import { ModuleClosed } from "./module-closed";
+import { type ModuleKey, useMembership, useSuspended } from "./queries";
 import { useSession } from "./session";
 import { SuspendedWorkspace } from "./suspended";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -61,13 +62,15 @@ interface NavItem {
    * Sub-pages of a section, shown as tabs inside it and as the breadcrumb's last step. A page shows when the member
    * holds its permission, or any one of a list, and with `needsBilling` only on a server that uses billing. `also` is a second kind of record a page lists, at its own address.
    */
-  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; needsBilling?: boolean; record?: string; also?: { href: string; record: string } }>;
+  pages?: ReadonlyArray<{ href: string; label: string; permission?: string | readonly string[]; module?: ModuleKey; needsBilling?: boolean; record?: string; also?: { href: string; record: string; module?: ModuleKey } }>;
   /** Permission from the role matrix that the item needs; the server enforces it regardless. */
   permission?: string | readonly string[];
+  /** The module it belongs to: without it the item is gone and its addresses say so (BR-OPS-029). */
+  module?: ModuleKey;
   /** What one record of the section is called, for the breadcrumb on its detail page ("Contact"). */
   record?: string;
   /** A second kind of record that belongs to the section, at its own address. */
-  also?: { href: string; record: string };
+  also?: { href: string; record: string; module?: ModuleKey };
 }
 
 interface NavGroup {
@@ -83,28 +86,28 @@ const navigation: readonly NavGroup[] = [
     label: "Workspace",
     items: [
       { href: "", label: "Home", icon: House },
-      { href: "/inbox", label: "Inbox", icon: Mails, permission: "conversations.read" },
-      { href: "/dashboard", label: "Dashboard", icon: ChartColumn, permission: "deals.read" },
-      { href: "/tasks", label: "My tasks", icon: ListChecks, permission: "tasks.read" },
+      { href: "/inbox", label: "Inbox", icon: Mails, permission: "conversations.read", module: "conversations" },
+      { href: "/dashboard", label: "Dashboard", icon: ChartColumn, permission: "deals.read", module: "reports" },
+      { href: "/tasks", label: "My tasks", icon: ListChecks, permission: "tasks.read", module: "activities" },
     ],
   },
   {
     id: "customers",
     label: "Customers",
     items: [
-      { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read", record: "Company" },
-      { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read", record: "Contact" },
+      { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read", module: "contacts", record: "Company" },
+      { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read", module: "contacts", record: "Contact" },
     ],
   },
   {
     id: "sales",
     label: "Sales",
     items: [
-      { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", record: "Lead" },
-      { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", record: "Deal", also: { href: "/quotes", record: "Quote" } },
-      { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read" },
-      { href: "/targets", label: "Targets", icon: Target, permission: "deals.read" },
-      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"] },
+      { href: "/leads", label: "Leads", icon: Inbox, permission: "leads.read", module: "leads", record: "Lead" },
+      { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", module: "deals", record: "Deal", also: { href: "/quotes", record: "Quote", module: "sales_operations" } },
+      { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read", module: "sales_operations" },
+      { href: "/targets", label: "Targets", icon: Target, permission: "deals.read", module: "sales_operations" },
+      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"], module: "reports" },
     ],
   },
   {
@@ -121,14 +124,14 @@ const navigation: readonly NavGroup[] = [
           { href: "/members", label: "Members" },
           { href: "/roles", label: "Roles & permissions", permission: "members.read" },
           { href: "/teams", label: "Teams" },
-          { href: "/pipelines", label: "Pipelines" },
-          { href: "/quotes", label: "Quotes" },
-          { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"] },
-          { href: "/scoring", label: "Lead scoring", permission: "scoring.manage" },
-          { href: "/automation", label: "Automation", permission: "automation.read", record: "Rule" },
-          { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection", also: { href: "/forms", record: "Web form" } },
-          { href: "/api-keys", label: "API keys", permission: "integrations.manage" },
-          { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage" },
+          { href: "/pipelines", label: "Pipelines", module: "deals" },
+          { href: "/quotes", label: "Quotes", module: "sales_operations" },
+          { href: "/customization", label: "Customization", permission: ["customization.manage", "tags.manage"], module: "customization" },
+          { href: "/scoring", label: "Lead scoring", permission: "scoring.manage", module: "automation" },
+          { href: "/automation", label: "Automation", permission: "automation.read", module: "automation", record: "Rule" },
+          { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection", also: { href: "/forms", record: "Web form", module: "lead_capture" } },
+          { href: "/api-keys", label: "API keys", permission: "integrations.manage", module: "api" },
+          { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage", module: "conversations" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
@@ -142,6 +145,9 @@ const items = navigation.flatMap((group) => group.items);
 
 /** Pages reached from the header rather than the sidebar, named in the breadcrumb. */
 const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox" };
+
+/** Modules of pages that no navigation item owns, by the first step of their address. */
+const modulesOutsideNavigation: Record<string, ModuleKey> = { mailbox: "conversations", imports: "imports" };
 
 /** The group and section that own a path below the workspace (`""` for Home), and the sub-page within it. */
 function locate(rest: string) {
@@ -157,6 +163,23 @@ function locate(rest: string) {
   return { group, item, page, parent };
 }
 
+/** The module that a path below the workspace belongs to; undefined for what every workspace has. */
+function moduleAt(rest: string): ModuleKey | undefined {
+  const { item, page } = locate(rest);
+  if (!item) return modulesOutsideNavigation[rest.split("/")[1] ?? ""];
+  if (item.also && rest.startsWith(`${item.also.href}/`)) return item.also.module;
+  const under = (href: string) => rest.startsWith(`${item.href}${href}/`);
+  const owner = page ?? item.pages?.find((one) => one.href !== "" && under(one.href));
+  if (owner) return owner.module;
+  return item.pages?.find((one) => one.also && under(one.also.href))?.also?.module ?? item.module;
+}
+
+/** Whether a member with these permissions, in a workspace with these modules, sees the item. */
+export const isShown = ({ permission, module }: Pick<NavItem, "permission" | "module">, { permissions, modules }: Access) =>
+  (!module || modules.includes(module)) && (!permission || [permission].flat().some((one) => permissions.includes(one)));
+
+type Access = Pick<Schema["MyMembership"], "permissions" | "modules">;
+
 export const settingsPages = items.find((item) => item.href === "/settings")?.pages ?? [];
 
 export function useWorkspaceId() {
@@ -166,17 +189,17 @@ export function useWorkspaceId() {
 
 function Navigation({
   workspaceId,
-  permissions,
+  access,
   collapsed,
   onNavigate,
 }: {
   workspaceId: string;
-  permissions: readonly string[] | undefined;
+  access: Access | undefined;
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  if (!permissions) {
+  if (!access) {
     return (
       <div aria-busy="true">
         <NavigationSkeleton collapsed={collapsed} />
@@ -185,7 +208,7 @@ function Navigation({
   }
   const current = locate(pathname.slice(`/w/${workspaceId}`.length)).item;
   const groups = navigation
-    .map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || [item.permission].flat().some((one) => permissions.includes(one))) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => isShown(item, access)) }))
     .filter((group) => group.items.length > 0);
   return (
     <nav aria-label="Workspace" className="grid gap-0.5 px-3 pb-3">
@@ -460,7 +483,8 @@ export function AppShell({ search, actions, banner, children }: { search?: React
     );
   }
 
-  const permissions = membership.data?.permissions;
+  const needed = moduleAt(pathname.slice(`/w/${workspaceId}`.length));
+  const closed = Boolean(needed && membership.data && !membership.data.modules.includes(needed));
   const sidebar = (mobile: boolean) => (
     <>
       <div className="px-3 pt-3 pb-1">
@@ -474,7 +498,7 @@ export function AppShell({ search, actions, banner, children }: { search?: React
       <div inert={switching} aria-busy={switching || undefined} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Navigation
           workspaceId={workspaceId}
-          permissions={permissions}
+          access={membership.data}
           collapsed={collapsed && !mobile}
           onNavigate={mobile ? () => setDrawer(false) : undefined}
         />
@@ -551,7 +575,7 @@ export function AppShell({ search, actions, banner, children }: { search?: React
               ) : (
                 <div key={workspaceId}>
                   {banner}
-                  {children}
+                  {closed && membership.data ? <ModuleClosed workspaceId={workspaceId} membership={membership.data} /> : children}
                 </div>
               )}
             </main>

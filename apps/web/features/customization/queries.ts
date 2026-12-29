@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { useSession } from "../tenancy/public";
+import { useModule, useSession } from "../tenancy/public";
 import { customizationApi, type CustomFieldEntity, type OptionSet, type OptionSetPurpose } from "./api";
 
 const scope = (identity: string, workspaceId: string) => ["identity", identity, "workspace", workspaceId, "customization"] as const;
@@ -24,6 +24,7 @@ export function useSavedViews(workspaceId: string, entity: CustomFieldEntity) {
   return useQuery({
     queryKey: [...scope(identity.id, workspaceId), "saved-views", entity],
     queryFn: ({ signal }) => customizationApi.savedViews(workspaceId, entity, signal),
+    enabled: useModule(workspaceId, "customization"),
   });
 }
 
