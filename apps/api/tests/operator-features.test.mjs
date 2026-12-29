@@ -99,7 +99,7 @@ test("TC-OPS-014 modules, feature flags and who can use a feature", async (t) =>
     }
     assert.ok(mapped.size > 120, `${mapped.size} routes belong to a module`);
     assert.deepEqual([...core].sort(), [
-      "AuditController", "BillingController", "CustomFieldsController", "DepartmentsController", "ExportsController", "IntegrationsController", "InvitationsController", "NotificationsController", "OptionSetsController",
+      "AuditController", "BillingController", "CustomFieldsController", "DepartmentsController", "ExportsController", "IntegrationsController", "InvitationsController", "MemberAnnouncementsController", "NotificationsController", "OptionSetsController",
       "ReassignmentsController", "RolesController", "SharesController", "SignalsController", "TagsController", "TeamsController", "TenancyController",
     ]);
   });

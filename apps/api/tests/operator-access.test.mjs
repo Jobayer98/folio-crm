@@ -39,6 +39,7 @@ const rights = {
   subscriptions: ["SELECT"],
   platform_modules: ["INSERT", "SELECT", "UPDATE"],
   platform_providers: ["INSERT", "SELECT", "UPDATE"],
+  announcements: ["INSERT", "SELECT", "UPDATE"],
   system_email_templates: ["INSERT", "SELECT", "UPDATE"],
   system_email_versions: ["INSERT", "SELECT"],
   feature_flags: ["INSERT", "SELECT", "UPDATE"],

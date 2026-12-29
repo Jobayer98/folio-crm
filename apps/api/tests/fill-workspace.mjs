@@ -65,13 +65,16 @@ export async function filler(superuser) {
         rows.set(table, { row: { ...row, workspace_id: workspaceId }, exists: false, linked: new Map() });
       }
     }
-    // A parent outside the workspace is any row there is, or a new one.
-    for (const { parent } of keys.filter(({ table }) => tables.includes(table))) {
+    // A parent outside the workspace is any row there is, or a new one, which may need a parent of its own.
+    const parentsOf = (names) => keys.filter(({ table }) => names.includes(table)).map(({ parent }) => parent);
+    const waiting = parentsOf(tables);
+    for (const parent of waiting) {
       if (rows.has(parent)) continue;
       const [found] = await query(`select * from ${quote(parent)} limit 1`);
       rows.set(parent, found
         ? { row: found, exists: true }
         : { row: Object.fromEntries(of(parent).filter(({ required }) => required).map((column) => [column.name, sample(column)])), exists: false, linked: new Map() });
+      if (!found) waiting.push(...parentsOf([parent]));
     }
     // A key's value may itself come from another key, so this repeats until nothing changes.
     for (let changed = true, round = 0; changed; round += 1) {
