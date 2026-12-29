@@ -194,7 +194,9 @@ Only emails that Folio sends to customers can be edited; those to its own staff 
 
 ## Announcements
 
-List: title, priority, status, audience, from, until. Detail: preview as in the CRM, audience with the number of businesses reached, history. Form: title, message, priority, audience, time, end; live preview. Actions: save draft, schedule, publish now, archive.
+List: title, priority, status, audience, from, until. Detail: preview as in the CRM, audience with the number of businesses reached, history. Form: title, message, priority, audience, time, end; live preview, number of businesses reached. Actions: save draft, schedule, publish now, archive.
+
+Times are entered in UTC. A critical message has no end field. Publishing asks first and shows whom it reaches. Saving a scheduled one says that it becomes a draft again. Finding businesses for the audience needs `businesses.view` (D227).
 
 ## System Health
 
@@ -266,7 +268,7 @@ Drawn in `design/mockups`, approved 2026-12-25 (O10).
 | Place | Contents |
 |---|---|
 | Suspended page | "This workspace is suspended", without the internal note; Contact support; for Owners also Billing, export and erasure. Other workspaces stay reachable |
-| Announcement | Banner above the page, one at a time, most important first; info can be closed |
+| Announcement | Banner above the page and above the billing notice, one at a time, most important first, then the latest; info can be closed. An open tab looks again every 5 minutes. When it can't be read, nothing is shown (D227) |
 | Maintenance | Banner with the message while readable, or a page |
 | Contact support | From the help menu: category, subject, message; list of own requests with answers |
 | Settings → Support access | Owner: requests waiting (who, why, what, how long) with Approve and Deny; active access with "End now"; what was opened. Also by email, with a link to this page and never a direct approval |

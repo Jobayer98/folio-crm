@@ -6573,3 +6573,43 @@ Baseline `1396ed6`. REQ-OPS-017, BR-OPS-033, AC-OPS-077 to 080. Migration 0096 (
 **Open.** The API's idle time for connections, above: proposed as a fix of its own.
 
 **Handoff.** Next proposed: M34-C15, announcements, after the owner's word.
+
+### 2026-12-29 · M34-C15 · Announcements (D227) · REVIEW
+
+Baseline `0b0073b`. REQ-OPS-018, BR-OPS-034, AC-OPS-081 to 083. Migration 0097 (two new tables). No new dependency.
+
+**Result.** Platform admin → Announcements: write a message, choose all businesses, some of them or plans, publish it now or schedule it, archive it. Members see it as a banner above every page of the CRM. Phase 3 is complete.
+
+**Files.** `packages/database` (`operator-console.ts`, 0097), `apps/api/src/operator-console` (`announcements*`, `member-announcements`, `log`, `feature-history`), `apps/admin/features/announcements`, `apps/web/features/announcements`, contract YAML and generated files, tests.
+
+| Check | Result |
+|---|---|
+| `operator-announcements` (server, 11), `operator-announcements-browser` (Chromium, 14) | Pass. Screenshots taken at 390, 768, 1024 and 1440 px; a selection of them looked at |
+| All server test files, in 2 parts | 1,457 passed, 2 failed (one check in `billing-lock`, counted with its parent), explained below |
+| All browser test files, in 3 parts | 622 passed, 0 failed |
+| `erasure-runner` | 7 passed, 2 failed (one check, counted with its parent), explained below |
+| `observability` (own port), workspace and architecture with `pool`, `foundation` | Pass (13, 22, 5) |
+| After the fixes: `billing-lock`, `erasure-runner`, both announcement files, `operator-features` with `operator-access`, workspace and architecture | Pass (7, 9, 11, 14, 21, 20). The whole suite was not repeated |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff 0b0073b` | No breaking changes |
+
+**Failures found and fixed.**
+
+| Where | Cause | Fix |
+|---|---|---|
+| `billing-lock` | Closing a message worked while the workspace is read-only, against BR-BIL-004 | It is refused with 402 and the button is not shown. The test is unchanged |
+| `erasure-runner` | The test's filler made an announcement without its author, so a restored backup broke a foreign key | The filler also makes the parents of a parent. Erasure itself was right |
+| Announcements list | One long message pushed the other columns out of view | The column has a maximum width; tested |
+| Announcement page | "Edit" was offered for a moment after publishing | The page uses the server's answer at once; tested |
+
+**Changed fixtures and expectations.** `operator-access` and `foundation`: the new tables and rights are listed. `operator-features`: the new CRM route is listed as open to every business. `fill-workspace`: above.
+
+**Security.** The database's row policy decides what a workspace sees; the CRM's role cannot read drafts, audiences or authors. Messages are shown as plain text. Reading and changing need separate permissions; each change is in the operator log.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, web and admin site. Platform admin → Announcements → New announcement. Publish an "Information" for one business: its members see the banner after a reload, others do not. Close it and reload: it stays closed. Publish a "Critical" one: it has no close button. Archive it: gone after a reload.
+
+**Not verified.** Staging and production; Swagger's page by eye; screen readers; the owner's local database was not migrated.
+
+**Open.** The API's idle time for connections (see M34-C14) is still proposed as a fix of its own.
+
+**Handoff.** Next proposed: M34-C16, support tickets, after the owner's word.

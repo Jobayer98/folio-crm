@@ -3934,3 +3934,28 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0096. The wording customers get is unchanged until staff publish something. A later release that removes a variable makes published texts with it unusable; customers then get the standard text.
 
 **Status.** In review.
+
+## D227 · Announcements in the platform admin and the CRM · 2026-12-29
+
+**Context.** M34-C15. BR-OPS-034 sets the texts, priorities, audiences and states. How a message starts and ends, who closes what, and how the CRM is kept to its own messages were open.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Start and end | Follow from the clock when someone looks. No job switches anything, so none can be late. Stored states are draft, published and archived |
+| 2 | Who sees it | The database decides, with a row policy: published, within its times, and for all, this workspace or its plan. The CRM's database role cannot read the audience, drafts or who wrote it |
+| 3 | Plan audience | Whoever has the plan at the moment of looking. Every plan that was ever published can be chosen |
+| 4 | Closing | Only info. Per member and workspace, for good. Not while the workspace is read-only, which refuses every write (BR-BIL-004); the button is then not shown. Someone in two workspaces closes it in each. Removed when the workspace is erased |
+| 5 | Critical | "Stays until archived" is taken literally: it cannot have an end |
+| 6 | Text | Plain text; the message is one paragraph, and line breaks become spaces |
+| 7 | Chosen businesses | 1 to 200, a technical limit |
+| 8 | Publishing | Now, which sets the start to now, or at its start, which must be ahead. Refused when the end has passed or a chosen business is gone |
+| 9 | Reach | Active businesses, counted at that moment |
+| 10 | In the CRM | One at a time, most important first, then the latest. Read again every 5 minutes. A failure to read shows nothing |
+
+**Alternatives.** A job that switches states: late when the queue is behind. A filter in the CRM's code only: one mistake would show a customer another customer's message. Closing per person across workspaces: needs data outside a tenant.
+
+**Consequences.** Migration 0097. An open tab shows or drops a message up to 5 minutes late; a page load is immediate.
+
+**Status.** In review.
