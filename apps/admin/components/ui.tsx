@@ -158,14 +158,14 @@ export const Metrics = ({ label, items }: { label: string; items: readonly Metri
     })}
   </section>
 );
-/** What a row is and, below it, what tells it apart from others like it. */
-export const Titled = ({ title, detail, mono }: { title: string; detail: string; mono?: boolean }) => (
+/** What a row is and, below it, what tells it apart from others like it: an ID, or with `plain` a few words. */
+export const Titled = ({ title, detail, mono, plain }: { title: string; detail: string; mono?: boolean; plain?: boolean }) => (
   <span className="cell-main">
     <span className="t">
       <strong title={title} className={mono ? "mono" : undefined}>
         {title}
       </strong>
-      <span title={detail} className={mono ? undefined : "mono"}>
+      <span title={detail} className={mono || plain ? undefined : "mono"}>
         {detail}
       </span>
     </span>

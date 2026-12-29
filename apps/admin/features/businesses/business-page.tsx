@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type ReactNode, useMemo } from "react";
 import { BusinessStatusBadge, SubscriptionBadge } from "../../components/business-status";
+import { ConnectionBadge, scopeName } from "../../components/connection-status";
 import { usageLabels, usageText } from "../../components/plan-usage";
 import { DataTable, type TableConfig, specOf } from "../../components/table/data-table";
-import { Avatar, Badge, Button, Callout, ErrorState, Icon, KeyValues, LinkTabs, Loading, NotFoundState, PageHeader, Panel, Person, RefreshFailure, Skeleton, State, Timeline, type Tone, UsageBar } from "../../components/ui";
+import { Avatar, Badge, Button, Callout, ErrorState, Icon, KeyValues, LinkTabs, Loading, NotFoundState, PageHeader, Panel, Person, RefreshFailure, Skeleton, State, Timeline, UsageBar } from "../../components/ui";
 import { UserStatusBadge } from "../../components/user-status";
 import { type Schema, api, isMissing } from "../../lib/api";
 import { actionLabel, date, dateTime, money, number, relative, sentence } from "../../lib/format";
@@ -396,21 +397,14 @@ const UsageList = ({ items }: { items: readonly Usage[] }) => (
   </div>
 );
 
-const connectionStates: Record<Connection["status"], { label: string; tone: Tone }> = {
-  ACTIVE: { label: "Active", tone: "success" },
-  ERROR: { label: "Failing", tone: "danger" },
-  NEEDS_REAUTH: { label: "Needs sign-in", tone: "warning" },
-  SUSPENDED: { label: "Paused", tone: "neutral" },
-  REVOKED: { label: "Disconnected", tone: "neutral" },
-};
 const providers: Record<string, string> = { gmail: "Gmail", microsoft: "Microsoft 365" };
 const connectionBase = {
   label: "Connections", path: "", defaultSort: "", defaultSize: 25, rowKey: ({ id }: Connection) => id, rowName: ({ provider }: Connection) => providers[provider] ?? sentence(provider),
   empty: { icon: Plug, title: "No connections", text: "This business has not connected anything." },
   columns: [
-    { key: "provider", label: "Provider", render: ({ provider, scope }) => <Person square name={providers[provider] ?? sentence(provider)} detail={scope === "PERSONAL" ? "One member's own" : "Whole workspace"} /> },
+    { key: "provider", label: "Provider", render: ({ provider, scope }) => <Person square name={providers[provider] ?? sentence(provider)} detail={scopeName(scope)} /> },
     { key: "by", label: "Connected by", render: ({ connectedBy }) => connectedBy.name },
-    { key: "status", label: "Status", render: ({ status }) => <Badge tone={connectionStates[status].tone}>{connectionStates[status].label}</Badge> },
+    { key: "status", label: "Status", render: ({ status }) => <ConnectionBadge status={status} /> },
     { key: "success", label: "Last worked", render: ({ lastSuccessAt }) => (lastSuccessAt ? <span className="nowrap">{relative(lastSuccessAt)}</span> : "Never") },
     { key: "error", label: "Last error", render: ({ lastErrorAt, lastErrorCode }) => (lastErrorAt ? <span title={dateTime(lastErrorAt)}><span className="mono">{lastErrorCode ?? "Unknown"}</span> · {relative(lastErrorAt)}</span> : none) },
     { key: "created", label: "Connected", render: ({ createdAt }) => <span className="nowrap">{date(createdAt)}</span> },

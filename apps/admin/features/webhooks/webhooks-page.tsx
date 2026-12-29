@@ -1,9 +1,10 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Ban, CircleCheck, CircleX, Clock, RotateCw, Webhook } from "lucide-react";
+import { ArrowRight, RotateCw, Webhook } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
+import { DeliveryBadge, deliveryStates } from "../../components/delivery-status";
 import { FieldOutline } from "../../components/field-outline";
 import { ConfirmDialog, Drawer, type MenuEntry, useToast } from "../../components/overlays";
 import { DataTable, type Filter, type TableConfig, specOf } from "../../components/table/data-table";
@@ -13,19 +14,8 @@ import { bytes, dateTime, milliseconds, percent, relative, sentence } from "../.
 import { Page, useSession } from "../shell/public";
 
 type Delivery = Schema["OperatorDeliverySummary"];
-const statuses = {
-  RECEIVED: { label: "Waiting", tone: "info", icon: Clock },
-  PROCESSED: { label: "Processed", tone: "success", icon: CircleCheck },
-  REJECTED: { label: "Rejected", tone: "warning", icon: Ban },
-  FAILED: { label: "Failed", tone: "danger", icon: CircleX },
-} as const;
 const sources: Record<string, string> = { "hook.custom-webhook": "Custom webhook", "hook.billing": "Billing provider", "form.submission": "Web form", "communication.mail": "Mailbox email" };
 const sourceName = (source: string) => sources[source] ?? sentence(source.replace(/^hook\./, "").replaceAll(".", " "));
-const Status = ({ status }: { status: Delivery["status"] }) => (
-  <Badge tone={statuses[status].tone} icon={statuses[status].icon}>
-    {statuses[status].label}
-  </Badge>
-);
 const none = <span className="muted">—</span>;
 
 const config: TableConfig<Delivery> = {
@@ -42,7 +32,7 @@ const config: TableConfig<Delivery> = {
   columns: [
     { key: "source", label: "Delivery", render: ({ source, id }) => <Titled title={sourceName(source)} detail={id} /> },
     { key: "business", label: "Business", render: ({ business }) => (business ? <span className="truncate">{business.name ?? business.id}</span> : none) },
-    { key: "status", label: "Status", render: ({ status }) => <Status status={status} /> },
+    { key: "status", label: "Status", render: ({ status }) => <DeliveryBadge status={status} /> },
     { key: "error", label: "Error", render: ({ errorCode }) => (errorCode ? <span className="mono truncate">{errorCode}</span> : none) },
     { key: "attempts", label: "Attempts", numeric: true, render: ({ attempts }) => attempts },
     { key: "duration", label: "Duration", numeric: true, render: ({ durationMs }) => (durationMs === null ? none : <span className="nowrap">{milliseconds(durationMs)}</span>) },
@@ -79,7 +69,7 @@ function WebhookLog() {
   const finished = counts && counts.PROCESSED + counts.REJECTED + counts.FAILED;
   const filters: Filter[] = [
     { name: "source", label: "Source", options: (summary?.sources ?? []).map((source) => ({ value: source, label: sourceName(source) })) },
-    { name: "status", label: "Status", options: Object.entries(statuses).map(([value, { label }]) => ({ value, label })) },
+    { name: "status", label: "Status", options: Object.entries(deliveryStates).map(([value, { label }]) => ({ value, label })) },
   ];
   const menu = (delivery: Delivery): MenuEntry[] => [
     { label: "View delivery", icon: ArrowRight, href: `/webhooks/${delivery.id}${kept}` },
@@ -177,7 +167,7 @@ function DeliveryDetails({ id, kept, onReplay }: { id: string; kept: string; onR
       <div className="stack-sm">
         <h3>{sourceName(delivery.source)}</h3>
         <div className="row-wrap">
-          <Status status={delivery.status} />
+          <DeliveryBadge status={delivery.status} />
           {delivery.replayOf && <Badge tone="plain" icon={RotateCw}>Replay</Badge>}
         </div>
       </div>
