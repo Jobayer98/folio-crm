@@ -12,6 +12,7 @@
     "db:generate": "pnpm --filter @folio/database generate",
     "db:migrate": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database migrate",
     "billing:plans": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed:plans",
+    "billing:stripe-check": "pnpm exec turbo run build --filter=@folio/api && node apps/api/tests/stripe-account.mjs",
     "db:seed": "pnpm exec turbo run build --filter=@folio/database && pnpm --filter @folio/database seed",
     "lint": "biome lint . --error-on-warnings",
     "architecture:check": "node --test tests/architecture.test.mjs",
