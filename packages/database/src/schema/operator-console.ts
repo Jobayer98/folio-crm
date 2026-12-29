@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, date, doublePrecision, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, date, doublePrecision, foreignKey, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { securityEventKinds } from "./auth.js";
 import type { CancelCategory, SubscriptionEventDetails, SubscriptionEventKind } from "./billing.js";
-import { workspaces } from "./tenancy.js";
+import { workspaceMemberships, workspaces } from "./tenancy.js";
 
 // The people who run Folio, apart from `users`. These tables belong to no workspace, so access is by database role: the
 // console's own role works with them, the application's role may only add log entries. The grants, the built-in roles and
@@ -219,6 +219,49 @@ export const operatorNotifications = pgTable("operator_notifications", {
 /** The state of subscription `s` now: a period that is over reads as locked before Billing's job has recorded it. */
 const subscriptionState = sql.raw(`case when s.trial_ends_at <= statement_timestamp() and s.state = 'TRIALING' or s.grace_ends_at <= statement_timestamp() and s.state = 'PAST_DUE'
       or s.period_ends_at <= statement_timestamp() and s.state = 'CANCELING' then 'LOCKED' else s.state end`);
+
+/** A message to members of the CRM (BR-OPS-034). From `starts_at` to `ends_at` a published one is shown: until then it is scheduled. */
+export const announcements = pgTable("announcements", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  priority: text("priority").$type<"INFO" | "IMPORTANT" | "CRITICAL">().notNull(),
+  audience: text("audience").$type<"ALL" | "BUSINESSES" | "PLANS">().notNull(),
+  /** IDs of businesses, or codes of plans. */
+  audienceIds: text("audience_ids").array().notNull(),
+  state: text("state").$type<"DRAFT" | "PUBLISHED" | "ARCHIVED">().notNull().default("DRAFT"),
+  startsAt: instant("starts_at"),
+  endsAt: instant("ends_at"),
+  createdBy: uuid("created_by").notNull().references(() => operators.id, { onDelete: "restrict" }),
+  version: integer("version").notNull().default(1),
+  ...auditTimes(),
+}, (t) => [
+  check("announcements_title", sql`char_length(${t.title}) between 1 and 70 and ${t.title} !~ '[[:cntrl:]]'`),
+  check("announcements_message", sql`char_length(${t.message}) between 1 and 240 and ${t.message} !~ '[[:cntrl:]]'`),
+  check("announcements_priority", sql`${t.priority} in ('INFO', 'IMPORTANT', 'CRITICAL')`),
+  check("announcements_audience", sql`(${t.audience} = 'ALL' and cardinality(${t.audienceIds}) = 0) or (${t.audience} in ('BUSINESSES', 'PLANS') and cardinality(${t.audienceIds}) between 1 and 200)`),
+  check("announcements_state", sql`${t.state} in ('DRAFT', 'ARCHIVED') or (${t.state} = 'PUBLISHED' and ${t.startsAt} is not null)`),
+  check("announcements_time", sql`${t.endsAt} > ${t.startsAt}`),
+  // A critical message stays until it is archived.
+  check("announcements_critical", sql`${t.priority} <> 'CRITICAL' or ${t.endsAt} is null`),
+  index("announcements_start").on(t.startsAt.desc(), t.id.desc()),
+  index("announcements_published").on(t.startsAt).where(sql`${t.state} = 'PUBLISHED'`),
+]);
+
+/** A member closed a message for good. */
+export const announcementDismissals = pgTable("announcement_dismissals", {
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  membershipId: uuid("membership_id").notNull(),
+  announcementId: uuid("announcement_id").notNull().references(() => announcements.id, { onDelete: "restrict" }),
+  dismissedAt: instant("dismissed_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ name: "announcement_dismissals_pk", columns: [t.workspaceId, t.membershipId, t.announcementId] }),
+  foreignKey({
+    name: "announcement_dismissals_member_fk",
+    columns: [t.workspaceId, t.membershipId],
+    foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+  }).onDelete("restrict"),
+]);
 
 /**
  * One row per business: the workspace, its longest-standing active Owner, its subscription and its latest day. A trial,

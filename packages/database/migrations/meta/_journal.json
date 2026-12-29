@@ -680,6 +680,13 @@
       "when": 1798519805465,
       "tag": "0096_platform_system_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798526757875,
+      "tag": "0097_announcements",
+      "breakpoints": true
     }
   ]
 }
