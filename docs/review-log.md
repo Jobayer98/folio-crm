@@ -6692,3 +6692,48 @@ Baseline `fa6cb78`. Asked for by the owner. No migration, no contract change, no
 **Manual test.** Settings → Integrations → a connection → Rename: the dialog closes and the new name shows. Settings → Inboxes: choose members, then mailboxes at once; both are saved.
 
 **Not verified.** That the idle connections caused each earlier unexplained failure; behind Caddy on a server.
+
+### 2026-12-29 · Hostinger preflight for M10-C04 · BLOCKED
+
+The owner reports a 1 vCPU, 4 GB VPS with a firewall, Docker and a clone. No VPS connection or deployment yet. Local `dev` at `748f96a` is three commits ahead of the local tracking ref `origin/dev` at `fa6cb78`. Confirm the server revision before building. Only this log changed. No migrations or new dependencies.
+
+- `node --test tests/release-env.test.mjs` passed locally (exit 0, 3/3). The tests use temporary settings and check Compose, including SMTP requirements and preservation of existing secrets.
+- `node scripts/check-docs.mjs` and `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check -- docs/review-log.md` passed (exit 0 each). Git warned about Windows line endings.
+- Application lint, typecheck, build, API and browser tests were outside this configuration check. Live smoke tests and the restore drill need the target environment.
+
+**Next step.** Confirm the VPS checkout, Docker Compose version, disk, swap, port availability, hostname and environment. Preserve any existing release settings and volumes. Use staging with test data for the rehearsal. Production requires provider email and the two Identity decisions in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).
+
+**Verification after deployment.** Expect valid HTTPS, a 200 readiness response, successful sign-in and creation and archival of a test record. Verify a backup by restoring into an isolated environment. Keep secrets out of this log.
+
+**Uncommitted.** This entry. Existing untracked `.claude/`, `apps/admin/AGENTS.md` and `apps/web/AGENTS.md` left untouched.
+
+### 2026-12-29 · Hostinger staging rehearsal · BLOCKED
+
+The owner chose staging for `crm.jocode.live` with Mailpit and the existing SSH key. The DNS A record matches the known VPS. SSH accepted the public key, but the local SSH agent was disabled and the client could not complete authentication. No server changes, migrations or production release. Only this log changed, still uncommitted with the files above.
+
+- `Resolve-DnsName crm.jocode.live -Type A -DnsOnly` and `node --test tests/release-env.test.mjs` passed (exit 0, 3/3 tests).
+- In a temporary directory, `node init-env.mjs --env staging --domain crm.jocode.live` and `docker compose config --format json` passed (exit 0). Checked the origin, staging project, billing off, Mailpit bound to loopback and public ports limited to Caddy. No generated credentials retained.
+- The first SSH connection failed before the remote checks ran. `curl.exe --connect-timeout 5 --max-time 10 --silent --show-error --output NUL --write-out "HTTP %{http_code} from %{remote_ip}" http://crm.jocode.live/` timed out (exit 28). This leaves the firewall and listener status unknown.
+
+**Next step.** The owner unlocks the key locally. Check server resources, revision, ports and volumes before staging setup. Run the HTTPS and sign-in checks, verify test mail privately and record backup evidence. No application or contract changes to test.
+
+### 2026-12-29 · M10-C01 follow-up · Hostinger staging · REVIEW
+
+The owner unlocked the SSH key. Deployed the clean VPS checkout `fa6cb78` from `/opt/folio/infrastructure/release` (D230). Local baseline `748f96a` includes three additional commits. No push. The VPS had 1 vCPU, 3.8 GiB usable RAM, 4 GiB swap and no Docker volumes. No existing website was displaced.
+
+**Files and data.** Updated `docs/README.md`, `docs/progress.md`, `docs/decisions.md` and this log. On the VPS, created a private release `.env` (600), staging volumes, two test workspaces and a backup (directory 700). All 99 existing migrations applied to a fresh database. No source, dependency or migration changes.
+
+**Checks.** Each command below exited 0. The first operator invocation consumed the rest of its SSH input, so the smoke command ran separately.
+
+- `docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/w" -w /w node:22-alpine node init-env.mjs --env staging --domain crm.jocode.live`. Set `FOLIO_TAG=fa6cb78` and ran `docker compose config --quiet`.
+- `docker compose --parallel 1 --progress plain pull --quiet postgres redis caddy mailpit clamav`, `docker compose --progress plain build api`, `docker compose --progress plain build web`, `docker compose up -d --no-build --wait --wait-timeout 540`. Eight services running. Migration and mail certificate jobs exited 0.
+- `docker compose run --rm -T operator create-smoke-account` and `node /s/smoke.mjs https://crm.jocode.live` in a Node 22 container with the staging script mounted read-only and smoke settings supplied via stdin. All 22 checks passed including CSRF rejection, a 404 for an unknown workspace, logout and hidden Swagger.
+- `node scripts/check-docs.mjs` and `git diff --check -- docs/README.md docs/decisions.md docs/progress.md docs/review-log.md` passed. Git warned about Windows line endings.
+- A one-off Node 22 HTTPS check registered a fictional user, found the matching verification message on loopback Mailpit, verified the token, signed in, opened a workspace, created and archived a company, confirmed it left the default list and signed out. No secrets printed.
+- External curl checks returned HTTP 308 to HTTPS and 200 on `/api/v1/health/ready`. Let's Encrypt certificate verified. Headless Chromium via Playwright returned 200 on `/` and `/login` at 1366 px and `/register` at 390 px, with no horizontal overflow or uncaught errors.
+- `bash backup.sh` produced `backups/folio-20261229T163918Z.dump`, a blob archive and the erasure ledger. `gzip -t` and `tar -tzf` passed on the archive. `pg_restore --exit-on-error --single-transaction -d folio` in a disposable PostgreSQL container with networking disabled recovered 99 migrations, two workspaces and one archived company. Alpine warned that no system locales were available. Full file recovery and erasure replay remain untested here.
+- `docker compose ps -a`, `docker stats --no-stream`, `free -h` and `df -h /` showed about 1.9 GiB available RAM and 37 GB free disk after startup. This was an idle snapshot. Application lint, typecheck, full suites and API diff were not repeated for this operational rehearsal. No code or contract changed.
+
+**Manual check.** Open `https://crm.jocode.live/register` with fictional credentials. With the SSH tunnel open, use `http://127.0.0.1:8026` on the owner's PC to verify the address. Sign in and create a workspace. Only Caddy publishes public ports. Mailpit binds to server loopback port 8025. Billing and the private operator site remain off.
+
+**Next step.** Owner review of staging. Backup is local and unscheduled. Encrypted off-site copies, alerts, production SMTP, Identity decisions and approval remain open before M10-C04. Existing untracked `.claude/`, `apps/admin/AGENTS.md` and `apps/web/AGENTS.md` were left alone.

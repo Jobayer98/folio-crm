@@ -4008,3 +4008,11 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** A new command, `pnpm billing:stripe-check`, outside the test suite because it needs an account and the network. No new dependency. The work since the last push is only on the owner's computer.
 
 **Status.** Accepted by the owner.
+
+## D230 · Hostinger staging rehearsal · 2026-12-29
+
+The owner chose the existing Hostinger VPS, `crm.jocode.live`, and staging with test email. This rehearsal uses the portable release stack (D102, D215). The Azure procedure (D48, D49) remains unused. Production hosting, SMTP and customer launch decisions stay open.
+
+The server runs its clean clone at `fa6cb78`. This avoids pushing local changes (D229) and leaves the newer reliability fixes for a later release. The two images were built sequentially on the single CPU. Mailpit accepts local access through an SSH tunnel. The web application is public and is for test data only.
+
+**Status.** In review.

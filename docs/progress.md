@@ -1,16 +1,16 @@
 # Progress
 
-Status: Living document. Last updated 2026-12-28.
+Status: Living document. Last updated 2026-12-29.
 
 ## At a glance
 
 | | |
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
-| **Waiting on the owner** | Nothing blocks M05 (D05 and the D50 items decided 2026-12-07, D64). The first Azure deploy whenever chosen, at the latest before M10 (D49, [runbook](../infrastructure/staging/README.md)). Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. Staging (M03-C05) waits on D08 and D23. Full order in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block) |
+| **Waiting on the owner** | Review Hostinger staging (D230). Production needs hosting confirmation, email, Identity decisions I-1 and I-2, backup storage, alerts and release approval. Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. See the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block). |
 | **Next chore** | M22-C03, release to real customers ([plan](implementation-plan.md#build-order)), after the owner's approval and decisions. The owner tests M14 to M20 meanwhile (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 41 of 45 chores DONE, 1 in REVIEW |
-| **Deployed anywhere?** | No. The production stack runs locally in Docker at https://localhost ([release runbook](../infrastructure/release/README.md)); the owner deploys it to a host of their choice (D102) |
+| **Deployed anywhere?** | [Hostinger staging](https://crm.jocode.live) runs `fa6cb78` with Mailpit and fictional test data (D230). Production has not been deployed. |
 
 What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02). A dashboard shows the open pipeline, won value, win rate, forecast and more for a chosen period (M08-C03). Reports show the funnel and how long deals stay in each stage (M08-C04). The whole product runs in Docker at https://localhost with one command, and `docker compose run --rm demo` fills a fictional demo workspace (D102, D103).
 
@@ -22,7 +22,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 **M34-C01 follow-up · REVIEW** — The API now [invites the first Super Admin](../README.md#first-super-admin) on an empty, configured console (D216). The local invitation reached Mailpit.
 
-**M10-C01 follow-up · REVIEW** — [Local, staging and production setup](../README.md#local-staging-and-production) (D215). No server deployed.
+**M10-C01 follow-up · REVIEW** — [Local, staging and production setup](../README.md#local-staging-and-production) (D215). Hostinger staging passed smoke, test email, browser and isolated database restore checks on 2026-12-29 (D230).
 
 Updated at every large step so that a new session can continue without guessing. Verify against `git status` before relying on it.
 

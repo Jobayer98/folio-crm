@@ -1,6 +1,6 @@
 # Folio CRM: start here
 
-Status: Living overview. Last updated 2026-12-26.
+Status: Living overview. Last updated 2026-12-29.
 
 ## What Folio is
 
@@ -13,7 +13,7 @@ The [first Super Admin setup](../README.md#first-super-admin) now runs at API st
 | | |
 |---|---|
 | **Built** | The MVP, M01 to M09: sign-in, workspaces and roles, leads, contacts, companies, pipelines and deals, activities and tasks, reminders and email, search, dashboard and reports, hardening. Then M12 platform pieces, M13 integrations and lead capture, M14 customization (fields, pick lists, tags, saved views), M15 CSV import and export, M16 bulk reassignment, merge of contacts and companies, departments with one scope API in every module, custom roles and record sharing, and M17 live signals, in-app notifications and files on records. It runs locally in Docker |
-| **In progress** | M10 release. The Docker stack, backups and demo data are built (D102). [Local, staging and production setup](../README.md#local-staging-and-production) is in review (D215). Deployment stays with the owner. |
+| **In progress** | M10 release. [Staging](https://crm.jocode.live) runs on Hostinger with private test email (D215, D230). Use fictional data only. The [review log](review-log.md) records the deployment and database restore. Production awaits owner approval. |
 | **Next to build** | M18 email conversations: mailboxes, inboxes (D173), the inbound pipeline (D174), the inbox (D175), sending and templates (D176) and the Gmail and Microsoft 365 adapters (D177, D178) are built. Customers can connect them after Google's review and Microsoft's publisher verification (readiness items 25, 26). Emails also show on records, timelines and in search (D179, D180). M18 is complete: emails carry files both ways (D200). M19 is built: API keys, public API, web forms, lead sources report and lead scoring (D181 to D185). M20 is built: automation rules, schedules, the rule builder, run history and lead routing (D186 to D189). M24-C01 is built: sample plans, trial, plan limits and the read-only lock, payment through Stripe in test mode (M24-C02, D194), and the billing page, banners and emails (M24-C03, D195), all switched off by default (D191). M21 is built: the product catalog (D196), quotes (D197), their PDFs and share links (D201) and sales targets (D198). M17-C02 is built: files on records, checked by ClamAV (D199). Next: your test of M14 to M21, and M22 release readiness. [Build order](implementation-plan.md#build-order) |
 | **Designed, waiting for your review** | Every post-MVP and expansion feature, with mockups: decisions D129 to D149. Summary in the [consistency review](planning/post-mvp-consistency-review.md) |
 | **Being built** | [Platform admin](modules/operator-console/specification.md) for your own staff (D205): 20 chores. Staff sign-in, permissions and log (D206), the website with sign-in, audit log and own account (D207), administrators and roles (D208), and system health, jobs and webhook logs (D209) are built, and so are businesses with suspension (D210) users (D211), and the overview with notices and search (D212). Phase 1 is approved (2026-12-26). Phase 2, money, has started: plans with versions (D217), coupons with add-ons (D218), invoices, payments and refunds (D220), and subscriptions with their actions (D223) are built and wait for your review. That completes phase 2. Phase 3 is complete: modules and feature flags (D224), integration providers (D225), system emails (D226) and announcements (D227) are built and wait for your review. Phase 4 has started: customers can write to your support and your staff answers (D228). A plan now really decides which modules a workspace has |
@@ -21,7 +21,7 @@ The [first Super Admin setup](../README.md#first-super-admin) now runs at API st
 
 ## What waits on you
 
-1. **Hosting and email provider** (D08, D11): needed to deploy.
+1. **Production hosting and email** (D08, D11) still need confirmation. Hostinger and Mailpit are in use for staging.
 2. **Legal answers** (jurisdiction, retention, erasure waiting period, W10): needed before real customers. Erasure itself is built (D193) and waits 30 days until you choose.
 3. **Pricing and country of registration**: needed before billing can be switched on. The provider is Stripe (D192). The plans in use are samples.
 4. **Review the designs** D129 to D149.
