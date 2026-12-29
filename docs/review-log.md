@@ -6464,3 +6464,44 @@ Other changed expectations: `operator-overview` (unpaid sum) and `billing` (an e
 **Open.** Whether a pause credits the rest of the paid period (D223). The refusal of a change in a paused workspace still says "until its subscription is paid"; the banner says it right.
 
 **Handoff.** Phase 2 is complete. Next proposed: M34-C12, modules and feature flags, after the owner's review.
+
+### 2026-12-29 · M34-C12 · Modules, feature flags and the one access decision (D224) · REVIEW
+
+Baseline `3cceeaa`. REQ-OPS-014 and 015, BR-OPS-029 to 031, AC-OPS-067 to 072. Migration 0094 (new tables only). No new dependency.
+
+**Result.** One decision for every feature: module availability, then feature flag, then plan, then role. A plan now really switches modules on and off: the API answers 402 `MODULE_NOT_INCLUDED`, and the CRM hides the module and explains it at its address. Saved data is kept. Platform admin: Modules & Features (availability with its effect shown first) and Feature Flags (global switch, production and staging, percentage, rules for single businesses, a check for one business, history).
+
+**Files.** `packages/database` (`platform.ts`, 0094), `packages/config`, `apps/api/src/platform` (`modules`, `flags`, `flag-register`, `feature-access`, `entitlement-provider`), `apps/api/src/billing`, `apps/api/src/tenancy`, the permission checks of the other contexts, `apps/api/src/operator-console` (`features*`, `modules`, `flags`), `apps/web/features`, `apps/admin/features/modules` and `flags`, `infrastructure` (`FLAG_ENVIRONMENT`), contract YAML and generated files, tests.
+
+| Check | Result |
+|---|---|
+| `feature-access`, `operator-features` (server) | Pass |
+| `feature-access-browser`, `operator-features-browser` (Chromium) | Pass, 4 and 9. Platform admin and the CRM's "not in your plan" page at 390, 768, 1024 and 1440 px; screenshots looked at |
+| 120 server test files, in 2 parts | 1,404 passed, 2 cases failed in 2 files, explained below. Run before the last API change |
+| 82 browser test files, in 3 parts; affected server files again, on the last API build | 587 and 324 passed; 2 cases failed in 2 files, explained below |
+| Database, workspace and architecture, observability | Pass (7, 20, 13) |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff 3cceeaa` | No breaking changes |
+
+**The four files.** All pass now.
+
+| File | Cause | Change |
+|---|---|---|
+| `communication-inbound` | The test called `resolveActor` in its old form | Call adapted |
+| `erasure-runner` | Speed limit missed beside other work (p95 721 ms). Alone: 52 ms, limit 500 | None |
+| `operator-overview-browser` | Test data was "6 days and 2 hours" old, so it left the 7-day range between 00:00 and 02:00 UTC. A re-run also showed a race with the list's re-read | Whole days; the test waits for the re-read |
+| `operator-billing-browser` | One page took over 10 s beside other suites. Passed alone, 9 of 9 | None |
+
+**Changed fixtures and expectations.** `plan-rows.mjs`: a plan sold in a test has every built module unless it says otherwise. `operator-access` and `foundation`: the new tables and rights are listed.
+
+**Found on the way.** Four CRM pages asked the API before the plan was known. Fixed.
+
+**Security.** `features.view` reads, `features.manage` changes, each change with a reason in the operator log. The module check runs on the server; hiding in the CRM is only presentation.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, web and admin site. Platform admin → Modules & Features → Leads → Change availability → Planned: the dialog says how many businesses lose it. In the CRM, Leads is gone and `/leads` explains why. Set it back: the leads are still there. Feature Flags → Create flag, turn on production, move the percentage: the page says how many businesses would have it.
+
+**Not verified.** Staging and production (nothing deployed; both need `FLAG_ENVIRONMENT`); Swagger's page by eye; the owner's local database was not migrated.
+
+**Open.** Whether an Owner is offered an export of a module's data before a plan without it takes effect. No shipped feature is behind a flag yet.
+
+**Handoff.** Next proposed: M34-C13, integration providers, after the owner's word.

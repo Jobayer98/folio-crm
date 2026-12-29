@@ -3856,3 +3856,31 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0093. A restricted key needs to write subscriptions. API answers have the new value `PAUSED`; the only clients are Folio's own two sites. Answers the staff part of D218: staff change the plan of customers with add-ons.
 
 **Status.** In review.
+
+## D224 · Modules, feature flags and the one access decision · 2026-12-29
+
+**Context.** M34-C12. BR-OPS-029 to 031 give the order of the four steps. How the CRM enforces them, what it answers and what happens to background work were open. Until now a plan's modules were only shown.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Where | `FeatureAccess` in Platform. The workspace pipeline asks it on every request; nothing is cached, so a change counts at once |
+| 2 | Which module | Each permission belongs to one module or to the core. Routes without such a permission name theirs. A test lists every route that is open to all |
+| 3 | Answer | Planned, or its flag is off: 404. Not in the plan: 402 `MODULE_NOT_INCLUDED`. Then the role: 403 |
+| 4 | Background work | Mail sync and sending, imports, automation and reminders wait. Web forms, lead webhooks and shared quotes of a closed module answer 404. Exports that are running finish |
+| 5 | Always readable | Custom fields, option sets and tags, because records need them. Lead scores go on; only their settings close |
+| 6 | Data | Kept and hidden. A list of a closed module cannot be exported. `[OPEN]`: whether an Owner gets an export before a downgrade |
+| 7 | Modules in the database | Only those whose availability was changed; names, order and requirements are in code. What is not built cannot leave "planned" |
+| 8 | History | Read from the operator log. No table `feature_flag_changes`: the same facts would stand twice |
+| 9 | Place in the rollout | From a hash of flag key and workspace, 0 to 99. The same for good, and different for each flag |
+| 10 | Numbers in the dialogs | Counted with the condition that also decides in the CRM. They leave out suspended businesses |
+| 11 | Environment | `FLAG_ENVIRONMENT`, production by default. The staging stack is set to staging |
+| 12 | Rules per flag | Up to 200 businesses, a technical limit |
+| 13 | In the CRM | Navigation, tabs and panels of a missing module are not shown. Its address says that it is not part of the plan and links Owners and Admins to Billing |
+
+**Alternatives.** A flag service: a new dependency and a second place that decides. Checking only in the pages: the API would stay open.
+
+**Consequences.** Migration 0094. **Plans now switch modules on and off.** Plans from the plan file have every built module, so nobody loses anything by the update. Reads can answer 402. No feature of this release is behind a flag; the first one that needs it adds its key.
+
+**Status.** In review.

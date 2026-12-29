@@ -51,6 +51,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-012 | **Workspaces from before billing** get a trial of full length on the default plan, starting when billing is switched on |
 | BR-BIL-013 | **Switch.** Billing is off by default (`BILLING_ENABLED`). While it is off, nothing is limited by a plan or locked. In production it does not start without the provider's keys, and a live key does not start with sample plans |
 | BR-BIL-014 | **Add-ons and coupons** are written in the platform admin ([BR-OPS-026, 027](../operator-console/specification.md)) and chosen at checkout: each add-on once, one coupon. They count from the moment the provider confirms them and end with the subscription. A subscription with add-ons can be canceled in the portal, but Stripe lets nobody change its plan or seats there; staff change its plan in the platform admin (D223) |
+| BR-BIL-015 | **Modules** of the plan version decide which parts of Folio a workspace can use ([BR-OPS-029](../operator-console/specification.md)); without a subscription, those of the default plan. After a change to a plan without a module its data is kept and hidden. `[OPEN]`: whether an Owner gets an export of it first |
 
 **Sample plans** (not real offers; every value is `[OPEN]`):
 

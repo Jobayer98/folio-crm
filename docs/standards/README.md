@@ -29,7 +29,7 @@ Folio's rules for writing code, storing data, designing APIs, handling security,
 | Background jobs | [Platform §7–9](../modules/platform/specification.md), [event catalog](../architecture/event-catalog.md) | Covered |
 | Caching | [Architecture](../architecture.md#operations) and AGENTS.md: no caching until measured; Redis never holds the only copy of data | Covered (rule: none) |
 | Configuration | `packages/config` environment validation; [deployment](../architecture/deployment.md#3-configuration-and-secrets) | Covered |
-| Feature flags | None in the MVP. A flag needs a decision record naming its removal date | **Rule added here** |
+| Feature flags | A flag is created in the platform admin (D224) and asked for by its key with `FeatureAccess` or `@PartOf`. Its chore says when it is removed from the code | **Rule added here** |
 | Secrets management | [Security](../security.md#data-and-operations), [deployment](../architecture/deployment.md#3-configuration-and-secrets) | Covered |
 | Testing | [Testing](../testing.md), module sections L | Covered |
 | Documentation | AGENTS.md, CLAUDE.md, [design program working protocol](../planning/design-program.md#working-protocol); governance documents come in Phase 8 | Partly; Phase 8 |

@@ -57,9 +57,9 @@ Every planned operation is fixed in its module specification's section G, with o
 | 200 / 201 / 204 | Read, update or command / created / no body (logout, archive) |
 | 400 | Invalid input |
 | 401 | Not signed in |
-| 402 | The plan does not allow it: `WORKSPACE_LOCKED` (read-only until paid), `SEAT_LIMIT`, `PLAN_LIMIT` |
+| 402 | The plan does not allow it: `WORKSPACE_LOCKED` (read-only until paid), `SEAT_LIMIT`, `PLAN_LIMIT`, `MODULE_NOT_INCLUDED` (also on reads) |
 | 403 | Signed in but not allowed |
-| 404 | Missing, or not visible to you (hidden records look missing) |
+| 404 | Missing, or not visible to you (hidden records look missing). Also a module or feature that is not released |
 | 409 | Stale version, duplicate, idempotency conflict, or a change the record's current state does not allow |
 | 429 | Rate limited (with `Retry-After`) |
 | 503 | A dependency is unavailable, such as the database or the payment provider (`PAYMENT_PROVIDER_UNAVAILABLE`) |

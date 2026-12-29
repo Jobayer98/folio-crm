@@ -426,6 +426,7 @@ Built in M17-C01 (D171). The BR-PLT-016 limits hold as proposed: 1,000 streams o
 **Accepted (D150).** Two seams so that lower modules never depend on higher ones:
 
 - **`entitlements` port** (built in M24-C01, D191): `limit`, `check`, `consume`, `isLocked`, `assertUnlocked`. Billing registers as the provider. Without a provider, or with billing switched off, everything is allowed and nothing is locked. The workspace pipeline asks for the lock after the permission check, on every request that is not a GET; `@WorksWhenLocked()` marks the exceptions.
+- **`FeatureAccess`** (built in M34-C12, D224): the one place that decides whether a workspace has a module or a flagged feature ([BR-OPS-029](../operator-console/specification.md)). `closed` lists the modules it cannot use and why, `isOpen` asks for one, `features` and `isOn` ask for flags. The plan's modules come from the entitlements provider. A flag that cannot be read is off, and the request goes on.
 - **B2 kind `conversation-observer`**: Conversations calls the registered observers on public replies and inbound messages. Support registers.
 
 Both are covered by the Billing and Support criteria (AC-BIL-007 to 010, AC-SUP-002 and 004).

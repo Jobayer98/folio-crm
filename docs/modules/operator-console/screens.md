@@ -153,7 +153,7 @@ Actions: create, edit draft, discard draft, publish (type the name), archive (re
 
 ## Modules & Features
 
-List: module, availability, required modules, plans that include it, businesses, its flags. Detail: the same, plus "how access is decided" (BR-OPS-029), plans and flags with links, availability history. Action: change availability (reason; shows how many businesses have it).
+List: how access is decided, modules per availability, then module with key and description, availability, required modules, plans that include it, businesses that can use it, its flags; search and a filter by availability. Detail: the same, plus "how access is decided" (BR-OPS-029), plans and flags with links, what needs it, availability history. Action: change availability (reason; shows how many businesses lose it and what goes with it). A module that is not built cannot be changed.
 
 ## Feature Flags
 
@@ -162,6 +162,7 @@ List: module, availability, required modules, plans that include it, businesses,
 | List | Name, key, module, production and staging state with rollout, targets, changed. Filters: module, state |
 | Flag | Global switch; one panel per environment (on or off, rollout); included and excluded businesses; "check a business" explains why it does or does not see the feature; history |
 | Create | Name, key (suggested from the name), module, description. Starts off everywhere |
+| Every change | A dialog with the businesses before and after in both environments, how many gain and lose it, and a reason. Without the numbers it cannot be confirmed |
 
 ## Integration Providers
 
