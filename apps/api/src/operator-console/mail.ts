@@ -1,7 +1,8 @@
 import { operatorAuditLogs as audit, operatorRoles, operators } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
-import { EventHandlers, HealthRecords, OperatorDatabase, mailBody, type MailMessage, type StoredEvent } from "../platform/public.js";
+import { EventHandlers, HealthRecords, OperatorDatabase, SystemEmails, mailBody, renderSystemEmail, type MailMessage, type StoredEvent } from "../platform/public.js";
+import { latestText, samplesOf, systemEmailTestDue } from "./email-templates.js";
 import { adminOrigin } from "./http.js";
 import { noticeEmailDue, noticeFor } from "./notices.js";
 import { Overview } from "./overview.js";
@@ -20,6 +21,7 @@ export class OperatorMail implements OnModuleInit {
     @Inject(OperatorDatabase) private readonly database: OperatorDatabase,
     @Inject(HealthRecords) private readonly records: HealthRecords,
     @Inject(Overview) private readonly overview: Overview,
+    @Inject(SystemEmails) private readonly emails: SystemEmails,
   ) {}
 
   onModuleInit() {
@@ -27,6 +29,7 @@ export class OperatorMail implements OnModuleInit {
     this.handlers.register({ name: "operator.invitation-email", type: "operator-console.operator-invited", version: 1, prepare: (_tx, event) => this.invitation(event) });
     this.handlers.register({ name: "operator.code-reset-email", type: "operator-console.code-reset", version: 1, prepare: (_tx, event) => this.codeReset(event) });
     this.handlers.register({ name: "operator.notice-email", ...noticeEmailDue, prepare: (_tx, event) => this.notice(event) });
+    this.handlers.register({ name: "operator.system-email-test", ...systemEmailTestDue, prepare: (_tx, event) => this.test(event) });
   }
 
   /** A notice by email, for operators who chose it. */
@@ -61,6 +64,20 @@ export class OperatorMail implements OnModuleInit {
         choice,
       ]),
     };
+  }
+
+  /** A system email with sample values, to the operator who asked for it and nobody else (BR-OPS-033). */
+  private async test(event: StoredEvent): Promise<MailMessage | null> {
+    const operatorId = operatorOf(event);
+    const key = (event.payload as { key?: unknown } | null)?.key;
+    const email = typeof key === "string" ? this.emails.find(key) : undefined;
+    if (!operatorId || !email) return null;
+    return this.database.run(async (tx) => {
+      const [operator] = await tx.select({ email: operators.email }).from(operators).where(and(eq(operators.id, operatorId), eq(operators.status, "ACTIVE")));
+      if (!operator) return null;
+      const { subject, ...parts } = renderSystemEmail(await latestText(tx, email), samplesOf(email));
+      return { to: operator.email, subject: `[Test] ${subject}`, ...parts };
+    });
   }
 
   private async reset(event: StoredEvent): Promise<MailMessage | null> {

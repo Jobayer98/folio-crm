@@ -13054,6 +13054,648 @@
         }
       }
     },
+    "/api/v1/operator/system-emails": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listSystemEmails",
+        "x-operator-permission": "content.view",
+        "summary": "List the system emails",
+        "description": "Everything Folio sends to customers on its own behalf.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The emails.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getSystemEmail",
+        "x-operator-permission": "content.view",
+        "summary": "Read a system email with its draft and versions",
+        "description": "404 for an email Folio does not send.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The email.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}/preview": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "previewSystemEmail",
+        "x-operator-permission": "content.view",
+        "summary": "Show a text with sample values and what is wrong with it",
+        "description": "Changes nothing. A text with issues is shown as far as it goes.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorEmailPreviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The text as its reader would see it.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}/draft": {
+      "put": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "saveSystemEmailDraft",
+        "x-operator-permission": "content.manage",
+        "summary": "Write the draft of a system email",
+        "description": "The draft may still have issues; they stop publishing. 409 VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorEmailDraftInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}/discard-draft": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "discardSystemEmailDraft",
+        "x-operator-permission": "content.manage",
+        "summary": "Discard the draft of a system email",
+        "description": "The published text stays. 409 NO_DRAFT or VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorEmailSeenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}/publish": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "publishSystemEmail",
+        "x-operator-permission": "content.manage",
+        "summary": "Publish the draft: the next email says it",
+        "description": "Adds a version, which every email of this kind says from now on. 409 EMAIL_NOT_READY with the fields, NO_DRAFT, NOTHING_CHANGED or VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorEmailPublishInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}/restore": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "restoreSystemEmailVersion",
+        "x-operator-permission": "content.manage",
+        "summary": "Put an earlier version into the draft",
+        "description": "Replaces the draft and sends nothing. Number 0 is the text in the code. 409 VERSION_NOT_FOUND or VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorEmailRestoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/system-emails/{emailKey}/test": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "sendTestSystemEmail",
+        "x-operator-permission": "content.manage",
+        "summary": "Send the draft, or the published text, to the operator's own address",
+        "description": "Sent by the worker with sample values. The address cannot be chosen. 409 EMAIL_NOT_READY or VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorEmailKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorEmailSeenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the test goes.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorEmailTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/webhook-deliveries": {
       "get": {
         "tags": [
@@ -55341,6 +55983,467 @@
           }
         }
       },
+      "OperatorEmail": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "category",
+          "description",
+          "subject",
+          "publishedNumber",
+          "publishedAt",
+          "publishedBy",
+          "hasDraft",
+          "usable"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT",
+              "SECURITY",
+              "INVITATIONS",
+              "SUBSCRIPTIONS",
+              "TASKS"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "publishedNumber": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "publishedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasDraft": {
+            "type": "boolean"
+          },
+          "usable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorEmailListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorEmail"
+            }
+          }
+        }
+      },
+      "OperatorEmailVariable": {
+        "type": "object",
+        "required": [
+          "name",
+          "about",
+          "sample",
+          "required"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string"
+          },
+          "sample": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorEmailSent": {
+        "type": "object",
+        "required": [
+          "subject",
+          "body",
+          "number"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorEmailIssue": {
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "subject",
+              "body"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorEmailContents": {
+        "type": "object",
+        "required": [
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        }
+      },
+      "OperatorEmailVersion": {
+        "type": "object",
+        "required": [
+          "subject",
+          "body",
+          "number",
+          "note",
+          "publishedAt",
+          "publishedBy"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorEmailDetail": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "category",
+          "description",
+          "version",
+          "variables",
+          "sent",
+          "issues",
+          "draft",
+          "standard",
+          "versions"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT",
+              "SECURITY",
+              "INVITATIONS",
+              "SUBSCRIPTIONS",
+              "TASKS"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorEmailVariable"
+            }
+          },
+          "sent": {
+            "$ref": "#/components/schemas/OperatorEmailSent"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorEmailIssue"
+            }
+          },
+          "draft": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "subject",
+              "body",
+              "savedAt",
+              "savedBy",
+              "issues"
+            ],
+            "properties": {
+              "subject": {
+                "type": "string",
+                "maxLength": 150
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "savedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "savedBy": {
+                "type": "string",
+                "nullable": true
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OperatorEmailIssue"
+                }
+              }
+            }
+          },
+          "standard": {
+            "$ref": "#/components/schemas/OperatorEmailContents"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorEmailVersion"
+            }
+          }
+        }
+      },
+      "OperatorEmailResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorEmailDetail"
+          }
+        }
+      },
+      "OperatorEmailPreviewInput": {
+        "type": "object",
+        "required": [
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000
+          }
+        }
+      },
+      "OperatorEmailBlock": {
+        "type": "object",
+        "required": [
+          "text",
+          "link"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "link": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorEmailPreviewResult": {
+        "type": "object",
+        "required": [
+          "subject",
+          "blocks",
+          "issues"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorEmailBlock"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorEmailIssue"
+            }
+          }
+        }
+      },
+      "OperatorEmailPreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorEmailPreviewResult"
+          }
+        }
+      },
+      "OperatorEmailDraftInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        }
+      },
+      "OperatorEmailSeenInput": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorEmailPublishInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "note"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        }
+      },
+      "OperatorEmailRestoreInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "number"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorEmailTest": {
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "properties": {
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorEmailTestResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorEmailTest"
+          }
+        }
+      },
       "WorkspaceSuspension": {
         "type": "object",
         "required": [
@@ -66376,6 +67479,15 @@
       },
       "OperatorProvider": {
         "name": "provider",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "maxLength": 50
+        }
+      },
+      "OperatorEmailKey": {
+        "name": "emailKey",
         "in": "path",
         "required": true,
         "schema": {

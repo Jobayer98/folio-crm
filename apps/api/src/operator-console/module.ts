@@ -14,6 +14,8 @@ import { OperatorConsoleController } from "./controller.js";
 import { CouponsController } from "./coupons-controller.js";
 import { Coupons } from "./coupons.js";
 import { Deliveries } from "./deliveries.js";
+import { EmailTemplatesController } from "./email-templates-controller.js";
+import { EmailTemplates } from "./email-templates.js";
 import { FeaturesController } from "./features-controller.js";
 import { Flags } from "./flags.js";
 import { SystemHealth } from "./health.js";
@@ -42,7 +44,7 @@ import { Users } from "./users.js";
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
   imports: [BillingModule],
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates],
 })
 export class OperatorConsoleModule {}

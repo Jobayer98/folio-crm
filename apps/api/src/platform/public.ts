@@ -76,6 +76,23 @@ export {
   type ProviderProfile,
   type ProviderRow,
 } from "./provider-settings.js";
+export {
+  SystemEmails,
+  defineSystemEmail,
+  lockSystemEmail,
+  publishSystemEmailText,
+  renderSystemEmail,
+  showSystemEmail,
+  storeSystemEmailDraft,
+  systemEmailDraft,
+  systemEmailIssues,
+  systemEmailRows,
+  systemEmailSamples,
+  systemEmailVersion,
+  systemEmailVersions,
+  type SystemEmail,
+  type SystemEmailText,
+} from "./system-emails.js";
 export { PLATFORM_SCOPE, SealedSecretHolders, SecretVault, VaultError, type SealedSecret, type SealedSecretHolder, type SecretBinding } from "./vault.js";
 export {
   SafeHttp,

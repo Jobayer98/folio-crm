@@ -550,3 +550,24 @@ export const operatorProviderSecret = z.strictObject({ version: providerVersion,
 export type OperatorProviderSecret = z.output<typeof operatorProviderSecret>;
 export const operatorProviderSwitch = z.strictObject({ version: providerVersion, enabled: z.boolean(), reason });
 export type OperatorProviderSwitch = z.output<typeof operatorProviderSwitch>;
+
+export const operatorEmailCategories = ["ACCOUNT", "SECURITY", "INVITATIONS", "SUBSCRIPTIONS", "TASKS"] as const;
+export const operatorEmailKey = z.string().max(50).regex(/^[a-z]+(-[a-z]+)*$/);
+export const operatorEmailLimits = { subject: 150, body: 5000, note: 120 } as const;
+const wellFormed = (value: string) => !/[\p{Cs}\0]/u.test(value);
+const emailSubject = z.string().trim().max(operatorEmailLimits.subject, "Use up to 150 characters.").refine((value) => !/[\p{Cs}\p{Cc}]/u.test(value), "Use one line without control characters.");
+const emailBody = z.string().trim().max(operatorEmailLimits.body, "Use up to 5,000 characters.").refine(wellFormed, "Leave out control characters.");
+/** `version` is 0 while nobody has changed the email. */
+const emailVersion = z.int().min(0);
+/** Text as it is being typed: anything within the limits can be looked at. */
+export const operatorEmailPreview = z.strictObject({ subject: emailSubject, body: emailBody });
+export type OperatorEmailText = z.output<typeof operatorEmailPreview>;
+export const operatorEmailDraft = z.strictObject({ version: emailVersion, subject: emailSubject.min(1, "Enter a subject."), body: emailBody.min(1, "Enter the text.") });
+export type OperatorEmailDraft = z.output<typeof operatorEmailDraft>;
+/** For discarding a draft and for a test: only what the caller saw. */
+export const operatorEmailSeen = z.strictObject({ version: emailVersion });
+export const operatorEmailPublish = z.strictObject({ version: emailVersion, note: line(operatorEmailLimits.note, "Say what changed.") });
+export type OperatorEmailPublish = z.output<typeof operatorEmailPublish>;
+/** Number 0 is the text in the code. */
+export const operatorEmailRestore = z.strictObject({ version: emailVersion, number: z.int().min(0) });
+export type OperatorEmailRestore = z.output<typeof operatorEmailRestore>;

@@ -2,12 +2,32 @@ import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { emailVerificationTokens, passwordResetTokens, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { EventHandlers, mailBody, outbox, type MailMessage, type StoredEvent, type Transaction } from "../platform/public.js";
+import { EventHandlers, SystemEmails, defineSystemEmail, outbox, type MailMessage, type StoredEvent, type Transaction } from "../platform/public.js";
 import { webOrigin } from "./http.js";
 
 const verificationRequested = { type: "identity.verification-requested", version: 1 } as const;
 const resetRequested = { type: "identity.password-reset-requested", version: 1 } as const;
 const workspaceErased = { type: "identity.workspace-erased-notice", version: 1 } as const;
+
+const link = (about: string) => ({ about, sample: "", required: true }) as const;
+const verificationEmail = defineSystemEmail({
+  key: "email-verification", name: "Verify email address", category: "ACCOUNT", description: "After signing up, and when the link is asked for again.",
+  variables: { "action.url": link("The link that confirms the address. It works for 24 hours.") },
+  subject: "Verify your Folio CRM email",
+  body: "Confirm your Folio CRM registration within 24 hours.\n\n[Verify your email]({{action.url}})\n\nIf you did not register, ignore this email.",
+});
+const resetEmail = defineSystemEmail({
+  key: "password-reset", name: "Password reset", category: "SECURITY", description: "When someone asks for a new password.",
+  variables: { "action.url": link("The link to choose a password. It works for 30 minutes.") },
+  subject: "Reset your Folio CRM password",
+  body: "Choose a new password within 30 minutes.\n\n[Reset your password]({{action.url}})\n\nIf you did not request this change, ignore this email.",
+});
+const erasedEmail = defineSystemEmail({
+  key: "workspace-erased", name: "Workspace erased", category: "ACCOUNT", description: "To the person who asked for it, once the workspace is gone.",
+  variables: {},
+  subject: "Your Folio CRM workspace was erased",
+  body: "The workspace you asked to erase has been erased. Its records, files and audit history are gone.",
+});
 
 /** Asks for an email in the caller's transaction. The event names the account only: the link is made when it is sent. */
 export const requestVerificationMail = (tx: Transaction, userId: string) =>
@@ -27,9 +47,13 @@ export const requestWorkspaceErasedMail = (tx: Transaction, userId: string) =>
  */
 @Injectable()
 export class IdentityMail implements OnModuleInit {
-  constructor(@Inject(EventHandlers) private readonly handlers: EventHandlers) {}
+  constructor(
+    @Inject(EventHandlers) private readonly handlers: EventHandlers,
+    @Inject(SystemEmails) private readonly emails: SystemEmails,
+  ) {}
 
   onModuleInit() {
+    this.emails.register(verificationEmail, resetEmail, erasedEmail);
     this.handlers.register({ name: "identity.verification-email", ...verificationRequested, prepare: (tx, event) => this.verification(tx, event) });
     this.handlers.register({ name: "identity.reset-email", ...resetRequested, prepare: (tx, event) => this.reset(tx, event) });
     this.handlers.register({ name: "identity.workspace-erased-email", ...workspaceErased, prepare: (tx, event) => this.erased(tx, event) });
@@ -38,41 +62,21 @@ export class IdentityMail implements OnModuleInit {
   private async erased(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const account = await lockAccount(tx, event);
     if (!account) return null;
-    return {
-      to: account.email,
-      subject: "Your Folio CRM workspace was erased",
-      ...mailBody(["The workspace you asked to erase has been erased. Its records, files and audit history are gone."]),
-    };
+    return { to: account.email, ...(await this.emails.compose(tx, erasedEmail, {})) };
   }
 
   private async verification(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const account = await lockAccount(tx, event);
     if (!account || account.verifiedAt || account.disabledAt) return null;
     const token = await issue(tx, emailVerificationTokens, account.id, "24 hours");
-    return {
-      to: account.email,
-      subject: "Verify your Folio CRM email",
-      ...mailBody([
-        "Confirm your Folio CRM registration within 24 hours.",
-        { label: "Verify your email", url: `${webOrigin()}/verify#token=${token}` },
-        "If you did not register, ignore this email.",
-      ]),
-    };
+    return { to: account.email, ...(await this.emails.compose(tx, verificationEmail, { "action.url": `${webOrigin()}/verify#token=${token}` })) };
   }
 
   private async reset(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const account = await lockAccount(tx, event);
     if (!account?.verifiedAt || account.disabledAt) return null;
     const token = await issue(tx, passwordResetTokens, account.id, "30 minutes");
-    return {
-      to: account.email,
-      subject: "Reset your Folio CRM password",
-      ...mailBody([
-        "Choose a new password within 30 minutes.",
-        { label: "Reset your password", url: `${webOrigin()}/reset-password#token=${token}` },
-        "If you did not request this change, ignore this email.",
-      ]),
-    };
+    return { to: account.email, ...(await this.emails.compose(tx, resetEmail, { "action.url": `${webOrigin()}/reset-password#token=${token}` })) };
   }
 }
 

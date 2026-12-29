@@ -3,7 +3,7 @@ import type { ReminderCancelReason } from "@folio/contracts/engagement";
 import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 import { webOrigin } from "../auth/public.js";
-import { Database, FeatureAccess, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, mailBody, mailFailures, reminderLag, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
+import { Database, FeatureAccess, JobQueues, Jobs, MailSender, SystemEmails, WorkRefused, defineSystemEmail, failureCode, log, mailFailures, reminderLag, type ScheduledJob, type Transaction } from "../platform/public.js";
 import { DeliveryAddresses, memberActor, workspaceSettings } from "../tenancy/public.js";
 import { cancelScheduled } from "./reminders.js";
 import { describeTargets, targetOf } from "./targets.js";
@@ -15,6 +15,24 @@ const RECONCILE_SECONDS = 5 * 60;
 /** A reminder this long overdue has lost its job; before that, its job is about to run. */
 const OVERDUE_SECONDS = 2 * 60;
 const BATCH = 500;
+
+/** The task's title, its due time and a link (BR-ENG-018): there are no variables for other customer data. */
+export const reminderEmail = defineSystemEmail({
+  key: "task-reminder", name: "Task reminder", category: "TASKS", description: "To the person a task is assigned to, at the time they chose.",
+  variables: {
+    "task.title": { about: "The task's title.", sample: "Call Brightside Bakery", required: true },
+    "task.due": { about: "When the task is due, in the workspace's time zone.", sample: "14 January 2027, 09:00" },
+    "action.url": { about: "The list of tasks.", sample: "", required: true },
+  },
+  subject: "Reminder: {{task.title}}",
+  body: `Reminder: {{task.title}}
+
+Due {{task.due}}
+
+[Open your tasks]({{action.url}})
+
+You get this email because the task is assigned to you in Folio CRM.`,
+});
 
 class ReminderNotDue extends WorkRefused {
   readonly code = "REMINDER_NOT_DUE";
@@ -53,9 +71,11 @@ export class ReminderDelivery implements OnModuleInit {
     @Inject(MailSender) private readonly mail: MailSender,
     @Inject(DeliveryAddresses) private readonly addresses: DeliveryAddresses,
     @Inject(FeatureAccess) private readonly access: FeatureAccess,
+    @Inject(SystemEmails) private readonly emails: SystemEmails,
   ) {}
 
   onModuleInit() {
+    this.emails.register(reminderEmail);
     mailFailures.inc({ purpose: JOB }, 0);
     this.jobs.handle({
       name: JOB,
@@ -175,7 +195,8 @@ export class ReminderDelivery implements OnModuleInit {
 
     const attempt = reminder.attempts + 1;
     await tx.update(reminders).set({ attempts: attempt }).where(eq(reminders.id, reminderId));
-    return { attempt, remindAt: reminder.remindAt, message: reminderMessage({ to, title: task.title, due: formatDue(task.dueAt, settings.timezone), workspaceId }) };
+    const values = { "task.title": task.title, "task.due": formatDue(task.dueAt, settings.timezone), "action.url": `${webOrigin()}/w/${workspaceId}/tasks` };
+    return { attempt, remindAt: reminder.remindAt, message: { to, ...(await this.emails.compose(tx, reminderEmail, values)) } };
   }
 
   /**
@@ -206,18 +227,4 @@ export class ReminderDelivery implements OnModuleInit {
     }
     if (queued > 0) log.warn("Overdue reminders queued again.", { count: queued });
   }
-}
-
-/** BR-ENG-018: the task's title, its due time and a link; no other customer data. */
-export function reminderMessage(about: { to: string; title: string; due: string; workspaceId: string }): MailMessage {
-  return {
-    to: about.to,
-    subject: `Reminder: ${about.title}`,
-    ...mailBody([
-      `Reminder: ${about.title}`,
-      `Due ${about.due}`,
-      { label: "Open your tasks", url: `${webOrigin()}/w/${about.workspaceId}/tasks` },
-      "You get this email because the task is assigned to you in Folio CRM.",
-    ]),
-  };
 }

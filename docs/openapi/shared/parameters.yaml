@@ -395,6 +395,11 @@ OperatorProvider:
   in: path
   required: true
   schema: {type: string, maxLength: 50}
+OperatorEmailKey:
+  name: emailKey
+  in: path
+  required: true
+  schema: {type: string, maxLength: 50}
 FlagId:
   name: flagId
   in: path

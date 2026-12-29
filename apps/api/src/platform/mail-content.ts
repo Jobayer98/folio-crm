@@ -1,4 +1,4 @@
-/** One paragraph, or a link on a line of its own. */
+/** One paragraph, in which a line break stays one, or a link on a line of its own. */
 export type MailBlock = string | { label: string; url: string };
 
 const escapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -11,7 +11,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => escape
 export function mailBody(blocks: readonly MailBlock[]): { text: string; html: string } {
   const text = blocks.map((block) => (typeof block === "string" ? block : `${block.label}: ${block.url}`)).join("\n\n");
   const paragraphs = blocks.map((block) => {
-    if (typeof block === "string") return `<p style="margin:0 0 16px">${escapeHtml(block)}</p>`;
+    if (typeof block === "string") return `<p style="margin:0 0 16px">${escapeHtml(block).replaceAll("\n", "<br>")}</p>`;
     if (!/^https?:\/\//.test(block.url)) throw new Error("An email link must be an http or https address.");
     return `<p style="margin:0 0 16px"><a href="${escapeHtml(block.url)}" style="color:#1d4ed8">${escapeHtml(block.label)}</a></p>`;
   });

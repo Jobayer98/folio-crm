@@ -2780,6 +2780,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/system-emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the system emails
+         * @description Everything Folio sends to customers on its own behalf.
+         */
+        get: operations["listSystemEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a system email with its draft and versions
+         * @description 404 for an email Folio does not send.
+         */
+        get: operations["getSystemEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show a text with sample values and what is wrong with it
+         * @description Changes nothing. A text with issues is shown as far as it goes.
+         */
+        post: operations["previewSystemEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write the draft of a system email
+         * @description The draft may still have issues; they stop publishing. 409 VERSION_CONFLICT.
+         */
+        put: operations["saveSystemEmailDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}/discard-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard the draft of a system email
+         * @description The published text stays. 409 NO_DRAFT or VERSION_CONFLICT.
+         */
+        post: operations["discardSystemEmailDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the draft: the next email says it
+         * @description Adds a version, which every email of this kind says from now on. 409 EMAIL_NOT_READY with the fields, NO_DRAFT, NOTHING_CHANGED or VERSION_CONFLICT.
+         */
+        post: operations["publishSystemEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an earlier version into the draft
+         * @description Replaces the draft and sends nothing. Number 0 is the text in the code. 409 VERSION_NOT_FOUND or VERSION_CONFLICT.
+         */
+        post: operations["restoreSystemEmailVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/system-emails/{emailKey}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the draft, or the published text, to the operator's own address
+         * @description Sent by the worker with sample values. The address cannot be chosen. 409 EMAIL_NOT_READY or VERSION_CONFLICT.
+         */
+        post: operations["sendTestSystemEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -11659,6 +11819,114 @@ export interface components {
             enabled: boolean;
             reason: string;
         };
+        OperatorEmail: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            category: "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS";
+            description: string;
+            subject: string;
+            publishedNumber: number;
+            /** Format: date-time */
+            publishedAt: string | null;
+            publishedBy: string | null;
+            hasDraft: boolean;
+            usable: boolean;
+        };
+        OperatorEmailListResponse: {
+            data: components["schemas"]["OperatorEmail"][];
+        };
+        OperatorEmailVariable: {
+            name: string;
+            about: string;
+            sample: string;
+            required: boolean;
+        };
+        OperatorEmailSent: {
+            subject: string;
+            body: string;
+            number: number;
+        };
+        OperatorEmailIssue: {
+            /** @enum {string} */
+            field: "subject" | "body";
+            message: string;
+        };
+        OperatorEmailContents: {
+            subject: string;
+            body: string;
+        };
+        OperatorEmailVersion: {
+            subject: string;
+            body: string;
+            number: number;
+            note: string;
+            /** Format: date-time */
+            publishedAt: string;
+            publishedBy: string | null;
+        };
+        OperatorEmailDetail: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            category: "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS";
+            description: string;
+            version: number;
+            variables: components["schemas"]["OperatorEmailVariable"][];
+            sent: components["schemas"]["OperatorEmailSent"];
+            issues: components["schemas"]["OperatorEmailIssue"][];
+            draft: {
+                subject: string;
+                body: string;
+                /** Format: date-time */
+                savedAt: string;
+                savedBy: string | null;
+                issues: components["schemas"]["OperatorEmailIssue"][];
+            } | null;
+            standard: components["schemas"]["OperatorEmailContents"];
+            versions: components["schemas"]["OperatorEmailVersion"][];
+        };
+        OperatorEmailResponse: {
+            data: components["schemas"]["OperatorEmailDetail"];
+        };
+        OperatorEmailPreviewInput: {
+            subject: string;
+            body: string;
+        };
+        OperatorEmailBlock: {
+            text: string;
+            link: boolean;
+        };
+        OperatorEmailPreviewResult: {
+            subject: string;
+            blocks: components["schemas"]["OperatorEmailBlock"][];
+            issues: components["schemas"]["OperatorEmailIssue"][];
+        };
+        OperatorEmailPreviewResponse: {
+            data: components["schemas"]["OperatorEmailPreviewResult"];
+        };
+        OperatorEmailDraftInput: {
+            version: number;
+            subject: string;
+            body: string;
+        };
+        OperatorEmailSeenInput: {
+            version: number;
+        };
+        OperatorEmailPublishInput: {
+            version: number;
+            note: string;
+        };
+        OperatorEmailRestoreInput: {
+            version: number;
+            number: number;
+        };
+        OperatorEmailTest: {
+            to: string;
+        };
+        OperatorEmailTestResponse: {
+            data: components["schemas"]["OperatorEmailTest"];
+        };
         WorkspaceSuspension: {
             name: string;
             /** Format: date-time */
@@ -14943,6 +15211,7 @@ export interface components {
         FlagId: string;
         FlagEnvironment: "production" | "staging";
         OperatorProvider: string;
+        OperatorEmailKey: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -20169,6 +20438,309 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorProviderResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSystemEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The emails. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSystemEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewSystemEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorEmailPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The text as its reader would see it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailPreviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveSystemEmailDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorEmailDraftInput"];
+            };
+        };
+        responses: {
+            /** @description The email as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    discardSystemEmailDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorEmailSeenInput"];
+            };
+        };
+        responses: {
+            /** @description The email as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    publishSystemEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorEmailPublishInput"];
+            };
+        };
+        responses: {
+            /** @description The email as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    restoreSystemEmailVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorEmailRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description The email as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    sendTestSystemEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                emailKey: components["parameters"]["OperatorEmailKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorEmailSeenInput"];
+            };
+        };
+        responses: {
+            /** @description Where the test goes. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorEmailTestResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

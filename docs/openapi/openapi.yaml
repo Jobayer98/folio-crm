@@ -343,6 +343,22 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorProviderSecret"
   "/api/v1/operator/providers/{provider}/enabled":
     $ref: "./modules/operator-console/paths.yaml#/operatorProviderSwitch"
+  "/api/v1/operator/system-emails":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmails"
+  "/api/v1/operator/system-emails/{emailKey}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmail"
+  "/api/v1/operator/system-emails/{emailKey}/preview":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailPreview"
+  "/api/v1/operator/system-emails/{emailKey}/draft":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailDraft"
+  "/api/v1/operator/system-emails/{emailKey}/discard-draft":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailDraftDiscard"
+  "/api/v1/operator/system-emails/{emailKey}/publish":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailPublication"
+  "/api/v1/operator/system-emails/{emailKey}/restore":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailRestoration"
+  "/api/v1/operator/system-emails/{emailKey}/test":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailTest"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":

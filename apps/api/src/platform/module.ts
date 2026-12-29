@@ -27,9 +27,10 @@ import { HealthMonitor } from "./health-monitor.js";
 import { HealthRecords } from "./health-records.js";
 import { JobBoard } from "./job-board.js";
 import { SignalHub, Signals } from "./signals.js";
+import { SystemEmails } from "./system-emails.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, FeatureAccess, ProviderSettings, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, FeatureAccess, ProviderSettings, SystemEmails, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
 ];
 
 /**
