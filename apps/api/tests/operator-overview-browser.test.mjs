@@ -314,7 +314,7 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     await page.getByText("No results for").waitFor();
     await page.route("**/operator/search?*", down);
     await field.fill("contoso");
-    await page.getByText("Businesses, users, plans and invoices could not be searched.").waitFor();
+    await page.getByText("The records could not be searched.").waitFor();
     await page.keyboard.press("Escape");
     await page.keyboard.press("g");
     await page.keyboard.press("o");

@@ -217,7 +217,7 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     for (const [who, missing] of expected) assert.deepEqual(Object.keys(await get("", who)).sort(), all.filter((key) => !missing.includes(key)), who.name);
     const text = JSON.stringify(await get("", support));
     assert.doesNotMatch(text, /mrr|minor|EUR|USD|12367|5700/i);
-    assert.deepEqual(Object.keys((await get("", billing)).attention).sort(), ["pastDue", "trialsEnding"]);
+    assert.deepEqual(Object.keys((await get("", billing)).attention).sort(), ["pastDue", "trialsEnding", "unassignedTickets"]);
     assert.deepEqual(Object.keys((await get("", operations)).attention).sort(), ["deadJobs", "incidents"]);
     // A role with nothing of it still gets an answer.
     const { rows: [role] } = await admin.query("insert into operator_roles (name, description, permissions) values ('Writer', 'Emails only', '{content.view}') returning id");
@@ -256,11 +256,11 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     assert.deepEqual(both.users, [{ id: olga.id, name: "Olga Owner", email: "olga@northwind.test", status: "ACTIVE" }]);
     assert.equal(both.businesses.length, 5, "the first five, all owned by olga@");
     assert.deepEqual((await find("0%")).data.businesses.map(({ name }) => name), ["100% Olga"], "a wildcard is text");
-    assert.deepEqual((await find(olga.id)).data, { businesses: [], users: both.users, plans: [], invoices: [] });
-    assert.deepEqual((await find("DOLL")).data, { businesses: [], users: [], plans: [{ code: "dollar", name: "Dollar", status: "ACTIVE" }], invoices: [] });
+    assert.deepEqual((await find(olga.id)).data, { businesses: [], users: both.users, plans: [], invoices: [], tickets: [] });
+    assert.deepEqual((await find("DOLL")).data, { businesses: [], users: [], plans: [{ code: "dollar", name: "Dollar", status: "ACTIVE" }], invoices: [], tickets: [] });
     assert.equal((await find("DOLL", operations)).data.plans, undefined, "a role that does not see plans");
     assert.equal((await find("DOLL", support)).data.invoices, undefined, "a role that does not see invoices");
-    assert.deepEqual((await find("nobody at all")).data, { businesses: [], users: [], plans: [], invoices: [] });
+    assert.deepEqual((await find("nobody at all")).data, { businesses: [], users: [], plans: [], invoices: [], tickets: [] });
     for (const text of ["", " ", "o", " o ", "x".repeat(101)]) assert.equal((await find(text)).error?.code, "INVALID_INPUT", JSON.stringify(text));
     assert.equal((await viewer.call("GET", "search")).status, 400);
   });

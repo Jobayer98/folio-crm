@@ -73,8 +73,8 @@ test("TC-BIL-003 a locked workspace reads, exports and waits", async (t) => {
     const before = await contents();
     // The commands that only read, export, take access away or erase. Any other must be refused, also one that is added later.
     const open = [
-      "createCheckout", "createExport", "createPortalSession", "disconnectChannelAccount", "disconnectConnection", "dryRunAutomationRule", "previewCompanyMerge", "previewContactMerge", "previewReassignment", "queryCompanies", "queryContacts", "queryDeals",
-      "queryLeads", "renderTemplate", "requestErasure", "revokeApiKey", "revokeInvitation", "revokeRecordShare", "searchRecords", "testCaptureMapping",
+      "createCheckout", "createExport", "createPortalSession", "createSupportRequest", "disconnectChannelAccount", "disconnectConnection", "dryRunAutomationRule", "previewCompanyMerge", "previewContactMerge", "previewReassignment", "queryCompanies", "queryContacts", "queryDeals",
+      "queryLeads", "renderTemplate", "replyToSupportRequest", "requestErasure", "revokeApiKey", "revokeInvitation", "revokeRecordShare", "searchRecords", "solveSupportRequest", "testCaptureMapping",
       "testRouting", "testScoringModel", "updateMembership",
     ];
     const allowed = [];
