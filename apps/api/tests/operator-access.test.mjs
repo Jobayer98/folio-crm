@@ -39,6 +39,8 @@ const rights = {
   subscriptions: ["SELECT"],
   platform_modules: ["INSERT", "SELECT", "UPDATE"],
   platform_providers: ["INSERT", "SELECT", "UPDATE"],
+  system_email_templates: ["INSERT", "SELECT", "UPDATE"],
+  system_email_versions: ["INSERT", "SELECT"],
   feature_flags: ["INSERT", "SELECT", "UPDATE"],
   feature_flag_targets: ["DELETE", "INSERT", "SELECT"],
   billing_plans: ["DELETE", "INSERT", "SELECT", "UPDATE"],
@@ -87,7 +89,7 @@ const rights = {
 };
 
 test("operator permissions and the console's database role", async (t) => {
-  const { admin, appRole, count, operator, entries, user, workspace, cleanup } = await startConsole(t, "folio_operator_access_test");
+  const { admin, appRole, count, operator, entries, user, workspace, cleanup, liftLimits } = await startConsole(t, "folio_operator_access_test");
   const operations = Object.entries(contract.paths)
     .filter(([path]) => path.startsWith(PREFIX))
     .flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ method: method.toUpperCase(), template: path.slice(PREFIX.length), id: op.operationId, needs: op["x-operator-permission"] })));
@@ -112,7 +114,9 @@ test("operator permissions and the console's database role", async (t) => {
     for (const [role, held] of Object.entries({ ...roles, "Nothing much": ["coupons.view"] })) {
       const someone = await operator(role);
       assert.deepEqual(someone.me.permissions, operatorPermissions.filter((p) => held.includes(p)), role);
-      for (const { method, template, id, needs } of operations.filter((o) => o.needs !== "none")) {
+      for (const [index, { method, template, id, needs }] of operations.filter((o) => o.needs !== "none").entries()) {
+        // More changes than one operator may make in a minute; the limit has a test of its own.
+        if (index % 50 === 49) await liftLimits();
         const path = template.replace(/\{\w+\}/g, randomUUID());
         const { status, code } = await someone.call(method, template, { path, body: method === "GET" ? undefined : {} });
         if (needs === "signed-in" || held.includes(needs)) assert.ok(![401, 403].includes(status), `${role} may ${id}: ${status}`);

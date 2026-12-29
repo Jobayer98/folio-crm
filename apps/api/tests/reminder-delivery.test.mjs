@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "drizzle-orm";
 import { createApp } from "../dist/app.js";
-import { ReminderDelivery, reminderMessage } from "../dist/engagement/reminder-delivery.js";
+import { ReminderDelivery, reminderEmail } from "../dist/engagement/reminder-delivery.js";
 import { formatDue } from "../dist/engagement/when.js";
-import { Database, JobQueues, MailSender } from "../dist/platform/public.js";
+import { Database, JobQueues, MailSender, renderSystemEmail } from "../dist/platform/public.js";
 import { metrics } from "../dist/platform/metrics.js";
 import { startWorker } from "../dist/worker.js";
 import { client, reactivate, startStack, suspend } from "./stack.mjs";
@@ -375,7 +375,10 @@ test("TC-ENG-005 reminder delivery", async (t) => {
 });
 
 test("the message keeps to the title, the due time and the link", () => {
-  process.env.WEB_ORIGIN = "http://127.0.0.1:3000";
-  const message = reminderMessage({ to: "a@example.test", title: "T", due: "D", workspaceId: "w" });
-  assert.deepEqual(Object.keys(message).sort(), ["html", "subject", "text", "to"]);
+  // What an email can say is what it has variables for, whoever writes its text.
+  assert.deepEqual(Object.keys(reminderEmail.variables).sort(), ["action.url", "task.due", "task.title"]);
+  const message = renderSystemEmail(reminderEmail, { "task.title": "T", "task.due": "D", "action.url": "http://127.0.0.1:3000/w/w/tasks" });
+  assert.deepEqual(Object.keys(message).sort(), ["html", "subject", "text"]);
+  assert.equal(message.subject, "Reminder: T");
+  assert.equal(message.text, "Reminder: T\n\nDue D\n\nOpen your tasks: http://127.0.0.1:3000/w/w/tasks\n\nYou get this email because the task is assigned to you in Folio CRM.");
 });
