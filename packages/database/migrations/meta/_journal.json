@@ -666,6 +666,13 @@
       "when": 1798502109775,
       "tag": "0094_platform_features",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798511217819,
+      "tag": "0095_platform_providers",
+      "breakpoints": true
     }
   ]
 }

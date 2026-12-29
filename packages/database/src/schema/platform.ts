@@ -367,3 +367,37 @@ export const featureFlagTargets = pgTable(
   },
   (t) => [primaryKey({ columns: [t.flagId, t.workspaceId] }), index("feature_flag_targets_workspace").on(t.workspaceId)],
 );
+
+/**
+ * An outside provider as staff set it in the console (BR-OPS-032); without a row the server's settings count and it is
+ * on. The secret is sealed by the vault. The console's role can write it and read only its last four characters.
+ */
+export const platformProviders = pgTable(
+  "platform_providers",
+  {
+    /** The binding of the sealed secret: a new one with each secret. */
+    id: uuid("id").defaultRandom().notNull().unique("platform_providers_id_key"),
+    provider: text("provider").primaryKey(),
+    enabled: boolean("enabled").notNull().default(true),
+    clientId: text("client_id"),
+    keyVersion: integer("key_version"),
+    wrappedKey: bytea("wrapped_key"),
+    nonce: bytea("nonce"),
+    ciphertext: bytea("ciphertext"),
+    lastFour: text("last_four"),
+    rotatedAt: instant("rotated_at"),
+    testedAt: instant("tested_at"),
+    /** Why the last test failed; null when it was good. */
+    testCode: text("test_code"),
+    version: integer("version").notNull().default(1),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    check("platform_providers_provider", sql`${t.provider} ~ '^[a-z]+(-[a-z]+)*$' and char_length(${t.provider}) <= 50`),
+    check("platform_providers_client_id", sql`char_length(${t.clientId}) between 1 and 255 and ${t.clientId} !~ '[[:cntrl:][:space:]]'`),
+    check("platform_providers_secret", sql`num_nonnulls(${t.keyVersion}, ${t.wrappedKey}, ${t.nonce}, ${t.ciphertext}, ${t.rotatedAt}) in (0, 5)`),
+    check("platform_providers_last_four", sql`${t.lastFour} is null or (char_length(${t.lastFour}) = 4 and ${t.keyVersion} is not null)`),
+    check("platform_providers_test_code", sql`${t.testCode} is null or (${t.testCode} ~ '^[A-Z][A-Z0-9_]{0,49}$' and ${t.testedAt} is not null)`),
+    check("platform_providers_version", sql`${t.version} >= 1`),
+  ],
+);
