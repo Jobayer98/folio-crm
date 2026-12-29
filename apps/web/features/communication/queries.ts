@@ -1,7 +1,7 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiFailure, useSession, useSignal } from "../tenancy/public";
-import { type ConversationDetail, type ConversationFilter, communicationApi, type EmailAttachment, type QuoteDocument, type QuoteDocumentsOf } from "./api";
+import { type ConversationDetail, type ConversationFilter, communicationApi, type EmailAttachment, type Inbox, type QuoteDocument, type QuoteDocumentsOf } from "./api";
 
 /** How often what is being checked for malware is read again: the end of a check sends no signal. */
 const CHECKING_MS = 3000;
@@ -50,6 +50,20 @@ export function useCommunicationCommand<I, O>(workspaceId: string, run: (input: 
     onSettled: () => {
       void client.invalidateQueries({ queryKey: key(identity.id, workspaceId) });
     },
+  });
+}
+
+/**
+ * A change to one inbox. The list takes the server's answer at once: until it is read again it would hold the old
+ * version, and the next change to the same inbox would be refused as a conflict.
+ */
+export function useInboxCommand<I>(workspaceId: string, run: (input: I) => Promise<Inbox>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useCommunicationCommand(workspaceId, async (input: I) => {
+    const saved = await run(input);
+    client.setQueryData<Inbox[]>([...key(identity.id, workspaceId), "inboxes"], (inboxes) => inboxes?.map((inbox) => (inbox.id === saved.id ? saved : inbox)));
+    return saved;
   });
 }
 

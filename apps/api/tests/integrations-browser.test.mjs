@@ -231,7 +231,21 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     await page.getByRole("button", { name: "Rename" }).click();
     const rename = page.getByRole("dialog", { name: "Rename connection" });
     await rename.getByLabel("Name").fill("Website form");
+    // The page shows the new name while the rest of the refresh is still on its way. The dialog has to close all the same.
+    const slow = (route) => new Promise((resolve) => setTimeout(resolve, 1500)).then(() => route.continue());
+    await page.route("**/deliveries?*", slow);
     await rename.getByRole("button", { name: "Save" }).click();
+    await rename.waitFor({ state: "hidden", timeout: 10_000 });
+    await page.unroute("**/deliveries?*", slow);
+    await page.getByText("Renamed to Website form").waitFor();
+    await page.getByRole("button", { name: "Rename" }).click();
+    assert.equal(await rename.getByLabel("Name").inputValue(), "Website form");
+    // What was typed and thrown away is not there the next time.
+    await rename.getByLabel("Name").fill("Something else");
+    await rename.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Rename" }).click();
+    assert.equal(await rename.getByLabel("Name").inputValue(), "Website form");
+    await rename.getByRole("button", { name: "Cancel" }).click();
     await rename.waitFor({ state: "hidden" });
     await page.getByRole("heading", { name: /Website form/ }).waitFor();
 

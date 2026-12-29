@@ -155,7 +155,9 @@ export function RenameDialog({
   onDone: (message: string) => void;
 }) {
   const workspaceId = useWorkspaceId();
-  const [name, setName] = useState(connection.displayName);
+  // Null until something is typed, so that the field shows the name as it is now, whoever changed it.
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? connection.displayName;
   const [fieldError, setFieldError] = useState<string>();
   const save = useIntegrationsCommand(workspaceId, (displayName: string) =>
     integrationsApi.rename(workspaceId, connection.id, { expectedVersion: connection.version, displayName }),
@@ -164,7 +166,7 @@ export function RenameDialog({
     if (save.isPending) return;
     onOpenChange(next);
     if (!next) {
-      setName(connection.displayName);
+      setTyped(null);
       setFieldError(undefined);
       save.reset();
     }
@@ -198,7 +200,7 @@ export function RenameDialog({
             value={name}
             maxLength={200}
             disabled={save.isPending}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setTyped(event.target.value)}
             error={fieldError}
           />
           {errorOf(save.error)}

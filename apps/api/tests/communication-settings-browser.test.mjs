@@ -186,6 +186,10 @@ test("TC-COM-008 Settings → Inboxes and My mailbox in Chromium", async (t) => 
     const members = page.getByRole("dialog", { name: "Members of Sales inbox" });
     await members.getByRole("checkbox", { name: /Daniel Reyes/ }).focus();
     await page.keyboard.press("Space");
+    // The list is read again after each change. Someone fast makes the next change before the answer is there.
+    const held = [];
+    const hold = (route) => (route.request().method() === "GET" ? new Promise((resolve) => held.push(resolve)).then(() => route.continue().catch(() => {})) : route.continue());
+    await page.route("**/inboxes", hold);
     await members.getByRole("button", { name: "Save members" }).press("Enter");
     await page.getByRole("status").filter({ hasText: "Sales inbox now has 1 member." }).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Actions for Sales inbox", "focus returns to the menu button");
@@ -197,7 +201,10 @@ test("TC-COM-008 Settings → Inboxes and My mailbox in Chromium", async (t) => 
     await boxes.getByRole("checkbox", { name: /sales@lanternbay\.test/ }).focus();
     await page.keyboard.press("Space");
     await boxes.getByRole("button", { name: "Save mailboxes" }).press("Enter");
-    await page.getByRole("status").filter({ hasText: "Sales inbox is fed by 1 mailbox." }).waitFor();
+    await page.getByRole("status").filter({ hasText: "Sales inbox is fed by 1 mailbox." }).waitFor({ timeout: 10_000 });
+    assert.ok(held.length > 0, "the list was not asked again");
+    await page.unroute("**/inboxes", hold);
+    for (const go of held) go();
     await row.getByText("sales@lanternbay.test").waitFor();
     const fed = page.getByRole("table", { name: "Shared mailboxes" }).getByRole("row", { name: /sales@lanternbay\.test/ });
     await fed.getByText("Sales inbox").waitFor();

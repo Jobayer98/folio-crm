@@ -174,8 +174,8 @@ export function ConnectionDetail() {
           {data.revokedAt && <Fact label="Disconnected">{formatInZone(data.revokedAt, zone)}</Fact>}
         </dl>
       </section>
-      <RenameDialog key={`rename-${data.version}`} connection={data} open={dialog === "rename"} onOpenChange={(open) => setDialog(open ? "rename" : null)} onDone={setToast} />
-      {/* Not keyed on the version: the refresh after a rotation must not remount it while the new secret is shown. */}
+      {/* None of these is keyed on the version: the refresh after a change would remount it before it reports success. */}
+      <RenameDialog connection={data} open={dialog === "rename"} onOpenChange={(open) => setDialog(open ? "rename" : null)} onDone={setToast} />
       <RotateSecretDialog
         connection={data}
         open={dialog === "rotate"}
@@ -183,7 +183,6 @@ export function ConnectionDetail() {
         onDone={setToast}
         zoneFormat={(iso) => formatInZone(iso, zone)}
       />
-      {/* Not keyed on the version: the refresh after disconnecting would remount it before it reports success. */}
       <DisconnectDialog
         connection={data}
         open={dialog === "disconnect"}

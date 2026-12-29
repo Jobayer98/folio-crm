@@ -33,7 +33,7 @@ import { type ChannelAccount, communicationApi, type Inbox } from "./api";
 import { storedFrom, strategyDescription, strategyLabel } from "./labels";
 import { ConnectMailbox, MailboxTable, useConnectedToast } from "./mailboxes";
 import { TemplatesSection } from "./templates";
-import { useChannelAccounts, useCommunicationCommand, useInboxes, useMailboxProviders } from "./queries";
+import { useChannelAccounts, useCommunicationCommand, useInboxCommand, useInboxes, useMailboxProviders } from "./queries";
 
 export const inboxesDescription =
   "Members of an inbox see all its conversations; others see a conversation only through a record they can see. Only owners and admins see this.";
@@ -327,7 +327,7 @@ function InboxDialog({ inbox, onClose, onDone, returnFocusTo }: Closing & { inbo
   const [teamId, setTeamId] = useState(inbox?.team?.id ?? "");
   const [strategy, setStrategy] = useState<Inbox["assignmentStrategy"]>(inbox?.assignmentStrategy ?? "UNASSIGNED");
   const [errors, setErrors] = useState<{ name?: string; teamId?: string }>({});
-  const save = useCommunicationCommand(workspaceId, (body: Record<string, unknown>) =>
+  const save = useInboxCommand(workspaceId, (body: Record<string, unknown>) =>
     inbox
       ? communicationApi.updateInbox(workspaceId, inbox.id, body as { expectedVersion: number })
       : communicationApi.createInbox(workspaceId, body as { name: string }),
@@ -438,7 +438,7 @@ function MembersDialog({ inbox, onClose, onDone, returnFocusTo }: Closing & { in
   const workspaceId = useWorkspaceId();
   const members = useMembers(workspaceId);
   const [chosen, setChosen] = useState(() => new Set(inbox.members.map((member) => member.membershipId)));
-  const save = useCommunicationCommand(workspaceId, (membershipIds: string[]) =>
+  const save = useInboxCommand(workspaceId, (membershipIds: string[]) =>
     communicationApi.setMembers(workspaceId, inbox.id, { expectedVersion: inbox.version, membershipIds }),
   );
   const active: Member[] = (members.data?.pages.flatMap((page) => page.data) ?? []).filter((member) => member.status === "ACTIVE");
@@ -511,7 +511,7 @@ function MembersDialog({ inbox, onClose, onDone, returnFocusTo }: Closing & { in
 function MailboxesDialog({ inbox, feedable, onClose, onDone, returnFocusTo }: Closing & { inbox: Inbox; feedable: readonly ChannelAccount[] }) {
   const workspaceId = useWorkspaceId();
   const [chosen, setChosen] = useState(() => new Set(inbox.channels.map((channel) => channel.id)));
-  const save = useCommunicationCommand(workspaceId, (channelAccountIds: string[]) =>
+  const save = useInboxCommand(workspaceId, (channelAccountIds: string[]) =>
     communicationApi.setChannels(workspaceId, inbox.id, { expectedVersion: inbox.version, channelAccountIds }),
   );
   const offered = feedable.filter((account) => account.status !== "DISCONNECTED" || chosen.has(account.id));
