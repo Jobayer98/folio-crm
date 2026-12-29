@@ -14,11 +14,13 @@ import { useMedia, useStored } from "./preferences";
 import { SearchDialog, searchWords } from "./search";
 import { usePageInfo, useSession } from "./session";
 import { ShortcutsDialog, useShortcuts } from "./shortcuts";
+import { useTicketOverview } from "./ticket-counts";
 
 /** The frame around every page behind the sign-in: sidebar, bar, search, shortcuts and account menu. */
 export function Shell({ children }: { children: ReactNode }) {
   const { me, can } = useSession();
   const deadJobs = usePlatformStatus().data?.data.deadJobs ?? 0;
+  const openTickets = useTicketOverview().data?.open ?? 0;
   const pathname = usePathname();
   const phone = useMedia("(max-width: 899.98px)");
   const narrow = useMedia("(max-width: 1199.98px)");
@@ -117,7 +119,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   </button>
                   <ul className="sb-items" id={`sb-${group.id}`} hidden={!expanded && !collapsed}>
                     {group.items.map((item) => {
-                      const count = item.href === "/jobs" && deadJobs > 0 ? { value: deadJobs, text: plural(deadJobs, "dead job") } : undefined;
+                      const count = countOf(item.href, deadJobs, openTickets);
                       return (
                         <li key={item.href}>
                           {named(
@@ -131,7 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
                               <Icon of={item.icon} />
                               <span className="label">{item.label}</span>
                               {count && (
-                                <span className="sb-count" data-tone="danger">
+                                <span className="sb-count" data-tone={count.tone}>
                                   {number(count.value)}
                                 </span>
                               )}
@@ -212,6 +214,13 @@ export function Shell({ children }: { children: ReactNode }) {
       <ShortcutsDialog open={showingShortcuts} onOpenChange={setShowingShortcuts} groups={groups} />
     </>
   );
+}
+
+/** What waits behind a page of the menu. */
+function countOf(href: string, deadJobs: number, openTickets: number) {
+  if (href === "/jobs" && deadJobs > 0) return { value: deadJobs, text: plural(deadJobs, "dead job"), tone: "danger" };
+  if (href === "/support" && openTickets > 0) return { value: openTickets, text: plural(openTickets, "open ticket"), tone: undefined };
+  return undefined;
 }
 
 const isCurrent = (href: string, pathname: string) => pathname === href || pathname.startsWith(`${href}/`);

@@ -9,7 +9,7 @@ export type Email = Schema["OperatorEmail"];
 export type EmailDetail = Schema["OperatorEmailDetail"];
 export type EmailText = Schema["OperatorEmailContents"];
 
-export const categoryNames: Record<Email["category"], string> = { ACCOUNT: "Account", SECURITY: "Security", INVITATIONS: "Invitations", SUBSCRIPTIONS: "Subscriptions", TASKS: "Tasks" };
+export const categoryNames: Record<Email["category"], string> = { ACCOUNT: "Account", SECURITY: "Security", INVITATIONS: "Invitations", SUBSCRIPTIONS: "Subscriptions", TASKS: "Tasks", SUPPORT: "Support" };
 export const versionName = (number: number) => (number === 0 ? "Standard text" : `Version ${number}`);
 
 export const EmailBadge = ({ usable, hasDraft }: { usable: boolean; hasDraft: boolean }) =>

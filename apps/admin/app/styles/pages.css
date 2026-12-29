@@ -121,3 +121,16 @@
 .crm-banner-icon { flex: none; margin-top: 0.1875rem; color: var(--tone); }
 .crm-banner-text { margin: 0; color: var(--text-2); }
 .picked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
+/* ---------- Customer Support: customer, Folio and note differ in colour, border and badge. ---------- */
+.ticket-cell { max-width: 20rem; }
+.thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.message { display: flex; gap: var(--s-3); min-width: 0; }
+.bubble { flex: 1; min-width: 0; padding: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); font-size: var(--text-sm); }
+.bubble-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message[data-kind="SUPPORT"] .bubble { background: var(--primary-tint); border-color: var(--primary-tint-2); }
+.message[data-kind="NOTE"] .bubble { background: var(--warning-tint); border: 1px dashed var(--warning-line); }
+.bubble-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-1); }
+.bubble-head time { margin-left: auto; }
+.composer[data-mode="notes"] { border-color: var(--warning-line); }
+.composer[data-mode="notes"] .textarea { background: var(--warning-tint); }

@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Ban, Bell, Building2, CalendarRange, CircleCheck, CreditCard, Cpu, TriangleAlert } from "lucide-react";
+import { Ban, Bell, Building2, CalendarRange, CircleCheck, CreditCard, Cpu, LifeBuoy, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Popover } from "radix-ui";
 import { useState } from "react";
@@ -23,6 +23,7 @@ const kinds: Record<Notice["kind"], { title: string; icon: LucideIcon; tone?: "d
   INCIDENT: { title: "Incident", icon: TriangleAlert, tone: "danger" },
   DEAD_JOB: { title: "Dead background job", icon: Cpu, tone: "danger" },
   WEEKLY_SUMMARY: { title: "Weekly summary", icon: CalendarRange },
+  UNASSIGNED_TICKET: { title: "New ticket, not assigned yet", icon: LifeBuoy },
 };
 
 /** What the notice is about and where that can be seen; without an address there is nothing left to see, or no right to. */
@@ -33,6 +34,7 @@ function about({ kind, target, label }: Notice, can: Session["can"]): { text: st
     const last = new Date(Date.parse(label) + 6 * 86_400_000).toISOString().slice(0, 10);
     return { text: `${date(label)} to ${date(last)}`, href: `/overview?date=custom&from=${label}&to=${last}` };
   }
+  if (kind === "UNASSIGNED_TICKET") return { text: label ?? "A business that was erased since", ...(label && target && { href: `/support/${target}` }) };
   return { text: label ?? "A business that was erased since", ...(label && target && can("businesses.view") && { href: `/businesses/${target}` }) };
 }
 

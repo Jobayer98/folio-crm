@@ -1,8 +1,9 @@
-import { Blocks, CircleCheck, CircleMinus, Flag, FlaskConical, History, Hourglass, type LucideIcon, Package, PowerOff, UserCheck } from "lucide-react";
+import { Blocks, CircleCheck, CircleMinus, Flag, FlaskConical, History, Hourglass, LifeBuoy, type LucideIcon, Package, PowerOff, UserCheck } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Schema } from "../lib/api";
 import { dateTime, plural } from "../lib/format";
+import { ticketPriorities, ticketStatuses } from "./ticket-status";
 import { Badge, Icon, State, Timeline } from "./ui";
 
 export type Availability = Schema["OperatorModule"]["availability"];
@@ -63,6 +64,16 @@ export const AccessChain = ({ details = [] }: { details?: readonly ReactNode[] }
 
 type Entry = Schema["OperatorFeatureHistoryEntry"];
 
+const labelIn = (labels: Record<string, { label: string }>, value: unknown) => labels[String(value)]?.label ?? "?";
+function ticketText(before: Entry["before"], after: Entry["after"]): string {
+  const parts = [
+    after?.status !== undefined && `status ${labelIn(ticketStatuses, before?.status)} → ${labelIn(ticketStatuses, after.status)}`,
+    after?.priority !== undefined && `priority ${labelIn(ticketPriorities, before?.priority)} → ${labelIn(ticketPriorities, after.priority)}`,
+    after?.assignee !== undefined && (after.assignee ? `assigned to ${after.assignee}` : "taken from its assignee"),
+  ].filter((part) => typeof part === "string");
+  const text = parts.join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 const environmentName = (value: unknown) => (value === "staging" ? "Staging" : "Production");
 const availabilityName = (value: unknown) => availabilities[value as Availability]?.label ?? "?";
 function changeText({ action, before, after, businessName }: Entry): string {
@@ -92,6 +103,12 @@ function changeText({ action, before, after, businessName }: Entry): string {
       return `Scheduled for ${typeof after?.startsAt === "string" ? dateTime(after.startsAt) : "later"}`;
     case "announcement.archive":
       return "Archived";
+    case "ticket.reply":
+      return after?.assignee ? "Answered, and took the ticket" : "Answered";
+    case "ticket.note":
+      return "Internal note added";
+    case "ticket.update":
+      return ticketText(before, after);
     default:
       return action;
   }
@@ -106,7 +123,7 @@ export const ChangeHistory = ({ entries, empty }: { entries: readonly Entry[]; e
       <Timeline
         items={entries.map((entry) => ({
           key: entry.id,
-          icon: entry.action.startsWith("module.") ? Blocks : Flag,
+          icon: entry.action.startsWith("module.") ? Blocks : entry.action.startsWith("ticket.") ? LifeBuoy : Flag,
           title: changeText(entry),
           meta: (
             <>

@@ -1,7 +1,7 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Building2, ChevronRight, CircleCheck, Cpu, History, Hourglass, TriangleAlert, Wallet } from "lucide-react";
+import { Building2, ChevronRight, CircleCheck, Cpu, History, Hourglass, LifeBuoy, TriangleAlert, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
@@ -90,7 +90,7 @@ function PlatformOverview() {
 /** Which parts the role has, known before the first answer so that nothing appears that then goes away. */
 function partsOf(can: Session["can"]) {
   const [businesses, subscriptions, revenue, health, audit] = [can("businesses.view"), can("subscriptions.view"), can("billing.view"), can("operations.view"), can("audit.view")];
-  return { figures: businesses || subscriptions || revenue || can("users.view"), attention: health || subscriptions, businesses, subscriptions, revenue, health, audit };
+  return { figures: businesses || subscriptions || revenue || can("users.view"), attention: health || subscriptions || can("support.view"), businesses, subscriptions, revenue, health, audit };
 }
 const days = (from: string, to: string) => (from === to ? date(from) : `${date(from)} to ${date(to)}`);
 
@@ -196,6 +196,7 @@ function alertsOf({ attention, revenue }: Overview, can: Session["can"]): Alert[
   if (attention.deadJobs) alerts.push({ key: "jobs", icon: Cpu, tone: "danger", title: plural(attention.deadJobs, "dead job"), detail: "Failed at every attempt", href: "/jobs?status=dead" });
   if (attention.pastDue) alerts.push({ key: "past-due", icon: Wallet, tone: "warning", title: plural(attention.pastDue, "past-due subscription"), detail: unpaid.length ? `${unpaid.join(" and ")} unpaid` : "The last payment failed", href: subscriptions("PAST_DUE") });
   if (attention.trialsEnding) alerts.push({ key: "trials", icon: Hourglass, tone: "info", title: `${plural(attention.trialsEnding, "trial")} ${attention.trialsEnding === 1 ? "ends" : "end"} within 3 days`, detail: "Read-only afterwards, unless they choose a plan", href: subscriptions("TRIALING") });
+  if (attention.unassignedTickets) alerts.push({ key: "tickets", icon: LifeBuoy, tone: "warning", title: plural(attention.unassignedTickets, "unassigned ticket"), detail: "Nobody at Folio has taken it yet", href: "/support?assignee=none&status=OPEN,PENDING,ON_HOLD" });
   return alerts;
 }
 
