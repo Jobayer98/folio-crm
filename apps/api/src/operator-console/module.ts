@@ -1,9 +1,13 @@
 import { Module } from "@nestjs/common";
+import { AuthModule } from "../auth/module.js";
 import { BillingModule } from "../billing/module.js";
+import { TenancyModule } from "../tenancy/module.js";
 import { OperatorGuard } from "./access.js";
 import { OperatorAccount } from "./account.js";
 import { OperatorAudit } from "./audit.js";
 import { AdministratorsController } from "./administrators-controller.js";
+import { AnnouncementsController } from "./announcements-controller.js";
+import { Announcements } from "./announcements.js";
 import { AuthenticatorKeys } from "./authenticator-keys.js";
 import { BackgroundJobs } from "./background-jobs.js";
 import { BillingRecordsController } from "./billing-controller.js";
@@ -21,6 +25,7 @@ import { Flags } from "./flags.js";
 import { SystemHealth } from "./health.js";
 import { OperatorLog } from "./log.js";
 import { OperatorMail } from "./mail.js";
+import { MemberAnnouncements, MemberAnnouncementsController } from "./member-announcements.js";
 import { Modules } from "./modules.js";
 import { Notices } from "./notices.js";
 import { Operators } from "./operators.js";
@@ -43,8 +48,8 @@ import { Users } from "./users.js";
 
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
-  imports: [BillingModule],
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates],
+  imports: [AuthModule, TenancyModule, BillingModule],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController, AnnouncementsController, MemberAnnouncementsController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates, Announcements, MemberAnnouncements],
 })
 export class OperatorConsoleModule {}

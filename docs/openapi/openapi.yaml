@@ -359,6 +359,18 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailRestoration"
   "/api/v1/operator/system-emails/{emailKey}/test":
     $ref: "./modules/operator-console/paths.yaml#/operatorSystemEmailTest"
+  "/api/v1/operator/announcements":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncements"
+  "/api/v1/operator/announcement-plans":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncementPlans"
+  "/api/v1/operator/announcement-reach":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncementReach"
+  "/api/v1/operator/announcements/{announcementId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncement"
+  "/api/v1/operator/announcements/{announcementId}/publish":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncementPublication"
+  "/api/v1/operator/announcements/{announcementId}/archive":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncementArchive"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -721,6 +733,10 @@ paths:
     $ref: "./modules/notifications/paths.yaml#/markRead"
   "/api/v1/workspaces/{workspaceId}/me/notification-preferences":
     $ref: "./modules/notifications/paths.yaml#/preferences"
+  "/api/v1/workspaces/{workspaceId}/me/announcements":
+    $ref: "./modules/operator-console/paths.yaml#/myAnnouncements"
+  "/api/v1/workspaces/{workspaceId}/me/announcements/{announcementId}/dismiss":
+    $ref: "./modules/operator-console/paths.yaml#/myAnnouncementDismissal"
   "/api/v1/workspaces/{workspaceId}/channel-accounts":
     $ref: "./modules/communication/paths.yaml#/channelAccounts"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/providers":

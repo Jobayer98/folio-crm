@@ -2940,6 +2940,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List announcements
+         * @description `status` is `DRAFT`, `SCHEDULED`, `PUBLISHED` or `ARCHIVED`; `priority` is `INFO`, `IMPORTANT` or `CRITICAL`. Both take several values, separated by commas.
+         */
+        get: operations["listAnnouncements"];
+        put?: never;
+        /**
+         * Write an announcement as a draft
+         * @description Plain text for all businesses, up to 200 chosen ones, or plans (BR-OPS-034). A critical one has no end: it stays until it is archived. 409 BUSINESS_NOT_FOUND, PLAN_NOT_FOUND.
+         */
+        post: operations["createAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/announcement-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Name the plans an announcement can be for
+         * @description Every plan that was ever published, by name.
+         */
+        get: operations["listAnnouncementPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/announcement-reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the businesses an audience has now
+         * @description Active businesses only. Changes nothing.
+         */
+        post: operations["previewAnnouncementReach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/announcements/{announcementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an announcement with its audience and history
+         * @description With the names of the chosen businesses or plans, and how many active businesses it reaches now.
+         */
+        get: operations["getAnnouncement"];
+        /**
+         * Change a draft; a scheduled one becomes a draft again
+         * @description 409 ANNOUNCEMENT_PUBLISHED, ANNOUNCEMENT_ARCHIVED, BUSINESS_NOT_FOUND, PLAN_NOT_FOUND, VERSION_CONFLICT.
+         */
+        put: operations["updateAnnouncement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/announcements/{announcementId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show an announcement now, or from its start
+         * @description `NOW` replaces the start with this moment. `SCHEDULED` needs a start in the future; from then on it is shown without another step. 409 START_PASSED, END_PASSED, NOTHING_CHANGED, ANNOUNCEMENT_PUBLISHED, ANNOUNCEMENT_ARCHIVED, BUSINESS_NOT_FOUND, PLAN_NOT_FOUND, VERSION_CONFLICT.
+         */
+        post: operations["publishAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/announcements/{announcementId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an announcement out of the CRM for good
+         * @description It stays in the list. 409 ANNOUNCEMENT_ARCHIVED, VERSION_CONFLICT.
+         */
+        post: operations["archiveAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -6750,6 +6878,46 @@ export interface paths {
          */
         put: operations["updateNotificationPreferences"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/me/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folio's messages the caller has not closed
+         * @description Workspace-scoped read for any active member: what is published for all businesses, for this one or for its plan, from its start to its end. The most important first, then the latest; at most 20.
+         */
+        get: operations["listMyAnnouncements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/me/announcements/{announcementId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close one of Folio's messages for good
+         * @description Workspace-scoped command for any active member, for themselves. Repeating it changes nothing. 402 WORKSPACE_LOCKED while the workspace is read-only. 409 ANNOUNCEMENT_STAYS for an important or critical one; 404 for one the caller does not see.
+         */
+        post: operations["dismissAnnouncement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11927,6 +12095,127 @@ export interface components {
         OperatorEmailTestResponse: {
             data: components["schemas"]["OperatorEmailTest"];
         };
+        OperatorAnnouncement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            message: string;
+            /** @enum {string} */
+            priority: "INFO" | "IMPORTANT" | "CRITICAL";
+            /** @enum {string} */
+            audience: "ALL" | "BUSINESSES" | "PLANS";
+            /** @description How many businesses or plans were chosen. */
+            chosen: number;
+            /** @enum {string} */
+            status: "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+            /** @description Published, and its end has passed. */
+            ended: boolean;
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+            version: number;
+        };
+        OperatorAnnouncementListResponse: {
+            data: components["schemas"]["OperatorAnnouncement"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorAnnouncementInput: {
+            title: string;
+            message: string;
+            /** @enum {string} */
+            priority: "INFO" | "IMPORTANT" | "CRITICAL";
+            /** @enum {string} */
+            audience: "ALL" | "BUSINESSES" | "PLANS";
+            /** @description IDs of businesses or codes of plans; none for all. */
+            audienceIds: string[];
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+        };
+        OperatorAnnouncementTarget: {
+            /** @description The ID of a business or the code of a plan. */
+            id: string;
+            /** @description Null for one that is gone. */
+            name: string | null;
+        };
+        OperatorAnnouncementDetail: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            message: string;
+            /** @enum {string} */
+            priority: "INFO" | "IMPORTANT" | "CRITICAL";
+            /** @enum {string} */
+            audience: "ALL" | "BUSINESSES" | "PLANS";
+            /** @description How many businesses or plans were chosen. */
+            chosen: number;
+            /** @enum {string} */
+            status: "DRAFT" | "SCHEDULED" | "PUBLISHED" | "ARCHIVED";
+            /** @description Published, and its end has passed. */
+            ended: boolean;
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+            version: number;
+            targets: components["schemas"]["OperatorAnnouncementTarget"][];
+            /** @description Active businesses whose members would see it now. */
+            reach: number;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            history: components["schemas"]["OperatorFeatureHistoryEntry"][];
+        };
+        OperatorAnnouncementResponse: {
+            data: components["schemas"]["OperatorAnnouncementDetail"];
+        };
+        OperatorAnnouncementPlan: {
+            code: string;
+            name: string;
+        };
+        OperatorAnnouncementPlanListResponse: {
+            data: components["schemas"]["OperatorAnnouncementPlan"][];
+        };
+        OperatorAnnouncementReachInput: {
+            /** @enum {string} */
+            audience: "ALL" | "BUSINESSES" | "PLANS";
+            /** @description IDs of businesses or codes of plans; none for all. */
+            audienceIds: string[];
+        };
+        OperatorAnnouncementReach: {
+            businesses: number;
+        };
+        OperatorAnnouncementReachResponse: {
+            data: components["schemas"]["OperatorAnnouncementReach"];
+        };
+        OperatorAnnouncementUpdateInput: {
+            title: string;
+            message: string;
+            /** @enum {string} */
+            priority: "INFO" | "IMPORTANT" | "CRITICAL";
+            /** @enum {string} */
+            audience: "ALL" | "BUSINESSES" | "PLANS";
+            /** @description IDs of businesses or codes of plans; none for all. */
+            audienceIds: string[];
+            /** Format: date-time */
+            startsAt: string | null;
+            /** Format: date-time */
+            endsAt: string | null;
+            version: number;
+        };
+        OperatorAnnouncementPublishInput: {
+            version: number;
+            /** @enum {string} */
+            timing: "NOW" | "SCHEDULED";
+        };
+        OperatorAnnouncementArchiveInput: {
+            version: number;
+        };
         WorkspaceSuspension: {
             name: string;
             /** Format: date-time */
@@ -14114,6 +14403,20 @@ export interface components {
         UpdateNotificationPreferencesInput: {
             preferences: components["schemas"]["NotificationPreferenceChange"][];
         };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description Plain text. */
+            message: string;
+            /** @enum {string} */
+            priority: "INFO" | "IMPORTANT" | "CRITICAL";
+            /** @description False for an important or critical one, and for all while the workspace is read-only. */
+            dismissible: boolean;
+        };
+        AnnouncementListResponse: {
+            data: components["schemas"]["Announcement"][];
+        };
         /** @description Whether Folio can still reach the mailbox: its connection's status, last success and last error code. */
         ChannelAccountConnection: {
             /** @enum {string} */
@@ -15212,6 +15515,7 @@ export interface components {
         FlagEnvironment: "production" | "staging";
         OperatorProvider: string;
         OperatorEmailKey: string;
+        AnnouncementId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -20741,6 +21045,299 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorEmailTestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAnnouncements: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                priority?: string;
+                sort?: "title" | "-title" | "priority" | "-priority" | "status" | "-status" | "start" | "-start" | "end" | "-end";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of announcements. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAnnouncementInput"];
+            };
+        };
+        responses: {
+            /** @description The new draft. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAnnouncementPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementPlanListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewAnnouncementReach: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAnnouncementReachInput"];
+            };
+        };
+        responses: {
+            /** @description The number of businesses. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementReachResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The announcement. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAnnouncementUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The announcement as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    publishAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAnnouncementPublishInput"];
+            };
+        };
+        responses: {
+            /** @description The announcement as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    archiveAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAnnouncementArchiveInput"];
+            };
+        };
+        responses: {
+            /** @description The announcement as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAnnouncementResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];
@@ -30678,6 +31275,74 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listMyAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    dismissAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages that are left. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

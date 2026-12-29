@@ -13696,6 +13696,682 @@
         }
       }
     },
+    "/api/v1/operator/announcements": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listAnnouncements",
+        "x-operator-permission": "content.view",
+        "summary": "List announcements",
+        "description": "`status` is `DRAFT`, `SCHEDULED`, `PUBLISHED` or `ARCHIVED`; `priority` is `INFO`, `IMPORTANT` or `CRITICAL`. Both take several values, separated by commas.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "-title",
+                "priority",
+                "-priority",
+                "status",
+                "-status",
+                "start",
+                "-start",
+                "end",
+                "-end"
+              ],
+              "default": "-start"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of announcements.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "createAnnouncement",
+        "x-operator-permission": "content.manage",
+        "summary": "Write an announcement as a draft",
+        "description": "Plain text for all businesses, up to 200 chosen ones, or plans (BR-OPS-034). A critical one has no end: it stays until it is archived. 409 BUSINESS_NOT_FOUND, PLAN_NOT_FOUND.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorAnnouncementInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new draft.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/announcement-plans": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listAnnouncementPlans",
+        "x-operator-permission": "content.view",
+        "summary": "Name the plans an announcement can be for",
+        "description": "Every plan that was ever published, by name.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plans.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementPlanListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/announcement-reach": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "previewAnnouncementReach",
+        "x-operator-permission": "content.view",
+        "summary": "Count the businesses an audience has now",
+        "description": "Active businesses only. Changes nothing.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorAnnouncementReachInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The number of businesses.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementReachResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/announcements/{announcementId}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getAnnouncement",
+        "x-operator-permission": "content.view",
+        "summary": "Read an announcement with its audience and history",
+        "description": "With the names of the chosen businesses or plans, and how many active businesses it reaches now.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The announcement.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "updateAnnouncement",
+        "x-operator-permission": "content.manage",
+        "summary": "Change a draft; a scheduled one becomes a draft again",
+        "description": "409 ANNOUNCEMENT_PUBLISHED, ANNOUNCEMENT_ARCHIVED, BUSINESS_NOT_FOUND, PLAN_NOT_FOUND, VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorAnnouncementUpdateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The announcement as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/announcements/{announcementId}/publish": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "publishAnnouncement",
+        "x-operator-permission": "content.manage",
+        "summary": "Show an announcement now, or from its start",
+        "description": "`NOW` replaces the start with this moment. `SCHEDULED` needs a start in the future; from then on it is shown without another step. 409 START_PASSED, END_PASSED, NOTHING_CHANGED, ANNOUNCEMENT_PUBLISHED, ANNOUNCEMENT_ARCHIVED, BUSINESS_NOT_FOUND, PLAN_NOT_FOUND, VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorAnnouncementPublishInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The announcement as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/announcements/{announcementId}/archive": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "archiveAnnouncement",
+        "x-operator-permission": "content.manage",
+        "summary": "Take an announcement out of the CRM for good",
+        "description": "It stays in the list. 409 ANNOUNCEMENT_ARCHIVED, VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorAnnouncementArchiveInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The announcement as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorAnnouncementResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/webhook-deliveries": {
       "get": {
         "tags": [
@@ -34437,6 +35113,148 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/me/announcements": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listMyAnnouncements",
+        "summary": "List Folio's messages the caller has not closed",
+        "description": "Workspace-scoped read for any active member: what is published for all businesses, for this one or for its plan, from its start to its end. The most important first, then the latest; at most 20.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The messages.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/me/announcements/{announcementId}/dismiss": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "dismissAnnouncement",
+        "summary": "Close one of Folio's messages for good",
+        "description": "Workspace-scoped command for any active member, for themselves. Repeating it changes nothing. 402 WORKSPACE_LOCKED while the workspace is read-only. 409 ANNOUNCEMENT_STAYS for an important or critical one; 404 for one the caller does not see.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The messages that are left.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -56444,6 +57262,483 @@
           }
         }
       },
+      "OperatorAnnouncement": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "message",
+          "priority",
+          "audience",
+          "chosen",
+          "status",
+          "ended",
+          "startsAt",
+          "endsAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "IMPORTANT",
+              "CRITICAL"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "BUSINESSES",
+              "PLANS"
+            ]
+          },
+          "chosen": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many businesses or plans were chosen."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SCHEDULED",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "ended": {
+            "type": "boolean",
+            "description": "Published, and its end has passed."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorAnnouncementListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorAnnouncement"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorAnnouncementInput": {
+        "type": "object",
+        "required": [
+          "title",
+          "message",
+          "priority",
+          "audience",
+          "audienceIds",
+          "startsAt",
+          "endsAt"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "IMPORTANT",
+              "CRITICAL"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "BUSINESSES",
+              "PLANS"
+            ]
+          },
+          "audienceIds": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of businesses or codes of plans; none for all."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "OperatorAnnouncementTarget": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The ID of a business or the code of a plan."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for one that is gone."
+          }
+        }
+      },
+      "OperatorAnnouncementDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "message",
+          "priority",
+          "audience",
+          "chosen",
+          "status",
+          "ended",
+          "startsAt",
+          "endsAt",
+          "version",
+          "targets",
+          "reach",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "history"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "IMPORTANT",
+              "CRITICAL"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "BUSINESSES",
+              "PLANS"
+            ]
+          },
+          "chosen": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many businesses or plans were chosen."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SCHEDULED",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "ended": {
+            "type": "boolean",
+            "description": "Published, and its end has passed."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorAnnouncementTarget"
+            }
+          },
+          "reach": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Active businesses whose members would see it now."
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFeatureHistoryEntry"
+            }
+          }
+        }
+      },
+      "OperatorAnnouncementResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorAnnouncementDetail"
+          }
+        }
+      },
+      "OperatorAnnouncementPlan": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorAnnouncementPlanListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorAnnouncementPlan"
+            }
+          }
+        }
+      },
+      "OperatorAnnouncementReachInput": {
+        "type": "object",
+        "required": [
+          "audience",
+          "audienceIds"
+        ],
+        "properties": {
+          "audience": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "BUSINESSES",
+              "PLANS"
+            ]
+          },
+          "audienceIds": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of businesses or codes of plans; none for all."
+          }
+        }
+      },
+      "OperatorAnnouncementReach": {
+        "type": "object",
+        "required": [
+          "businesses"
+        ],
+        "properties": {
+          "businesses": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorAnnouncementReachResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorAnnouncementReach"
+          }
+        }
+      },
+      "OperatorAnnouncementUpdateInput": {
+        "type": "object",
+        "required": [
+          "title",
+          "message",
+          "priority",
+          "audience",
+          "audienceIds",
+          "startsAt",
+          "endsAt",
+          "version"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "IMPORTANT",
+              "CRITICAL"
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "BUSINESSES",
+              "PLANS"
+            ]
+          },
+          "audienceIds": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of businesses or codes of plans; none for all."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorAnnouncementPublishInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "timing"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "NOW",
+              "SCHEDULED"
+            ]
+          }
+        }
+      },
+      "OperatorAnnouncementArchiveInput": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "WorkspaceSuspension": {
         "type": "object",
         "required": [
@@ -64742,6 +66037,55 @@
           }
         }
       },
+      "Announcement": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "message",
+          "priority",
+          "dismissible"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "Plain text."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "IMPORTANT",
+              "CRITICAL"
+            ]
+          },
+          "dismissible": {
+            "type": "boolean",
+            "description": "False for an important or critical one, and for all while the workspace is read-only."
+          }
+        }
+      },
+      "AnnouncementListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Announcement"
+            }
+          }
+        }
+      },
       "ChannelAccountConnection": {
         "type": "object",
         "description": "Whether Folio can still reach the mailbox: its connection's status, last success and last error code.",
@@ -67493,6 +68837,15 @@
         "schema": {
           "type": "string",
           "maxLength": 50
+        }
+      },
+      "AnnouncementId": {
+        "name": "announcementId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "WebhookDeliveryId": {

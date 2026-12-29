@@ -400,6 +400,11 @@ OperatorEmailKey:
   in: path
   required: true
   schema: {type: string, maxLength: 50}
+AnnouncementId:
+  name: announcementId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
 FlagId:
   name: flagId
   in: path

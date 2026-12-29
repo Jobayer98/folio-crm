@@ -2691,3 +2691,132 @@ OperatorEmailRestoreInput:
   properties:
     version: {type: integer, minimum: 0}
     number: {type: integer, minimum: 0}
+OperatorAnnouncement:
+  type: object
+  required: [id, title, message, priority, audience, chosen, status, ended, startsAt, endsAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string, minLength: 1, maxLength: 70}
+    message: {type: string, minLength: 1, maxLength: 240}
+    priority: {type: string, enum: [INFO, IMPORTANT, CRITICAL]}
+    audience: {type: string, enum: [ALL, BUSINESSES, PLANS]}
+    chosen: {type: integer, minimum: 0, description: "How many businesses or plans were chosen."}
+    status: {type: string, enum: [DRAFT, SCHEDULED, PUBLISHED, ARCHIVED]}
+    ended: {type: boolean, description: "Published, and its end has passed."}
+    startsAt: {type: string, format: date-time, nullable: true}
+    endsAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+OperatorAnnouncementTarget:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, description: "The ID of a business or the code of a plan."}
+    name: {type: string, nullable: true, description: "Null for one that is gone."}
+OperatorAnnouncementDetail:
+  type: object
+  required: [id, title, message, priority, audience, chosen, status, ended, startsAt, endsAt, version, targets, reach, createdBy, createdAt, updatedAt, history]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string, minLength: 1, maxLength: 70}
+    message: {type: string, minLength: 1, maxLength: 240}
+    priority: {type: string, enum: [INFO, IMPORTANT, CRITICAL]}
+    audience: {type: string, enum: [ALL, BUSINESSES, PLANS]}
+    chosen: {type: integer, minimum: 0, description: "How many businesses or plans were chosen."}
+    status: {type: string, enum: [DRAFT, SCHEDULED, PUBLISHED, ARCHIVED]}
+    ended: {type: boolean, description: "Published, and its end has passed."}
+    startsAt: {type: string, format: date-time, nullable: true}
+    endsAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    targets: {type: array, items: {$ref: "#/OperatorAnnouncementTarget"}}
+    reach: {type: integer, minimum: 0, description: "Active businesses whose members would see it now."}
+    createdBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    history: {type: array, items: {$ref: "#/OperatorFeatureHistoryEntry"}}
+OperatorAnnouncementResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAnnouncementDetail"}
+OperatorAnnouncementListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorAnnouncement"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorAnnouncementPlan:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string}
+    name: {type: string}
+OperatorAnnouncementPlanListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorAnnouncementPlan"}}
+OperatorAnnouncementReach:
+  type: object
+  required: [businesses]
+  properties:
+    businesses: {type: integer, minimum: 0}
+OperatorAnnouncementReachResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAnnouncementReach"}
+OperatorAnnouncementInput:
+  type: object
+  required: [title, message, priority, audience, audienceIds, startsAt, endsAt]
+  properties:
+    title: {type: string, minLength: 1, maxLength: 70}
+    message: {type: string, minLength: 1, maxLength: 240}
+    priority: {type: string, enum: [INFO, IMPORTANT, CRITICAL]}
+    audience: {type: string, enum: [ALL, BUSINESSES, PLANS]}
+    audienceIds: {type: array, maxItems: 200, items: {type: string}, description: "IDs of businesses or codes of plans; none for all."}
+    startsAt: {type: string, format: date-time, nullable: true}
+    endsAt: {type: string, format: date-time, nullable: true}
+OperatorAnnouncementUpdateInput:
+  type: object
+  required: [title, message, priority, audience, audienceIds, startsAt, endsAt, version]
+  properties:
+    title: {type: string, minLength: 1, maxLength: 70}
+    message: {type: string, minLength: 1, maxLength: 240}
+    priority: {type: string, enum: [INFO, IMPORTANT, CRITICAL]}
+    audience: {type: string, enum: [ALL, BUSINESSES, PLANS]}
+    audienceIds: {type: array, maxItems: 200, items: {type: string}, description: "IDs of businesses or codes of plans; none for all."}
+    startsAt: {type: string, format: date-time, nullable: true}
+    endsAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+OperatorAnnouncementReachInput:
+  type: object
+  required: [audience, audienceIds]
+  properties:
+    audience: {type: string, enum: [ALL, BUSINESSES, PLANS]}
+    audienceIds: {type: array, maxItems: 200, items: {type: string}, description: "IDs of businesses or codes of plans; none for all."}
+OperatorAnnouncementPublishInput:
+  type: object
+  required: [version, timing]
+  properties:
+    version: {type: integer, minimum: 1}
+    timing: {type: string, enum: [NOW, SCHEDULED]}
+OperatorAnnouncementArchiveInput:
+  type: object
+  required: [version]
+  properties:
+    version: {type: integer, minimum: 1}
+Announcement:
+  type: object
+  required: [id, title, message, priority, dismissible]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string}
+    message: {type: string, description: "Plain text."}
+    priority: {type: string, enum: [INFO, IMPORTANT, CRITICAL]}
+    dismissible: {type: boolean, description: "False for an important or critical one, and for all while the workspace is read-only."}
+AnnouncementListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/Announcement"}}

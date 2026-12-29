@@ -18,6 +18,11 @@ type Facts = Record<string, unknown>;
 /** Everything the log can say was done: `<resource>.<what was done>`. A new kind of entry is added here first. */
 export const operatorActions = [
   "access.deny",
+  "announcement.archive",
+  "announcement.create",
+  "announcement.publish",
+  "announcement.schedule",
+  "announcement.update",
   "audit.export",
   "business.export",
   "business.reactivate",
@@ -103,7 +108,7 @@ export const operatorActions = [
   "user.unlock",
 ] as const;
 /** The kinds of things an entry can be about. */
-export const operatorResources = ["business", "coupon", "delivery", "email", "flag", "invoice", "job", "module", "operator", "payment", "plan", "provider", "role", "session", "subscription", "user"] as const;
+export const operatorResources = ["announcement", "business", "coupon", "delivery", "email", "flag", "invoice", "job", "module", "operator", "payment", "plan", "provider", "role", "session", "subscription", "user"] as const;
 export interface LogEntry {
   actor: LogActor;
   source: Source;

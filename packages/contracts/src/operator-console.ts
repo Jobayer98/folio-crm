@@ -571,3 +571,57 @@ export type OperatorEmailPublish = z.output<typeof operatorEmailPublish>;
 /** Number 0 is the text in the code. */
 export const operatorEmailRestore = z.strictObject({ version: emailVersion, number: z.int().min(0) });
 export type OperatorEmailRestore = z.output<typeof operatorEmailRestore>;
+
+export const operatorAnnouncementPriorities = ["INFO", "IMPORTANT", "CRITICAL"] as const;
+export type OperatorAnnouncementPriority = (typeof operatorAnnouncementPriorities)[number];
+export const operatorAnnouncementAudiences = ["ALL", "BUSINESSES", "PLANS"] as const;
+export type OperatorAnnouncementAudience = (typeof operatorAnnouncementAudiences)[number];
+export const operatorAnnouncementStatuses = ["DRAFT", "SCHEDULED", "PUBLISHED", "ARCHIVED"] as const;
+export type OperatorAnnouncementStatus = (typeof operatorAnnouncementStatuses)[number];
+export const operatorAnnouncementLimits = { title: 70, message: 240, targets: 200 } as const;
+const moment = z.iso.datetime({ offset: true, message: "Use a date and time." }).transform((value) => new Date(value));
+const audienceFields = {
+  audience: z.enum(operatorAnnouncementAudiences, "Choose who sees it."),
+  /** IDs of businesses or codes of plans; none for all. */
+  audienceIds: z.array(z.string().min(1).max(40).toLowerCase()).max(operatorAnnouncementLimits.targets, "Choose up to 200.").refine((ids) => new Set(ids).size === ids.length, "Name each one once."),
+};
+const announcementFields = z.strictObject({
+  title: line(operatorAnnouncementLimits.title, "Enter a title."),
+  // Shown as one paragraph, so line breaks are spaces.
+  message: z.string().transform((value) => value.replace(/\s+/g, " ")).pipe(line(operatorAnnouncementLimits.message, "Enter the message.")),
+  priority: z.enum(operatorAnnouncementPriorities, "Choose a priority."),
+  ...audienceFields,
+  /** Null: as soon as it is published. */
+  startsAt: moment.nullable(),
+  endsAt: moment.nullable(),
+});
+type Audience = { audience: OperatorAnnouncementAudience; audienceIds: string[] };
+function audienceRules({ audience, audienceIds }: Audience, context: z.RefinementCtx) {
+  const wrong = (message: string) => context.addIssue({ code: "custom", path: ["audienceIds"], message });
+  if (audience === "ALL" && audienceIds.length > 0) wrong("A message to all names no one.");
+  if (audience === "BUSINESSES" && audienceIds.length === 0) wrong("Choose at least one business.");
+  if (audience === "BUSINESSES" && !audienceIds.every((id) => z.uuid().safeParse(id).success)) wrong("Choose businesses from the list.");
+  if (audience === "PLANS" && audienceIds.length === 0) wrong("Choose at least one plan.");
+}
+function announcementRules(fields: Omit<z.output<typeof announcementFields>, "title" | "message">, context: z.RefinementCtx) {
+  audienceRules(fields, context);
+  const { priority, startsAt, endsAt } = fields;
+  if (priority === "CRITICAL" && endsAt) context.addIssue({ code: "custom", path: ["endsAt"], message: "A critical message stays until it is archived." });
+  if (startsAt && endsAt && endsAt <= startsAt) context.addIssue({ code: "custom", path: ["endsAt"], message: "Choose an end after the start." });
+}
+export const operatorAnnouncementCreate = announcementFields.superRefine(announcementRules);
+export type OperatorAnnouncementFields = z.output<typeof operatorAnnouncementCreate>;
+export const operatorAnnouncementUpdate = z.strictObject({ version, ...announcementFields.shape }).superRefine(announcementRules);
+export type OperatorAnnouncementUpdate = z.output<typeof operatorAnnouncementUpdate>;
+export const operatorAnnouncementReach = z.strictObject(audienceFields).superRefine(audienceRules);
+export type OperatorAnnouncementReach = z.output<typeof operatorAnnouncementReach>;
+/** At once, or at the start it names. */
+export const operatorAnnouncementTimings = ["NOW", "SCHEDULED"] as const;
+export const operatorAnnouncementPublish = z.strictObject({ version, timing: z.enum(operatorAnnouncementTimings, "Choose when.") });
+export type OperatorAnnouncementPublish = z.output<typeof operatorAnnouncementPublish>;
+export const operatorAnnouncementArchive = z.strictObject({ version });
+export const operatorAnnouncementSorts = ["title", "-title", "priority", "-priority", "status", "-status", "start", "-start", "end", "-end"] as const;
+export const operatorAnnouncementQuery = z.strictObject({
+  search: searchText, status: several(z.enum(operatorAnnouncementStatuses)), priority: several(z.enum(operatorAnnouncementPriorities)), sort: z.enum(operatorAnnouncementSorts).default("-start"), ...pages,
+});
+export type OperatorAnnouncementPage = z.output<typeof operatorAnnouncementQuery>;
