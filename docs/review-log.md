@@ -6667,3 +6667,28 @@ Baseline `26717e0`. REQ-OPS-022, BR-OPS-039, AC-OPS-084 to 088. Migration 0098 (
 **Not verified.** Anything about Stripe itself: no key is set. Paying on Stripe's page is a step by hand.
 
 **Handoff.** Once `STRIPE_SECRET_KEY` is in `.env`, run the check, fix what it finds, then ask the owner to approve phase 2.
+
+### 2026-12-29 · Three reliability fixes · REVIEW
+
+Baseline `fa6cb78`. Asked for by the owner. No migration, no contract change, no new dependency.
+
+| Problem | Cause | Fix |
+|---|---|---|
+| "Rename connection" stayed open after the name was saved | The refreshed connection had a new version, which rebuilt the dialog before it reported success | The dialog is no longer keyed on the version. The field shows the current name until something is typed |
+| Choosing an inbox's mailboxes right after its members gave 409 | The list still held the old version | The list takes the server's answer at once |
+| A request from the web apps failed now and then | The API closed a connection after 5 idle seconds, just as it was used again (see M34-C14) | 150 seconds, longer than Caddy's 2 minutes. When the API stops, idle and never used connections are closed at once |
+
+| Check | Result |
+|---|---|
+| New tests for both dialogs | Failed before the fix, pass after it |
+| `idle-connections` (3, new) | Pass: reuse after 6.5 idle seconds; stopping with a request running; stopping with a connection that was never used |
+| All server test files, in 2 parts | 1,475 passed, 2 failed (one check, counted with its parent), 1 skipped |
+| All browser test files, in 3 parts | 633 passed, 3 failed (two checks, counted with their parent) |
+| `erasure-runner`, `observability`, `foundation`, `pool`, workspace and architecture | Pass (9, 13, 5, 2, 20) |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass |
+
+**Failures.** `resilience`: Docker could not freeze a container. `shell-browser`: the test read the user menu before "My mailbox" was in it, and the next check followed from that. Both files pass alone (6, 18); neither was changed. An earlier full run found that the longer idle time held up the API's shutdown when a client had opened a connection without using it; fixed and tested as above.
+
+**Manual test.** Settings → Integrations → a connection → Rename: the dialog closes and the new name shows. Settings → Inboxes: choose members, then mailboxes at once; both are saved.
+
+**Not verified.** That the idle connections caused each earlier unexplained failure; behind Caddy on a server.
