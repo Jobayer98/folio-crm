@@ -408,9 +408,9 @@ export class ProviderIntakeController {
   }
 
   @Get(":provider")
-  handshake(@Req() req: Request, @Res() res: Response) {
+  async handshake(@Req() req: Request, @Res() res: Response) {
     const query = Object.fromEntries(Object.entries(req.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-    const answer = this.deliveries.handshake(String(req.params.provider ?? ""), query);
+    const answer = await this.deliveries.handshake(String(req.params.provider ?? ""), query);
     res.setHeader("Cache-Control", "no-store");
     if (answer === null) {
       res.status(404).json({ error: { code: "NOT_FOUND", message: "Not found.", requestId: errorReference() } });

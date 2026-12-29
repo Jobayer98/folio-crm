@@ -1,7 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { readStripeSettings } from "@folio/config/env";
-import { SafeHttp, SafeHttpError, type ProviderEndpoint } from "../platform/public.js";
+import { billingPlanVersions as versions } from "@folio/database/schema/billing";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { Database, ProviderSettings, ProviderTestFailed, SafeHttp, SafeHttpError, type ProviderEndpoint } from "../platform/public.js";
 import type { CouponTerms } from "./coupons.js";
 import {
   BillingProvider,
@@ -278,13 +280,73 @@ function page(url: unknown): string {
   return url;
 }
 
+const KEY = /^[sr]k_(test|live)_[A-Za-z0-9_]{8,}$/;
+const liveKey = (key: string) => KEY.exec(key)?.[1] === "live";
+
 /** Stripe Billing with its hosted checkout and portal, over the safe HTTP client. */
 @Injectable()
-export class Stripe extends BillingProvider {
+export class Stripe extends BillingProvider implements OnModuleInit {
   private readonly settings = readStripeSettings(process.env);
 
-  constructor(@Inject(SafeHttp) private readonly http: SafeHttp) {
+  constructor(
+    @Inject(SafeHttp) private readonly http: SafeHttp,
+    @Inject(Database) private readonly database: Database,
+    @Inject(ProviderSettings) private readonly providers: ProviderSettings,
+  ) {
     super();
+  }
+
+  onModuleInit() {
+    this.providers.register({
+      code: "stripe",
+      name: "Stripe",
+      category: "PAYMENTS",
+      clientIdVar: null,
+      secretVar: "STRIPE_SECRET_KEY",
+      // The signing secret and the mode come from the server, so a key alone does not start billing.
+      editable: this.settings ? "SECRET" : "NONE",
+      switchable: false,
+      connections: false,
+      scopes: [],
+      callbackPath: null,
+      webhook: { path: "/hooks/billing", source: "hook.billing", events: [...RELEVANT], secretVar: "STRIPE_WEBHOOK_SECRET" },
+      test: ({ secret }) => this.check(secret),
+    });
+  }
+
+  /** The key in use. A stored key of the other mode is never used: it was meant for another server setting. */
+  private async key(): Promise<string> {
+    if (!this.settings) throw new BillingProviderUnavailable("The server has no provider keys.", true);
+    const key = (await this.providers.app("stripe"))?.secret ?? this.settings.secretKey;
+    if (liveKey(key) !== this.settings.live) throw new BillingProviderUnavailable("The stored key is of another mode than the server's.", true);
+    return key;
+  }
+
+  /** Reads one of Folio's own prices with the key: another account does not have it. Without one, any list will do. */
+  private async check(secret: string): Promise<void> {
+    if (!KEY.test(secret)) throw new ProviderTestFailed("NOT_A_KEY");
+    if (liveKey(secret) !== this.live) throw new ProviderTestFailed("KEY_MODE_DIFFERENT");
+    const [known] = await this.database.run({}, (tx) =>
+      tx
+        .select({ id: sql<string>`coalesce(${versions.monthlyPriceId}, ${versions.yearlyPriceId})` })
+        .from(versions)
+        // Prices of the other mode exist only there.
+        .where(and(or(isNotNull(versions.monthlyPriceId), isNotNull(versions.yearlyPriceId)), or(isNull(versions.pricesLive), eq(versions.pricesLive, this.live))))
+        .orderBy(desc(versions.createdAt))
+        .limit(1),
+    );
+    const { status } = await this.http
+      .request(endpoint, {
+        connectionId: PLANS,
+        method: "GET",
+        url: `${API}/prices${known?.id ? `/${encodeURIComponent(known.id)}` : "?limit=1"}`,
+        headers: { Authorization: `Bearer ${secret}`, "Stripe-Version": VERSION },
+      })
+      .catch((error: unknown) => {
+        throw error instanceof SafeHttpError ? new ProviderTestFailed("UNREACHABLE") : error;
+      });
+    if (status === 200) return;
+    throw new ProviderTestFailed(status === 401 ? "CREDENTIALS_REFUSED" : status === 403 ? "NOT_PERMITTED" : status === 404 ? "ACCOUNT_DIFFERENT" : "UNEXPECTED_ANSWER");
   }
 
   get ready() {
@@ -651,7 +713,7 @@ export class Stripe extends BillingProvider {
 
   /** One request. The fields of a GET go to the query, those of a POST to the form body. */
   private async call<T>(workspaceId: string, method: "GET" | "POST" | "DELETE", path: string, fields: Record<string, string> = {}, idempotencyKey?: string): Promise<T> {
-    if (!this.settings) throw new BillingProviderUnavailable("The server has no provider keys.", true);
+    const key = await this.key();
     const form = new URLSearchParams(fields).toString();
     let answer: { status: number; body: Buffer };
     try {
@@ -660,7 +722,7 @@ export class Stripe extends BillingProvider {
         method,
         url: `${API}${path}${method === "GET" && form ? `?${form}` : ""}`,
         headers: {
-          Authorization: `Bearer ${this.settings.secretKey}`,
+          Authorization: `Bearer ${key}`,
           "Stripe-Version": VERSION,
           ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
           ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),

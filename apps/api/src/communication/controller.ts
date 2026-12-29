@@ -83,7 +83,7 @@ export class ChannelAccountsController {
   @ApiOperation({ operationId: "listMailboxProviders", summary: "List the mailbox providers this server offers" })
   @ApiOkResponse({ type: MailboxProviderListResponse })
   @errors(400, 401, 402, 403, 404, 429, 503)
-  providers(@Req() req: Request): MailboxProviderListResponse {
+  providers(@Req() req: Request): Promise<MailboxProviderListResponse> {
     noQuery(req);
     return this.accounts.providerList();
   }

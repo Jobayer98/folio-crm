@@ -2380,3 +2380,171 @@ OperatorFlagCheckResponse:
   required: [data]
   properties:
     data: {$ref: "./schemas.yaml#/OperatorFlagCheck"}
+OperatorProvider:
+  type: object
+  required: [code, name, category, status, connections, webhooks, connectedBusinesses, lastSuccessAt]
+  properties:
+    code: {type: string}
+    name: {type: string}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING, PAYMENTS, EMAIL]}
+    status: {type: string, enum: [READY, FAILING, DISABLED, NOT_SET_UP, UNKNOWN]}
+    connections:
+      type: object
+      nullable: true
+      required: [active, failing, needsReauth]
+      properties:
+        active: {type: integer, minimum: 0}
+        failing: {type: integer, minimum: 0}
+        needsReauth: {type: integer, minimum: 0}
+    webhooks:
+      type: object
+      nullable: true
+      required: [received, failed, lastReceivedAt]
+      properties:
+        received: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
+        lastReceivedAt: {type: string, format: date-time, nullable: true}
+    connectedBusinesses: {type: integer, minimum: 0, nullable: true}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+OperatorProviderListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorProvider"}}
+OperatorProviderDetail:
+  type: object
+  required: [code, name, category, status, connections, webhooks, connectedBusinesses, lastSuccessAt, enabled, switchable, editable, testable, source, clientId, secret, testedAt, testCode, testMessage, scopes, callbackUrl, webhook, version]
+  properties:
+    code: {type: string}
+    name: {type: string}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING, PAYMENTS, EMAIL]}
+    status: {type: string, enum: [READY, FAILING, DISABLED, NOT_SET_UP, UNKNOWN]}
+    connections:
+      type: object
+      nullable: true
+      required: [active, failing, needsReauth]
+      properties:
+        active: {type: integer, minimum: 0}
+        failing: {type: integer, minimum: 0}
+        needsReauth: {type: integer, minimum: 0}
+    webhooks:
+      type: object
+      nullable: true
+      required: [received, failed, lastReceivedAt]
+      properties:
+        received: {type: integer, minimum: 0}
+        failed: {type: integer, minimum: 0}
+        lastReceivedAt: {type: string, format: date-time, nullable: true}
+    connectedBusinesses: {type: integer, minimum: 0, nullable: true}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    enabled: {type: boolean}
+    switchable: {type: boolean}
+    editable: {type: string, enum: [APP, SECRET, NONE]}
+    testable: {type: boolean}
+    source: {type: string, nullable: true, enum: [CONSOLE, SERVER]}
+    clientId: {type: string, nullable: true}
+    secret:
+      type: object
+      nullable: true
+      required: [lastFour, replacedAt]
+      properties:
+        lastFour: {type: string, nullable: true, maxLength: 4}
+        replacedAt: {type: string, format: date-time, nullable: true}
+    testedAt: {type: string, format: date-time, nullable: true}
+    testCode: {type: string, nullable: true}
+    testMessage: {type: string, nullable: true}
+    scopes: {type: array, items: {type: string}}
+    callbackUrl: {type: string, nullable: true}
+    webhook:
+      type: object
+      nullable: true
+      required: [url, events, signingSecret]
+      properties:
+        url: {type: string}
+        events: {type: array, items: {type: string}}
+        signingSecret:
+          type: object
+          nullable: true
+          required: [lastFour]
+          properties:
+            lastFour: {type: string, nullable: true, maxLength: 4}
+    version: {type: integer, minimum: 0}
+OperatorProviderResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorProviderDetail"}
+OperatorProviderTest:
+  type: object
+  required: [ok, code, message, durationMs, testedAt]
+  properties:
+    ok: {type: boolean}
+    code: {type: string, nullable: true}
+    message: {type: string, nullable: true}
+    durationMs: {type: integer, minimum: 0}
+    testedAt: {type: string, format: date-time}
+OperatorProviderTestResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorProviderTest"}
+OperatorProviderConnection:
+  type: object
+  required: [id, business, scope, status, connectedAt, lastSuccessAt, lastErrorAt, lastErrorCode]
+  properties:
+    id: {type: string, format: uuid}
+    business: {$ref: "#/OperatorBusinessPerson"}
+    scope: {type: string, enum: [WORKSPACE, PERSONAL]}
+    status: {type: string, enum: [ACTIVE, ERROR, NEEDS_REAUTH, SUSPENDED, REVOKED]}
+    connectedAt: {type: string, format: date-time}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true}
+OperatorProviderConnectionListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorProviderConnection"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorProviderLogEntry:
+  type: object
+  required: [id, occurredAt, event, result, errorCode, operatorName, businessName, reason]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    event: {type: string}
+    result: {type: string, enum: [SUCCESS, FAILURE, DENIED]}
+    errorCode: {type: string, nullable: true}
+    operatorName: {type: string, nullable: true}
+    businessName: {type: string, nullable: true}
+    reason: {type: string, nullable: true}
+OperatorProviderLogListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorProviderLogEntry"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorProviderConfigurationInput:
+  type: object
+  required: [version, clientId, clientSecret, reason]
+  properties:
+    version: {type: integer, minimum: 0}
+    clientId: {type: string, minLength: 1, maxLength: 255}
+    clientSecret: {type: string, minLength: 8, maxLength: 512, writeOnly: true}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorProviderSecretInput:
+  type: object
+  required: [version, secret, reason]
+  properties:
+    version: {type: integer, minimum: 0}
+    secret: {type: string, minLength: 8, maxLength: 512, writeOnly: true}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorProviderSwitchInput:
+  type: object
+  required: [version, enabled, reason]
+  properties:
+    version: {type: integer, minimum: 0}
+    enabled: {type: boolean}
+    reason: {type: string, minLength: 10, maxLength: 500}

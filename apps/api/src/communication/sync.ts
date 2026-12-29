@@ -48,7 +48,7 @@ interface SyncRequest {
 }
 
 /** Why a sync stopped, as the account shows it. */
-type SyncError = "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "NO_ADAPTER" | "CURSOR_INVALID";
+type SyncError = "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "PROVIDER_DISABLED" | "NO_ADAPTER" | "CURSOR_INVALID";
 
 /**
  * Keeps each active mailbox in step with its provider (BR-COM-014): a sync job per account reads its changes from the
@@ -185,6 +185,7 @@ export class MailboxSync implements OnModuleInit {
       let more = true;
       for (let page = 0; more && page < PAGES; page++) {
         if (await this.entitlements.isHeld(workspaceId, undefined, "conversations")) return;
+        if (!(await this.providers.isOn(connection.provider))) return this.stopped(workspaceId, accountId, "PROVIDER_DISABLED");
         const changes = await adapter.inbound.changes(token, { address: account.address }, cursor, since);
         if (changes.cursor === "" || Buffer.byteLength(changes.cursor) > CURSOR_BYTES) return this.stopped(workspaceId, accountId, "CURSOR_INVALID");
         await this.take(account, changes.messages, async (messageId) => (await adapter.inbound.attachments?.(token, { address: account.address }, messageId)) ?? []);
@@ -204,6 +205,8 @@ export class MailboxSync implements OnModuleInit {
         await this.health.recordFailure(workspaceId, account.connectionId, "SYNC_FAILED");
         return this.stopped(workspaceId, accountId, "PROVIDER_UNAVAILABLE");
       }
+      // The cursor stays, so the sync goes on from it once the provider is back (BR-OPS-032).
+      if (error instanceof HttpException && codeOf(error) === "PROVIDER_DISABLED") return this.stopped(workspaceId, accountId, "PROVIDER_DISABLED");
       // The connection stopped receiving between the check and the token: nothing to record here.
       if (error instanceof HttpException && codeOf(error) === "CONNECTION_INACTIVE") return;
       throw error;

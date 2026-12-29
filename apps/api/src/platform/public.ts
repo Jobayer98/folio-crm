@@ -62,6 +62,20 @@ export {
   type PublicTarget,
   type PublicTargetHandler,
 } from "./public-endpoint.js";
+export {
+  ProviderSettings,
+  ProviderTestFailed,
+  lastFourOf,
+  lockProvider,
+  noteProviderTest,
+  providerRows,
+  serverApp,
+  setProviderEnabled,
+  storeProviderApp,
+  type ProviderApp,
+  type ProviderProfile,
+  type ProviderRow,
+} from "./provider-settings.js";
 export { PLATFORM_SCOPE, SealedSecretHolders, SecretVault, VaultError, type SealedSecret, type SealedSecretHolder, type SecretBinding } from "./vault.js";
 export {
   SafeHttp,
@@ -112,7 +126,7 @@ export { startTracing } from "./trace-export.js";
 export { JobBoard, queueNames, type JobRef, type JobView, type LiveJobStatus } from "./job-board.js";
 export { HealthMonitor } from "./health-monitor.js";
 export { HealthRecords } from "./health-records.js";
-export { DeliveryLog, type DeliveryFilter } from "./delivery-log.js";
+export { DeliveryLog, deliveryHealth, type DeliveryFilter } from "./delivery-log.js";
 export { JobQueues, type ScheduledJob } from "./queues.js";
 export { OutboxRelay, RelayDatabase } from "./relay.js";
 export { WorkerRuntime, type RuntimeOptions } from "./runtime.js";

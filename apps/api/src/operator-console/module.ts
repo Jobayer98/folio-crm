@@ -27,6 +27,8 @@ import { OverviewController } from "./overview-controller.js";
 import { Overview } from "./overview.js";
 import { PlansController } from "./plans-controller.js";
 import { Plans } from "./plans.js";
+import { ProvidersController } from "./providers-controller.js";
+import { Providers } from "./providers.js";
 import { OperatorPurge } from "./purge.js";
 import { OperatorRoles } from "./roles.js";
 import { SignIn } from "./sign-in.js";
@@ -40,7 +42,7 @@ import { Users } from "./users.js";
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
   imports: [BillingModule],
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers],
 })
 export class OperatorConsoleModule {}

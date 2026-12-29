@@ -523,3 +523,30 @@ export const operatorFlagCheckQuery = z.strictObject({ environment: environment.
 /** Why a business has a feature, or does not. */
 export const operatorFlagVerdicts = ["BUSINESS_CLOSED", "MODULE_HIDDEN", "STOPPED", "ENVIRONMENT_OFF", "EXCLUDED", "OUTSIDE_ROLLOUT", "NOT_IN_PLAN", "INCLUDED", "IN_ROLLOUT"] as const;
 export type OperatorFlagVerdict = (typeof operatorFlagVerdicts)[number];
+
+export const operatorProviderCategories = ["LEAD_SOURCE", "MAILBOX", "MESSAGING", "PAYMENTS", "EMAIL"] as const;
+/** `FAILING`: the credentials in use did not pass their last test, or the service does not answer. `UNKNOWN`: not measured. */
+export const operatorProviderStatuses = ["READY", "FAILING", "DISABLED", "NOT_SET_UP", "UNKNOWN"] as const;
+export type OperatorProviderStatus = (typeof operatorProviderStatuses)[number];
+export const operatorProviderCode = z.string().max(50).regex(/^[a-z]+(-[a-z]+)*$/);
+export const operatorProviderPage = z.strictObject(pages);
+export type OperatorProviderPage = z.output<typeof operatorProviderPage>;
+export const operatorConnectionStatuses = ["ACTIVE", "ERROR", "NEEDS_REAUTH", "SUSPENDED", "REVOKED"] as const;
+export const operatorProviderConnectionQuery = z.strictObject({ search: searchText, status: several(z.enum(operatorConnectionStatuses)), ...pages });
+export type OperatorProviderConnectionPage = z.output<typeof operatorProviderConnectionQuery>;
+
+/** `version` is 0 while nobody has changed the provider. */
+const providerVersion = z.int().min(0);
+const visible = /^[\x21-\x7e]+$/;
+const providerSecret = (empty: string) => z.string().trim().min(1, empty).min(8, "This is too short to be a secret.").max(512, "Use up to 512 characters.").regex(visible, "Leave out spaces and special characters.");
+export const operatorProviderConfiguration = z.strictObject({
+  version: providerVersion,
+  clientId: z.string().trim().min(1, "Enter the client ID.").max(255, "Use up to 255 characters.").regex(visible, "Leave out spaces and special characters."),
+  clientSecret: providerSecret("Enter the client secret."),
+  reason,
+});
+export type OperatorProviderConfiguration = z.output<typeof operatorProviderConfiguration>;
+export const operatorProviderSecret = z.strictObject({ version: providerVersion, secret: providerSecret("Enter the new secret."), reason });
+export type OperatorProviderSecret = z.output<typeof operatorProviderSecret>;
+export const operatorProviderSwitch = z.strictObject({ version: providerVersion, enabled: z.boolean(), reason });
+export type OperatorProviderSwitch = z.output<typeof operatorProviderSwitch>;

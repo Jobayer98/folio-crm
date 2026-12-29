@@ -2600,6 +2600,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List integration providers with their health
+         * @description The services Folio has an adapter for. Webhook numbers are those of the last seven days.
+         */
+        get: operations["listProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a provider and its settings
+         * @description No answer holds more of a secret than its last four characters, and none of a secret shorter than 12.
+         */
+        get: operations["getProvider"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a provider sent to its webhook
+         * @description Newest first, without content. Empty for a provider that sends none.
+         */
+        get: operations["listProviderDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the businesses connected to a provider
+         * @description The newest connections first. `search` is part of the business's name; `status` takes several values joined by commas.
+         */
+        get: operations["listProviderConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List changes, tests and failures of a provider
+         * @description What staff did with the provider, and the latest failure of each customer's connection as `connection.fail`. Newest first.
+         */
+        get: operations["listProviderLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the credentials in use with a harmless request
+         * @description A failed test is an answer, not an error. 409 PROVIDER_NOT_SET_UP without credentials or a test.
+         */
+        post: operations["testProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/configure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store the client ID and secret, if they pass a test
+         * @description The provider is asked first; until it accepts the new values the old ones stay in use. 409 PROVIDER_TEST_FAILED, PROVIDER_NOT_EDITABLE, SECRETS_OFF or VERSION_CONFLICT.
+         */
+        post: operations["configureProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the secret, if the new one passes a test
+         * @description The provider is asked first; until it accepts the new secret the old one stays in use. 409 PROVIDER_TEST_FAILED, PROVIDER_NOT_SET_UP, PROVIDER_NOT_EDITABLE, SECRETS_OFF or VERSION_CONFLICT.
+         */
+        post: operations["rotateProviderSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/providers/{provider}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a provider off for everyone, or on again
+         * @description Off, nobody can connect to it, sync and sending stop and its webhooks are refused; connections and their settings stay and go on once it is on. 409 PROVIDER_NOT_SWITCHABLE, NOTHING_CHANGED or VERSION_CONFLICT.
+         */
+        post: operations["setProviderEnabled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -11336,6 +11516,149 @@ export interface components {
             version: number;
             reason: string;
         };
+        OperatorProvider: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+            /** @enum {string} */
+            status: "READY" | "FAILING" | "DISABLED" | "NOT_SET_UP" | "UNKNOWN";
+            connections: {
+                active: number;
+                failing: number;
+                needsReauth: number;
+            } | null;
+            webhooks: {
+                received: number;
+                failed: number;
+                /** Format: date-time */
+                lastReceivedAt: string | null;
+            } | null;
+            connectedBusinesses: number | null;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+        };
+        OperatorProviderListResponse: {
+            data: components["schemas"]["OperatorProvider"][];
+        };
+        OperatorProviderDetail: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+            /** @enum {string} */
+            status: "READY" | "FAILING" | "DISABLED" | "NOT_SET_UP" | "UNKNOWN";
+            connections: {
+                active: number;
+                failing: number;
+                needsReauth: number;
+            } | null;
+            webhooks: {
+                received: number;
+                failed: number;
+                /** Format: date-time */
+                lastReceivedAt: string | null;
+            } | null;
+            connectedBusinesses: number | null;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            enabled: boolean;
+            switchable: boolean;
+            /** @enum {string} */
+            editable: "APP" | "SECRET" | "NONE";
+            testable: boolean;
+            /** @enum {string|null} */
+            source: "CONSOLE" | "SERVER" | null;
+            clientId: string | null;
+            secret: {
+                lastFour: string | null;
+                /** Format: date-time */
+                replacedAt: string | null;
+            } | null;
+            /** Format: date-time */
+            testedAt: string | null;
+            testCode: string | null;
+            testMessage: string | null;
+            scopes: string[];
+            callbackUrl: string | null;
+            webhook: {
+                url: string;
+                events: string[];
+                signingSecret: {
+                    lastFour: string | null;
+                } | null;
+            } | null;
+            version: number;
+        };
+        OperatorProviderResponse: {
+            data: components["schemas"]["OperatorProviderDetail"];
+        };
+        OperatorProviderConnection: {
+            /** Format: uuid */
+            id: string;
+            business: components["schemas"]["OperatorBusinessPerson"];
+            /** @enum {string} */
+            scope: "WORKSPACE" | "PERSONAL";
+            /** @enum {string} */
+            status: "ACTIVE" | "ERROR" | "NEEDS_REAUTH" | "SUSPENDED" | "REVOKED";
+            /** Format: date-time */
+            connectedAt: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCode: string | null;
+        };
+        OperatorProviderConnectionListResponse: {
+            data: components["schemas"]["OperatorProviderConnection"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorProviderLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            event: string;
+            /** @enum {string} */
+            result: "SUCCESS" | "FAILURE" | "DENIED";
+            errorCode: string | null;
+            operatorName: string | null;
+            businessName: string | null;
+            reason: string | null;
+        };
+        OperatorProviderLogListResponse: {
+            data: components["schemas"]["OperatorProviderLogEntry"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorProviderTest: {
+            ok: boolean;
+            code: string | null;
+            message: string | null;
+            durationMs: number;
+            /** Format: date-time */
+            testedAt: string;
+        };
+        OperatorProviderTestResponse: {
+            data: components["schemas"]["OperatorProviderTest"];
+        };
+        OperatorProviderConfigurationInput: {
+            version: number;
+            clientId: string;
+            clientSecret: string;
+            reason: string;
+        };
+        OperatorProviderSecretInput: {
+            version: number;
+            secret: string;
+            reason: string;
+        };
+        OperatorProviderSwitchInput: {
+            version: number;
+            enabled: boolean;
+            reason: string;
+        };
         WorkspaceSuspension: {
             name: string;
             /** Format: date-time */
@@ -13536,7 +13859,7 @@ export interface components {
             /** Format: date-time */
             lastSuccessAt: string | null;
             /** @enum {string|null} */
-            lastErrorCode: "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "NO_ADAPTER" | "CURSOR_INVALID" | null;
+            lastErrorCode: "GRANT_REFUSED" | "PROVIDER_UNAVAILABLE" | "PROVIDER_DISABLED" | "NO_ADAPTER" | "CURSOR_INVALID" | null;
             lagSeconds: number | null;
         };
         /** @description A mailbox Folio reads and sends from (BR-COM-001). connection is the health of the Integrations connection behind it; sync how far reading it has got; inboxId the inbox it feeds, if any. */
@@ -14619,6 +14942,7 @@ export interface components {
         ModuleKey: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
         FlagId: string;
         FlagEnvironment: "production" | "staging";
+        OperatorProvider: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -19526,6 +19850,325 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers, by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provider. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listProviderDeliveries: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deliveries on this page. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorDeliveryListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listProviderConnections: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connections on this page. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listProviderLogs: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries on this page. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderLogListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    testProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result, which is also kept and logged. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderTestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    configureProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorProviderConfigurationInput"];
+            };
+        };
+        responses: {
+            /** @description The provider as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    rotateProviderSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorProviderSecretInput"];
+            };
+        };
+        responses: {
+            /** @description The provider as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setProviderEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                provider: components["parameters"]["OperatorProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorProviderSwitchInput"];
+            };
+        };
+        responses: {
+            /** @description The provider as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorProviderResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

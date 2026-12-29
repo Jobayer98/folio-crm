@@ -72,7 +72,7 @@ export class Connections {
     );
     const byProvider = new Map(counts.map((row) => [row.provider, row]));
     return {
-      data: this.providers.enabled().map((descriptor) => ({
+      data: (await this.providers.enabled()).map((descriptor) => ({
         code: descriptor.code,
         name: descriptor.name,
         category: descriptor.category,

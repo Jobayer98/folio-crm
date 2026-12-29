@@ -51,10 +51,9 @@ export class ChannelAccounts implements OnModuleInit {
   }
 
   /** Mailbox providers this server offers, for the connect buttons. */
-  providerList(): { data: MailboxProvider[] } {
+  async providerList(): Promise<{ data: MailboxProvider[] }> {
     return {
-      data: this.providers
-        .enabled()
+      data: (await this.providers.enabled())
         .filter((descriptor) => descriptor.category === "MAILBOX")
         .map((descriptor) => ({ code: descriptor.code, name: descriptor.name })),
     };

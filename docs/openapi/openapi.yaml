@@ -325,6 +325,24 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorFlagTargets"
   "/api/v1/operator/flags/{flagId}/targets/{businessId}/remove":
     $ref: "./modules/operator-console/paths.yaml#/operatorFlagTargetRemoval"
+  "/api/v1/operator/providers":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviders"
+  "/api/v1/operator/providers/{provider}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProvider"
+  "/api/v1/operator/providers/{provider}/deliveries":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderDeliveries"
+  "/api/v1/operator/providers/{provider}/connections":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderConnections"
+  "/api/v1/operator/providers/{provider}/logs":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderLogs"
+  "/api/v1/operator/providers/{provider}/test":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderTest"
+  "/api/v1/operator/providers/{provider}/configure":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderConfiguration"
+  "/api/v1/operator/providers/{provider}/rotate-secret":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderSecret"
+  "/api/v1/operator/providers/{provider}/enabled":
+    $ref: "./modules/operator-console/paths.yaml#/operatorProviderSwitch"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":

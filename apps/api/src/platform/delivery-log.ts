@@ -46,6 +46,24 @@ const matching = ({ text, namedWorkspaces = [], source, status, from, to }: Deli
     to && lt(deliveries.receivedAt, to),
   );
 
+/** How the deliveries of each source went in the last seven days, and when one was last processed. */
+export async function deliveryHealth(tx: Transaction, sources: readonly string[]) {
+  if (sources.length === 0) return new Map<string, never>();
+  const rows = await tx
+    .select({
+      source: deliveries.source,
+      received: sql<number>`count(*)::int`,
+      failed: sql<number>`(count(*) filter (where ${deliveries.status} = 'FAILED'))::int`,
+      lastReceivedAt: sql<string>`max(${deliveries.receivedAt})`,
+      lastProcessedAt: sql<string | null>`max(${deliveries.processedAt}) filter (where ${deliveries.status} = 'PROCESSED')`,
+    })
+    .from(deliveries)
+    .where(and(inArray(deliveries.source, [...sources]), gte(deliveries.receivedAt, sql`statement_timestamp() - interval '7 days'`)))
+    .groupBy(deliveries.source);
+  const iso = (time: string) => new Date(time).toISOString();
+  return new Map(rows.map(({ source, ...row }) => [source, { ...row, lastReceivedAt: iso(row.lastReceivedAt), lastProcessedAt: row.lastProcessedAt && iso(row.lastProcessedAt) }]));
+}
+
 /**
  * The inbound ledger over all workspaces, for staff. The reads take the console's transaction, whose role sees neither
  * bodies nor the senders' IDs; what is said about a body is worked out in the delivery's own context.

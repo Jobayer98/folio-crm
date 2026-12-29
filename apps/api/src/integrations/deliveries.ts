@@ -85,14 +85,14 @@ export class Deliveries implements OnModuleInit {
         name: PROVIDER_WEBHOOK_ENDPOINT,
         lookup: async () => null,
         // The provider's app is the target; only an enabled provider with per-provider intake answers.
-        lookupProvider: (provider) => {
-          const found = this.providers.usable(provider);
+        lookupProvider: async (provider) => {
+          const found = await this.providers.usable(provider);
           return found?.descriptor.intake === "PER_APP" ? { id: provider, workspaceId: null, active: true } : null;
         },
         verify: async (target, req, raw) => {
-          const found = this.providers.usable(target.id);
+          const found = await this.providers.usable(target.id);
           // An address check carries no body and stores nothing; anything with a body must prove itself.
-          if (raw.length === 0) return this.validation(target.id, req) !== null;
+          if (raw.length === 0) return (await this.validation(target.id, req)) !== null;
           const secret = found?.descriptor.webhookSecretVar ? process.env[found.descriptor.webhookSecretVar] : undefined;
           return Boolean(secret && (await found?.adapter.verifier?.verify(raw, req.headers, [Buffer.from(secret)])));
         },
@@ -127,7 +127,7 @@ export class Deliveries implements OnModuleInit {
    * REJECTED with ROUTE_NOT_FOUND. Every row is committed before the provider hears back.
    */
   async receiveFromProvider(provider: string, raw: Buffer) {
-    const parser = this.providers.usable(provider)?.adapter.parser;
+    const parser = (await this.providers.usable(provider))?.adapter.parser;
     if (!parser) return;
     const source = `hook.${provider}`;
     for (const notice of parser.notices(raw)) {
@@ -149,14 +149,14 @@ export class Deliveries implements OnModuleInit {
   }
 
   /** The answer to a provider that checks its address with an empty POST, or null when the request is not that. */
-  validation(provider: string, req: Request): string | null {
+  async validation(provider: string, req: Request): Promise<string | null> {
     const query = Object.fromEntries(Object.entries(req.query).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-    return this.providers.usable(provider)?.adapter.verifier?.validate?.(query) ?? null;
+    return (await this.providers.usable(provider))?.adapter.verifier?.validate?.(query) ?? null;
   }
 
   /** The provider's subscription check, answered only for an enabled per-provider intake. */
-  handshake(provider: string, query: Record<string, string>): string | null {
-    const found = this.providers.usable(provider);
+  async handshake(provider: string, query: Record<string, string>): Promise<string | null> {
+    const found = await this.providers.usable(provider);
     const token = found?.descriptor.verifyTokenVar ? process.env[found.descriptor.verifyTokenVar] : undefined;
     if (found?.descriptor.intake !== "PER_APP" || !token) return null;
     return found.adapter.verifier?.handshake?.(query, token) ?? null;

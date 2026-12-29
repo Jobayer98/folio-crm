@@ -390,6 +390,11 @@ ModuleKey:
   in: path
   required: true
   schema: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+OperatorProvider:
+  name: provider
+  in: path
+  required: true
+  schema: {type: string, maxLength: 50}
 FlagId:
   name: flagId
   in: path

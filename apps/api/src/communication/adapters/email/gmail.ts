@@ -5,6 +5,7 @@ import {
   IntegrationProviders,
   ProviderThrottled,
   ProviderUnavailable,
+  judgeCredentials,
   type NormalizedNotice,
   type ProviderAdapter,
   type ReceivedHeaders,
@@ -170,6 +171,7 @@ export class Gmail implements OnModuleInit {
         ceilingByCapability: {},
         // Pub/Sub signs with Google's keys: what the receiver holds is the identity it accepts, not a secret.
         webhookSecretVar: "GMAIL_PUSH_SERVICE_ACCOUNT",
+        webhookEvents: ["Gmail mailbox change (Pub/Sub)"],
         verification: { notePath: "docs/integrations/providers/gmail.md", verifiedOn: "2026-12-22" },
       },
       this.provider,
@@ -180,10 +182,10 @@ export class Gmail implements OnModuleInit {
   readonly provider: ProviderAdapter = {
     authorizer: {
       pkce: true,
-      authorizationUrl: ({ state, codeChallenge, redirectUri, scopes }) => {
+      authorizationUrl: async ({ state, codeChallenge, redirectUri, scopes }) => {
         const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
         url.search = new URLSearchParams({
-          client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+          client_id: (await this.providers.app("gmail")).clientId,
           redirect_uri: redirectUri,
           response_type: "code",
           scope: scopes.join(" "),
@@ -221,6 +223,11 @@ export class Gmail implements OnModuleInit {
       unsubscribe: async (accessToken) => {
         if (process.env.GMAIL_PUBSUB_TOPIC) await this.api(accessToken, "POST", "/stop", {});
       },
+    },
+    // Google looks at the registration first and at the grant after it, and no grant is spent on this.
+    check: async ({ clientId, secret }) => {
+      const { status, body } = await this.post(TOKEN, { client_id: clientId ?? "", client_secret: secret, grant_type: "refresh_token", refresh_token: "folio-credential-check" });
+      judgeCredentials(status, reasonOf(body));
     },
   };
 
@@ -346,8 +353,10 @@ export class Gmail implements OnModuleInit {
   }
 
   private async token(form: Record<string, string>) {
-    const { status, body } = await this.post(TOKEN, { client_id: process.env.GOOGLE_CLIENT_ID ?? "", client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "", ...form });
-    if (status === 400 && reasonOf(body) === "invalid_grant") throw new GrantRefused("Google refused the grant.");
+    const { clientId, clientSecret } = await this.providers.app("gmail");
+    const { status, body } = await this.post(TOKEN, { client_id: clientId, client_secret: clientSecret, ...form });
+    // `unauthorized_client`: the grant was given to another registration of Folio, before the client ID was replaced.
+    if (status >= 400 && status < 500 && ["invalid_grant", "unauthorized_client"].includes(reasonOf(body))) throw new GrantRefused("Google refused the grant.");
     if (status !== 200) throw new ProviderUnavailable(`Google's token endpoint answered ${status}.`);
     const granted = JSON.parse(body.toString("utf8")) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string };
     const scopes = (granted.scope ?? "").split(" ").filter(Boolean);

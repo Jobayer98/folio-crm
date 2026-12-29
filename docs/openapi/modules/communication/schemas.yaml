@@ -23,7 +23,7 @@ ChannelAccountSync:
   required: [lastSuccessAt, lastErrorCode, lagSeconds]
   properties:
     lastSuccessAt: {type: string, format: date-time, nullable: true}
-    lastErrorCode: {type: string, nullable: true, enum: [GRANT_REFUSED, PROVIDER_UNAVAILABLE, NO_ADAPTER, CURSOR_INVALID]}
+    lastErrorCode: {type: string, nullable: true, enum: [GRANT_REFUSED, PROVIDER_UNAVAILABLE, PROVIDER_DISABLED, NO_ADAPTER, CURSOR_INVALID]}
     lagSeconds: {type: integer, nullable: true, minimum: 0, maximum: 2147483647}
 ChannelAccountView:
   type: object

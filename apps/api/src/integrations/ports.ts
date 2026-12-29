@@ -1,3 +1,4 @@
+import { ProviderTestFailed, type ProviderApp } from "../platform/public.js";
 import type { NormalizedNotice } from "./notices.js";
 
 /**
@@ -32,7 +33,7 @@ export class ProviderThrottled extends ProviderUnavailable {}
 export interface Authorizer {
   /** Whether the provider supports PKCE (RFC 7636). */
   pkce: boolean;
-  authorizationUrl(input: { state: string; codeChallenge?: string; redirectUri: string; scopes: readonly string[] }): URL;
+  authorizationUrl(input: { state: string; codeChallenge?: string; redirectUri: string; scopes: readonly string[] }): URL | Promise<URL>;
   exchange(input: { code: string; codeVerifier?: string; redirectUri: string }): Promise<GrantedCredentials>;
   /** Throws `GrantRefused` when the provider says the grant is no longer valid. */
   refresh?(refreshToken: string): Promise<GrantedCredentials>;
@@ -62,10 +63,21 @@ export interface Subscriptions {
   unsubscribe(accessToken: string, accountId: string): Promise<void>;
 }
 
+/**
+ * Reads the answer to a refresh token that does not exist, which OAuth token endpoints refuse only after they accepted
+ * the client ID and secret. Any answer that does not say so counts as a failed test.
+ */
+export function judgeCredentials(status: number, reason: string): void {
+  if (status === 400 && reason === "invalid_grant") return;
+  throw new ProviderTestFailed(reason === "invalid_client" || reason === "unauthorized_client" ? "CREDENTIALS_REFUSED" : "UNEXPECTED_ANSWER");
+}
+
 /** What a provider's module supplies besides its descriptor. Each part is optional; the descriptor says which apply. */
 export interface ProviderAdapter {
   authorizer?: Authorizer;
   verifier?: WebhookVerifier;
   parser?: DeliveryParser;
   subscriptions?: Subscriptions;
+  /** A harmless request that shows whether Folio's own registration is accepted. Throws `ProviderTestFailed`. */
+  check?(app: ProviderApp): Promise<void>;
 }

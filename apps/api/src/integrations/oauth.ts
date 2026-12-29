@@ -92,7 +92,7 @@ export class OAuthConnections implements OnModuleInit {
     reauthorize?: { connectionId: string; expectedVersion: number },
     scope: ConnectionScope = "WORKSPACE",
   ) {
-    const registered = this.providers.usable(provider);
+    const registered = await this.providers.usable(provider);
     const authorizer = registered?.adapter.authorizer;
     if (!registered || !authorizer) throw notAvailable();
     if (scope === "PERSONAL" && registered.descriptor.category !== "MAILBOX") throw notAvailable();
@@ -140,7 +140,7 @@ export class OAuthConnections implements OnModuleInit {
         .returning({ expiresAt: states.expiresAt });
       return row?.expiresAt as Date;
     });
-    const url = authorizer.authorizationUrl({
+    const url = await authorizer.authorizationUrl({
       state,
       ...(verifier ? { codeChallenge: createHash("sha256").update(verifier).digest("base64url") } : {}),
       redirectUri: redirectUri(provider),
@@ -169,7 +169,7 @@ export class OAuthConnections implements OnModuleInit {
     const list = `/w/${stored.workspace_id}${scope === "PERSONAL" ? "/mailbox" : mailbox ? "/settings/inboxes" : "/settings/integrations"}`;
     try {
       if (typeof query.error === "string" || typeof query.code !== "string" || query.code.length > 2048) throw new CallbackFailure("OAUTH_DENIED");
-      const registered = this.providers.usable(provider);
+      const registered = await this.providers.usable(provider);
       const authorizer = registered?.adapter.authorizer;
       if (!registered || !authorizer) throw new CallbackFailure("PROVIDER_UNAVAILABLE");
       const verifier = stored.pkce_ciphertext

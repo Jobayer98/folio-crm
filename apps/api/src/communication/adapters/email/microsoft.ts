@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { GrantRefused, IntegrationProviders, ProviderThrottled, ProviderUnavailable, type NormalizedNotice, type ProviderAdapter } from "../../../integrations/public.js";
+import { GrantRefused, IntegrationProviders, ProviderThrottled, ProviderUnavailable, judgeCredentials, type NormalizedNotice, type ProviderAdapter } from "../../../integrations/public.js";
 import { Participants, SafeHttp, SafeHttpError, type ProviderEndpoint } from "../../../platform/public.js";
 import { AttachmentTooLarge, MailboxAdapters, SendRefused, type MailAddress, type MailAttachment, type MailboxChanges, type MailboxMessage, type OutboundMail } from "../../adapters.js";
 import { rfcMessage, textOfHtml } from "./mime.js";
@@ -110,6 +110,7 @@ export class Microsoft365 implements OnModuleInit {
         appConfig: ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"],
         ceilingByCapability: {},
         webhookSecretVar: "MICROSOFT_PUSH_SECRET",
+        webhookEvents: ["messages: created"],
         verification: { notePath: "docs/integrations/providers/microsoft.md", verifiedOn: "2026-12-22" },
       },
       this.provider,
@@ -121,10 +122,10 @@ export class Microsoft365 implements OnModuleInit {
   readonly provider: ProviderAdapter = {
     authorizer: {
       pkce: true,
-      authorizationUrl: ({ state, codeChallenge, redirectUri, scopes }) => {
+      authorizationUrl: async ({ state, codeChallenge, redirectUri, scopes }) => {
         const url = new URL(`${LOGIN}/authorize`);
         url.search = new URLSearchParams({
-          client_id: process.env.MICROSOFT_CLIENT_ID ?? "",
+          client_id: (await this.providers.app("microsoft")).clientId,
           redirect_uri: redirectUri,
           response_type: "code",
           response_mode: "query",
@@ -173,6 +174,10 @@ export class Microsoft365 implements OnModuleInit {
         if (!notificationUrl) return;
         for (const id of await this.ownSubscriptions(accessToken, notificationUrl)) await this.api(accessToken, "DELETE", `/subscriptions/${encodeURIComponent(id)}`);
       },
+    },
+    check: async ({ clientId, secret }) => {
+      const { status, body } = await this.askForToken(clientId ?? "", secret, { grant_type: "refresh_token", refresh_token: "folio-credential-check", scope: SCOPES.join(" ") });
+      judgeCredentials(status, parsed<{ error?: string }>(body)?.error ?? "");
     },
   };
 
@@ -301,13 +306,18 @@ export class Microsoft365 implements OnModuleInit {
     return value.flatMap((entry) => (entry.id && entry.notificationUrl === notificationUrl ? [entry.id] : []));
   }
 
-  private async token(form: Record<string, string>) {
-    const { status, body } = await this.call(endpoint, {
+  private askForToken(clientId: string, clientSecret: string, form: Record<string, string>) {
+    return this.call(endpoint, {
       method: "POST",
       url: `${LOGIN}/token`,
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ client_id: process.env.MICROSOFT_CLIENT_ID ?? "", client_secret: process.env.MICROSOFT_CLIENT_SECRET ?? "", ...form }).toString(),
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...form }).toString(),
     });
+  }
+
+  private async token(form: Record<string, string>) {
+    const { clientId, clientSecret } = await this.providers.app("microsoft");
+    const { status, body } = await this.askForToken(clientId, clientSecret, form);
     const answer = parsed<{ error?: string; access_token?: string; refresh_token?: string; expires_in?: number; scope?: string }>(body);
     if (answer?.error === "invalid_grant" || answer?.error === "interaction_required" || answer?.error === "consent_required") throw new GrantRefused("Microsoft refused the grant.");
     if (status !== 200 || !answer?.access_token) throw new ProviderUnavailable(`Microsoft's token endpoint answered ${status}.`);

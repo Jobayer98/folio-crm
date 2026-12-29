@@ -382,7 +382,7 @@ export class Attachments implements OnModuleInit {
     const refused = error instanceof AttachmentTooLarge ? "TOO_LARGE" : code ? refusals[code] : undefined;
     if (refused) return this.settle(ref, { state: refused });
     if (error instanceof GrantRefused) await this.tokens.refused(ref.workspaceId, connectionId);
-    if (error instanceof GrantRefused || error instanceof ProviderThrottled || code === "CONNECTION_INACTIVE" || code === "FILES_UNAVAILABLE") return this.later(ref, 5);
+    if (error instanceof GrantRefused || error instanceof ProviderThrottled || code === "CONNECTION_INACTIVE" || code === "PROVIDER_DISABLED" || code === "FILES_UNAVAILABLE") return this.later(ref, 5);
     log.warn("A file of an email could not be fetched.", { workspaceId: ref.workspaceId, errorCode: failureCode(error) });
     if (row.attempts + 1 >= ATTEMPTS) return this.settle(ref, { state: "FAILED" });
     // 5, 10, 20 and 40 minutes.

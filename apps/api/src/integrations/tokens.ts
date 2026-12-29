@@ -15,6 +15,8 @@ const REFRESH_AHEAD_MS = 5 * 60_000;
 const LOCK_MS = 60_000;
 const POLL_MS = 50;
 
+/** Staff switched the provider off for now. The connection keeps its status and goes on once it is back (BR-OPS-032). */
+const providerOff = () => apiError(409, "PROVIDER_DISABLED", "Folio has switched this provider off for now.");
 /** The connection does not make provider calls now (BR-INT-004), or it needs reauthorizing. */
 export const connectionInactive = () => apiError(409, "CONNECTION_INACTIVE", "This connection is not active.");
 
@@ -37,6 +39,7 @@ export class AccessTokens {
     const deadline = Date.now() + LOCK_MS * 2;
     for (;;) {
       const current = await this.read(workspaceId, connectionId);
+      if (!(await this.providers.isOn(current.provider))) throw providerOff();
       if (current.fresh) return current.access;
       const token = randomUUID();
       const lock = `integrations:refresh:${connectionId}`;

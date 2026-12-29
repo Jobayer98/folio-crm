@@ -14,7 +14,7 @@ import { HttpException, Inject, Injectable, type OnModuleInit } from "@nestjs/co
 import { and, asc, desc, eq, exists, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertVisible as assertCustomersVisible } from "../customers/public.js";
-import { AccessTokens, ConnectionHealth, GrantRefused, ProviderUnavailable, connectionStates } from "../integrations/public.js";
+import { AccessTokens, ConnectionHealth, GrantRefused, IntegrationProviders, ProviderUnavailable, connectionStates } from "../integrations/public.js";
 import { assertVisible as assertLeadsVisible } from "../leads/public.js";
 import { Database, Entitlements, JobQueues, Jobs, Participants, apiError, failureCode, idempotent, log, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, memberActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
@@ -95,6 +95,7 @@ export class Sending implements OnModuleInit {
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
     @Inject(Attachments) private readonly attachments: Attachments,
+    @Inject(IntegrationProviders) private readonly providers: IntegrationProviders,
   ) {}
 
   onModuleInit() {
@@ -202,6 +203,8 @@ export class Sending implements OnModuleInit {
       .where(and(eq(accounts.workspaceId, actor.workspaceId), eq(accounts.id, accountId), sendableBy(tx, actor.workspaceId, actor.membershipId)));
     if (!account) throw apiError(403, "FORBIDDEN", "You can't send from this mailbox.");
     if (account.status !== "ACTIVE") throw apiError(409, "ACCOUNT_INACTIVE", "This mailbox is paused or disconnected.");
+    const provider = (await connectionStates(tx, actor.workspaceId, [account.connectionId])).get(account.connectionId)?.provider;
+    if (provider && !(await this.providers.isOn(provider, tx))) throw apiError(409, "PROVIDER_DISABLED", "Folio has switched this mail provider off for now. Try again later.");
     return account;
   }
 
@@ -317,7 +320,7 @@ export class Sending implements OnModuleInit {
         return this.failed(workspaceId, messageId, "PROVIDER_UNAVAILABLE");
       }
       if (error instanceof SendRefused) return this.failed(workspaceId, messageId, "REFUSED");
-      if (error instanceof HttpException) return this.failed(workspaceId, messageId, "ACCOUNT_INACTIVE");
+      if (error instanceof HttpException) return this.failed(workspaceId, messageId, codeOf(error) === "PROVIDER_DISABLED" ? "PROVIDER_DISABLED" : "ACCOUNT_INACTIVE");
       log.error("An email could not be sent.", { errorCode: failureCode(error) });
       return this.failed(workspaceId, messageId, "SEND_FAILED");
     }
@@ -453,3 +456,5 @@ async function recordOf(tx: Transaction, actor: ActorContext, input: SendNewEmai
   await assertCustomersVisible(tx, actor, recordType === "CONTACT" ? { contactIds: [recordId] } : { companyIds: [recordId] });
   return recordType === "CONTACT" ? { contactId: recordId } : { companyId: recordId };
 }
+
+const codeOf = (error: HttpException) => (error.getResponse() as { error?: { code?: string } }).error?.code;

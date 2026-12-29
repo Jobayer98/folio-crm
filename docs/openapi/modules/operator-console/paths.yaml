@@ -6471,3 +6471,391 @@ operatorFlagTargetRemoval:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviders:
+  get:
+    tags: [operator-console]
+    operationId: listProviders
+    x-operator-permission: integrations.view
+    summary: "List integration providers with their health"
+    description: >-
+      The services Folio has an adapter for. Webhook numbers are those of the last seven days.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The providers, by name.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProvider:
+  get:
+    tags: [operator-console]
+    operationId: getProvider
+    x-operator-permission: integrations.view
+    summary: "Read a provider and its settings"
+    description: >-
+      No answer holds more of a secret than its last four characters, and none of a secret shorter than 12.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+    responses:
+      "200":
+        description: The provider.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderDeliveries:
+  get:
+    tags: [operator-console]
+    operationId: listProviderDeliveries
+    x-operator-permission: integrations.view
+    summary: "List what a provider sent to its webhook"
+    description: >-
+      Newest first, without content. Empty for a provider that sends none.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: The deliveries on this page.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorDeliveryListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderConnections:
+  get:
+    tags: [operator-console]
+    operationId: listProviderConnections
+    x-operator-permission: integrations.view
+    summary: "List the businesses connected to a provider"
+    description: >-
+      The newest connections first. `search` is part of the business's name; `status` takes several values joined by commas.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 100}
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, maxLength: 2000}
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: The connections on this page.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderConnectionListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderLogs:
+  get:
+    tags: [operator-console]
+    operationId: listProviderLogs
+    x-operator-permission: integrations.view
+    summary: "List changes, tests and failures of a provider"
+    description: >-
+      What staff did with the provider, and the latest failure of each customer's connection as `connection.fail`. Newest first.
+    security:
+      - operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - name: page
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: The entries on this page.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderLogListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderTest:
+  post:
+    tags: [operator-console]
+    operationId: testProvider
+    x-operator-permission: integrations.manage
+    summary: "Test the credentials in use with a harmless request"
+    description: >-
+      A failed test is an answer, not an error. 409 PROVIDER_NOT_SET_UP without credentials or a test.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    responses:
+      "200":
+        description: The result, which is also kept and logged.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderTestResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderConfiguration:
+  post:
+    tags: [operator-console]
+    operationId: configureProvider
+    x-operator-permission: integrations.manage
+    summary: "Store the client ID and secret, if they pass a test"
+    description: >-
+      The provider is asked first; until it accepts the new values the old ones stay in use. 409 PROVIDER_TEST_FAILED, PROVIDER_NOT_EDITABLE, SECRETS_OFF or VERSION_CONFLICT.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorProviderConfigurationInput"}
+    responses:
+      "200":
+        description: The provider as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderSecret:
+  post:
+    tags: [operator-console]
+    operationId: rotateProviderSecret
+    x-operator-permission: integrations.manage
+    summary: "Replace the secret, if the new one passes a test"
+    description: >-
+      The provider is asked first; until it accepts the new secret the old one stays in use. 409 PROVIDER_TEST_FAILED, PROVIDER_NOT_SET_UP, PROVIDER_NOT_EDITABLE, SECRETS_OFF or VERSION_CONFLICT.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorProviderSecretInput"}
+    responses:
+      "200":
+        description: The provider as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorProviderSwitch:
+  post:
+    tags: [operator-console]
+    operationId: setProviderEnabled
+    x-operator-permission: integrations.manage
+    summary: "Switch a provider off for everyone, or on again"
+    description: >-
+      Off, nobody can connect to it, sync and sending stop and its webhooks are refused; connections and their settings stay and go on once it is on. 409 PROVIDER_NOT_SWITCHABLE, NOTHING_CHANGED or VERSION_CONFLICT.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorProvider"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorProviderSwitchInput"}
+    responses:
+      "200":
+        description: The provider as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorProviderResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

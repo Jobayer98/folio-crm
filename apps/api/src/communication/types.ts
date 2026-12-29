@@ -28,7 +28,7 @@ export class ChannelAccountConnection {
 /** Where the mailbox's own sync stands (BR-COM-014). */
 export class ChannelAccountSync {
   @ApiProperty({ type: String, format: "date-time", nullable: true }) lastSuccessAt!: string | null;
-  @ApiProperty({ type: String, nullable: true, enum: ["GRANT_REFUSED", "PROVIDER_UNAVAILABLE", "NO_ADAPTER", "CURSOR_INVALID"] }) lastErrorCode!: string | null;
+  @ApiProperty({ type: String, nullable: true, enum: ["GRANT_REFUSED", "PROVIDER_UNAVAILABLE", "PROVIDER_DISABLED", "NO_ADAPTER", "CURSOR_INVALID"] }) lastErrorCode!: string | null;
   @ApiProperty({ type: "integer", nullable: true, minimum: 0, maximum: 2147483647, description: "Seconds behind: since the last success, when the latest run failed." })
   lagSeconds!: number | null;
 }

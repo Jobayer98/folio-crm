@@ -52,8 +52,8 @@ export interface PublicTargetHandler<T extends PublicTarget = PublicTarget> {
   name: string;
   /** Runs in a transaction whose only context is `app.public_target_hash`. */
   lookup(tx: Transaction, publicIdHash: string): Promise<T | null>;
-  /** For `target: "provider"`: the provider's app as the target, without the database. */
-  lookupProvider?(provider: string): T | null;
+  /** For `target: "provider"`: the provider's app as the target. No target means the provider is not offered now. */
+  lookupProvider?(provider: string): Promise<T | null>;
   /** Signature and replay checks, in constant time. False is answered exactly like an unknown target. */
   verify(target: T, req: Request, rawBody: Buffer): Promise<boolean> | boolean;
 }
@@ -115,7 +115,7 @@ export class PublicEndpointGuard implements CanActivate {
     let target: PublicTarget | null = null;
     if (options.target === "provider") {
       const provider = req.params.provider;
-      target = typeof provider === "string" && PROVIDER.test(provider) ? (handler.lookupProvider?.(provider) ?? null) : null;
+      target = typeof provider === "string" && PROVIDER.test(provider) ? ((await handler.lookupProvider?.(provider)) ?? null) : null;
       if (!target?.active) {
         req.resume();
         throw hidden();
