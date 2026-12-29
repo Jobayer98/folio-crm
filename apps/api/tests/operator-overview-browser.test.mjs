@@ -74,7 +74,8 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
   for (const [n, name] of names.entries()) {
     const space = await workspace(name, [{ user: people[n % 3], role: "OWNER" }]);
     made.push(space);
-    await admin.query("update workspaces set created_at = now() - make_interval(days => $2, hours => 2) where id = $1", [space.id, [0, 1, 6, 19, 28, 47, 80, 130, 165, 220, 300, 340][n]]);
+    // Whole days: with hours on top, a run just after midnight UTC puts a business one calendar day earlier.
+    await admin.query("update workspaces set created_at = now() - make_interval(days => $2) where id = $1", [space.id, [0, 1, 6, 19, 28, 47, 80, 130, 165, 220, 300, 340][n]]);
     const state = states[n];
     const later = (days) => new Date(Date.now() + days * DAY);
     await subscribeTo(admin, space.id, ["starter", "growth", "scale", "euro"][n % 4], state, {
@@ -237,9 +238,16 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     await page.getByRole("button", { name: "Notifications, 4 unread" }).click();
     // A refusal puts the count back and says so.
     await page.route("**/operator/notifications/read", down, { times: 1 });
+    // The page then reads the list again. The next notice must come after that, or the page has already shown it.
+    let refused = false;
+    const readAgain = page.waitForResponse((response) => {
+      if (response.url().endsWith("/operator/notifications/read")) refused = true;
+      return refused && response.url().endsWith("/operator/notifications");
+    });
     await list.getByRole("button", { name: "Mark all as read" }).click();
     await page.getByText("Not marked as read").waitFor();
     await page.getByRole("button", { name: "Notifications, 4 unread" }).waitFor();
+    await readAgain;
     // One that arrives while the list is open was not seen, and stays unread.
     await tell(mina, "NEW_BUSINESS", made[1].id, made[1].id, 0);
     await list.getByRole("button", { name: "Mark all as read" }).click();
