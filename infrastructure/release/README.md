@@ -104,6 +104,7 @@ with missing or invalid values; `docker compose logs <service>` says which.
 | `POSTGRES_PASSWORD`, `MIGRATION_PASSWORD`, `APP_DB_PASSWORD`, `RELAY_DB_PASSWORD`, `ERASURE_DB_PASSWORD`, `REDIS_PASSWORD` | Generated. The database keeps the values it was created with: changing them here alone locks the apps out (see "Change a password") |
 | `SMTP_*`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Email provider. Port 587 uses STARTTLS and 465 TLS; unencrypted email is refused |
 | `CLAMAV_HOST`, `FILE_MAX_MIB`, `FILE_WORKSPACE_MIB` | Optional. The malware scanner (`clamav`, in this stack), the largest file (25) and the files of one workspace (5120), both in MiB. Files are not offered when `CLAMAV_HOST` is set and empty |
+| `FLAG_ENVIRONMENT` | `production` or `staging`: which switches of a feature flag count on this server. `init-env.mjs` writes it; `production` when not set |
 | `BILLING_ENABLED`, `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS`, `STRIPE_*` | Optional; billing is off when not set. Before switching it on, write the plans (below) and set the Stripe keys ([note](../../docs/integrations/providers/stripe.md)) |
 | `COMPOSE_FILE` | Which Compose files run. On your machine it adds `compose.local.yaml` (the mail catcher) |
 

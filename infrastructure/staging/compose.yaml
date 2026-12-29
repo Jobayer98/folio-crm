@@ -118,6 +118,8 @@ services:
     environment:
       <<: *database
       NODE_ENV: production
+      # The staging switches of a feature flag count here.
+      FLAG_ENVIRONMENT: staging
       NODE_OPTIONS: --max-old-space-size=160
       API_HOST: 0.0.0.0
       API_PORT: "3001"
@@ -148,6 +150,8 @@ services:
     environment:
       <<: *database
       NODE_ENV: production
+      # The staging switches of a feature flag count here.
+      FLAG_ENVIRONMENT: staging
       NODE_OPTIONS: --max-old-space-size=128
       # Health and metrics, for the internal network only.
       WORKER_HEALTH_HOST: 0.0.0.0

@@ -58,6 +58,7 @@ test("release environments have separate data, HTTPS origins and mail delivery",
     }
     for (const service of [services.api, services.worker]) {
       assert.equal(service.environment.NODE_ENV, "production");
+      assert.equal(service.environment.FLAG_ENVIRONMENT, environment === "staging" ? "staging" : "production");
       assert.equal(service.environment.WEB_ORIGIN, `https://${domain}`);
       assert.equal(service.environment.ADMIN_ORIGIN, local ? "" : "https://admin.example.test");
       assert.equal(service.environment.OPERATOR_DB_PASSWORD, local ? "" : "test-only");
