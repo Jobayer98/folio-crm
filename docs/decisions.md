@@ -3910,3 +3910,27 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0095. A secret replaced in the console makes the server's variable without effect. Another client ID ends the access people gave, so their mailboxes must sign in again; the dialog says so. The tests use fakes of the three providers, not real accounts.
 
 **Status.** In review.
+
+## D226 · System emails in the platform admin · 2026-12-29
+
+**Context.** M34-C14. BR-OPS-033 lets staff edit the emails Folio sends to customers. Which emails, how a text is checked, and how a test is sent were open.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Where | `SystemEmails` in Platform. Each email is defined by the module that sends it, with its variables and standard text; a wrong text in code stops the start |
+| 2 | Which emails | The ten that customers get: verify address, password reset, invitation, erasure requested, workspace erased, trial ending, payment failed, read-only soon, invoice copy, task reminder |
+| 3 | Not editable | Emails to Folio's own staff: a mistake there could lock staff out. Emails Folio does not send yet appear when they are built |
+| 4 | Text | Plain text. A paragraph after an empty line. A link only as `[text]` followed by `({{action.url}})`, in a paragraph of its own. At most 5,000 characters, a technical limit |
+| 5 | Values | Put in once, escaped, on one line. A name that contains `{{…}}` stays text |
+| 6 | Drafts | One per email. It may be saved with mistakes; they stop publishing and testing with 409 `EMAIL_NOT_READY` |
+| 7 | Versions | Numbered, never changed or deleted; the highest is in use. The standard text is number 0 and can be restored as a draft. The page lists the newest 50 |
+| 8 | Test | Sent by the worker through the outbox, since the API has no mail login. Only to the operator's own address, with `[Test]` in the subject and sample values. The draft if there is one |
+| 9 | A version that cannot be used | The standard text is sent, the log says `SYSTEM_EMAIL_UNUSABLE`, and the page shows "Not usable" with the reason |
+
+**Alternatives.** HTML templates: script and false links become possible. Texts only in the database: a wrong row would stop sign-up and password reset.
+
+**Consequences.** Migration 0096. The wording customers get is unchanged until staff publish something. A later release that removes a variable makes published texts with it unusable; customers then get the standard text.
+
+**Status.** In review.

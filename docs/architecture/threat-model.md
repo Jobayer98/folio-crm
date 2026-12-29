@@ -458,7 +458,7 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 | TM-212 | I | Secrets or customer data appear in jobs, webhooks, logs or exports | Allowlist of fields; secrets can only be written | AC-OPS-012, AC-OPS-040, AC-OPS-073 | Low |
 | TM-213 | E | Support access is used without or beyond the Owner's approval | Owner decides in the CRM; closed scopes; end time checked on each request; views listed | AC-OPS-089 to AC-OPS-091, AC-OPS-094 | Low |
 | TM-214 | S | A false support email makes an Owner approve | The email only links to the page in the CRM | AC-OPS-095 | Low |
-| TM-215 | T | An announcement or system email carries script or a false link | Plain text; `action.url` made by the server; draft and publish; logged | AC-OPS-077, AC-OPS-083 | Low |
+| TM-215 | T | An announcement or system email carries script or a false link | Plain text, values escaped; `action.url` made by the server and the only link; draft and publish; logged | AC-OPS-077, AC-OPS-083 | Low |
 | TM-216 | D | A stranger locks users out with wrong passwords | Rate limit first; a password reset unlocks | AC-OPS-034 | Low |
 | TM-217 | D | A setting or flag stops the CRM for everybody | Preview of the effect, reason, typed word; a test before a new email or provider setting is used; safe default when a flag cannot be read | AC-OPS-072, AC-OPS-074, AC-OPS-097, AC-OPS-098 | Medium: maintenance mode is meant to do this |
 

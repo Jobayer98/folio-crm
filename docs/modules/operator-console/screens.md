@@ -186,9 +186,11 @@ Saving a secret says "Test and save": the dialog keeps what was typed when the p
 
 ## System Email Templates
 
-List by category (Account, Invitations, Subscriptions, Security, Support): name, subject, version, draft, changed. Editor: subject, text, list of variables to insert, preview with sample values for desktop and phone, draft, "Send test", publish with "what changed", versions with "Restore as draft".
+List by category (Account, Security, Invitations, Subscriptions, Tasks, and Support once built): name, subject, status, text in use, published, by. Editor: subject, text, list of variables to insert, preview with sample values for desktop and phone, draft, "Send test", publish with "what changed", versions with "Restore as draft".
 
-Only emails that Folio sends can be edited. Emails the prototype shows and Folio does not send yet (new sign-in, receipt, subscription activated) appear when they are built.
+Status: in use, draft, or not usable, when the published text no longer fits the email and customers get the standard text. The text Folio comes with is called "Standard text"; it can be restored like a version (D226).
+
+Only emails that Folio sends to customers can be edited; those to its own staff cannot. Emails the prototype shows and Folio does not send yet (new sign-in, receipt, subscription activated) appear when they are built.
 
 ## Announcements
 

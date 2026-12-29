@@ -6542,3 +6542,34 @@ Baseline `c02e717`. REQ-OPS-016, BR-OPS-032, AC-OPS-073 to 076. Migration 0095 (
 **Open.** The `reminders-browser` failure: a member could see the same error page, and "Try again" is the way out. The only change to the CRM site here is a list of labels, but a link to this chore is not ruled out.
 
 **Handoff.** Next proposed: M34-C14, system email templates, after the owner's word.
+
+### 2026-12-29 · M34-C14 · System email templates (D226) · REVIEW
+
+Baseline `1396ed6`. REQ-OPS-017, BR-OPS-033, AC-OPS-077 to 080. Migration 0096 (two new tables). No new dependency.
+
+**Result.** Platform admin → System Email Templates: the ten emails Folio sends to customers, each with a draft, preview, test to oneself, publishing and versions that can be restored. Until something is published, customers get the same wording as before.
+
+**Files.** `packages/database` (`platform.ts`, 0096), `apps/api/src/platform` (`system-emails`, `mail-content`), the senders in `auth`, `tenancy`, `billing` and `engagement`, `apps/api/src/operator-console` (`email-templates*`, `mail`, `log`), `apps/admin/features/emails`, contract YAML and generated files, tests.
+
+| Check | Result |
+|---|---|
+| `operator-system-emails` (server), `operator-system-emails-browser` (Chromium) | Pass. Screenshots taken at 390, 768, 1024 and 1440 px; a selection of them looked at |
+| All server test files, in 2 parts | 1,448 passed, 0 failed |
+| All browser test files, in 3 parts | 606 passed, 1 failed (`operator-businesses-browser`), explained below |
+| `erasure-runner`, `observability` (own port), workspace and architecture, `foundation` | Pass (9, 13, 22 with `pool`, 5) |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff 1396ed6` | No breaking changes |
+
+**The failed test.** One of four pages opened at once showed no heading for 10 seconds, and its next request is missing from the API log. Alone the file passes (2 of 2). The likely cause was found and reproduced outside the suite, with the built admin site and a stand-in API: the site reuses its connections to the API, and the API closes one after 5 idle seconds. If the API is busy at that moment, the site uses a connection that has just been closed and answers 500; the API never sees the request. 3 of 192 requests failed so; with an idle time of 65 seconds none did. It fits the unexplained `reminders-browser` failure of M34-C13 as well. Not proven for either run, since the tests discard the site's error output. It is older than this chore, and nothing was changed for it here.
+
+**Changed fixtures and expectations.** `operator-access` and `foundation`: the new tables and rights are listed; `operator-access` clears the rate limit counters between calls, because one role now has more than 60 changing operations. `operator-billing` and `reminder-delivery`: render through the new definitions; the reminder test now compares the exact text.
+
+**Security.** No HTML; values are escaped and put in once; the only link is made by the server. A test goes only to the signed-in operator. The CRM can read published texts, not drafts. Published versions cannot be changed or deleted. Reading and changing need separate permissions; each change is in the operator log.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, web and admin site. Platform admin → System Email Templates → Workspace invitation. Write `{{nobody}}` into the text and publish: refused with the reason. Correct it, save, "Send test to me": the email arrives with `[Test]`. Publish, then invite someone in the CRM: the new text is sent. View "Standard text" and restore it: a draft appears, and nothing is sent.
+
+**Not verified.** A real email provider (the tests use Mailpit); how other mail programs show the emails; staging and production; Swagger's page by eye; the owner's local database was not migrated.
+
+**Open.** The API's idle time for connections, above: proposed as a fix of its own.
+
+**Handoff.** Next proposed: M34-C15, announcements, after the owner's word.
