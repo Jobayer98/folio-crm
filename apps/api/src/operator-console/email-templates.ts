@@ -100,7 +100,7 @@ export class EmailTemplates {
   /** What a text would look like with sample values, and what stops it from being published. */
   preview(key: string, text: OperatorEmailText): { data: OperatorEmailPreviewResult } {
     const email = this.find(key);
-    return { data: { ...showSystemEmail(text, samplesOf(email)), issues: systemEmailIssues(email, text) } };
+    return { data: { ...showSystemEmail(text, samplesOf(email), email), issues: systemEmailIssues(email, text) } };
   }
 
   /** A draft may still have issues: they stop publishing, not writing. */

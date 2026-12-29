@@ -1,6 +1,6 @@
 import { type OperatorNoticesRead, type OperatorPermission, type OperatorPreferences, defaultPreferences } from "@folio/contracts/operator-console";
 import {
-  type OperatorNoticeKind, operatorBusinessLives as lives, operatorBusinesses as businesses, operatorNoticeKinds, operatorNotifications as notifications, operatorRoles, operatorSubscriptions as subscriptions, operators,
+  type OperatorNoticeKind, operatorBusinessLives as lives, operatorBusinesses as businesses, operatorNoticeKinds, operatorNotifications as notifications, operatorRoles, operatorSubscriptions as subscriptions, operators, supportRequests as tickets,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
@@ -27,6 +27,7 @@ const permissionFor: Record<OperatorNoticeKind, OperatorPermission> = {
   INCIDENT: "operations.view",
   DEAD_JOB: "operations.view",
   WEEKLY_SUMMARY: "businesses.view",
+  UNASSIGNED_TICKET: "support.view",
 };
 /** The kinds that can also come by email, and the choice behind each. */
 const preferenceFor: Partial<Record<OperatorNoticeKind, keyof OperatorPreferences>> = { INCIDENT: "incidents", WEEKLY_SUMMARY: "weeklySummary" };
@@ -81,6 +82,7 @@ export class Notices implements OnModuleInit {
         const { rows } = await this.console.run((tx) => this.records.incidents(tx, { offset: 0, limit: BATCH }));
         return rows.filter((row) => !row.resolvedAt || row.startedAt > since.toISOString()).map(({ id }) => ({ kind: "INCIDENT", subject: id }));
       },
+      tickets: () => this.console.run((tx) => untakenTickets(tx, since)),
       jobs: () => this.deadJobs(since),
       summary: async () => [{ kind: "WEEKLY_SUMMARY", subject: summaryWeek(now) }],
     };
@@ -108,7 +110,7 @@ export class Notices implements OnModuleInit {
           items: rows.map(({ id, kind, subject, businessId, createdAt, readAt }) => ({
             id,
             kind,
-            target: businessId ?? (kind === "INCIDENT" ? subject : null),
+            target: kind === "UNASSIGNED_TICKET" ? subject : businessId ?? (kind === "INCIDENT" ? subject : null),
             // Null once the business was erased.
             label: businessId ? (names.get(businessId) ?? null) : kind === "INCIDENT" ? (titles.get(subject) ?? null) : kind === "DEAD_JOB" ? (subject.split(" ")[1] ?? null) : subject,
             createdAt: createdAt.toISOString(),
@@ -163,6 +165,17 @@ async function newBusinesses(tx: Transaction, since: Date): Promise<Fact[]> {
     .orderBy(asc(lives.registeredAt), asc(lives.id))
     .limit(BATCH);
   return rows.map(({ id }) => ({ kind: "NEW_BUSINESS", subject: id, businessId: id }));
+}
+
+/** Questions of customers that nobody has taken yet. */
+async function untakenTickets(tx: Transaction, since: Date): Promise<Fact[]> {
+  const rows = await tx
+    .select({ id: tickets.id, businessId: tickets.workspaceId })
+    .from(tickets)
+    .where(and(eq(tickets.status, "OPEN"), isNull(tickets.assigneeId), sql`${tickets.createdAt} > ${since.toISOString()}::timestamptz`, untold("UNASSIGNED_TICKET", sql`${tickets.id}::text`)))
+    .orderBy(asc(tickets.createdAt), asc(tickets.id))
+    .limit(BATCH);
+  return rows.map(({ id, businessId }) => ({ kind: "UNASSIGNED_TICKET", subject: id, businessId }));
 }
 
 /** A failed payment starts a time of grace. Its end tells one failure from the next one of the same business. */

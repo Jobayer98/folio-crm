@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { supportCategories, supportText } from "./support.js";
 import { registration, validPassword } from "./auth.js";
 import { MAX_ADDONS, MAX_SEATS, UNLIMITED, couponCodePattern } from "./billing.js";
 
@@ -551,7 +552,7 @@ export type OperatorProviderSecret = z.output<typeof operatorProviderSecret>;
 export const operatorProviderSwitch = z.strictObject({ version: providerVersion, enabled: z.boolean(), reason });
 export type OperatorProviderSwitch = z.output<typeof operatorProviderSwitch>;
 
-export const operatorEmailCategories = ["ACCOUNT", "SECURITY", "INVITATIONS", "SUBSCRIPTIONS", "TASKS"] as const;
+export const operatorEmailCategories = ["ACCOUNT", "SECURITY", "INVITATIONS", "SUBSCRIPTIONS", "TASKS", "SUPPORT"] as const;
 export const operatorEmailKey = z.string().max(50).regex(/^[a-z]+(-[a-z]+)*$/);
 export const operatorEmailLimits = { subject: 150, body: 5000, note: 120 } as const;
 const wellFormed = (value: string) => !/[\p{Cs}\0]/u.test(value);
@@ -625,3 +626,30 @@ export const operatorAnnouncementQuery = z.strictObject({
   search: searchText, status: several(z.enum(operatorAnnouncementStatuses)), priority: several(z.enum(operatorAnnouncementPriorities)), sort: z.enum(operatorAnnouncementSorts).default("-start"), ...pages,
 });
 export type OperatorAnnouncementPage = z.output<typeof operatorAnnouncementQuery>;
+
+export const operatorTicketStatuses = ["OPEN", "PENDING", "ON_HOLD", "SOLVED", "CLOSED"] as const;
+export type OperatorTicketStatus = (typeof operatorTicketStatuses)[number];
+export const operatorTicketPriorities = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
+export type OperatorTicketPriority = (typeof operatorTicketPriorities)[number];
+export const operatorTicketSorts = ["number", "-number", "subject", "-subject", "business", "-business", "priority", "-priority", "status", "-status", "assignee", "-assignee", "updated", "-updated"] as const;
+export const operatorTicketQuery = z.strictObject({
+  search: searchText,
+  status: several(z.enum(operatorTicketStatuses)),
+  priority: several(z.enum(operatorTicketPriorities)),
+  category: several(z.enum(supportCategories)),
+  /** IDs of operators; `none` for tickets that nobody has. */
+  assignee: several(z.union([z.literal("none"), z.uuid()])),
+  business: z.uuid().optional(),
+  sort: z.enum(operatorTicketSorts).default("-updated"),
+  ...pages,
+});
+export type OperatorTicketPage = z.output<typeof operatorTicketQuery>;
+export const operatorTicketReply = z.strictObject({ message: supportText("Enter your reply.") });
+export type OperatorTicketReply = z.output<typeof operatorTicketReply>;
+export const operatorTicketNote = z.strictObject({ message: supportText("Enter the note.") });
+export type OperatorTicketNote = z.output<typeof operatorTicketNote>;
+/** Only what is to change. */
+export const operatorTicketUpdate = z
+  .strictObject({ version, status: z.enum(operatorTicketStatuses, "Choose a status.").optional(), priority: z.enum(operatorTicketPriorities, "Choose a priority.").optional(), assigneeId: z.uuid("Choose an administrator.").nullable().optional() })
+  .refine(({ status, priority, assigneeId }) => status !== undefined || priority !== undefined || assigneeId !== undefined, "Say what to change.");
+export type OperatorTicketUpdate = z.output<typeof operatorTicketUpdate>;

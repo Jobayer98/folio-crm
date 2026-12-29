@@ -8,6 +8,7 @@ import { noticeEmailDue, noticeFor } from "./notices.js";
 import { Overview } from "./overview.js";
 import { rangeOf } from "./periods.js";
 import { issueToken } from "./sign-in.js";
+import { answerMail, supportAnswerEmail, ticketReplied } from "./tickets.js";
 
 /**
  * Sends operators' invitations, reset links and notices, in the worker. A link's secret is made here and stored on the console's own
@@ -25,11 +26,20 @@ export class OperatorMail implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    this.emails.register(supportAnswerEmail);
+    this.handlers.register({ name: "operator.support-answer-email", ...ticketReplied, prepare: (_tx, event) => this.answer(event) });
     this.handlers.register({ name: "operator.reset-email", type: "operator-console.password-reset-requested", version: 1, prepare: (_tx, event) => this.reset(event) });
     this.handlers.register({ name: "operator.invitation-email", type: "operator-console.operator-invited", version: 1, prepare: (_tx, event) => this.invitation(event) });
     this.handlers.register({ name: "operator.code-reset-email", type: "operator-console.code-reset", version: 1, prepare: (_tx, event) => this.codeReset(event) });
     this.handlers.register({ name: "operator.notice-email", ...noticeEmailDue, prepare: (_tx, event) => this.notice(event) });
     this.handlers.register({ name: "operator.system-email-test", ...systemEmailTestDue, prepare: (_tx, event) => this.test(event) });
+  }
+
+  /** An answer of support, to the member who asked (BR-OPS-039). */
+  private async answer(event: StoredEvent): Promise<MailMessage | null> {
+    const messageId = (event.payload as { messageId?: unknown } | null)?.messageId;
+    if (typeof messageId !== "string") return null;
+    return this.database.run((tx) => answerMail(tx, this.emails, messageId));
   }
 
   /** A notice by email, for operators who chose it. */
@@ -75,7 +85,7 @@ export class OperatorMail implements OnModuleInit {
     return this.database.run(async (tx) => {
       const [operator] = await tx.select({ email: operators.email }).from(operators).where(and(eq(operators.id, operatorId), eq(operators.status, "ACTIVE")));
       if (!operator) return null;
-      const { subject, ...parts } = renderSystemEmail(await latestText(tx, email), samplesOf(email));
+      const { subject, ...parts } = renderSystemEmail(await latestText(tx, email), samplesOf(email), email);
       return { to: operator.email, subject: `[Test] ${subject}`, ...parts };
     });
   }

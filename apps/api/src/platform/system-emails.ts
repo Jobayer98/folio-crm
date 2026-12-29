@@ -12,7 +12,7 @@ const LINK = "action.url";
 const variable = /\{\{([^{}]*)\}\}/g;
 const ownLink = /^\[([^[\]]+)\]\(\{\{\s*action\.url\s*\}\}\)$/;
 
-export type SystemEmailCategory = "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS";
+export type SystemEmailCategory = "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS" | "SUPPORT";
 export interface SystemEmailText {
   subject: string;
   /** Paragraphs apart by an empty line; `[text]({{action.url}})` in a paragraph of its own is the link. */
@@ -24,6 +24,8 @@ export interface SystemEmailVariable {
   sample: string;
   /** The email does not do its job without it, so the text must have it. */
   required?: true;
+  /** Text that somebody wrote over several lines. It keeps them in the body; any other value is one line. */
+  lines?: true;
 }
 /** An email Folio sends on its own behalf (BR-OPS-033), with the text that counts until staff publish another. */
 export interface SystemEmail<Name extends string = string> extends SystemEmailText {
@@ -82,20 +84,26 @@ export function systemEmailIssues(email: SystemEmail, { subject, body }: SystemE
 /** One line of text whatever the value holds, so that a name cannot start a paragraph or a header. */
 const plain = (value: string) => value.replace(/[\s\p{Cc}]+/gu, " ").trim();
 /** Puts values in once: braces inside a value stay what they are. An unknown variable stays as written. */
-const fill = (text: string, values: Readonly<Record<string, string>>) => text.replace(variable, (written: string, name: string) => (Object.hasOwn(values, name.trim()) ? plain(values[name.trim()] ?? "") : written));
+const fill = (text: string, values: Readonly<Record<string, string>>, variables?: SystemEmail["variables"]) =>
+  text.replace(variable, (written: string, name: string) => {
+    const key = name.trim();
+    if (!Object.hasOwn(values, key)) return written;
+    const value = values[key] ?? "";
+    return variables?.[key]?.lines ? value.split(/\r\n?|\n/).map(plain).join("\n").trim() : plain(value);
+  });
 
 /** The email as its reader sees it. For a text with issues it is only an impression. */
-export function showSystemEmail({ subject, body }: SystemEmailText, values: Readonly<Record<string, string>>): { subject: string; blocks: SystemEmailBlock[] } {
+export function showSystemEmail({ subject, body }: SystemEmailText, values: Readonly<Record<string, string>>, email?: Pick<SystemEmail, "variables">): { subject: string; blocks: SystemEmailBlock[] } {
   const blocks = paragraphs(body).map((part) => {
     const label = ownLink.exec(part)?.[1];
-    return { text: fill(label ?? part, values), link: label !== undefined };
+    return { text: fill(label ?? part, values, email?.variables), link: label !== undefined };
   });
   return { subject: fill(subject, values), blocks };
 }
 
 /** Subject, plain text and HTML. Everything is escaped, so markup in the text or in a value is only text. */
-export function renderSystemEmail(content: SystemEmailText, values: Readonly<Record<string, string>>): { subject: string; text: string; html: string } {
-  const { subject, blocks } = showSystemEmail(content, values);
+export function renderSystemEmail(content: SystemEmailText, values: Readonly<Record<string, string>>, email?: Pick<SystemEmail, "variables">): { subject: string; text: string; html: string } {
+  const { subject, blocks } = showSystemEmail(content, values, email);
   return { subject, ...mailBody(blocks.map(({ text, link }): MailBlock => (link ? { label: text, url: values[LINK] ?? "" } : text))) };
 }
 
@@ -129,7 +137,7 @@ export class SystemEmails {
       .limit(1);
     const usable = published && systemEmailIssues(email, published).length === 0;
     if (published && !usable) log.error("A published system email cannot be used; the text in the code is sent.", { errorCode: "SYSTEM_EMAIL_UNUSABLE", handler: email.key });
-    return renderSystemEmail(usable ? published : email, values);
+    return renderSystemEmail(usable ? published : email, values, email);
   }
 }
 

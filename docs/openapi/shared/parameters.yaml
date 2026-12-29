@@ -405,6 +405,16 @@ AnnouncementId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+TicketId:
+  name: ticketId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
+SupportRequestId:
+  name: supportRequestId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
 FlagId:
   name: flagId
   in: path

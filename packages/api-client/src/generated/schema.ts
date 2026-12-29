@@ -3068,6 +3068,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List support tickets
+         * @description `status`, `priority`, `category` and `assignee` take several values, separated by commas; `none` as assignee means nobody. The search looks at number, subject, business and requester.
+         */
+        get: operations["listSupportTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/ticket-overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count tickets, and name who can have one
+         * @description Those who can have a ticket are the active operators who may answer one.
+         */
+        get: operations["getTicketOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a ticket with its messages and notes
+         * @description With the business and its subscription at a glance, its other tickets and what operators changed.
+         */
+        get: operations["getSupportTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a ticket's status, priority or assignee
+         * @description Only the fields that are given; null takes the ticket from its assignee. 409 ASSIGNEE_NOT_AVAILABLE, NOTHING_CHANGED, VERSION_CONFLICT.
+         */
+        patch: operations["updateTicket"];
+        trace?: never;
+    };
+    "/api/v1/operator/tickets/{ticketId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the member who asked
+         * @description The member gets the answer by email (BR-OPS-039). The ticket becomes `PENDING`, and belongs to the caller if nobody had it. 409 BUSINESS_NOT_FOUND when the business is about to be erased.
+         */
+        post: operations["replyToTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/tickets/{ticketId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a note that only Folio's staff see
+         * @description Never shown or sent to the customer.
+         */
+        post: operations["addTicketNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -6918,6 +7022,90 @@ export interface paths {
          * @description Workspace-scoped command for any active member, for themselves. Repeating it changes nothing. 402 WORKSPACE_LOCKED while the workspace is read-only. 409 ANNOUNCEMENT_STAYS for an important or critical one; 404 for one the caller does not see.
          */
         post: operations["dismissAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your requests to Folio's support, or all of the workspace for Owners and Admins
+         * @description Those with the latest message first; cursor pages of 25 by default, at most 100. Open to Owners while the workspace is suspended.
+         */
+        get: operations["listSupportRequests"];
+        put?: never;
+        /**
+         * Ask Folio's support
+         * @description For any active member; 10 an hour. Also works while the workspace is read-only, and for Owners while it is suspended.
+         */
+        post: operations["createSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a request with its messages
+         * @description 404 for one the caller may not see.
+         */
+        get: operations["getSupportRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write again in a request; this opens it
+         * @description For whoever may read the request; 60 an hour. A solved request is open again.
+         */
+        post: operations["replyToSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}/solve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that a request is solved
+         * @description Repeating it changes nothing.
+         */
+        post: operations["solveSupportRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11455,6 +11643,7 @@ export interface components {
             deadJobs?: number | null;
             pastDue?: number;
             trialsEnding?: number;
+            unassignedTickets?: number;
         };
         OperatorComparedFigure: {
             value: number | null;
@@ -11576,11 +11765,21 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE" | "PENDING" | "DISABLED" | "LOCKED";
         };
+        OperatorFoundTicket: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            businessName: string;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "ON_HOLD" | "SOLVED" | "CLOSED";
+        };
         OperatorSearchResults: {
             businesses?: components["schemas"]["OperatorFoundBusiness"][];
             users?: components["schemas"]["OperatorFoundUser"][];
             plans?: components["schemas"]["OperatorFoundPlan"][];
             invoices?: components["schemas"]["OperatorFoundInvoice"][];
+            tickets?: components["schemas"]["OperatorFoundTicket"][];
         };
         OperatorSearchResponse: {
             data: components["schemas"]["OperatorSearchResults"];
@@ -11589,7 +11788,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY";
+            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET";
             /** Format: uuid */
             target: string | null;
             label: string | null;
@@ -11991,7 +12190,7 @@ export interface components {
             key: string;
             name: string;
             /** @enum {string} */
-            category: "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS";
+            category: "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS" | "SUPPORT";
             description: string;
             subject: string;
             publishedNumber: number;
@@ -12037,7 +12236,7 @@ export interface components {
             key: string;
             name: string;
             /** @enum {string} */
-            category: "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS";
+            category: "ACCOUNT" | "SECURITY" | "INVITATIONS" | "SUBSCRIPTIONS" | "TASKS" | "SUPPORT";
             description: string;
             version: number;
             variables: components["schemas"]["OperatorEmailVariable"][];
@@ -12215,6 +12414,130 @@ export interface components {
         };
         OperatorAnnouncementArchiveInput: {
             version: number;
+        };
+        OperatorTicketPerson: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        OperatorTicketSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            category: "PROBLEM" | "HOW_TO" | "BILLING" | "ACCOUNT" | "OTHER";
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "ON_HOLD" | "SOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            business: components["schemas"]["OperatorTicketPerson"];
+            requesterName: string;
+            assignee: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        OperatorTicketListResponse: {
+            data: components["schemas"]["OperatorTicketSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorTicketOverview: {
+            open: number;
+            pending: number;
+            unassigned: number;
+            urgent: number;
+            assignees: components["schemas"]["OperatorTicketPerson"][];
+        };
+        OperatorTicketOverviewResponse: {
+            data: components["schemas"]["OperatorTicketOverview"];
+        };
+        OperatorTicketBusiness: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "ERASING";
+            planName: string | null;
+            /** @enum {string|null} */
+            subscriptionState: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
+        };
+        OperatorTicketRequester: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
+            /** @description Someone who left the business gets no email. */
+            active: boolean;
+        };
+        OperatorTicketMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "CUSTOMER" | "SUPPORT" | "NOTE";
+            authorName: string;
+            text: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OperatorTicketLink: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "ON_HOLD" | "SOLVED" | "CLOSED";
+        };
+        OperatorTicketDetail: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            category: "PROBLEM" | "HOW_TO" | "BILLING" | "ACCOUNT" | "OTHER";
+            /** @enum {string} */
+            status: "OPEN" | "PENDING" | "ON_HOLD" | "SOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            business: components["schemas"]["OperatorTicketBusiness"];
+            requester: components["schemas"]["OperatorTicketRequester"];
+            assignee: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            messages: components["schemas"]["OperatorTicketMessage"][];
+            others: components["schemas"]["OperatorTicketLink"][];
+            history: components["schemas"]["OperatorFeatureHistoryEntry"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        OperatorTicketResponse: {
+            data: components["schemas"]["OperatorTicketDetail"];
+        };
+        OperatorTicketUpdateInput: {
+            version: number;
+            /** @enum {string} */
+            status?: "OPEN" | "PENDING" | "ON_HOLD" | "SOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            assigneeId?: string | null;
+        };
+        OperatorTicketMessageInput: {
+            message: string;
         };
         WorkspaceSuspension: {
             name: string;
@@ -14417,6 +14740,69 @@ export interface components {
         AnnouncementListResponse: {
             data: components["schemas"]["Announcement"][];
         };
+        SupportRequestSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            category: "PROBLEM" | "HOW_TO" | "BILLING" | "ACCOUNT" | "OTHER";
+            /** @enum {string} */
+            state: "WAITING" | "ANSWERED" | "SOLVED";
+            requesterName: string;
+            /** Format: date-time */
+            lastMessageAt: string;
+            lastMessageBy: string;
+            /** @enum {string} */
+            lastMessageFrom: "YOU" | "MEMBER" | "SUPPORT";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportRequestListResponse: {
+            data: components["schemas"]["SupportRequestSummary"][];
+            nextCursor: string | null;
+        };
+        CreateSupportRequestInput: {
+            /** @enum {string} */
+            category: "PROBLEM" | "HOW_TO" | "BILLING" | "ACCOUNT" | "OTHER";
+            subject: string;
+            message: string;
+        };
+        SupportRequestMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            from: "YOU" | "MEMBER" | "SUPPORT";
+            authorName: string;
+            text: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupportRequest: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            category: "PROBLEM" | "HOW_TO" | "BILLING" | "ACCOUNT" | "OTHER";
+            /** @enum {string} */
+            state: "WAITING" | "ANSWERED" | "SOLVED";
+            requesterName: string;
+            /** Format: date-time */
+            lastMessageAt: string;
+            lastMessageBy: string;
+            /** @enum {string} */
+            lastMessageFrom: "YOU" | "MEMBER" | "SUPPORT";
+            /** Format: date-time */
+            createdAt: string;
+            messages: components["schemas"]["SupportRequestMessage"][];
+        };
+        SupportRequestResponse: {
+            data: components["schemas"]["SupportRequest"];
+        };
+        ReplyToSupportRequestInput: {
+            message: string;
+        };
         /** @description Whether Folio can still reach the mailbox: its connection's status, last success and last error code. */
         ChannelAccountConnection: {
             /** @enum {string} */
@@ -15516,6 +15902,7 @@ export interface components {
         OperatorProvider: string;
         OperatorEmailKey: string;
         AnnouncementId: string;
+        TicketId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -15537,6 +15924,7 @@ export interface components {
         SourceId: string;
         ImportJobId: string;
         ExportId: string;
+        SupportRequestId: string;
         ChannelAccountId: string;
         InboxId: string;
         ConversationId: string;
@@ -21345,6 +21733,224 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSupportTickets: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                priority?: string;
+                category?: string;
+                assignee?: string;
+                business?: string;
+                sort?: "number" | "-number" | "subject" | "-subject" | "business" | "-business" | "priority" | "-priority" | "status" | "-status" | "assignee" | "-assignee" | "updated" | "-updated";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of tickets. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorTicketListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getTicketOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorTicketOverviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorTicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorTicketUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorTicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    replyToTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorTicketMessageInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorTicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    addTicketNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorTicketMessageInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorTicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -31343,6 +31949,187 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSupportRequests: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createSupportRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupportRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The new request. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSupportRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                supportRequestId: components["parameters"]["SupportRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    replyToSupportRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                supportRequestId: components["parameters"]["SupportRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyToSupportRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    solveSupportRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                supportRequestId: components["parameters"]["SupportRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

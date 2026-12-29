@@ -26,6 +26,7 @@ import { SystemHealth } from "./health.js";
 import { OperatorLog } from "./log.js";
 import { OperatorMail } from "./mail.js";
 import { MemberAnnouncements, MemberAnnouncementsController } from "./member-announcements.js";
+import { MemberSupport, MemberSupportController } from "./member-support.js";
 import { Modules } from "./modules.js";
 import { Notices } from "./notices.js";
 import { Operators } from "./operators.js";
@@ -43,13 +44,15 @@ import { BusinessStatistics } from "./statistics.js";
 import { SubscriptionsController } from "./subscriptions-controller.js";
 import { SubscriptionRecords } from "./subscriptions.js";
 import { SubscriptionStatistics } from "./subscription-statistics.js";
+import { TicketsController } from "./tickets-controller.js";
+import { Tickets } from "./tickets.js";
 import { UsersController } from "./users-controller.js";
 import { Users } from "./users.js";
 
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
   imports: [AuthModule, TenancyModule, BillingModule],
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController, AnnouncementsController, MemberAnnouncementsController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates, Announcements, MemberAnnouncements],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController, AnnouncementsController, MemberAnnouncementsController, TicketsController, MemberSupportController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates, Announcements, MemberAnnouncements, Tickets, MemberSupport],
 })
 export class OperatorConsoleModule {}

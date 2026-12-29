@@ -75,6 +75,7 @@ export class OperatorAttention {
   @ApiPropertyOptional({ ...count, nullable: true }) deadJobs?: number | null;
   @ApiPropertyOptional(count) pastDue?: number;
   @ApiPropertyOptional(count) trialsEnding?: number;
+  @ApiPropertyOptional(count) unassignedTickets?: number;
 }
 export class OperatorComponentState {
   @ApiProperty({ type: String, enum: componentIds }) id!: (typeof componentIds)[number];
@@ -143,17 +144,25 @@ export class OperatorFoundInvoice {
   @ApiProperty({ type: String }) businessName!: string;
   @ApiProperty({ type: String, enum: ["OPEN", "PAID", "VOID", "UNCOLLECTIBLE"] }) status!: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
 }
+export class OperatorFoundTicket {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String }) number!: string;
+  @ApiProperty({ type: String }) subject!: string;
+  @ApiProperty({ type: String }) businessName!: string;
+  @ApiProperty({ type: String, enum: ["OPEN", "PENDING", "ON_HOLD", "SOLVED", "CLOSED"] }) status!: "OPEN" | "PENDING" | "ON_HOLD" | "SOLVED" | "CLOSED";
+}
 export class OperatorSearchResults {
   @ApiPropertyOptional({ type: [OperatorFoundBusiness] }) businesses?: OperatorFoundBusiness[];
   @ApiPropertyOptional({ type: [OperatorFoundUser] }) users?: OperatorFoundUser[];
   @ApiPropertyOptional({ type: [OperatorFoundPlan] }) plans?: OperatorFoundPlan[];
   @ApiPropertyOptional({ type: [OperatorFoundInvoice] }) invoices?: OperatorFoundInvoice[];
+  @ApiPropertyOptional({ type: [OperatorFoundTicket] }) tickets?: OperatorFoundTicket[];
 }
 export class OperatorSearchResponse {
   @ApiProperty({ type: OperatorSearchResults }) data!: OperatorSearchResults;
 }
 
-const kinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY"] as const;
+const kinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET"] as const;
 export class OperatorNotice {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, enum: kinds }) kind!: (typeof kinds)[number];

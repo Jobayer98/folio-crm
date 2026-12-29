@@ -1092,6 +1092,7 @@ OperatorAttention:
     deadJobs: {type: integer, minimum: 0, nullable: true}
     pastDue: {type: integer, minimum: 0}
     trialsEnding: {type: integer, minimum: 0}
+    unassignedTickets: {type: integer, minimum: 0}
 OperatorComponentState:
   type: object
   required: [id, state, availability]
@@ -1171,6 +1172,7 @@ OperatorSearchResults:
     users: {type: array, items: {$ref: "#/OperatorFoundUser"}}
     plans: {type: array, items: {$ref: "#/OperatorFoundPlan"}}
     invoices: {type: array, items: {$ref: "#/OperatorFoundInvoice"}}
+    tickets: {type: array, items: {$ref: "#/OperatorFoundTicket"}}
 OperatorSearchResponse:
   type: object
   required: [data]
@@ -1181,7 +1183,7 @@ OperatorNotice:
   required: [id, kind, target, label, createdAt, readAt]
   properties:
     id: {type: string, format: uuid}
-    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY]}
+    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET]}
     target: {type: string, format: uuid, nullable: true}
     label: {type: string, nullable: true}
     createdAt: {type: string, format: date-time}
@@ -2554,7 +2556,7 @@ OperatorEmail:
   properties:
     key: {type: string}
     name: {type: string}
-    category: {type: string, enum: [ACCOUNT, SECURITY, INVITATIONS, SUBSCRIPTIONS, TASKS]}
+    category: {type: string, enum: [ACCOUNT, SECURITY, INVITATIONS, SUBSCRIPTIONS, TASKS, SUPPORT]}
     description: {type: string}
     subject: {type: string}
     publishedNumber: {type: integer, minimum: 0}
@@ -2610,7 +2612,7 @@ OperatorEmailDetail:
   properties:
     key: {type: string}
     name: {type: string}
-    category: {type: string, enum: [ACCOUNT, SECURITY, INVITATIONS, SUBSCRIPTIONS, TASKS]}
+    category: {type: string, enum: [ACCOUNT, SECURITY, INVITATIONS, SUBSCRIPTIONS, TASKS, SUPPORT]}
     description: {type: string}
     version: {type: integer, minimum: 0}
     variables: {type: array, items: {$ref: "#/OperatorEmailVariable"}}
@@ -2820,3 +2822,188 @@ AnnouncementListResponse:
   required: [data]
   properties:
     data: {type: array, items: {$ref: "#/Announcement"}}
+OperatorTicketPerson:
+  type: object
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+OperatorTicketSummary:
+  type: object
+  required: [id, number, subject, category, status, priority, business, requesterName, assignee, createdAt, updatedAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^FS-[0-9]+$"}
+    subject: {type: string}
+    category: {type: string, enum: [PROBLEM, HOW_TO, BILLING, ACCOUNT, OTHER]}
+    status: {type: string, enum: [OPEN, PENDING, ON_HOLD, SOLVED, CLOSED]}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    business: {$ref: "#/OperatorTicketPerson"}
+    requesterName: {type: string}
+    assignee: {type: object, nullable: true, required: [id, name], properties: {id: {type: string, format: uuid}, name: {type: string}}}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+OperatorTicketListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorTicketSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorTicketOverview:
+  type: object
+  required: [open, pending, unassigned, urgent, assignees]
+  properties:
+    open: {type: integer, minimum: 0}
+    pending: {type: integer, minimum: 0}
+    unassigned: {type: integer, minimum: 0}
+    urgent: {type: integer, minimum: 0}
+    assignees: {type: array, items: {$ref: "#/OperatorTicketPerson"}}
+OperatorTicketOverviewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorTicketOverview"}
+OperatorTicketMessage:
+  type: object
+  required: [id, kind, authorName, text, createdAt]
+  properties:
+    id: {type: string, format: uuid}
+    kind: {type: string, enum: [CUSTOMER, SUPPORT, NOTE]}
+    authorName: {type: string}
+    text: {type: string, minLength: 1, maxLength: 2000}
+    createdAt: {type: string, format: date-time}
+OperatorTicketRequester:
+  type: object
+  required: [id, name, email, role, active]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    email: {type: string}
+    role: {type: string, enum: [OWNER, ADMIN, MANAGER, REP, CUSTOM]}
+    active: {type: boolean, description: "Someone who left the business gets no email."}
+OperatorTicketBusiness:
+  type: object
+  required: [id, name, status, planName, subscriptionState]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+    status: {type: string, enum: [ACTIVE, SUSPENDED, ERASING]}
+    planName: {type: string, nullable: true}
+    subscriptionState: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED], nullable: true}
+OperatorTicketLink:
+  type: object
+  required: [id, number, subject, status]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^FS-[0-9]+$"}
+    subject: {type: string}
+    status: {type: string, enum: [OPEN, PENDING, ON_HOLD, SOLVED, CLOSED]}
+OperatorTicketDetail:
+  type: object
+  required: [id, number, subject, category, status, priority, business, requester, assignee, messages, others, history, createdAt, updatedAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^FS-[0-9]+$"}
+    subject: {type: string}
+    category: {type: string, enum: [PROBLEM, HOW_TO, BILLING, ACCOUNT, OTHER]}
+    status: {type: string, enum: [OPEN, PENDING, ON_HOLD, SOLVED, CLOSED]}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    business: {$ref: "#/OperatorTicketBusiness"}
+    requester: {$ref: "#/OperatorTicketRequester"}
+    assignee: {type: object, nullable: true, required: [id, name], properties: {id: {type: string, format: uuid}, name: {type: string}}}
+    messages: {type: array, items: {$ref: "#/OperatorTicketMessage"}}
+    others: {type: array, items: {$ref: "#/OperatorTicketLink"}}
+    history: {type: array, items: {$ref: "#/OperatorFeatureHistoryEntry"}}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+OperatorTicketResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorTicketDetail"}
+OperatorTicketMessageInput:
+  type: object
+  required: [message]
+  properties:
+    message: {type: string, minLength: 1, maxLength: 2000}
+OperatorTicketUpdateInput:
+  type: object
+  required: [version]
+  properties:
+    version: {type: integer, minimum: 1}
+    status: {type: string, enum: [OPEN, PENDING, ON_HOLD, SOLVED, CLOSED]}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    assigneeId: {type: string, format: uuid, nullable: true}
+OperatorFoundTicket:
+  type: object
+  required: [id, number, subject, businessName, status]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string}
+    subject: {type: string}
+    businessName: {type: string}
+    status: {type: string, enum: [OPEN, PENDING, ON_HOLD, SOLVED, CLOSED]}
+SupportRequestSummary:
+  type: object
+  required: [id, number, subject, category, state, requesterName, lastMessageAt, lastMessageBy, lastMessageFrom, createdAt]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^FS-[0-9]+$"}
+    subject: {type: string}
+    category: {type: string, enum: [PROBLEM, HOW_TO, BILLING, ACCOUNT, OTHER]}
+    state: {type: string, enum: [WAITING, ANSWERED, SOLVED]}
+    requesterName: {type: string}
+    lastMessageAt: {type: string, format: date-time}
+    lastMessageBy: {type: string}
+    lastMessageFrom: {type: string, enum: [YOU, MEMBER, SUPPORT]}
+    createdAt: {type: string, format: date-time}
+SupportRequestListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data: {type: array, items: {$ref: "#/SupportRequestSummary"}}
+    nextCursor: {type: string, nullable: true}
+SupportRequestMessage:
+  type: object
+  required: [id, from, authorName, text, createdAt]
+  properties:
+    id: {type: string, format: uuid}
+    from: {type: string, enum: [YOU, MEMBER, SUPPORT]}
+    authorName: {type: string}
+    text: {type: string, minLength: 1, maxLength: 2000}
+    createdAt: {type: string, format: date-time}
+SupportRequest:
+  type: object
+  required: [id, number, subject, category, state, requesterName, lastMessageAt, lastMessageBy, lastMessageFrom, createdAt, messages]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^FS-[0-9]+$"}
+    subject: {type: string}
+    category: {type: string, enum: [PROBLEM, HOW_TO, BILLING, ACCOUNT, OTHER]}
+    state: {type: string, enum: [WAITING, ANSWERED, SOLVED]}
+    requesterName: {type: string}
+    lastMessageAt: {type: string, format: date-time}
+    lastMessageBy: {type: string}
+    lastMessageFrom: {type: string, enum: [YOU, MEMBER, SUPPORT]}
+    createdAt: {type: string, format: date-time}
+    messages: {type: array, items: {$ref: "#/SupportRequestMessage"}}
+SupportRequestResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/SupportRequest"}
+CreateSupportRequestInput:
+  type: object
+  required: [category, subject, message]
+  properties:
+    category: {type: string, enum: [PROBLEM, HOW_TO, BILLING, ACCOUNT, OTHER]}
+    subject: {type: string, minLength: 1, maxLength: 120}
+    message: {type: string, minLength: 1, maxLength: 2000}
+ReplyToSupportRequestInput:
+  type: object
+  required: [message]
+  properties:
+    message: {type: string, minLength: 1, maxLength: 2000}

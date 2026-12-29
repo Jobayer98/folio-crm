@@ -371,6 +371,16 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncementPublication"
   "/api/v1/operator/announcements/{announcementId}/archive":
     $ref: "./modules/operator-console/paths.yaml#/operatorAnnouncementArchive"
+  "/api/v1/operator/tickets":
+    $ref: "./modules/operator-console/paths.yaml#/operatorTickets"
+  "/api/v1/operator/ticket-overview":
+    $ref: "./modules/operator-console/paths.yaml#/operatorTicketOverview"
+  "/api/v1/operator/tickets/{ticketId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorTicket"
+  "/api/v1/operator/tickets/{ticketId}/replies":
+    $ref: "./modules/operator-console/paths.yaml#/operatorTicketReplies"
+  "/api/v1/operator/tickets/{ticketId}/notes":
+    $ref: "./modules/operator-console/paths.yaml#/operatorTicketNotes"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -737,6 +747,14 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/myAnnouncements"
   "/api/v1/workspaces/{workspaceId}/me/announcements/{announcementId}/dismiss":
     $ref: "./modules/operator-console/paths.yaml#/myAnnouncementDismissal"
+  "/api/v1/workspaces/{workspaceId}/support-requests":
+    $ref: "./modules/operator-console/paths.yaml#/supportRequests"
+  "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}":
+    $ref: "./modules/operator-console/paths.yaml#/supportRequest"
+  "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}/messages":
+    $ref: "./modules/operator-console/paths.yaml#/supportRequestMessages"
+  "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}/solve":
+    $ref: "./modules/operator-console/paths.yaml#/supportRequestSolution"
   "/api/v1/workspaces/{workspaceId}/channel-accounts":
     $ref: "./modules/communication/paths.yaml#/channelAccounts"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/providers":

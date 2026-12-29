@@ -6,8 +6,8 @@ import type { OperatorFeatureHistoryEntry } from "./features-types.js";
 /** The page shows this many; the operator log has all of them. */
 const SHOWN = 50;
 
-/** The latest changes that were made to a module, a flag or an announcement. */
-export async function featureHistory(tx: Transaction, type: "module" | "flag" | "announcement", id: string): Promise<OperatorFeatureHistoryEntry[]> {
+/** The latest changes that were made to a module, a flag, an announcement or a ticket. */
+export async function featureHistory(tx: Transaction, type: "module" | "flag" | "announcement" | "ticket", id: string): Promise<OperatorFeatureHistoryEntry[]> {
   const rows = await tx
     .select({
       id: logs.id, occurredAt: logs.occurredAt, operatorName: logs.operatorName, action: logs.action, reason: logs.reason, before: logs.before, after: logs.after, businessName: businesses.name,
