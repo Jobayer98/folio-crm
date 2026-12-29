@@ -26,6 +26,7 @@ export function mailboxState(account: ChannelAccount): { label: string; tone: To
 export const syncErrorLabel: Record<NonNullable<ChannelAccount["sync"]["lastErrorCode"]>, string> = {
   GRANT_REFUSED: "Access refused",
   PROVIDER_UNAVAILABLE: "Provider unreachable",
+  PROVIDER_DISABLED: "Paused by Folio for now",
   NO_ADAPTER: "Provider not supported yet",
   CURSOR_INVALID: "Sync position lost",
 };
@@ -101,6 +102,7 @@ const sendFailures: Record<string, string> = {
   ACCOUNT_INACTIVE: "The mailbox is paused, disconnected or needs attention.",
   NOT_ALLOWED: "Its author may no longer send from this mailbox.",
   REFUSED: "The mail provider refused this email. Check its recipients.",
+  PROVIDER_DISABLED: "Folio has switched this mail provider off for now. Send it again later.",
   NO_ADAPTER: "Sending is not supported for this mailbox yet.",
   BOUNCED: "It came back: the recipient's mail server refused it.",
   SEND_CANCELLED: "Folio's support team stopped this email before it was sent. You can send it again.",
