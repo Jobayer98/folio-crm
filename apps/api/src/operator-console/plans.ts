@@ -6,9 +6,9 @@ import { operatorBusinesses as businesses, operatorPlans as plans, operatorSubsc
 import { Inject, Injectable } from "@nestjs/common";
 import { type SQL, and, asc, desc, eq, getViewSelectedFields, inArray, ne, sql } from "drizzle-orm";
 import {
-  PlanPrices, archivePlan, checkPlan, createPlan, discardPlanDraft, entitlementFacts, moduleFacts, planChanges, planRow, planVersions, publishPlan, publishableDraft, savePlanDraft, type PlanVersion,
+  PlanPrices, archivePlan, checkPlan, createPlan, discardPlanDraft, entitlementFacts, planChanges, planRow, planVersions, publishPlan, publishableDraft, savePlanDraft, type PlanVersion,
 } from "../billing/public.js";
-import { OperatorDatabase, notFound, textMatch, toCsv, type Transaction } from "../platform/public.js";
+import { OperatorDatabase, moduleAvailability, moduleFacts, notFound, textMatch, toCsv, type Transaction } from "../platform/public.js";
 import type { Source } from "./http.js";
 import { countRows, pageOf } from "./list.js";
 import { OperatorLog, writeLog, type LogEntry } from "./log.js";
@@ -118,9 +118,9 @@ export class Plans {
 
   /** What a plan can be made of. */
   async catalogue(): Promise<{ data: OperatorPlanCatalogue }> {
-    const [standard] = await this.console.run((tx) => tx.select({ currency: plans.currency }).from(plans).where(eq(plans.isDefault, true)));
+    const [[standard], available] = await this.console.run(async (tx) => [await tx.select({ currency: plans.currency }).from(plans).where(eq(plans.isDefault, true)), await moduleAvailability(tx)] as const);
     return {
-      data: { modules: moduleFacts.map((facts) => ({ ...facts, requires: [...facts.requires] })), entitlements: [...entitlementFacts], currency: standard?.currency ?? null, trialDays: usualTrial() },
+      data: { modules: moduleFacts.map(({ key, name, description, requires }) => ({ key, name, description, requires: [...requires], availability: available[key] })), entitlements: [...entitlementFacts], currency: standard?.currency ?? null, trialDays: usualTrial() },
     };
   }
 
@@ -151,7 +151,7 @@ export class Plans {
         data: {
           ...summary(row),
           ...(published && { published: shown(published, names) }),
-          ...(draft && { draft: { contents: shown(draft, names), issues: checkPlan(draft), changes: changesBetween(published, draft) } }),
+          ...(draft && { draft: { contents: shown(draft, names), issues: checkPlan(draft, await moduleAvailability(tx)), changes: changesBetween(published, draft) } }),
         },
       };
     });
@@ -197,8 +197,8 @@ export class Plans {
   }
 
   /** What publishing would say about contents that nobody saved yet. */
-  check(contents: OperatorPlanContents) {
-    return { data: checkPlan(contents) };
+  async check(contents: OperatorPlanContents) {
+    return { data: checkPlan(contents, await this.console.run((tx) => moduleAvailability(tx))) };
   }
 
   async create(fields: OperatorPlanFields, actor: OperatorContext, source: Source) {

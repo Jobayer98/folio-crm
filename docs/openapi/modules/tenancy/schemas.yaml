@@ -108,7 +108,7 @@ WorkspaceListResponse:
       items: {$ref: "./schemas.yaml#/WorkspaceSummary"}
 MyMembership:
   type: object
-  required: [membershipId, role, permissions, billingEnabled, readOnly]
+  required: [membershipId, role, permissions, modules, features, billingEnabled, readOnly]
   properties:
     membershipId: {type: string, format: uuid}
     role:
@@ -116,6 +116,14 @@ MyMembership:
     permissions:
       type: array
       items: {type: string}
+    modules:
+      type: array
+      items: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+      description: The parts of Folio that the workspace can use. `permissions` leaves out what belongs to another part.
+    features:
+      type: array
+      items: {type: string}
+      description: The keys of the feature flags that are on for the workspace.
     billingEnabled:
       type: boolean
       description: Whether this server uses billing. When false, the billing operations answer 409 BILLING_OFF.

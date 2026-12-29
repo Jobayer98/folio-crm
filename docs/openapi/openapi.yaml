@@ -301,6 +301,30 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorCouponEnabled"
   "/api/v1/operator/coupons/{couponId}/redemptions":
     $ref: "./modules/operator-console/paths.yaml#/operatorCouponRedemptions"
+  "/api/v1/operator/modules":
+    $ref: "./modules/operator-console/paths.yaml#/operatorModules"
+  "/api/v1/operator/modules/{moduleKey}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorModule"
+  "/api/v1/operator/modules/{moduleKey}/availability":
+    $ref: "./modules/operator-console/paths.yaml#/operatorModuleAvailability"
+  "/api/v1/operator/flags":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlags"
+  "/api/v1/operator/flags/{flagId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlag"
+  "/api/v1/operator/flags/{flagId}/preview":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagPreview"
+  "/api/v1/operator/flags/{flagId}/businesses/{businessId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagBusiness"
+  "/api/v1/operator/flags/{flagId}/global":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagGlobal"
+  "/api/v1/operator/flags/{flagId}/environments/{environment}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagEnvironment"
+  "/api/v1/operator/flags/{flagId}/environments/{environment}/rollout":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagRollout"
+  "/api/v1/operator/flags/{flagId}/targets":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagTargets"
+  "/api/v1/operator/flags/{flagId}/targets/{businessId}/remove":
+    $ref: "./modules/operator-console/paths.yaml#/operatorFlagTargetRemoval"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":

@@ -300,7 +300,7 @@ myMembership:
           application/json:
             schema: {$ref: "./schemas.yaml#/MyMembershipResponse"}
             example:
-              data: {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", role: OWNER, permissions: [workspace.settings.read, workspace.settings.update], billingEnabled: true, readOnly: false}
+              data: {membershipId: "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b", role: OWNER, modules: [contacts, leads, deals], features: [], permissions: [workspace.settings.read, workspace.settings.update], billingEnabled: true, readOnly: false}
       "400":
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
@@ -1767,6 +1767,8 @@ recordShares:
         $ref: "../../shared/responses.yaml#/ApiBadRequest"
       "401":
         $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
       "403":
         $ref: "../../shared/responses.yaml#/ApiForbidden"
       "404":

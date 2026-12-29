@@ -2356,6 +2356,250 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the modules, who can have them and who does
+         * @description Every module in the order of the product. A module counts for a business while it, and all it requires, is open and in the plan.
+         */
+        get: operations["listModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/modules/{moduleKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a module with its flags and history
+         * @description The history has the latest 50 changes.
+         */
+        get: operations["getModule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/modules/{moduleKey}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change who can have a module
+         * @description PLANNED hides the module from every business and stops selling it in new plan versions; data and plans stay (BR-OPS-030). 409 VERSION_CONFLICT, NOTHING_CHANGED or MODULE_NOT_BUILT.
+         */
+        post: operations["setModuleAvailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List feature flags
+         * @description Filters take one value or several joined by commas. The state is the one in production, or STOPPED while the global switch is off.
+         */
+        get: operations["listFlags"];
+        put?: never;
+        /**
+         * Create a feature flag, off everywhere
+         * @description The key and the module never change (BR-OPS-031). 409 DUPLICATE_KEY.
+         */
+        post: operations["createFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a feature flag with its businesses and history
+         * @description The history has the latest 50 changes.
+         */
+        get: operations["getFlag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count who would gain or lose a feature
+         * @description Changes nothing. Counts active businesses whose plan and module allow the feature.
+         */
+        post: operations["previewFlagChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/businesses/{businessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Say why a business has a feature, or does not
+         * @description Names the first step of the decision that settles it. The role of a member is not part of it.
+         */
+        get: operations["checkFlagBusiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/global": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a feature off everywhere, or allow it again
+         * @description Off, nobody has it, also no included business; on, the earlier rules apply again. 409 VERSION_CONFLICT or NOTHING_CHANGED.
+         */
+        post: operations["setFlagGlobal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/environments/{environment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a feature on or off in one environment
+         * @description 409 VERSION_CONFLICT or NOTHING_CHANGED.
+         */
+        post: operations["setFlagEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/environments/{environment}/rollout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the share of businesses that have a feature
+         * @description A business keeps its place in the rollout, so raising it takes the feature from nobody. 409 VERSION_CONFLICT or NOTHING_CHANGED.
+         */
+        post: operations["setFlagRollout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Name a business that always or never has a feature
+         * @description The rule wins over the rollout. 409 VERSION_CONFLICT, ALREADY_TARGETED, TOO_MANY_TARGETS (200) or BUSINESS_NOT_FOUND.
+         */
+        post: operations["addFlagTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/flags/{flagId}/targets/{businessId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a business follow the rollout again
+         * @description 409 VERSION_CONFLICT.
+         */
+        post: operations["removeFlagTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -9423,6 +9667,10 @@ export interface components {
             membershipId: string;
             role: components["schemas"]["WorkspaceRole"];
             permissions: string[];
+            /** @description The parts of Folio that the workspace can use. `permissions` leaves out what belongs to another part. */
+            modules: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            /** @description The keys of the feature flags that are on for the workspace. */
+            features: string[];
             /** @description Whether this server uses billing. When false, the billing operations answer 409 BILLING_OFF. */
             billingEnabled: boolean;
             /** @description Whether changes are refused with 402 WORKSPACE_LOCKED until the workspace is paid. */
@@ -10856,6 +11104,235 @@ export interface components {
             until?: string;
         };
         OperatorBusinessReactivateInput: {
+            version: number;
+            reason: string;
+        };
+        OperatorModulePlan: {
+            code: string;
+            name: string;
+        };
+        OperatorModule: {
+            /** @enum {string} */
+            key: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+            name: string;
+            description: string;
+            requires: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            /** @description Whether this release has it; what is not built stays planned. */
+            built: boolean;
+            /** @enum {string} */
+            availability: "GENERAL" | "BETA" | "PREVIEW" | "PLANNED";
+            plans: components["schemas"]["OperatorModulePlan"][];
+            /** @description Active businesses that can use it now. */
+            businesses: number;
+            flags: number;
+            /** Format: date-time */
+            changedAt: string | null;
+            version: number;
+        };
+        OperatorModuleListResponse: {
+            data: components["schemas"]["OperatorModule"][];
+        };
+        OperatorModuleFlag: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            enabled: boolean;
+            productionOn: boolean;
+            productionRollout: number;
+        };
+        OperatorFeatureHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            operatorName: string;
+            action: string;
+            reason: string | null;
+            before: {
+                [key: string]: unknown;
+            } | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
+            /** @description For a change about one business. */
+            businessName: string | null;
+        };
+        OperatorModuleDetail: {
+            /** @enum {string} */
+            key: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+            name: string;
+            description: string;
+            requires: ("contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites")[];
+            /** @description Whether this release has it; what is not built stays planned. */
+            built: boolean;
+            /** @enum {string} */
+            availability: "GENERAL" | "BETA" | "PREVIEW" | "PLANNED";
+            plans: components["schemas"]["OperatorModulePlan"][];
+            /** @description Active businesses that can use it now. */
+            businesses: number;
+            flags: number;
+            /** Format: date-time */
+            changedAt: string | null;
+            version: number;
+            flagList: components["schemas"]["OperatorModuleFlag"][];
+            history: components["schemas"]["OperatorFeatureHistoryEntry"][];
+        };
+        OperatorModuleResponse: {
+            data: components["schemas"]["OperatorModuleDetail"];
+        };
+        OperatorModuleAvailabilityInput: {
+            /** @description 0 while nobody has changed the module. */
+            version: number;
+            /** @enum {string} */
+            availability: "GENERAL" | "BETA" | "PREVIEW" | "PLANNED";
+            reason: string;
+        };
+        OperatorFlagStage: {
+            enabled: boolean;
+            rollout: number;
+        };
+        OperatorFlag: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            /** @enum {string} */
+            module: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+            moduleName: string;
+            description: string;
+            /** @description The global switch. */
+            enabled: boolean;
+            production: components["schemas"]["OperatorFlagStage"];
+            staging: components["schemas"]["OperatorFlagStage"];
+            targets: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        OperatorFlagListResponse: {
+            data: components["schemas"]["OperatorFlag"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorFlagInput: {
+            key: string;
+            name: string;
+            /** @enum {string} */
+            module: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+            description: string;
+        };
+        OperatorFlagReach: {
+            production: number;
+            staging: number;
+            /** @description Those whose plan and the module's availability allow it at all. */
+            eligible: number;
+            active: number;
+        };
+        OperatorFlagTarget: {
+            /** Format: uuid */
+            businessId: string;
+            name: string;
+            /** @description Always on, or always off. */
+            included: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        OperatorFlagDetail: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            /** @enum {string} */
+            module: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+            moduleName: string;
+            description: string;
+            /** @description The global switch. */
+            enabled: boolean;
+            production: components["schemas"]["OperatorFlagStage"];
+            staging: components["schemas"]["OperatorFlagStage"];
+            targets: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+            /** @enum {string} */
+            moduleAvailability: "GENERAL" | "BETA" | "PREVIEW" | "PLANNED";
+            /**
+             * @description Which environment this server is.
+             * @enum {string}
+             */
+            environment: "production" | "staging";
+            reach: components["schemas"]["OperatorFlagReach"];
+            targetList: components["schemas"]["OperatorFlagTarget"][];
+            history: components["schemas"]["OperatorFeatureHistoryEntry"][];
+        };
+        OperatorFlagResponse: {
+            data: components["schemas"]["OperatorFlagDetail"];
+        };
+        OperatorFlagPreviewInput: {
+            /** @enum {string} */
+            kind: "GLOBAL" | "ENVIRONMENT" | "ROLLOUT" | "ADD_TARGET" | "REMOVE_TARGET";
+            /** @enum {string} */
+            environment?: "production" | "staging";
+            enabled?: boolean;
+            rollout?: number;
+            /** Format: uuid */
+            businessId?: string;
+            included?: boolean;
+        };
+        OperatorFlagEffect: {
+            before: number;
+            after: number;
+            gain: number;
+            lose: number;
+        };
+        OperatorFlagPreviewResult: {
+            production: components["schemas"]["OperatorFlagEffect"];
+            staging: components["schemas"]["OperatorFlagEffect"];
+            eligible: number;
+            active: number;
+        };
+        OperatorFlagPreviewResponse: {
+            data: components["schemas"]["OperatorFlagPreviewResult"];
+        };
+        OperatorFlagCheck: {
+            /** Format: uuid */
+            businessId: string;
+            name: string;
+            /** @enum {string} */
+            environment: "production" | "staging";
+            on: boolean;
+            /** @enum {string} */
+            verdict: "BUSINESS_CLOSED" | "MODULE_HIDDEN" | "STOPPED" | "ENVIRONMENT_OFF" | "EXCLUDED" | "OUTSIDE_ROLLOUT" | "NOT_IN_PLAN" | "INCLUDED" | "IN_ROLLOUT";
+            /** @description Where the business is in the rollout: it has the feature once the percentage is above this. */
+            place: number;
+        };
+        OperatorFlagCheckResponse: {
+            data: components["schemas"]["OperatorFlagCheck"];
+        };
+        OperatorFlagSwitchInput: {
+            version: number;
+            enabled: boolean;
+            reason: string;
+        };
+        OperatorFlagRolloutInput: {
+            version: number;
+            rollout: number;
+            reason: string;
+        };
+        OperatorFlagTargetInput: {
+            version: number;
+            /** Format: uuid */
+            businessId: string;
+            /** @description True for always on, false for always off. */
+            included: boolean;
+            reason: string;
+        };
+        OperatorFlagTargetRemovalInput: {
             version: number;
             reason: string;
         };
@@ -14067,7 +14544,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description The plan does not allow it. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used. */
+        /** @description The plan does not allow it. MODULE_NOT_INCLUDED: the plan does not have this part of Folio. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used. */
         ApiPaymentRequired: {
             headers: {
                 [name: string]: unknown;
@@ -14139,6 +14616,9 @@ export interface components {
         PaymentId: string;
         OperatorInvoiceId: string;
         CouponId: string;
+        ModuleKey: "contacts" | "leads" | "deals" | "activities" | "reports" | "customization" | "imports" | "files" | "conversations" | "lead_capture" | "automation" | "sales_operations" | "api" | "calendar" | "marketing" | "whatsapp" | "support" | "assistant" | "sites";
+        FlagId: string;
+        FlagEnvironment: "production" | "staging";
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -18574,6 +19054,490 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    listModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The modules. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorModuleListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                moduleKey: components["parameters"]["ModuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorModuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setModuleAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                moduleKey: components["parameters"]["ModuleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorModuleAvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description The module as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorModuleResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listFlags: {
+        parameters: {
+            query?: {
+                search?: string;
+                module?: string;
+                state?: string;
+                sort?: "name" | "-name" | "module" | "-module" | "state" | "-state" | "targets" | "-targets" | "updated" | "-updated";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flags on this page. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createFlag: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagInput"];
+            };
+        };
+        responses: {
+            /** @description The new flag. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flagId: components["parameters"]["FlagId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flag. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    previewFlagChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                flagId: components["parameters"]["FlagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description What the change would do. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagPreviewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    checkFlagBusiness: {
+        parameters: {
+            query?: {
+                environment?: "production" | "staging";
+            };
+            header?: never;
+            path: {
+                flagId: components["parameters"]["FlagId"];
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagCheckResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setFlagGlobal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                flagId: components["parameters"]["FlagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagSwitchInput"];
+            };
+        };
+        responses: {
+            /** @description The flag as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setFlagEnvironment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                flagId: components["parameters"]["FlagId"];
+                environment: components["parameters"]["FlagEnvironment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagSwitchInput"];
+            };
+        };
+        responses: {
+            /** @description The flag as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setFlagRollout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                flagId: components["parameters"]["FlagId"];
+                environment: components["parameters"]["FlagEnvironment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagRolloutInput"];
+            };
+        };
+        responses: {
+            /** @description The flag as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    addFlagTarget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                flagId: components["parameters"]["FlagId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagTargetInput"];
+            };
+        };
+        responses: {
+            /** @description The flag as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    removeFlagTarget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                flagId: components["parameters"]["FlagId"];
+                businessId: components["parameters"]["BusinessId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorFlagTargetRemovalInput"];
+            };
+        };
+        responses: {
+            /** @description The flag as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorFlagResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listWebhookDeliveries: {
         parameters: {
             query?: {
@@ -19480,6 +20444,12 @@ export interface operations {
                      *       "data": {
                      *         "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
                      *         "role": "OWNER",
+                     *         "modules": [
+                     *           "contacts",
+                     *           "leads",
+                     *           "deals"
+                     *         ],
+                     *         "features": [],
                      *         "permissions": [
                      *           "workspace.settings.read",
                      *           "workspace.settings.update"
@@ -20631,6 +21601,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21083,6 +22054,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21182,6 +22154,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21284,6 +22257,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
@@ -21317,6 +22291,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21523,6 +22498,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21626,6 +22602,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21728,6 +22705,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
@@ -21761,6 +22739,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -21831,6 +22810,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -22006,6 +22986,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -22108,6 +23089,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -22139,6 +23121,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -22473,6 +23456,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -22899,6 +23883,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -22943,6 +23928,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -23030,6 +24016,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -23428,6 +24415,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -23463,6 +24451,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -23647,6 +24636,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -23730,6 +24720,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24095,6 +25086,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24127,6 +25119,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24273,6 +25266,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -24306,6 +25300,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24565,6 +25560,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24597,6 +25593,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24667,6 +25664,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24781,6 +25779,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -24812,6 +25811,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24842,6 +25842,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -24875,6 +25876,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -25056,6 +26058,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -25125,6 +26128,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -25184,6 +26188,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -25238,6 +26243,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -25303,6 +26309,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -25348,6 +26355,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -25384,6 +26392,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -25417,6 +26426,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -25452,6 +26462,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -25486,6 +26497,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -25728,6 +26740,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -26970,6 +27983,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27169,6 +28183,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27244,6 +28259,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27370,6 +28386,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -27535,6 +28552,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27568,6 +28586,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27643,6 +28662,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27823,6 +28843,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27856,6 +28877,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -27931,6 +28953,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -28139,6 +29162,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -28171,6 +29195,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             410: components["responses"]["ApiGone"];
@@ -28466,6 +29491,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -28496,6 +29522,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -28568,6 +29595,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -28599,6 +29627,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -28758,6 +29787,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29005,6 +30035,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29082,6 +30113,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29113,6 +30145,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29146,6 +30179,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29484,6 +30518,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29637,6 +30672,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29740,6 +30776,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -29898,6 +30935,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];
@@ -29961,6 +30999,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -30042,6 +31081,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -30210,6 +31250,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -30303,6 +31344,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -30723,6 +31765,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -30813,6 +31856,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -30893,6 +31937,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -31061,6 +32106,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -31097,6 +32143,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             429: components["responses"]["ApiRateLimited"];
@@ -31177,6 +32224,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];

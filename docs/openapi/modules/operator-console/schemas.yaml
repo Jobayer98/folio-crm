@@ -2148,3 +2148,235 @@ OperatorSubscriptionCancelInput:
     when: {type: string, enum: [NOW, PERIOD_END]}
     category: {type: string, enum: [CUSTOMER_REQUEST, NON_PAYMENT, OTHER_PRODUCT, OTHER]}
     reason: {type: string, minLength: 10, maxLength: 500}
+OperatorFeatureHistoryEntry:
+  type: object
+  required: [id, occurredAt, operatorName, action, reason, before, after, businessName]
+  properties:
+    id: {type: string, format: uuid}
+    occurredAt: {type: string, format: date-time}
+    operatorName: {type: string}
+    action: {type: string}
+    reason: {type: string, nullable: true}
+    before: {type: object, additionalProperties: true, nullable: true}
+    after: {type: object, additionalProperties: true, nullable: true}
+    businessName: {type: string, nullable: true, description: "For a change about one business."}
+OperatorModulePlan:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string}
+    name: {type: string}
+OperatorModule:
+  type: object
+  required: [key, name, description, requires, built, availability, plans, businesses, flags, changedAt, version]
+  properties:
+    key: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+    name: {type: string}
+    description: {type: string}
+    requires: {type: array, items: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}}
+    built: {type: boolean, description: "Whether this release has it; what is not built stays planned."}
+    availability: {type: string, enum: [GENERAL, BETA, PREVIEW, PLANNED]}
+    plans: {type: array, items: {$ref: "./schemas.yaml#/OperatorModulePlan"}}
+    businesses: {type: integer, minimum: 0, description: "Active businesses that can use it now."}
+    flags: {type: integer, minimum: 0}
+    changedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 0}
+OperatorModuleListResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {type: array, items: {$ref: "./schemas.yaml#/OperatorModule"}}
+OperatorModuleFlag:
+  type: object
+  required: [id, key, name, enabled, productionOn, productionRollout]
+  properties:
+    id: {type: string, format: uuid}
+    key: {type: string, pattern: '^[a-z][a-z0-9_]{2,39}$'}
+    name: {type: string}
+    enabled: {type: boolean}
+    productionOn: {type: boolean}
+    productionRollout: {type: integer, minimum: 0, maximum: 100, multipleOf: 5}
+OperatorModuleDetail:
+  type: object
+  required: [key, name, description, requires, built, availability, plans, businesses, flags, changedAt, version, flagList, history]
+  properties:
+    key: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+    name: {type: string}
+    description: {type: string}
+    requires: {type: array, items: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}}
+    built: {type: boolean, description: "Whether this release has it; what is not built stays planned."}
+    availability: {type: string, enum: [GENERAL, BETA, PREVIEW, PLANNED]}
+    plans: {type: array, items: {$ref: "./schemas.yaml#/OperatorModulePlan"}}
+    businesses: {type: integer, minimum: 0, description: "Active businesses that can use it now."}
+    flags: {type: integer, minimum: 0}
+    changedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 0}
+    flagList: {type: array, items: {$ref: "./schemas.yaml#/OperatorModuleFlag"}}
+    history: {type: array, items: {$ref: "./schemas.yaml#/OperatorFeatureHistoryEntry"}}
+OperatorModuleResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/OperatorModuleDetail"}
+OperatorModuleAvailabilityInput:
+  type: object
+  required: [version, availability, reason]
+  properties:
+    version: {type: integer, minimum: 0, description: "0 while nobody has changed the module."}
+    availability: {type: string, enum: [GENERAL, BETA, PREVIEW, PLANNED]}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorFlagStage:
+  type: object
+  required: [enabled, rollout]
+  properties:
+    enabled: {type: boolean}
+    rollout: {type: integer, minimum: 0, maximum: 100, multipleOf: 5}
+OperatorFlag:
+  type: object
+  required: [id, key, name, module, moduleName, description, enabled, production, staging, targets, createdAt, updatedAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    key: {type: string, pattern: '^[a-z][a-z0-9_]{2,39}$'}
+    name: {type: string}
+    module: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+    moduleName: {type: string}
+    description: {type: string}
+    enabled: {type: boolean, description: "The global switch."}
+    production: {$ref: "./schemas.yaml#/OperatorFlagStage"}
+    staging: {$ref: "./schemas.yaml#/OperatorFlagStage"}
+    targets: {type: integer, minimum: 0}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+OperatorFlagListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "./schemas.yaml#/OperatorFlag"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+OperatorFlagTarget:
+  type: object
+  required: [businessId, name, included, createdAt]
+  properties:
+    businessId: {type: string, format: uuid}
+    name: {type: string}
+    included: {type: boolean, description: "Always on, or always off."}
+    createdAt: {type: string, format: date-time}
+OperatorFlagReach:
+  type: object
+  required: [production, staging, eligible, active]
+  properties:
+    production: {type: integer, minimum: 0}
+    staging: {type: integer, minimum: 0}
+    eligible: {type: integer, minimum: 0, description: "Those whose plan and the module's availability allow it at all."}
+    active: {type: integer, minimum: 0}
+OperatorFlagDetail:
+  type: object
+  required: [id, key, name, module, moduleName, description, enabled, production, staging, targets, createdAt, updatedAt, version, moduleAvailability, environment, reach, targetList, history]
+  properties:
+    id: {type: string, format: uuid}
+    key: {type: string, pattern: '^[a-z][a-z0-9_]{2,39}$'}
+    name: {type: string}
+    module: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+    moduleName: {type: string}
+    description: {type: string}
+    enabled: {type: boolean, description: "The global switch."}
+    production: {$ref: "./schemas.yaml#/OperatorFlagStage"}
+    staging: {$ref: "./schemas.yaml#/OperatorFlagStage"}
+    targets: {type: integer, minimum: 0}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+    moduleAvailability: {type: string, enum: [GENERAL, BETA, PREVIEW, PLANNED]}
+    environment: {type: string, enum: [production, staging], description: "Which environment this server is."}
+    reach: {$ref: "./schemas.yaml#/OperatorFlagReach"}
+    targetList: {type: array, items: {$ref: "./schemas.yaml#/OperatorFlagTarget"}}
+    history: {type: array, items: {$ref: "./schemas.yaml#/OperatorFeatureHistoryEntry"}}
+OperatorFlagResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/OperatorFlagDetail"}
+OperatorFlagInput:
+  type: object
+  required: [key, name, module, description]
+  properties:
+    key: {type: string, pattern: '^[a-z][a-z0-9_]{2,39}$'}
+    name: {type: string, minLength: 1, maxLength: 60}
+    module: {type: string, enum: [contacts, leads, deals, activities, reports, customization, imports, files, conversations, lead_capture, automation, sales_operations, api, calendar, marketing, whatsapp, support, assistant, sites]}
+    description: {type: string, minLength: 1, maxLength: 160}
+OperatorFlagSwitchInput:
+  type: object
+  required: [version, enabled, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    enabled: {type: boolean}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorFlagRolloutInput:
+  type: object
+  required: [version, rollout, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    rollout: {type: integer, minimum: 0, maximum: 100, multipleOf: 5}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorFlagTargetInput:
+  type: object
+  required: [version, businessId, included, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    businessId: {type: string, format: uuid}
+    included: {type: boolean, description: "True for always on, false for always off."}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorFlagTargetRemovalInput:
+  type: object
+  required: [version, reason]
+  properties:
+    version: {type: integer, minimum: 1}
+    reason: {type: string, minLength: 10, maxLength: 500}
+OperatorFlagPreviewInput:
+  type: object
+  required: [kind]
+  properties:
+    kind: {type: string, enum: [GLOBAL, ENVIRONMENT, ROLLOUT, ADD_TARGET, REMOVE_TARGET]}
+    environment: {type: string, enum: [production, staging]}
+    enabled: {type: boolean}
+    rollout: {type: integer, minimum: 0, maximum: 100, multipleOf: 5}
+    businessId: {type: string, format: uuid}
+    included: {type: boolean}
+OperatorFlagEffect:
+  type: object
+  required: [before, after, gain, lose]
+  properties:
+    before: {type: integer, minimum: 0}
+    after: {type: integer, minimum: 0}
+    gain: {type: integer, minimum: 0}
+    lose: {type: integer, minimum: 0}
+OperatorFlagPreviewResult:
+  type: object
+  required: [production, staging, eligible, active]
+  properties:
+    production: {$ref: "./schemas.yaml#/OperatorFlagEffect"}
+    staging: {$ref: "./schemas.yaml#/OperatorFlagEffect"}
+    eligible: {type: integer, minimum: 0}
+    active: {type: integer, minimum: 0}
+OperatorFlagPreviewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/OperatorFlagPreviewResult"}
+OperatorFlagCheck:
+  type: object
+  required: [businessId, name, environment, on, verdict, place]
+  properties:
+    businessId: {type: string, format: uuid}
+    name: {type: string}
+    environment: {type: string, enum: [production, staging]}
+    on: {type: boolean}
+    verdict: {type: string, enum: [BUSINESS_CLOSED, MODULE_HIDDEN, STOPPED, ENVIRONMENT_OFF, EXCLUDED, OUTSIDE_ROLLOUT, NOT_IN_PLAN, INCLUDED, IN_ROLLOUT]}
+    place: {type: integer, minimum: 0, maximum: 99, description: "Where the business is in the rollout: it has the feature once the percentage is above this."}
+OperatorFlagCheckResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/OperatorFlagCheck"}

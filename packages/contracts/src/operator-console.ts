@@ -473,3 +473,53 @@ export const operatorRefund = z.strictObject({
   reason: z.string().trim().min(10, "Write at least 10 characters.").max(300, "Use up to 300 characters.").refine((value) => !/[\p{Cs}\0]/u.test(value), "Leave out control characters."),
 });
 export type OperatorRefundInput = z.output<typeof operatorRefund>;
+
+/** Who can have a module: general, beta and preview are open where the plan has it; planned is hidden from everyone. */
+export const operatorModuleAvailabilities = ["GENERAL", "BETA", "PREVIEW", "PLANNED"] as const;
+export type OperatorModuleAvailability = (typeof operatorModuleAvailabilities)[number];
+const moduleKey = z.enum(operatorPlanModules, "Choose a module.");
+export const operatorModuleKey = moduleKey;
+/** `version` is 0 while nobody has changed the module. */
+export const operatorModuleChange = z.strictObject({ version: z.int().min(0), availability: z.enum(operatorModuleAvailabilities, "Choose an availability."), reason });
+export type OperatorModuleChange = z.output<typeof operatorModuleChange>;
+
+export const operatorFlagKeyPattern = "^[a-z][a-z0-9_]{2,39}$";
+export const operatorFlagEnvironments = ["production", "staging"] as const;
+export type OperatorFlagEnvironment = (typeof operatorFlagEnvironments)[number];
+/** In production: on, off, or switched off everywhere. */
+export const operatorFlagStates = ["ON", "OFF", "STOPPED"] as const;
+export type OperatorFlagState = (typeof operatorFlagStates)[number];
+export const operatorFlagSorts = ["name", "-name", "module", "-module", "state", "-state", "targets", "-targets", "updated", "-updated"] as const;
+export const operatorFlagQuery = z.strictObject({
+  search: searchText, module: several(moduleKey), state: several(z.enum(operatorFlagStates)), sort: z.enum(operatorFlagSorts).default("-updated"), ...pages,
+});
+export type OperatorFlagPage = z.output<typeof operatorFlagQuery>;
+export const operatorFlagCreate = z.strictObject({
+  key: z.string().trim().regex(new RegExp(operatorFlagKeyPattern), "Use 3 to 40 lower-case letters, digits and underscores, starting with a letter."),
+  name: line(60, "Enter a name."),
+  module: moduleKey,
+  description: line(160, "Say what the flag releases."),
+});
+export type OperatorFlagFields = z.output<typeof operatorFlagCreate>;
+
+const environment = z.enum(operatorFlagEnvironments, "Choose an environment.");
+const rollout = z.int("Use a whole number.").min(0, "Use 0 to 100.").max(100, "Use 0 to 100.").multipleOf(5, "Use steps of 5.");
+export const operatorFlagEnvironment = environment;
+export const operatorFlagGlobalInput = z.strictObject({ version, enabled: z.boolean(), reason });
+export const operatorFlagEnvironmentInput = operatorFlagGlobalInput;
+export const operatorFlagRolloutInput = z.strictObject({ version, rollout, reason });
+export const operatorFlagTargetInput = z.strictObject({ version, businessId: z.uuid("Choose a business."), included: z.boolean(), reason });
+export const operatorFlagTargetRemoval = z.strictObject({ version, reason });
+/** One change, to see what it would do before it is made. */
+export const operatorFlagPreview = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("GLOBAL"), enabled: z.boolean() }),
+  z.strictObject({ kind: z.literal("ENVIRONMENT"), environment, enabled: z.boolean() }),
+  z.strictObject({ kind: z.literal("ROLLOUT"), environment, rollout }),
+  z.strictObject({ kind: z.literal("ADD_TARGET"), businessId: z.uuid("Choose a business."), included: z.boolean() }),
+  z.strictObject({ kind: z.literal("REMOVE_TARGET"), businessId: z.uuid("Choose a business.") }),
+]);
+export type OperatorFlagPreview = z.output<typeof operatorFlagPreview>;
+export const operatorFlagCheckQuery = z.strictObject({ environment: environment.default("production") });
+/** Why a business has a feature, or does not. */
+export const operatorFlagVerdicts = ["BUSINESS_CLOSED", "MODULE_HIDDEN", "STOPPED", "ENVIRONMENT_OFF", "EXCLUDED", "OUTSIDE_ROLLOUT", "NOT_IN_PLAN", "INCLUDED", "IN_ROLLOUT"] as const;
+export type OperatorFlagVerdict = (typeof operatorFlagVerdicts)[number];

@@ -11222,6 +11222,1101 @@
         }
       }
     },
+    "/api/v1/operator/modules": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listModules",
+        "x-operator-permission": "features.view",
+        "summary": "List the modules, who can have them and who does",
+        "description": "Every module in the order of the product. A module counts for a business while it, and all it requires, is open and in the plan.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The modules.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorModuleListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/modules/{moduleKey}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getModule",
+        "x-operator-permission": "features.view",
+        "summary": "Read a module with its flags and history",
+        "description": "The history has the latest 50 changes.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ModuleKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The module.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorModuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/modules/{moduleKey}/availability": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "setModuleAvailability",
+        "x-operator-permission": "features.manage",
+        "summary": "Change who can have a module",
+        "description": "PLANNED hides the module from every business and stops selling it in new plan versions; data and plans stay (BR-OPS-030). 409 VERSION_CONFLICT, NOTHING_CHANGED or MODULE_NOT_BUILT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ModuleKey"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorModuleAvailabilityInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The module as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorModuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "listFlags",
+        "x-operator-permission": "features.view",
+        "summary": "List feature flags",
+        "description": "Filters take one value or several joined by commas. The state is the one in production, or STOPPED while the global switch is off.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "module",
+                "-module",
+                "state",
+                "-state",
+                "targets",
+                "-targets",
+                "updated",
+                "-updated"
+              ],
+              "default": "-updated"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The flags on this page.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "createFlag",
+        "x-operator-permission": "features.manage",
+        "summary": "Create a feature flag, off everywhere",
+        "description": "The key and the module never change (BR-OPS-031). 409 DUPLICATE_KEY.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new flag.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "getFlag",
+        "x-operator-permission": "features.view",
+        "summary": "Read a feature flag with its businesses and history",
+        "description": "The history has the latest 50 changes.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The flag.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/preview": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "previewFlagChange",
+        "x-operator-permission": "features.view",
+        "summary": "Count who would gain or lose a feature",
+        "description": "Changes nothing. Counts active businesses whose plan and module allow the feature.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagPreviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the change would do.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/businesses/{businessId}": {
+      "get": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "checkFlagBusiness",
+        "x-operator-permission": "features.view",
+        "summary": "Say why a business has a feature, or does not",
+        "description": "Names the first step of the decision that settles it. The role of a member is not part of it.",
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "production",
+                "staging"
+              ],
+              "default": "production"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The decision.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/global": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "setFlagGlobal",
+        "x-operator-permission": "features.manage",
+        "summary": "Switch a feature off everywhere, or allow it again",
+        "description": "Off, nobody has it, also no included business; on, the earlier rules apply again. 409 VERSION_CONFLICT or NOTHING_CHANGED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagSwitchInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flag as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/environments/{environment}": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "setFlagEnvironment",
+        "x-operator-permission": "features.manage",
+        "summary": "Switch a feature on or off in one environment",
+        "description": "409 VERSION_CONFLICT or NOTHING_CHANGED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/FlagEnvironment"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagSwitchInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flag as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/environments/{environment}/rollout": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "setFlagRollout",
+        "x-operator-permission": "features.manage",
+        "summary": "Change the share of businesses that have a feature",
+        "description": "A business keeps its place in the rollout, so raising it takes the feature from nobody. 409 VERSION_CONFLICT or NOTHING_CHANGED.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/FlagEnvironment"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagRolloutInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flag as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/targets": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "addFlagTarget",
+        "x-operator-permission": "features.manage",
+        "summary": "Name a business that always or never has a feature",
+        "description": "The rule wins over the rollout. 409 VERSION_CONFLICT, ALREADY_TARGETED, TOO_MANY_TARGETS (200) or BUSINESS_NOT_FOUND.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagTargetInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flag as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operator/flags/{flagId}/targets/{businessId}/remove": {
+      "post": {
+        "tags": [
+          "operator-console"
+        ],
+        "operationId": "removeFlagTarget",
+        "x-operator-permission": "features.manage",
+        "summary": "Let a business follow the rollout again",
+        "description": "409 VERSION_CONFLICT.",
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FlagId"
+          },
+          {
+            "$ref": "#/components/parameters/BusinessId"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/OperatorCsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorFlagTargetRemovalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flag as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/operator/webhook-deliveries": {
       "get": {
         "tags": [
@@ -12970,6 +14065,12 @@
                   "data": {
                     "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
                     "role": "OWNER",
+                    "modules": [
+                      "contacts",
+                      "leads",
+                      "deals"
+                    ],
+                    "features": [],
                     "permissions": [
                       "workspace.settings.read",
                       "workspace.settings.update"
@@ -15096,6 +16197,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16055,6 +17159,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16251,6 +17358,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16438,6 +17548,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -16509,6 +17622,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -16971,6 +18087,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17181,6 +18300,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17368,6 +18490,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -17445,6 +18570,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -17599,6 +18727,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -18042,6 +19173,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -18249,6 +19383,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -18314,6 +19451,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -18961,6 +20101,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -19821,6 +20964,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -20024,6 +21170,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -20188,6 +21337,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -21011,6 +22163,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21116,6 +22271,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -21555,6 +22713,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -21713,6 +22874,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -22456,6 +23620,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -22532,6 +23699,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -22761,6 +23931,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -22836,6 +24009,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -23391,6 +24567,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -23463,6 +24642,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -23615,6 +24797,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -23812,6 +24997,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -23878,6 +25066,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -23940,6 +25131,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -24024,6 +25218,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -24336,6 +25533,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -24446,6 +25646,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -24546,6 +25749,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -24640,6 +25846,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -24747,6 +25956,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -24832,6 +26044,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -24935,6 +26150,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -25015,6 +26233,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -25115,6 +26336,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -25207,6 +26431,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -25766,6 +26993,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -28517,6 +29747,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -28974,6 +30207,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -29129,6 +30365,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -29394,6 +30633,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -29772,6 +31014,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -29854,6 +31099,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -30010,6 +31258,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -30394,6 +31645,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -30567,6 +31821,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -30632,6 +31889,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -31113,6 +32373,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -31183,6 +32446,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -31850,6 +33116,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -31912,6 +33181,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -32065,6 +33337,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -32130,6 +33405,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -32469,6 +33747,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -33059,6 +34340,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -33230,6 +34514,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -33295,6 +34582,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -33371,6 +34661,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -34086,6 +35379,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -34409,6 +35705,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -34617,6 +35916,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -34936,6 +36238,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -35116,6 +36421,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -35274,6 +36582,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -35622,6 +36933,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -35795,6 +37109,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -36634,6 +37951,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -36841,6 +38161,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -37003,6 +38326,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -37337,6 +38663,9 @@
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
           },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
           },
@@ -37426,6 +38755,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -37602,6 +38934,9 @@
           },
           "401": {
             "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
           },
           "403": {
             "$ref": "#/components/responses/ApiForbidden"
@@ -46264,6 +47599,8 @@
           "membershipId",
           "role",
           "permissions",
+          "modules",
+          "features",
           "billingEnabled",
           "readOnly"
         ],
@@ -46284,6 +47621,41 @@
             "items": {
               "type": "string"
             }
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            },
+            "description": "The parts of Folio that the workspace can use. `permissions` leaves out what belongs to another part."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of the feature flags that are on for the workspace."
           },
           "billingEnabled": {
             "type": "boolean",
@@ -51580,6 +52952,1022 @@
       "OperatorBusinessReactivateInput": {
         "type": "object",
         "additionalProperties": false,
+        "required": [
+          "version",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorModulePlan": {
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OperatorModule": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "requires",
+          "built",
+          "availability",
+          "plans",
+          "businesses",
+          "flags",
+          "changedAt",
+          "version"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "built": {
+            "type": "boolean",
+            "description": "Whether this release has it; what is not built stays planned."
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "BETA",
+              "PREVIEW",
+              "PLANNED"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorModulePlan"
+            }
+          },
+          "businesses": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Active businesses that can use it now."
+          },
+          "flags": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorModuleListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorModule"
+            }
+          }
+        }
+      },
+      "OperatorModuleFlag": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name",
+          "enabled",
+          "productionOn",
+          "productionRollout"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "productionOn": {
+            "type": "boolean"
+          },
+          "productionRollout": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "multipleOf": 5
+          }
+        }
+      },
+      "OperatorFeatureHistoryEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "occurredAt",
+          "operatorName",
+          "action",
+          "reason",
+          "before",
+          "after",
+          "businessName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "businessName": {
+            "type": "string",
+            "nullable": true,
+            "description": "For a change about one business."
+          }
+        }
+      },
+      "OperatorModuleDetail": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "requires",
+          "built",
+          "availability",
+          "plans",
+          "businesses",
+          "flags",
+          "changedAt",
+          "version",
+          "flagList",
+          "history"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "contacts",
+                "leads",
+                "deals",
+                "activities",
+                "reports",
+                "customization",
+                "imports",
+                "files",
+                "conversations",
+                "lead_capture",
+                "automation",
+                "sales_operations",
+                "api",
+                "calendar",
+                "marketing",
+                "whatsapp",
+                "support",
+                "assistant",
+                "sites"
+              ]
+            }
+          },
+          "built": {
+            "type": "boolean",
+            "description": "Whether this release has it; what is not built stays planned."
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "BETA",
+              "PREVIEW",
+              "PLANNED"
+            ]
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorModulePlan"
+            }
+          },
+          "businesses": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Active businesses that can use it now."
+          },
+          "flags": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "flagList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorModuleFlag"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFeatureHistoryEntry"
+            }
+          }
+        }
+      },
+      "OperatorModuleResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorModuleDetail"
+          }
+        }
+      },
+      "OperatorModuleAvailabilityInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "availability",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 while nobody has changed the module."
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "BETA",
+              "PREVIEW",
+              "PLANNED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorFlagStage": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "rollout"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "rollout": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "multipleOf": 5
+          }
+        }
+      },
+      "OperatorFlag": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name",
+          "module",
+          "moduleName",
+          "description",
+          "enabled",
+          "production",
+          "staging",
+          "targets",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites"
+            ]
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The global switch."
+          },
+          "production": {
+            "$ref": "#/components/schemas/OperatorFlagStage"
+          },
+          "staging": {
+            "$ref": "#/components/schemas/OperatorFlagStage"
+          },
+          "targets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "OperatorFlagListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "total",
+          "more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFlag"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorFlagInput": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "module",
+          "description"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      },
+      "OperatorFlagReach": {
+        "type": "object",
+        "required": [
+          "production",
+          "staging",
+          "eligible",
+          "active"
+        ],
+        "properties": {
+          "production": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "staging": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "eligible": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Those whose plan and the module's availability allow it at all."
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorFlagTarget": {
+        "type": "object",
+        "required": [
+          "businessId",
+          "name",
+          "included",
+          "createdAt"
+        ],
+        "properties": {
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "included": {
+            "type": "boolean",
+            "description": "Always on, or always off."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OperatorFlagDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "name",
+          "module",
+          "moduleName",
+          "description",
+          "enabled",
+          "production",
+          "staging",
+          "targets",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "moduleAvailability",
+          "environment",
+          "reach",
+          "targetList",
+          "history"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,39}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string",
+            "enum": [
+              "contacts",
+              "leads",
+              "deals",
+              "activities",
+              "reports",
+              "customization",
+              "imports",
+              "files",
+              "conversations",
+              "lead_capture",
+              "automation",
+              "sales_operations",
+              "api",
+              "calendar",
+              "marketing",
+              "whatsapp",
+              "support",
+              "assistant",
+              "sites"
+            ]
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The global switch."
+          },
+          "production": {
+            "$ref": "#/components/schemas/OperatorFlagStage"
+          },
+          "staging": {
+            "$ref": "#/components/schemas/OperatorFlagStage"
+          },
+          "targets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "moduleAvailability": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "BETA",
+              "PREVIEW",
+              "PLANNED"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging"
+            ],
+            "description": "Which environment this server is."
+          },
+          "reach": {
+            "$ref": "#/components/schemas/OperatorFlagReach"
+          },
+          "targetList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFlagTarget"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorFeatureHistoryEntry"
+            }
+          }
+        }
+      },
+      "OperatorFlagResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorFlagDetail"
+          }
+        }
+      },
+      "OperatorFlagPreviewInput": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "GLOBAL",
+              "ENVIRONMENT",
+              "ROLLOUT",
+              "ADD_TARGET",
+              "REMOVE_TARGET"
+            ]
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "rollout": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "multipleOf": 5
+          },
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "included": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OperatorFlagEffect": {
+        "type": "object",
+        "required": [
+          "before",
+          "after",
+          "gain",
+          "lose"
+        ],
+        "properties": {
+          "before": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "gain": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lose": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorFlagPreviewResult": {
+        "type": "object",
+        "required": [
+          "production",
+          "staging",
+          "eligible",
+          "active"
+        ],
+        "properties": {
+          "production": {
+            "$ref": "#/components/schemas/OperatorFlagEffect"
+          },
+          "staging": {
+            "$ref": "#/components/schemas/OperatorFlagEffect"
+          },
+          "eligible": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "OperatorFlagPreviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorFlagPreviewResult"
+          }
+        }
+      },
+      "OperatorFlagCheck": {
+        "type": "object",
+        "required": [
+          "businessId",
+          "name",
+          "environment",
+          "on",
+          "verdict",
+          "place"
+        ],
+        "properties": {
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "production",
+              "staging"
+            ]
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "BUSINESS_CLOSED",
+              "MODULE_HIDDEN",
+              "STOPPED",
+              "ENVIRONMENT_OFF",
+              "EXCLUDED",
+              "OUTSIDE_ROLLOUT",
+              "NOT_IN_PLAN",
+              "INCLUDED",
+              "IN_ROLLOUT"
+            ]
+          },
+          "place": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99,
+            "description": "Where the business is in the rollout: it has the feature once the percentage is above this."
+          }
+        }
+      },
+      "OperatorFlagCheckResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorFlagCheck"
+          }
+        }
+      },
+      "OperatorFlagSwitchInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "enabled",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorFlagRolloutInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "rollout",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rollout": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "multipleOf": 5
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorFlagTargetInput": {
+        "type": "object",
+        "required": [
+          "version",
+          "businessId",
+          "included",
+          "reason"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "businessId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "included": {
+            "type": "boolean",
+            "description": "True for always on, false for always off."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        }
+      },
+      "OperatorFlagTargetRemovalInput": {
+        "type": "object",
         "required": [
           "version",
           "reason"
@@ -62578,6 +64966,56 @@
           "format": "uuid"
         }
       },
+      "ModuleKey": {
+        "name": "moduleKey",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contacts",
+            "leads",
+            "deals",
+            "activities",
+            "reports",
+            "customization",
+            "imports",
+            "files",
+            "conversations",
+            "lead_capture",
+            "automation",
+            "sales_operations",
+            "api",
+            "calendar",
+            "marketing",
+            "whatsapp",
+            "support",
+            "assistant",
+            "sites"
+          ]
+        }
+      },
+      "FlagId": {
+        "name": "flagId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "FlagEnvironment": {
+        "name": "environment",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "production",
+            "staging"
+          ]
+        }
+      },
       "WebhookDeliveryId": {
         "name": "deliveryId",
         "in": "path",
@@ -63261,7 +65699,7 @@
         }
       },
       "ApiPaymentRequired": {
-        "description": "The plan does not allow it. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used.",
+        "description": "The plan does not allow it. MODULE_NOT_INCLUDED: the plan does not have this part of Folio. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used.",
         "content": {
           "application/json": {
             "schema": {

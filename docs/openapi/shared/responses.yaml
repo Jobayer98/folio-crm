@@ -127,7 +127,7 @@ ApiUnauthorized:
     X-Request-Id:
       $ref: "./headers.yaml#/RequestId"
 ApiPaymentRequired:
-  description: "The plan does not allow it. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used."
+  description: "The plan does not allow it. MODULE_NOT_INCLUDED: the plan does not have this part of Folio. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used."
   content:
     application/json:
       schema:
