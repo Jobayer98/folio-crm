@@ -82,6 +82,16 @@ function changeText({ action, before, after, businessName }: Entry): string {
       return `${name}: rule removed`;
     case "module.set-availability":
       return `${availabilityName(before?.availability)} → ${availabilityName(after?.availability)}`;
+    case "announcement.create":
+      return "Draft written";
+    case "announcement.update":
+      return before?.status === "SCHEDULED" ? "Changed, and back to a draft" : "Draft changed";
+    case "announcement.publish":
+      return `Published for ${plural(Number(after?.businesses ?? 0), "business", "businesses")}`;
+    case "announcement.schedule":
+      return `Scheduled for ${typeof after?.startsAt === "string" ? dateTime(after.startsAt) : "later"}`;
+    case "announcement.archive":
+      return "Archived";
     default:
       return action;
   }

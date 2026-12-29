@@ -111,3 +111,13 @@
 .mail-body p { margin: 0 0 1rem; }
 .mail-body p:last-child { margin-bottom: 0; }
 .mail-link { color: var(--primary-text); text-decoration: underline; }
+
+/* ---------- Announcements: the preview looks like the banner in the CRM. ---------- */
+.announcement-editor { display: grid; grid-template-columns: minmax(0, 46rem) minmax(16rem, 1fr); gap: var(--s-5); align-items: start; }
+.announcement-cell { max-width: 22rem; }
+.crm-banner { --tone: var(--info); display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--tone); border-radius: var(--r-lg); background: var(--info-tint); font-size: var(--text-sm); }
+.crm-banner[data-priority="IMPORTANT"] { --tone: var(--warning); background: var(--warning-tint); }
+.crm-banner[data-priority="CRITICAL"] { --tone: var(--danger); background: var(--danger-tint); }
+.crm-banner-icon { flex: none; margin-top: 0.1875rem; color: var(--tone); }
+.crm-banner-text { margin: 0; color: var(--text-2); }
+.picked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
