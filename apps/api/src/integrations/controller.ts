@@ -41,7 +41,7 @@ import {
   type PublicRequest,
 } from "../platform/public.js";
 import { RequestAuthentication } from "../auth/public.js";
-import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
+import { PartOf, RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { ApiKeys } from "./api-keys.js";
 import { Connections } from "./connections.js";
 import { CUSTOM_WEBHOOK_ENDPOINT, Deliveries, PROVIDER_WEBHOOK_ENDPOINT } from "./deliveries.js";
@@ -278,6 +278,7 @@ export class IntegrationsController {
 /** Settings → API keys (BR-INT-013 to 015): Owners and Admins only. A key's secret is in the creation response only. */
 @ApiTags("integrations")
 @Controller("api/v1/workspaces/:workspaceId/api-keys")
+@PartOf("api")
 export class ApiKeysController {
   constructor(@Inject(ApiKeys) private readonly keys: ApiKeys) {}
 
@@ -289,7 +290,7 @@ export class ApiKeysController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listApiKeys", summary: "List the workspace's API keys, newest first" })
   @ApiOkResponse({ type: ApiKeyListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<ApiKeyListResponse> {
     const query = listApiKeysQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -345,7 +346,7 @@ export class WebhookIntakeController {
 
   @Post(":publicId")
   @HttpCode(200)
-  @PublicEndpoint({ name: CUSTOM_WEBHOOK_ENDPOINT, maxBodyBytes: Math.min(WEBHOOK_BODY, MAX_PUBLIC_BODY), contentTypes: ["application/json"] })
+  @PublicEndpoint({ name: CUSTOM_WEBHOOK_ENDPOINT, module: "lead_capture", maxBodyBytes: Math.min(WEBHOOK_BODY, MAX_PUBLIC_BODY), contentTypes: ["application/json"] })
   async receive(@Req() req: PublicRequest) {
     await this.deliveries.receive(req.publicTarget, req, req.rawBody);
     return { received: true };

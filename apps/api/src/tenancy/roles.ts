@@ -12,7 +12,7 @@ import { customRoleGrants, customRoles, workspaceMemberships as memberships } fr
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
-import { can, permissionsOf, type Permission } from "./permissions.js";
+import { can, holds, permissionsOf, type Permission } from "./permissions.js";
 import { grantsOf, reconfirmActor, type ActorContext } from "./pipeline.js";
 import type { BuiltInRoleView, CustomRole } from "./types.js";
 
@@ -63,7 +63,7 @@ function callerScope(caller: ActorContext, permission: string): GrantScope {
  */
 function assertGrantable(caller: ActorContext, grants: readonly Grant[]) {
   for (const grant of grants) {
-    if (!isGrantable(grant.permission) || !can(caller, grant.permission as Permission)) throw notAllowed(grant.permission);
+    if (!isGrantable(grant.permission) || !holds(caller, grant.permission as Permission)) throw notAllowed(grant.permission);
     if (isScopedPermission(grant.permission) !== (grant.scope !== null)) throw notAllowed(grant.permission);
     if (grant.scope && rank[grant.scope] > rank[callerScope(caller, grant.permission)]) throw notAllowed(grant.permission);
   }

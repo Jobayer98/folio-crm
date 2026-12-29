@@ -3,7 +3,7 @@ import type { ReminderCancelReason } from "@folio/contracts/engagement";
 import { reminders, tasks } from "@folio/database/schema/engagement";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
 import { webOrigin } from "../auth/public.js";
-import { Database, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, mailBody, mailFailures, reminderLag, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
+import { Database, FeatureAccess, JobQueues, Jobs, MailSender, WorkRefused, failureCode, log, mailBody, mailFailures, reminderLag, type MailMessage, type ScheduledJob, type Transaction } from "../platform/public.js";
 import { DeliveryAddresses, memberActor, workspaceSettings } from "../tenancy/public.js";
 import { cancelScheduled } from "./reminders.js";
 import { describeTargets, targetOf } from "./targets.js";
@@ -52,6 +52,7 @@ export class ReminderDelivery implements OnModuleInit {
     @Inject(JobQueues) private readonly queues: JobQueues,
     @Inject(MailSender) private readonly mail: MailSender,
     @Inject(DeliveryAddresses) private readonly addresses: DeliveryAddresses,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
   ) {}
 
   onModuleInit() {
@@ -155,6 +156,8 @@ export class ReminderDelivery implements OnModuleInit {
     const settings = await workspaceSettings(tx, workspaceId);
     // Nobody can open a workspace that is suspended or waits for erasure. The reminder stays scheduled until it opens.
     if (settings.status !== "ACTIVE" || settings.suspended) return null;
+    // The same while nobody in it can open a task.
+    if (!(await this.access.isOpen(workspaceId, "activities", tx))) return null;
 
     const cancel = async (reason: ReminderCancelReason) => {
       await cancelScheduled(tx, { type: "SYSTEM", workspaceId }, task.id, reason, reminderId);

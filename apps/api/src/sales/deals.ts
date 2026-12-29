@@ -947,7 +947,7 @@ export class Deals {
 
   /** Re-reads the caller under this transaction, so a member demoted since the pipeline ran acts with current rights. */
   private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-    const current = await resolveActor(tx, actor.userId, actor.workspaceId, actor.whileSuspended);
+    const current = await resolveActor(tx, actor);
     if (current.membershipId !== actor.membershipId) throw notFound();
     return current;
   }

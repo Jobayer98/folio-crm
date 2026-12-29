@@ -185,7 +185,7 @@ export class Products {
 
   /** Re-reads the caller in this transaction, so a member demoted since the request began acts with current rights. */
   private async manager(tx: Transaction, actor: ActorContext) {
-    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    const caller = await resolveActor(tx, actor);
     if (caller.membershipId !== actor.membershipId) throw notFound();
     if (!can(caller, "products.manage")) throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
     return caller;

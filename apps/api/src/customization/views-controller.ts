@@ -10,7 +10,7 @@ import {
 } from "@folio/contracts/customization";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, notFound, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { CreateSavedViewInput, DefaultViewResponse, SavedViewListResponse, SavedViewResponse, SetDefaultViewInput, UpdateSavedViewInput } from "./types.js";
 import { SavedViews } from "./views.js";
 
@@ -22,6 +22,7 @@ const entityParam = { name: "entity", schema: { type: "string" as const, enum: [
  */
 @ApiTags("customization")
 @Controller("api/v1/workspaces/:workspaceId")
+@PartOf("customization")
 export class SavedViewsController {
   constructor(@Inject(SavedViews) private readonly views: SavedViews) {}
 
@@ -32,7 +33,7 @@ export class SavedViewsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listSavedViews", summary: "List the saved views of one list the caller may use" })
   @ApiOkResponse({ type: SavedViewListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async list(@Req() req: Request): Promise<SavedViewListResponse> {
     const query = listSavedViewsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);

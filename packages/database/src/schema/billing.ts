@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type ModuleKey, moduleKeys } from "./platform.js";
 import { workspaces } from "./tenancy.js";
 
 // Billing-owned tables (MOD-BIL). Row-level security, and the read-only grant on the plans, live in the migration.
@@ -26,29 +27,9 @@ export type PlanInterval = (typeof planIntervals)[number];
 export const subscriptionStates = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED", "LOCKED"] as const;
 export type SubscriptionState = (typeof subscriptionStates)[number];
 
-/** The parts of Folio a plan can include (BR-OPS-030). What each one needs, and whether it can be sold, is Billing's to say. */
-export const planModules = [
-  "contacts",
-  "leads",
-  "deals",
-  "activities",
-  "reports",
-  "customization",
-  "imports",
-  "files",
-  "conversations",
-  "lead_capture",
-  "automation",
-  "sales_operations",
-  "api",
-  "calendar",
-  "marketing",
-  "whatsapp",
-  "support",
-  "assistant",
-  "sites",
-] as const;
-export type PlanModule = (typeof planModules)[number];
+/** The parts of Folio a plan can include. */
+export const planModules = moduleKeys;
+export type PlanModule = ModuleKey;
 
 export const planVersionStates = ["DRAFT", "PUBLISHED", "SUPERSEDED"] as const;
 export type PlanVersionState = (typeof planVersionStates)[number];

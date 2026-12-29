@@ -1,7 +1,7 @@
 import { Inject, Injectable, type BeforeApplicationShutdown, type OnApplicationShutdown, type OnModuleInit } from "@nestjs/common";
 import { createDatabase } from "@folio/database";
 import { readBlobDir, readErasureLedgerFile } from "@folio/config/env";
-import { erasureLedger as ledger, eventHandlerFailures, idempotencyKeys, inboundDeliveries, outboxEvents, processedEvents } from "@folio/database/schema/platform";
+import { erasureLedger as ledger, eventHandlerFailures, featureFlagTargets, idempotencyKeys, inboundDeliveries, outboxEvents, processedEvents } from "@folio/database/schema/platform";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { BlobStore } from "./blobs.js";
@@ -119,7 +119,7 @@ export class WorkspaceErasure implements OnModuleInit, BeforeApplicationShutdown
   onModuleInit() {
     this.jobs.handle({ name: JOB, run: (data) => this.erase((data as { workspaceId: string }).workspaceId) });
     this.jobs.every({ name: "platform.erasures-due", everySeconds: 3600, run: () => this.queueDue() });
-    const tables = [eventHandlerFailures, processedEvents, outboxEvents, idempotencyKeys, inboundDeliveries];
+    const tables = [eventHandlerFailures, processedEvents, outboxEvents, idempotencyKeys, inboundDeliveries, featureFlagTargets];
     this.participants.register(ErasurePurgers, {
       name: "platform.workspace",
       impl: { name: "platform.workspace", purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, tables, workspaceId, limit) },

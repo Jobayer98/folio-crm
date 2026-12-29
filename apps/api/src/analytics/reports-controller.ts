@@ -6,7 +6,7 @@ import { AttributionReports, type AttributionCounts } from "../acquisition/publi
 import { LeadReports } from "../leads/public.js";
 import { RateLimiter, errors, invalid, readOperation, uuidParam } from "../platform/public.js";
 import { SalesReports } from "../sales/public.js";
-import { RequirePermission, actorOf, type ActorContext } from "../tenancy/public.js";
+import { PartOf, RequirePermission, actorOf, type ActorContext } from "../tenancy/public.js";
 import { AttributionReportResponse, DashboardResponse, FunnelResponse, StageDurationResponse } from "./report-types.js";
 
 const day = { type: "string", format: "date" } as const;
@@ -18,6 +18,7 @@ const withRate = ({ leads, converted, disqualified }: AttributionCounts) => ({ l
 /** Reports over what the member can see now. Each owner computes its own figures; the share of two counts is made here. */
 @ApiTags("analytics")
 @Controller("api/v1/workspaces/:workspaceId/reports")
+@PartOf("reports")
 export class ReportsController {
   constructor(
     @Inject(LeadReports) private readonly leads: LeadReports,
@@ -36,7 +37,7 @@ export class ReportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getDashboard", summary: "Read the dashboard figures for a period" })
   @ApiOkResponse({ type: DashboardResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async dashboard(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<DashboardResponse> {
     const actor = actorOf(req);
     await this.limit(res, actor);
@@ -69,7 +70,7 @@ export class ReportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getFunnel", summary: "Read the open deals of a pipeline by stage" })
   @ApiOkResponse({ type: FunnelResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async funnel(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<FunnelResponse> {
     const actor = actorOf(req);
     await this.limit(res, actor);
@@ -88,7 +89,7 @@ export class ReportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getStageDuration", summary: "Read how long deals stay in each stage of a pipeline" })
   @ApiOkResponse({ type: StageDurationResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async stageDuration(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<StageDurationResponse> {
     const actor = actorOf(req);
     await this.limit(res, actor);
@@ -108,7 +109,7 @@ export class ReportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getAttributionReport", summary: "Read where captured leads came from" })
   @ApiOkResponse({ type: AttributionReportResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async leadSources(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AttributionReportResponse> {
     const actor = actorOf(req);
     await this.limit(res, actor);

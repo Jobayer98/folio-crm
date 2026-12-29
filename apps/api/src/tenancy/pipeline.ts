@@ -13,8 +13,8 @@ import { customRoleGrants, workspaceMemberships as memberships, workspaces } fro
 import { and, eq } from "drizzle-orm";
 import type { Request } from "express";
 import { RequestAuthentication } from "../auth/public.js";
-import { Database, Entitlements, apiError, describeRequest, notFound, workspaceLocked, type Transaction } from "../platform/public.js";
-import { can, type Grants, type Permission } from "./permissions.js";
+import { Database, Entitlements, FeatureAccess, apiError, describeRequest, notFound, workspaceLocked, type ClosedModules, type Closure, type Transaction, type ModuleKey } from "../platform/public.js";
+import { can, isClosed, permissionModule, type Grants, type Permission } from "./permissions.js";
 
 /** The resolved caller of a workspace request. Never taken from the client. */
 export interface ActorContext {
@@ -26,13 +26,27 @@ export interface ActorContext {
   grants?: Grants | undefined;
   /** What the route lets a caller do while the workspace is suspended; the operation passes it on when it reads the caller again. */
   whileSuspended?: SuspendedAccess | undefined;
+  /** The modules the workspace can't use, as the request found them; the operation passes them on in the same way. */
+  closed?: ClosedModules | undefined;
 }
+/** Whom to read again, with what the request found out about the workspace. */
+export type ActorReference = Pick<ActorContext, "userId" | "workspaceId" | "whileSuspended" | "closed">;
 
 /** Who may still use a route of a suspended workspace (BR-OPS-014). */
 export type SuspendedAccess = "OWNER" | "MEMBER";
 
 /** Told only to an active member of the workspace, or to the holder of its key: for everyone else it does not exist. */
 export const workspaceSuspended = () => apiError(403, "WORKSPACE_SUSPENDED", "This workspace is suspended. Its Owner can sort this out with Folio.");
+
+/** 402, so that an Owner knows it is a matter of the plan. */
+export const moduleNotIncluded = () => apiError(402, "MODULE_NOT_INCLUDED", "Your plan does not include this. An owner can change the plan in Billing.");
+const refusalOf = (closure: Closure) => (closure === "HIDDEN" ? notFound() : moduleNotIncluded());
+
+/** Refuses what belongs to a module the workspace can't use, where the route itself can't tell. */
+export function assertOpen({ closed }: Pick<ActorContext, "closed">, module: ModuleKey): void {
+  const closure = closed?.get(module);
+  if (closure) throw refusalOf(closure);
+}
 
 /**
  * A custom role's grants, read in the caller's unit of work so an edit applies on the holder's next request
@@ -53,6 +67,7 @@ const WHILE_SUSPENDED = "folio:while-suspended";
 const COMMAND_QUERY = "folio:command-query";
 const MULTIPART = "folio:multipart";
 const WORKS_WHEN_LOCKED = "folio:works-when-locked";
+const PART_OF = "folio:part-of";
 const SAFE = new Set(["GET", "HEAD"]);
 
 /**
@@ -60,7 +75,7 @@ const SAFE = new Set(["GET", "HEAD"]);
  * suspended, except for those `whileSuspended` names. `tx` must carry the workspace's context, so RLS limits every read
  * to that workspace.
  */
-export async function resolveActor(tx: Transaction, userId: string, workspaceId: string, whileSuspended?: SuspendedAccess): Promise<ActorContext> {
+export async function resolveActor(tx: Transaction, { userId, workspaceId, whileSuspended, closed }: ActorReference): Promise<ActorContext> {
   const [row] = await tx
     .select({ membershipId: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId, suspendedAt: workspaces.suspendedAt })
     .from(memberships)
@@ -78,6 +93,7 @@ export async function resolveActor(tx: Transaction, userId: string, workspaceId:
   const actor: ActorContext = { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
   if (row.role === "CUSTOM") actor.grants = await grantsOf(tx, workspaceId, row.customRoleId);
   if (whileSuspended) actor.whileSuspended = whileSuspended;
+  if (closed) actor.closed = closed;
   return actor;
 }
 
@@ -87,7 +103,7 @@ export async function resolveActor(tx: Transaction, userId: string, workspaceId:
  * actor with the current role, or 404 when the membership or workspace is no longer active.
  */
 export async function reconfirmActor(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-  const current = await resolveActor(tx, actor.userId, actor.workspaceId, actor.whileSuspended);
+  const current = await resolveActor(tx, actor);
   if (current.membershipId !== actor.membershipId) throw notFound();
   return current;
 }
@@ -101,8 +117,9 @@ export function actorOf(req: Request): ActorContext {
 
 /**
  * Request pipeline for workspace routes: a well-formed workspace ID (400), Origin and CSRF on unsafe methods (403),
- * authentication (401), an active membership (404), a workspace that is not suspended (403), the role permission (403), then, for a change, a workspace that is
- * not locked for payment (402). Runs before the controller, so a refused request never reaches it. Membership is re-read on every request, never cached.
+ * authentication (401), an active membership (404), a workspace that is not suspended (403), a module that is open to
+ * the workspace (404 while nobody has it, 402 when the plan lacks it), the role permission (403), then, for a change, a
+ * workspace that is not locked for payment (402). Runs before the controller, so a refused request never reaches it. Membership is re-read on every request, never cached.
  */
 @Injectable()
 export class WorkspacePipeline implements CanActivate {
@@ -111,6 +128,7 @@ export class WorkspacePipeline implements CanActivate {
     @Inject(RequestAuthentication) private readonly auth: RequestAuthentication,
     @Inject(Database) private readonly database: Database,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -129,11 +147,24 @@ export class WorkspacePipeline implements CanActivate {
     const { userId } = await this.auth.authenticate(req);
     const id = workspaceId.toLowerCase();
     const changes = !SAFE.has(req.method) && !worksWhenLocked(context.getHandler());
-    const { actor, locked } = await this.database.run({ workspaceId: id }, async (tx) => ({
-      actor: await resolveActor(tx, userId, id, worksWhileSuspended(context.getHandler())),
-      locked: changes && (await this.entitlements.isLocked(id)),
-    }));
+    const part = partOf(context.getClass(), context.getHandler());
+    const { actor, locked, featureOff } = await this.database.run({ workspaceId: id }, async (tx) => {
+      const whileSuspended = worksWhileSuspended(context.getHandler());
+      const member = await resolveActor(tx, { userId, workspaceId: id, whileSuspended });
+      const closed = await this.access.closed(tx, id);
+      return {
+        actor: { ...member, closed },
+        locked: changes && (await this.entitlements.isLocked(id)),
+        featureOff: part?.flag !== undefined && !(await this.access.features(tx, id, closed)).includes(part.flag),
+      };
+    });
     describeRequest({ workspaceId: actor.workspaceId, membershipId: actor.membershipId });
+    if (part) assertOpen(actor, part.module);
+    if (featureOff) throw notFound();
+    if (allowed.every((permission) => isClosed(actor, permission))) {
+      const reasons = allowed.map((permission) => actor.closed.get(permissionModule(permission) as ModuleKey));
+      throw refusalOf(reasons.includes("NOT_INCLUDED") ? "NOT_INCLUDED" : "HIDDEN");
+    }
     if (!allowed.some((permission) => can(actor, permission))) {
       throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
     }
@@ -149,6 +180,23 @@ export class WorkspacePipeline implements CanActivate {
  */
 export function RequirePermission(...permissions: [Permission, ...Permission[]]) {
   return applyDecorators(SetMetadata(PERMISSION, permissions), UseGuards(WorkspacePipeline));
+}
+
+/**
+ * Says which module the routes of a controller, or one route, belong to where their permissions don't. With `flag` the
+ * route answers 404 as well while that flag is off for the workspace.
+ */
+export function PartOf(module: ModuleKey, flag?: string) {
+  return SetMetadata(PART_OF, { module, flag } satisfies Part);
+}
+interface Part {
+  module: ModuleKey;
+  flag?: string | undefined;
+}
+
+/** What a route was declared to be part of; what its handler says comes before what its controller says. */
+export function partOf(controller: object, handler: object): Part | undefined {
+  return Reflect.getMetadata(PART_OF, handler) ?? Reflect.getMetadata(PART_OF, controller);
 }
 
 /**

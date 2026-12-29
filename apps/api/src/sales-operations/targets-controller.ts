@@ -3,13 +3,14 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import { listTargetsQuery, removeTargetQuery, setTargetInput, updateTargetInput } from "@folio/contracts/sales-operations";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Targets } from "./targets.js";
 import { SalesTargetPeriodResponse, SalesTargetResponse, SetTargetInput, UpdateTargetInput } from "./types.js";
 
 /** Sales targets with what was won so far (BR-SOP-011). */
 @ApiTags("sales-operations")
 @Controller("api/v1/workspaces/:workspaceId/targets")
+@PartOf("sales_operations")
 export class TargetsController {
   constructor(@Inject(Targets) private readonly targets: Targets) {}
 
@@ -20,7 +21,7 @@ export class TargetsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listTargets", summary: "List the sales targets of a month or quarter and what was won" })
   @ApiOkResponse({ type: SalesTargetPeriodResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listTargetsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);

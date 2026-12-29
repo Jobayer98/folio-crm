@@ -70,7 +70,7 @@ export class ChannelAccountsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listChannelAccounts", summary: "List your own mailboxes, and shared ones for an Owner or Admin" })
   @ApiOkResponse({ type: ChannelAccountListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<ChannelAccountListResponse> {
     noQuery(req);
     return this.accounts.list(actorOf(req));
@@ -82,7 +82,7 @@ export class ChannelAccountsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listMailboxProviders", summary: "List the mailbox providers this server offers" })
   @ApiOkResponse({ type: MailboxProviderListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   providers(@Req() req: Request): MailboxProviderListResponse {
     noQuery(req);
     return this.accounts.providerList();
@@ -111,7 +111,7 @@ export class ChannelAccountsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getChannelAccount", summary: "Read a mailbox and its health" })
   @ApiOkResponse({ type: ChannelAccountResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   get(@Req() req: Request): Promise<ChannelAccountResponse> {
     const accountId = pathId(req, "accountId", "mailbox");
     noQuery(req);
@@ -185,7 +185,7 @@ export class InboxesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listInboxes", summary: "List your inboxes, or every inbox for an Owner or Admin" })
   @ApiOkResponse({ type: InboxListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<InboxListResponse> {
     noQuery(req);
     return this.inboxes.list(actorOf(req));
@@ -352,7 +352,7 @@ export class ConversationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listConversations", summary: "List the conversations the caller can see, newest activity first" })
   @ApiOkResponse({ type: ConversationListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<ConversationListResponse> {
     const query = listConversationsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -367,7 +367,7 @@ export class ConversationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "countConversations", summary: "Count the open and pending conversations of each inbox view" })
   @ApiOkResponse({ type: ConversationCountsResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   counts(@Req() req: Request): Promise<ConversationCountsResponse> {
     const query = countConversationsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -381,7 +381,7 @@ export class ConversationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getConversation", summary: "Read one conversation with its latest messages and notes" })
   @ApiOkResponse({ type: ConversationResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   get(@Req() req: Request): Promise<ConversationResponse> {
     const conversationId = pathId(req, "conversationId", "conversation");
     noQuery(req);
@@ -396,7 +396,7 @@ export class ConversationsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listConversationMessages", summary: "List the messages and notes before a point, oldest first" })
   @ApiOkResponse({ type: ConversationMessagePage })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   messages(@Req() req: Request): Promise<ConversationMessagePage> {
     const conversationId = pathId(req, "conversationId", "conversation");
     const query = listConversationMessagesQuery.safeParse(req.query);
@@ -489,7 +489,7 @@ export class MessageBodyController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getMessageBody", summary: "Read an email's sanitized HTML as a document for a sandboxed frame" })
   @ApiOkResponse({ description: "The document. Its Content-Security-Policy runs no script.", content: { "text/html": { schema: { type: "string" } } } })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async body(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<string> {
     const messageId = pathId(req, "messageId", "message");
     const query = messageBodyQuery.safeParse(req.query);

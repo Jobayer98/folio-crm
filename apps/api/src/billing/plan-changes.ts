@@ -1,6 +1,6 @@
 import { billingAddons, billingPlanVersions as versions, billingPlans as plans, type PlanEntitlements, type PlanModule } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { apiError, notFound, type Transaction } from "../platform/public.js";
+import { apiError, moduleAvailability, notFound, type Transaction } from "../platform/public.js";
 import { type PlanAddon, type PlanContents, checkPlan } from "./plan-rules.js";
 
 // Everything here runs in a unit of work of the console's own role: the CRM's role cannot write plans.
@@ -161,7 +161,7 @@ export async function publishableDraft(tx: Transaction, code: string, version: n
   if (published && !plan.active) throw archived();
   if (!draft) throw noDraft();
   if (confirmName !== draft.name) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { confirmName: "This is not the name of the plan." });
-  const { errors } = checkPlan(draft);
+  const { errors } = checkPlan(draft, await moduleAvailability(tx));
   if (errors.length > 0) {
     const reasons: Record<string, string> = {};
     for (const { field, message } of errors) reasons[field] = reasons[field] ? `${reasons[field]} ${message}` : message;

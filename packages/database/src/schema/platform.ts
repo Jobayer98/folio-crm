@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { char, check, customType, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, char, check, customType, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // Platform-owned idempotency records. Row-level security and grants are in migration 0003_tenancy_rls.sql. No foreign
 // key to workspaces: Platform holds no business references.
@@ -274,4 +274,96 @@ export const incidentUpdates = pgTable(
     check("incident_updates_status", sql`${t.status} in ('INVESTIGATING', 'IDENTIFIED', 'MONITORING', 'RESOLVED')`),
     check("incident_updates_message", sql`char_length(${t.message}) between 1 and 500`),
   ],
+);
+
+/** The parts of Folio (BR-OPS-030). What each one needs, and whether it is built, is in the platform's code. */
+export const moduleKeys = [
+  "contacts",
+  "leads",
+  "deals",
+  "activities",
+  "reports",
+  "customization",
+  "imports",
+  "files",
+  "conversations",
+  "lead_capture",
+  "automation",
+  "sales_operations",
+  "api",
+  "calendar",
+  "marketing",
+  "whatsapp",
+  "support",
+  "assistant",
+  "sites",
+] as const;
+export type ModuleKey = (typeof moduleKeys)[number];
+export const moduleAvailabilities = ["GENERAL", "BETA", "PREVIEW", "PLANNED"] as const;
+export type ModuleAvailability = (typeof moduleAvailabilities)[number];
+const quoted = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+
+/** Where a module's availability was changed in the console; a module without a row is as the code says. */
+export const platformModules = pgTable(
+  "platform_modules",
+  {
+    key: text("key").$type<ModuleKey>().primaryKey(),
+    availability: text("availability").$type<ModuleAvailability>().notNull(),
+    version: integer("version").notNull().default(1),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    check("platform_modules_key", sql`${t.key} in (${quoted(moduleKeys)})`),
+    check("platform_modules_availability", sql`${t.availability} in (${quoted(moduleAvailabilities)})`),
+    check("platform_modules_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * Releases a part of a module step by step (BR-OPS-031). It never gives anything that the plan or the role does not
+ * allow. The console's role writes it, except the key, which nobody can change.
+ */
+export const featureFlags = pgTable(
+  "feature_flags",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    module: text("module").$type<ModuleKey>().notNull(),
+    description: text("description").notNull(),
+    /** The global switch: off means off for everyone, whatever else is set. */
+    enabled: boolean("enabled").notNull().default(true),
+    productionOn: boolean("production_on").notNull().default(false),
+    productionRollout: smallint("production_rollout").notNull().default(0),
+    stagingOn: boolean("staging_on").notNull().default(false),
+    stagingRollout: smallint("staging_rollout").notNull().default(0),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("feature_flags_key_unique").on(t.key),
+    check("feature_flags_key", sql`${t.key} ~ '^[a-z][a-z0-9_]{2,39}$'`),
+    check("feature_flags_name", sql`char_length(${t.name}) between 1 and 60 and ${t.name} !~ '[[:cntrl:]]'`),
+    check("feature_flags_module", sql`${t.module} in (${quoted(moduleKeys)})`),
+    check("feature_flags_description", sql`char_length(${t.description}) between 1 and 160 and ${t.description} !~ '[[:cntrl:]]'`),
+    check("feature_flags_production_rollout", sql`${t.productionRollout} between 0 and 100 and ${t.productionRollout} % 5 = 0`),
+    check("feature_flags_staging_rollout", sql`${t.stagingRollout} between 0 and 100 and ${t.stagingRollout} % 5 = 0`),
+    check("feature_flags_version", sql`${t.version} >= 1`),
+  ],
+);
+
+/**
+ * A business for which a flag is always on, or always off, whatever the rollout says. The CRM's role sees only the
+ * workspace it works in. No foreign key to workspaces: Platform holds no business references.
+ */
+export const featureFlagTargets = pgTable(
+  "feature_flag_targets",
+  {
+    flagId: uuid("flag_id").notNull().references(() => featureFlags.id, { onDelete: "restrict" }),
+    workspaceId: uuid("workspace_id").notNull(),
+    included: boolean("included").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.flagId, t.workspaceId] }), index("feature_flag_targets_workspace").on(t.workspaceId)],
 );

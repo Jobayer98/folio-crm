@@ -1,5 +1,5 @@
-import { billingPlanVersions, billingPlans, type PlanInterval } from "@folio/database/schema/billing";
-import { type SQL, and, asc, desc, eq, or } from "drizzle-orm";
+import { billingPlanVersions, billingPlans, subscriptions, type PlanInterval, type PlanModule } from "@folio/database/schema/billing";
+import { type SQL, type SQLWrapper, and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { Transaction } from "../platform/public.js";
 
 type Version = typeof billingPlanVersions.$inferSelect;
@@ -64,6 +64,24 @@ export async function defaultPlan(tx: Reader): Promise<Plan> {
   const [found] = await find(tx, and(eq(billingPlans.isDefault, true), eq(billingPlanVersions.state, "PUBLISHED")));
   if (!found) throw new Error("Billing is on without a default plan. Run `pnpm billing:plans` first.");
   return usual(found);
+}
+
+/**
+ * The modules in a workspace's plan; one that has no subscription yet is about to try the default plan. The CRM and the
+ * console decide with this same expression who has a module.
+ */
+export const modulesHeld = (workspaceId: SQLWrapper): SQL<PlanModule[]> => sql<PlanModule[]>`coalesce(
+  (select held.modules from ${subscriptions} bought join ${billingPlanVersions} held on held.id = bought.plan_version_id where bought.workspace_id = ${workspaceId}),
+  (select usual.modules from ${billingPlans} offered join ${billingPlanVersions} usual on usual.plan_code = offered.code and usual.state = 'PUBLISHED' where offered.is_default))`;
+
+/** The plans on offer with the modules of the version that is sold, by name. */
+export async function modulesOnSale(tx: Reader): Promise<Array<{ code: string; name: string; modules: PlanModule[] }>> {
+  return tx
+    .select({ code: billingPlans.code, name: billingPlanVersions.name, modules: billingPlanVersions.modules })
+    .from(billingPlans)
+    .innerJoin(billingPlanVersions, and(eq(billingPlanVersions.planCode, billingPlans.code), eq(billingPlanVersions.state, "PUBLISHED")))
+    .where(eq(billingPlans.active, true))
+    .orderBy(asc(billingPlanVersions.name), asc(billingPlans.code));
 }
 
 /** Every way to buy a plan now, one entry for each interval, the cheapest seat first. */

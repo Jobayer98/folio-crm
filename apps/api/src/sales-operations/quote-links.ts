@@ -197,7 +197,7 @@ export class QuoteLinks implements OnModuleInit {
 
   /** Re-reads the caller in this transaction, so a member demoted since the request began acts with current rights. */
   private async caller(tx: Transaction, actor: ActorContext) {
-    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    const caller = await resolveActor(tx, actor);
     if (caller.membershipId !== actor.membershipId) throw notFound();
     return caller;
   }

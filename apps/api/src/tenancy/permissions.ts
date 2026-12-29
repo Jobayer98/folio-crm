@@ -1,4 +1,5 @@
 import type { GrantScope, WorkspaceRole } from "@folio/contracts/tenancy";
+import type { ClosedModules, ModuleKey } from "../platform/public.js";
 
 /** A custom role's grants, read with the actor in the request's own transaction and never cached (BR-TEN-035). */
 export type Grants = ReadonlyMap<string, GrantScope | null>;
@@ -7,6 +8,8 @@ export type Grants = ReadonlyMap<string, GrantScope | null>;
 export interface RoleHolder {
   role: WorkspaceRole;
   grants?: Grants | undefined;
+  /** Modules the workspace can't use: their permissions count for nobody, whatever the role holds (BR-OPS-029). */
+  closed?: ClosedModules | undefined;
 }
 
 const ALL = ["OWNER", "ADMIN", "MANAGER", "REP"] as const;
@@ -120,11 +123,41 @@ export function roleCan(role: WorkspaceRole, permission: Permission): boolean {
   return (matrix[permission] as readonly WorkspaceRole[]).includes(role);
 }
 
+const moduleOf: Partial<Record<Permission, ModuleKey>> = {
+  ...inModule("contacts", "companies.read", "companies.create", "companies.update", "companies.reassign", "companies.archive", "companies.merge"),
+  ...inModule("contacts", "contacts.read", "contacts.create", "contacts.update", "contacts.reassign", "contacts.archive", "contacts.merge"),
+  ...inModule("leads", "leads.read", "leads.create", "leads.update", "leads.assign", "leads.archive", "leads.convert"),
+  ...inModule("deals", "pipelines.read", "pipelines.manage", "deals.read", "deals.create", "deals.update", "deals.reassign", "deals.archive"),
+  ...inModule("activities", "activities.read", "activities.log", "activities.update", "activities.archive", "tasks.read", "tasks.create", "tasks.update"),
+  ...inModule("customization", "customization.manage", "tags.manage", "views.share"),
+  ...inModule("imports", "data.import"),
+  ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage"),
+  ...inModule("automation", "automation.read", "automation.manage", "routing.manage", "scoring.manage"),
+  ...inModule("sales_operations", "products.manage", "targets.manage"),
+};
+function inModule(module: ModuleKey, ...held: Permission[]) {
+  return Object.fromEntries(held.map((permission) => [permission, module]));
+}
+
+/** The module a permission belongs to; undefined for what every business has, such as its members and settings. */
+export const permissionModule = (permission: Permission): ModuleKey | undefined => (Object.hasOwn(moduleOf, permission) ? moduleOf[permission] : undefined);
+
+/** Whether the permission belongs to a module that is closed. */
+export function isClosed({ closed }: Pick<RoleHolder, "closed">, permission: Permission): boolean {
+  const module = permissionModule(permission);
+  return module !== undefined && (closed?.has(module) ?? false);
+}
+
 /**
- * Whether the member holds the permission. Takes the member, not a role name, so the rule of who holds what lives
- * here alone (BR-TEN-038).
+ * Whether the member can use the permission now: the workspace has its module and the role holds it. Takes the member,
+ * not a role name, so the rule of who holds what lives here alone (BR-TEN-038).
  */
 export function can(member: RoleHolder, permission: Permission): boolean {
+  return !isClosed(member, permission) && holds(member, permission);
+}
+
+/** Whether the role holds the permission, also while its module is closed: for changing roles, never for access. */
+export function holds(member: RoleHolder, permission: Permission): boolean {
   if (member.role === "CUSTOM") return Object.hasOwn(matrix, permission) && (member.grants?.has(permission) ?? false);
   return roleCan(member.role, permission);
 }

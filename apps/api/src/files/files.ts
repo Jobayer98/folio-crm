@@ -5,7 +5,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { BlobNotFound, BlobStore, Database, apiError, idempotent, log, notFound, type BlobKey, type Transaction } from "../platform/public.js";
-import { MemberDirectory, isAdministrator, resolveActor, type ActorContext } from "../tenancy/public.js";
+import { assertOpen, MemberDirectory, isAdministrator, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint } from "./cursor.js";
 import { FileIntake, type FileRow, type StoredFile } from "./intake.js";
 import { FileParentAccess, type FileParentRef } from "./parents.js";
@@ -110,6 +110,8 @@ export class Files {
   /** A clean file's bytes. 404 for a missing file and for one of a record the member cannot see; 409 until it is clean. */
   async download(actor: ActorContext, fileId: string): Promise<{ name: string; type: string; size: number; body: Readable }> {
     const row = await this.run(actor, async (tx) => (await this.visible(tx, await this.caller(tx, actor), fileId)).row);
+    // What came with a message or belongs to a quote is part of that, not of the files on records.
+    assertOpen(actor, row.parentType === "MESSAGE" ? "conversations" : row.parentType === "QUOTE" ? "sales_operations" : "files");
     if (row.scanStatus !== "CLEAN" || !row.blobKey || !row.detectedType) {
       throw apiError(409, "FILE_NOT_CLEAN", "This file can't be downloaded: it has not passed the malware check.", { status: row.scanStatus });
     }
@@ -181,7 +183,7 @@ export class Files {
 
   /** Re-reads the caller in this transaction, so a member demoted since the request began acts with current rights. */
   private async caller(tx: Transaction, actor: ActorContext) {
-    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    const caller = await resolveActor(tx, actor);
     if (caller.membershipId !== actor.membershipId) throw notFound();
     return caller;
   }

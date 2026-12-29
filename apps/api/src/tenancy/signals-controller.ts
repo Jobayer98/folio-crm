@@ -35,7 +35,7 @@ export class SignalsController {
     const stillAllowed = async () => {
       try {
         await this.auth.sessionKey(req);
-        const current = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => resolveActor(tx, actor.userId, actor.workspaceId));
+        const current = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => resolveActor(tx, actor));
         return current.membershipId === actor.membershipId;
       } catch (error) {
         // A refused session or membership ends the stream; an outage does not.

@@ -13,7 +13,7 @@ import {
 import { idempotencyKey } from "@folio/contracts/tenancy";
 import type { Request } from "express";
 import { apiError, commandOperation, errors, idempotencyKeyRequired, invalid, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, RequirePermission, actorOf } from "../tenancy/public.js";
 import { QuoteSettings } from "./quote-numbers.js";
 import { Quotes } from "./quotes.js";
 import {
@@ -39,6 +39,7 @@ function keyOf(req: Request) {
 /** Quotes of deals and how they are numbered. Which deals a member may see or edit, the service decides. */
 @ApiTags("sales-operations")
 @Controller("api/v1/workspaces/:workspaceId")
+@PartOf("sales_operations")
 export class QuotesController {
   constructor(
     @Inject(Quotes) private readonly quotes: Quotes,
@@ -54,7 +55,7 @@ export class QuotesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listDealQuotes", summary: "List a deal's quotes" })
   @ApiOkResponse({ type: QuoteListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<QuoteListResponse> {
     const dealId = pathId(req, "dealId", "deal");
     const query = listDealQuotesQuery.safeParse(req.query);
@@ -88,7 +89,7 @@ export class QuotesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getQuote", summary: "Get a quote with its lines" })
   @ApiOkResponse({ type: QuoteResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   get(@Req() req: Request): Promise<QuoteResponse> {
     const quoteId = pathId(req, "quoteId", "quote");
     noQuery(req);
@@ -208,7 +209,7 @@ export class QuotesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getQuoteSettings", summary: "Get how quotes are numbered" })
   @ApiOkResponse({ type: QuoteSettingsResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   getSettings(@Req() req: Request): Promise<QuoteSettingsResponse> {
     noQuery(req);
     return this.settings.get(actorOf(req));

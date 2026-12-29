@@ -3,7 +3,7 @@ import { entityOf, type EventTriggerKind, type RuleEntity, type RuleTrigger } fr
 import { readAutomationLimits } from "@folio/config/env";
 import { automationRules, automationRuleVersions, automationRuns } from "@folio/database/schema/automation";
 import { and, asc, eq, inArray, isNotNull, ne, notInArray, sql } from "drizzle-orm";
-import { Database, Entitlements, EventHandlers, JobQueues, Jobs, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, EventHandlers, FeatureAccess, JobQueues, Jobs, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
 import { isAdministrator, memberActor } from "../tenancy/public.js";
 import { RulePausing } from "./pausing.js";
 import { eventTriggers, triggerMatches, type EventTrigger } from "./triggers.js";
@@ -35,6 +35,7 @@ export class RuleDispatcher implements OnModuleInit {
     @Inject(JobQueues) private readonly queues: JobQueues,
     @Inject(RulePausing) private readonly pausing: RulePausing,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
   ) {}
 
   onModuleInit() {
@@ -52,6 +53,8 @@ export class RuleDispatcher implements OnModuleInit {
     if (payload.jobId) return;
     const active = and(eq(automationRules.workspaceId, workspaceId), eq(automationRules.triggerKind, kind), eq(automationRules.status, "ACTIVE"));
     if ((await tx.select({ id: automationRules.id }).from(automationRules).where(active).limit(1)).length === 0) return;
+    // What happens while the workspace can't use automation starts nothing, then or later.
+    if (!(await this.access.isOpen(workspaceId, "automation", tx))) return;
     // One dispatch at a time in a workspace, so that the limits count every run that was admitted.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`automation:runs:${workspaceId}`}, 0))`);
     const rules = await tx.select().from(automationRules).where(active).orderBy(asc(automationRules.id)).for("update");
@@ -172,7 +175,7 @@ export class RuleDispatcher implements OnModuleInit {
           .orderBy(asc(automationRuns.createdAt))
           .limit(RECOVERY_BATCH),
       );
-      const waiting = await this.entitlements.heldAmong(open.map((run) => run.workspaceId));
+      const waiting = await this.entitlements.heldAmong(open.map((run) => run.workspaceId), "automation");
       for (const run of open) if (!waiting.has(run.workspaceId)) await this.queue(run.workspaceId, run.id);
       if (waiting.size === 0 || open.length < RECOVERY_BATCH) return;
       for (const workspaceId of waiting) locked.add(workspaceId);

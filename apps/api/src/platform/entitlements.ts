@@ -1,28 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type { ModuleKey } from "@folio/database/schema/platform";
 import type { Transaction } from "./database.js";
+import { type CountedEntitlement, type EntitlementKey, type EntitlementProvider, EntitlementProviders, type MeteredEntitlement } from "./entitlement-provider.js";
 import { apiError } from "./errors.js";
+import { FeatureAccess } from "./feature-access.js";
 import { Participants, defineKind } from "./participants.js";
-
-/** What a plan limits by how much there is of it now: the owner of the things counts them. */
-export type CountedEntitlement = "seats" | "storage_bytes" | "sites" | "automation_rules" | "api_keys";
-/** What a plan limits by how much is used in a calendar month: counted for the owner. */
-export type MeteredEntitlement = "campaign_emails_month" | "whatsapp_conversations_month" | "ai_credits_month";
-/** A number the owner applies itself. */
-export type RateEntitlement = "automation_runs_hour" | "automation_history_days";
-export type EntitlementKey = CountedEntitlement | MeteredEntitlement | RateEntitlement;
-
-/** What the module that knows the plans answers. Every method works in the workspace's context. */
-export interface EntitlementProvider {
-  limit(tx: Transaction, workspaceId: string, key: EntitlementKey): Promise<number | null>;
-  /** The limit, held against concurrent checks of the same workspace until the unit of work ends. */
-  limitForUpdate(tx: Transaction, workspaceId: string, key: CountedEntitlement): Promise<number | null>;
-  /** Adds to the month's use, unless that would pass the limit; then what is used and the limit. */
-  reserve(tx: Transaction, workspaceId: string, key: MeteredEntitlement, quantity: number): Promise<{ limit: number; used: number } | null>;
-  isLocked(workspaceId: string, tx?: Transaction): Promise<boolean>;
-}
-
-/** The participant kind of the one module that knows the plans. Without it nothing is limited or locked. */
-export const EntitlementProviders = defineKind<EntitlementProvider>("entitlement-provider", { owner: "platform" });
 
 /** A module's own reason why a workspace's background work waits. */
 export interface WorkHold {
@@ -39,7 +21,10 @@ export const workspaceLocked = () =>
  */
 @Injectable()
 export class Entitlements {
-  constructor(@Inject(Participants) private readonly participants: Participants) {}
+  constructor(
+    @Inject(Participants) private readonly participants: Participants,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
+  ) {}
 
   private get provider(): EntitlementProvider | undefined {
     return this.participants.list(EntitlementProviders)[0]?.impl;
@@ -81,10 +66,12 @@ export class Entitlements {
 
   /**
    * Locked, or held for another reason. Background work asks before each step and leaves the rest for later. Inside a
-   * unit of work pass its `tx`: a second connection there can wait for one that never comes free.
+   * unit of work pass its `tx`: a second connection there can wait for one that never comes free. `module`: the one that
+   * does the work, which also waits while the workspace can't use it.
    */
-  async isHeld(workspaceId: string, tx?: Transaction): Promise<boolean> {
+  async isHeld(workspaceId: string, tx?: Transaction, module?: ModuleKey): Promise<boolean> {
     if (await this.isLocked(workspaceId, tx)) return true;
+    if (module && !(await this.access.isOpen(workspaceId, module, tx))) return true;
     for (const { impl } of this.participants.list(WorkHolds)) if (await impl.isHeld(workspaceId, tx)) return true;
     return false;
   }
@@ -102,9 +89,9 @@ export class Entitlements {
   }
 
   /** The workspaces among these whose background work waits. */
-  async heldAmong(workspaceIds: Iterable<string>): Promise<Set<string>> {
+  async heldAmong(workspaceIds: Iterable<string>, module?: ModuleKey): Promise<Set<string>> {
     const held = new Set<string>();
-    for (const workspaceId of new Set(workspaceIds)) if (await this.isHeld(workspaceId)) held.add(workspaceId);
+    for (const workspaceId of new Set(workspaceIds)) if (await this.isHeld(workspaceId, undefined, module)) held.add(workspaceId);
     return held;
   }
 }

@@ -3,7 +3,7 @@ import type { RoutingOutcome } from "@folio/contracts/routing";
 import { routingRules, routingSettings, routingStates } from "@folio/database/schema/automation";
 import { and, asc, eq } from "drizzle-orm";
 import { AssignmentPolicies, ROUTING_POLICY, leadMeets, openLeadCounts, type RoutedOwner } from "../leads/public.js";
-import { Participants, type Transaction } from "../platform/public.js";
+import { FeatureAccess, Participants, type Transaction } from "../platform/public.js";
 import { can, memberActor, membersOfTeam, type Permission } from "../tenancy/public.js";
 
 /** What someone needs to be given leads: a member who cannot work on them cannot own them. */
@@ -21,7 +21,10 @@ type RuleRow = typeof routingRules.$inferSelect;
  */
 @Injectable()
 export class RoutingPolicy implements OnModuleInit {
-  constructor(@Inject(Participants) private readonly participants: Participants) {}
+  constructor(
+    @Inject(Participants) private readonly participants: Participants,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
+  ) {}
 
   onModuleInit() {
     this.participants.register(AssignmentPolicies, { name: ROUTING_POLICY, impl: { choose: (tx, lead) => this.choose(tx, lead) } });
@@ -31,7 +34,7 @@ export class RoutingPolicy implements OnModuleInit {
   async choose(tx: Transaction, { workspaceId, leadId }: { workspaceId: string; leadId: string }, preview = false): Promise<RoutingChoice> {
     const nobody: RoutingChoice = { ownerMembershipId: null, ruleId: null, outcome: "NOBODY" };
     const [settings] = await tx.select().from(routingSettings).where(eq(routingSettings.workspaceId, workspaceId)).for("share");
-    if (!settings) return nobody;
+    if (!settings || !(await this.access.isOpen(workspaceId, "automation", tx))) return nobody;
     const rules = await tx
       .select()
       .from(routingRules)

@@ -357,7 +357,7 @@ function listQuery(input: CreateExportInput): ExportQuery {
 }
 
 async function member(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId, actor.whileSuspended);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   return caller;
 }

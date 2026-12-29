@@ -44,7 +44,7 @@ export class ContactMergeController {
   @ApiOperation({ operationId: "previewContactMerge", summary: "Show two contacts side by side and what a merge would move" })
   @ApiBody({ type: PreviewMergeInput })
   @ApiOkResponse({ type: ContactMergePreviewResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async preview(@Req() req: Request): Promise<ContactMergePreviewResponse> {
     return { data: (await this.merges.preview(actorOf(req), "CONTACT", previewInput(req))) as unknown as ContactMergePreviewResponse["data"] };
   }
@@ -78,7 +78,7 @@ export class CompanyMergeController {
   @ApiOperation({ operationId: "previewCompanyMerge", summary: "Show two companies side by side and what a merge would move" })
   @ApiBody({ type: PreviewMergeInput })
   @ApiOkResponse({ type: CompanyMergePreviewResponse })
-  @errors(400, 401, 403, 404, 409, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
   async preview(@Req() req: Request): Promise<CompanyMergePreviewResponse> {
     return { data: (await this.merges.preview(actorOf(req), "COMPANY", previewInput(req))) as unknown as CompanyMergePreviewResponse["data"] };
   }
@@ -110,7 +110,7 @@ export class MergesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getMerge", summary: "Read a merge with its progress and whether it can be undone" })
   @ApiOkResponse({ type: MergeJobResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async get(@Req() req: Request): Promise<MergeJobResponse> {
     noQuery(req);
     return { data: await this.merges.get(actorOf(req), pathId(req, "jobId", "merge")) };

@@ -45,7 +45,7 @@ export class Tags {
         .from(tags)
         .where(and(...conditions))
         .orderBy(sql`${tags.archivedAt} is not null`, asc(sql`lower(${tags.name})`), asc(tags.id));
-      const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+      const caller = await resolveActor(tx, actor);
       const counts = can(caller, "tags.manage") ? await this.usage(tx, actor.workspaceId, rows.map((row) => row.id)) : null;
       return rows.map((row) => view(row, counts ? (counts.get(row.id) ?? 0) : null));
     });
@@ -214,7 +214,7 @@ async function audit(tx: Transaction, caller: Caller, action: string, tag: TagRo
 }
 
 async function manager(tx: Transaction, actor: ActorContext) {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "tags.manage")) throw forbidden();
   return caller;

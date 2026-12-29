@@ -3,13 +3,14 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import { archiveProductQuery, createProductInput, listProductsQuery, restoreProductInput, updateProductInput } from "@folio/contracts/sales-operations";
 import type { Request } from "express";
 import { commandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, AcceptsCommandQuery, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Products } from "./products.js";
 import { CreateProductInput, ProductListResponse, ProductResponse, RestoreProductInput, UpdateProductInput } from "./types.js";
 
 /** The product catalog. Every member reads it; `products.manage` changes it (BR-SOP-001). */
 @ApiTags("sales-operations")
 @Controller("api/v1/workspaces/:workspaceId/products")
+@PartOf("sales_operations")
 export class ProductsController {
   constructor(@Inject(Products) private readonly products: Products) {}
 
@@ -27,7 +28,7 @@ export class ProductsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listProducts", summary: "List the products and services the workspace sells" })
   @ApiOkResponse({ type: ProductListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const query = listProductsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -56,7 +57,7 @@ export class ProductsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getProduct", summary: "Get a product" })
   @ApiOkResponse({ type: ProductResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   get(@Req() req: Request) {
     const productId = pathId(req, "productId", "product");
     noQuery(req);

@@ -213,7 +213,7 @@ export class ImportRunner implements OnModuleInit {
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)))
         .for("update");
       if (!current || current.status !== job.status || current.version !== job.version) return { kind: "stale" as const };
-      if (await this.entitlements.isHeld(job.workspaceId, tx)) {
+      if (await this.entitlements.isHeld(job.workspaceId, tx, "imports")) {
         // The job waits where it is; the recovery takes it up again, and this keeps it from crowding out the others.
         await tx.update(importJobs).set({ updatedAt: sql`statement_timestamp()` }).where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)));
         return { kind: "stale" as const };

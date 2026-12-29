@@ -245,7 +245,7 @@ export class AutomationRules {
 
 /** The caller as they are now: an Owner or Admin who may manage rules. */
 export async function author(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "automation.manage") || !isAdministrator(caller)) throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
   return caller;

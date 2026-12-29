@@ -469,7 +469,7 @@ function seesAll(caller: ActorContext) {
 }
 
 async function member(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   return caller;
 }

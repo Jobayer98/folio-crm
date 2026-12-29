@@ -303,7 +303,7 @@ export class Reassignments implements OnModuleInit {
   }
 
   private async caller(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    const caller = await resolveActor(tx, actor);
     if (caller.membershipId !== actor.membershipId) throw notFound();
     if (!can(caller, "members.reassign")) throw apiError(403, "FORBIDDEN", "You can't reassign records.");
     return caller;

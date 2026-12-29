@@ -47,7 +47,7 @@ export async function hintPhone(tx: Transaction, workspaceId: string, input: str
  */
 export async function currentCaller<C extends Caller>(tx: Transaction, actor: C): Promise<C | ActorContext> {
   if (isDelegated(actor)) return actor;
-  const current = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const current = await resolveActor(tx, actor);
   if (current.membershipId !== actor.membershipId) throw notFound();
   return current;
 }

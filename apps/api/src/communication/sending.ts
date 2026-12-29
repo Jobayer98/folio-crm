@@ -287,7 +287,7 @@ export class Sending implements OnModuleInit {
           .orderBy(asc(messages.createdAt))
           .limit(SWEEP_BATCH),
       );
-      const held = await this.entitlements.heldAmong(waiting.map((message) => message.workspaceId));
+      const held = await this.entitlements.heldAmong(waiting.map((message) => message.workspaceId), "conversations");
       for (const message of waiting) if (!held.has(message.workspaceId)) await this.request(message);
       // A full batch with locked workspaces in it may hide other messages behind them.
       if (held.size === 0 || waiting.length < SWEEP_BATCH) return;
@@ -329,7 +329,7 @@ export class Sending implements OnModuleInit {
   private claim(workspaceId: string, messageId: string) {
     return this.database.run({ workspaceId }, async (tx) => {
       // The message waits, unchanged, until the workspace is paid for or open again; the sweep then asks again.
-      if (await this.entitlements.isHeld(workspaceId, tx)) return undefined;
+      if (await this.entitlements.isHeld(workspaceId, tx, "conversations")) return undefined;
       const where = and(eq(messages.workspaceId, workspaceId), eq(messages.id, messageId));
       const [row] = await tx.select({ message: messages, abandoned: sql<boolean>`coalesce(${stale}, false)` }).from(messages).where(where).for("update");
       if (!row) return undefined;

@@ -1,6 +1,6 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings } from "@folio/config/env";
-import { billingEvents, billingInvoices, billingPayments, billingRedemptions, billingRefunds, subscriptionAddons, subscriptionEvents, subscriptions, usageMeters, type PlanInterval, type SubscriptionEventDetails, type SubscriptionEventKind, type SubscriptionState } from "@folio/database/schema/billing";
+import { billingEvents, billingInvoices, billingPayments, billingRedemptions, billingRefunds, subscriptionAddons, subscriptionEvents, subscriptions, usageMeters, type PlanInterval, type PlanModule, type SubscriptionEventDetails, type SubscriptionEventKind, type SubscriptionState } from "@folio/database/schema/billing";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { webOrigin } from "../auth/public.js";
@@ -21,7 +21,7 @@ import { WorkspaceCreatedParticipants, activeWorkspaceIds, workspaceSettings } f
 import { addonsByPrice, addonsHeld, addonsOf, extraOf, raise } from "./addons.js";
 import { couponExists, redeemCoupon } from "./coupons.js";
 import { LOCK_NOTICE_DAYS, TRIAL_NOTICE_DAYS, tellOwners } from "./notices.js";
-import { currentPlan, defaultPlan, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
+import { currentPlan, defaultPlan, modulesHeld, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
 import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
 export interface ProviderItem {
@@ -453,6 +453,11 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
       return Math.max(limit, earlier ? historyOf(earlier) : 0);
     }
     return limit;
+  }
+
+  async modules(tx: Transaction, workspaceId: string): Promise<readonly PlanModule[]> {
+    const { rows } = await tx.execute<{ modules: PlanModule[] | null }>(sql`select ${modulesHeld(sql`${workspaceId}::uuid`)} as modules`);
+    return rows[0]?.modules ?? [];
   }
 
   async reserve(tx: Transaction, workspaceId: string, key: MeteredEntitlement, quantity: number): Promise<{ limit: number; used: number } | null> {

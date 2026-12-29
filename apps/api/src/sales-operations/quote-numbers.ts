@@ -42,7 +42,7 @@ export class QuoteSettings {
   /** A new prefix applies to numbers given from now on; existing quotes keep theirs. */
   update(actor: ActorContext, prefix: string) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+      const caller = await resolveActor(tx, actor);
       if (caller.membershipId !== actor.membershipId) throw notFound();
       if (!can(caller, "workspace.settings.update")) throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
       const old = await currentPrefix(tx, actor.workspaceId);

@@ -4,7 +4,7 @@ import { ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOp
 import { createQuoteLinkInput, listQuoteDocumentsQuery } from "@folio/contracts/sales-operations";
 import type { Request, Response } from "express";
 import { PublicEndpoint, commandOperation, errors, failureCode, invalid, log, noBody, noQuery, pathId, readOperation, uuidParam, type PublicRequest } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, RequirePermission, actorOf } from "../tenancy/public.js";
 import { LINK_PDF_ENDPOINT, LINK_VIEW_ENDPOINT, QuoteLinks } from "./quote-links.js";
 import { CreateQuoteLinkInput, CreatedQuoteLinkResponse, QuoteDocumentListResponse, SharedQuoteResponse } from "./types.js";
 
@@ -13,6 +13,7 @@ const recordQuery = (name: string) => ApiQuery({ name, required: false, schema: 
 /** Links to quotes, and the PDFs an email can carry. Which quotes a member may share, the service decides. */
 @ApiTags("sales-operations")
 @Controller("api/v1/workspaces/:workspaceId")
+@PartOf("sales_operations")
 export class QuoteLinksController {
   constructor(@Inject(QuoteLinks) private readonly links: QuoteLinks) {}
 
@@ -59,7 +60,7 @@ export class QuoteLinksController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listQuoteDocuments", summary: "List the quote PDFs of a contact's, company's or deal's deals" })
   @ApiOkResponse({ type: QuoteDocumentListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async documents(@Req() req: Request): Promise<QuoteDocumentListResponse> {
     const query = listQuoteDocumentsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -78,7 +79,7 @@ export class SharedQuotesController {
 
   @Get(":token")
   // The page's server names the visitor it reads for, so this is each visitor's own share.
-  @PublicEndpoint({ name: LINK_VIEW_ENDPOINT, target: "token", maxBodyBytes: 0, contentTypes: [], perAddress: 600, perTarget: 120 })
+  @PublicEndpoint({ name: LINK_VIEW_ENDPOINT, module: "sales_operations", target: "token", maxBodyBytes: 0, contentTypes: [], perAddress: 600, perTarget: 120 })
   @Header("X-Robots-Tag", NO_INDEX)
   @tokenParam()
   @ApiOperation({ operationId: "viewSharedQuote", summary: "What a shared quote's page shows" })
@@ -89,7 +90,7 @@ export class SharedQuotesController {
   }
 
   @Get(":token/pdf")
-  @PublicEndpoint({ name: LINK_PDF_ENDPOINT, target: "token", maxBodyBytes: 0, contentTypes: [], perAddress: 120, perTarget: 60 })
+  @PublicEndpoint({ name: LINK_PDF_ENDPOINT, module: "sales_operations", target: "token", maxBodyBytes: 0, contentTypes: [], perAddress: 120, perTarget: 60 })
   @tokenParam()
   @ApiOperation({ operationId: "downloadSharedQuotePdf", summary: "Download a shared quote's PDF" })
   @ApiOkResponse({ description: "The PDF, always as a download.", content: { "application/pdf": { schema: { type: "string", format: "binary" } } } })

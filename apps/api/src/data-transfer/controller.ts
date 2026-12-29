@@ -70,7 +70,7 @@ export class ImportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listImports", summary: "List imports, newest first: your own, or all for an Owner or Admin" })
   @ApiOkResponse({ type: ImportListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async list(@Req() req: Request): Promise<ImportListResponse> {
     const query = listImportsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -84,7 +84,7 @@ export class ImportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getImport", summary: "Read an import with its columns, sample rows and mapping" })
   @ApiOkResponse({ type: ImportJobResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async get(@Req() req: Request): Promise<ImportJobResponse> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "import");
@@ -173,7 +173,7 @@ export class ImportsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listImportRows", summary: "List an import's rows in file order, with verdicts and results" })
   @ApiOkResponse({ type: ImportRowListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async rows(@Req() req: Request): Promise<ImportRowListResponse> {
     const jobId = pathId(req, "jobId", "import");
     const query = listImportRowsQuery.safeParse(req.query);
@@ -191,7 +191,7 @@ export class ImportsController {
     description: "UTF-8 CSV with a byte-order mark: Row, the file's columns, Reason.",
     content: { "text/csv": { schema: { type: "string" } } },
   })
-  @errors(400, 401, 403, 404, 410, 429, 503)
+  @errors(400, 401, 402, 403, 404, 410, 429, 503)
   async issues(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<string> {
     noQuery(req);
     const jobId = pathId(req, "jobId", "import");

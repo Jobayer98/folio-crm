@@ -51,7 +51,7 @@ export class AttachmentsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getEmailAttachment", summary: "Follow the check of an email's file" })
   @ApiOkResponse({ type: EmailAttachmentResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async get(@Req() req: Request): Promise<EmailAttachmentResponse> {
     const id = pathId(req, "attachmentId", "attachment");
     noQuery(req);

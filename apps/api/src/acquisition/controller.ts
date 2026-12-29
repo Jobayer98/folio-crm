@@ -22,7 +22,7 @@ import {
   readOperation,
   uuidParam,
 } from "../platform/public.js";
-import { RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
+import { PartOf, RequirePermission, WorksWhenLocked, actorOf } from "../tenancy/public.js";
 import { CaptureSources } from "./sources.js";
 import { Submissions } from "./submissions.js";
 import {
@@ -42,6 +42,7 @@ import {
 /** Lead capture sources (Acquisition §G). Viewing needs `integrations.read`, changing `integrations.manage` (BR-ACQ-012). */
 @ApiTags("acquisition")
 @Controller("api/v1/workspaces/:workspaceId/capture-sources")
+@PartOf("lead_capture")
 export class CaptureSourcesController {
   constructor(
     @Inject(CaptureSources) private readonly sources: CaptureSources,
@@ -58,7 +59,7 @@ export class CaptureSourcesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listSourceSubmissions", summary: "List what a source's submissions came to, newest first" })
   @ApiOkResponse({ type: LeadSubmissionListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   listSubmissions(@Req() req: Request): Promise<LeadSubmissionListResponse> {
     const query = listSourceSubmissionsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -75,7 +76,7 @@ export class CaptureSourcesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listCaptureSources", summary: "List lead capture sources, newest first" })
   @ApiOkResponse({ type: CaptureSourceListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<CaptureSourceListResponse> {
     const query = listCaptureSourcesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -110,7 +111,7 @@ export class CaptureSourcesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getCaptureSource", summary: "Get a lead capture source with its current mapping" })
   @ApiOkResponse({ type: CaptureSourceResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   get(@Req() req: Request): Promise<CaptureSourceResponse> {
     return this.sources.get(actorOf(req), pathId(req, "sourceId", "source"));
   }
@@ -159,7 +160,7 @@ export class CaptureSourcesController {
   @ApiOperation({ operationId: "testCaptureMapping", summary: "Try rules on a sample; nothing is stored" })
   @ApiBody({ type: TestCaptureMappingInput })
   @ApiOkResponse({ type: MappingTestResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   test(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<MappingTestResponse> {
     const sourceId = pathId(req, "sourceId", "source");
     noQuery(req);
@@ -222,6 +223,7 @@ export class CaptureSourcesController {
 /** How a lead arrived (Acquisition §G): for anyone with `leads.read` who can see the lead. */
 @ApiTags("acquisition")
 @Controller("api/v1/workspaces/:workspaceId/leads/:leadId/submissions")
+@PartOf("lead_capture")
 export class LeadCaptureHistoryController {
   constructor(@Inject(Submissions) private readonly submissions: Submissions) {}
 
@@ -232,7 +234,7 @@ export class LeadCaptureHistoryController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listLeadSubmissions", summary: "How a lead arrived: its source, times, attribution and visible duplicates" })
   @ApiOkResponse({ type: LeadCaptureHistoryResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<LeadCaptureHistoryResponse> {
     noQuery(req);
     return this.submissions.forLead(actorOf(req), pathId(req, "leadId", "lead"));

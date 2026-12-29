@@ -5,7 +5,7 @@ import { Controller, Delete, Get, HttpCode, Inject, Patch, Post, Req, Res } from
 import { ApiAcceptedResponse, ApiBody, ApiConsumes, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { apiError, commandOperation, errors, failureCode, idempotencyKeyRequired, invalid, log, noBody, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
-import { AcceptsCommandQuery, AcceptsMultipart, RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, AcceptsCommandQuery, AcceptsMultipart, RequirePermission, actorOf } from "../tenancy/public.js";
 import { Files } from "./files.js";
 import { FileIntake } from "./intake.js";
 import type { FileParentRef } from "./parents.js";
@@ -39,18 +39,20 @@ export class FilesController {
   ) {}
 
   @Get("files/usage")
+  @PartOf("files")
   @RequirePermission("workspace.settings.update")
   @readOperation()
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getStorageUsage", summary: "See how much of its file storage the workspace uses" })
   @ApiOkResponse({ type: StorageUsageResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async usage(@Req() req: Request): Promise<StorageUsageResponse> {
     noQuery(req);
     return { data: await this.files.usage(actorOf(req)) };
   }
 
   @Get(":parentType/:parentId/files")
+  @PartOf("files")
   @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
   @readOperation()
   @ApiQuery({ name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } })
@@ -60,7 +62,7 @@ export class FilesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listFiles", summary: "List a record's files" })
   @ApiOkResponse({ type: FileListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<FileListResponse> {
     const parent = parentOf(req);
     const query = listFilesQuery.safeParse(req.query);
@@ -69,6 +71,7 @@ export class FilesController {
   }
 
   @Post(":parentType/:parentId/files")
+  @PartOf("files")
   @RequirePermission("leads.update", "contacts.update", "companies.update", "deals.update")
   @AcceptsMultipart()
   @commandOperation()
@@ -102,7 +105,7 @@ export class FilesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "downloadFile", summary: "Download a file that passed the malware check" })
   @ApiOkResponse({ description: "The file, always as a download.", content: { "*/*": { schema: { type: "string", format: "binary" } } } })
-  @errors(400, 401, 403, 404, 409, 429, 503)
+  @errors(400, 401, 402, 403, 404, 409, 429, 503)
   async download(@Req() req: Request, @Res() res: Response): Promise<void> {
     noQuery(req);
     const file = await this.files.download(actorOf(req), pathId(req, "fileId", "file"));
@@ -119,6 +122,7 @@ export class FilesController {
   }
 
   @Patch("files/:fileId")
+  @PartOf("files")
   @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
   @HttpCode(200)
   @commandOperation()
@@ -137,6 +141,7 @@ export class FilesController {
   }
 
   @Delete("files/:fileId")
+  @PartOf("files")
   @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
   @AcceptsCommandQuery("expectedVersion")
   @HttpCode(204)
@@ -156,6 +161,7 @@ export class FilesController {
   }
 
   @Post("files/:fileId/rescan")
+  @PartOf("files")
   @RequirePermission("leads.update", "contacts.update", "companies.update", "deals.update")
   @HttpCode(202)
   @commandOperation()

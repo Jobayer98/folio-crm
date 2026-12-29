@@ -26,7 +26,7 @@ export class ScoringController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getScoringModel", summary: "Read the lead scoring rules in use" })
   @ApiOkResponse({ type: ScoringModelStateResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async get(@Req() req: Request): Promise<ScoringModelStateResponse> {
     noQuery(req);
     return { data: await this.scoring.get(actorOf(req)) } as ScoringModelStateResponse;
@@ -40,7 +40,7 @@ export class ScoringController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listScoringModelVersions", summary: "List every version of the lead scoring rules" })
   @ApiOkResponse({ type: ScoringModelVersionListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async versions(@Req() req: Request): Promise<ScoringModelVersionListResponse> {
     const query = listScoringVersionsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -87,7 +87,7 @@ export class ScoringController {
   @ApiOperation({ operationId: "testScoringModel", summary: "Try scoring rules on one lead without saving" })
   @ApiBody({ type: TestScoringModelInput })
   @ApiOkResponse({ type: LeadScoreResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async test(@Req() req: Request): Promise<LeadScoreResponse> {
     noQuery(req);
     const input = testScoringModelInput.safeParse(req.body);

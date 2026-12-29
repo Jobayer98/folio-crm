@@ -659,6 +659,13 @@
       "when": 1798482119830,
       "tag": "0093_subscription_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798502109775,
+      "tag": "0094_platform_features",
+      "breakpoints": true
     }
   ]
 }

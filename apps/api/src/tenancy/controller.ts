@@ -166,7 +166,7 @@ export class TenancyController {
     noQuery(req);
     const actor = actorOf(req);
     const { applies } = this.entitlements;
-    return { data: { ...this.workspaces.myMembership(actor), billingEnabled: applies, readOnly: applies && (await this.entitlements.isLocked(actor.workspaceId)) } };
+    return { data: { ...(await this.workspaces.myMembership(actor)), billingEnabled: applies, readOnly: applies && (await this.entitlements.isLocked(actor.workspaceId)) } };
   }
 
   @Get(":workspaceId/suspension")

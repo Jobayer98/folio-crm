@@ -1,5 +1,8 @@
+/** Every module that is built, as the plan file sells them. */
+export const BUILT_MODULES = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api"];
+
 /** A plan on offer with one published version, written past the application. */
-export async function sellPlan(admin, { code, name, interval = "MONTH", price, yearly = null, currency = "EUR", entitlements = {}, sample = false, isDefault = false, trialDays = null, modules = ["contacts"] }) {
+export async function sellPlan(admin, { code, name, interval = "MONTH", price, yearly = null, currency = "EUR", entitlements = {}, sample = false, isDefault = false, trialDays = null, modules = BUILT_MODULES }) {
   await admin.query("insert into billing_plans (code, name, currency, is_default) values ($1, $2, $3, $4)", [code, name, currency, isDefault]);
   await admin.query(
     `insert into billing_plan_versions (plan_code, number, state, name, monthly_minor, yearly_minor, trial_days, modules, entitlements, sample, published_at)

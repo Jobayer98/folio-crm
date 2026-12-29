@@ -29,7 +29,7 @@ export class SharesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listRecordShares", summary: "List who a record is shared with" })
   @ApiOkResponse({ type: RecordShareListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request) {
     const entity = pathEntity(req);
     const recordId = pathId(req, "recordId", "record");

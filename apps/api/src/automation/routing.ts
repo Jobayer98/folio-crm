@@ -196,7 +196,7 @@ export class RoutingRules {
 
 /** The caller as they are now, if they may set routing. */
 async function router(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "routing.manage")) throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
   return caller;

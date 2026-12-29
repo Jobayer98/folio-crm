@@ -254,7 +254,7 @@ export class Inboxes {
 
   private run<T>(actor: ActorContext, work: (tx: Transaction, caller: ActorContext) => Promise<T>) {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+      const caller = await resolveActor(tx, actor);
       if (caller.membershipId !== actor.membershipId) throw notFound();
       return work(tx, caller);
     });

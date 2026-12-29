@@ -17,17 +17,25 @@ export { outbox, type ActorKind, type EventActor, type OutboxEvent } from "./out
 export { assignRequestId, currentRequestId, describeRequest, errorReference, runAs } from "./request-context.js";
 export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent } from "./events.js";
 export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./consumer.js";
+export { EntitlementProviders, type CountedEntitlement, type EntitlementKey, type EntitlementProvider, type MeteredEntitlement } from "./entitlement-provider.js";
+export { WorkHolds, type WorkHold, Entitlements, workspaceLocked } from "./entitlements.js";
+export { FeatureAccess } from "./feature-access.js";
+export { applyFlagChange, createFlag, flagAfter, flagOn, flagPlace, lockFlag, rulesOf, type FlagChange, type FlagEnvironment, type FlagRow } from "./flags.js";
+export { findFlag, findFlags, flagTarget, flagTargets, flagsOfModule, flagsPerModule, type FlagOrder, type ListedFlag } from "./flag-register.js";
 export {
-  EntitlementProviders,
-  WorkHolds,
-  type WorkHold,
-  Entitlements,
-  workspaceLocked,
-  type CountedEntitlement,
-  type EntitlementKey,
-  type EntitlementProvider,
-  type MeteredEntitlement,
-} from "./entitlements.js";
+  closedModules,
+  moduleAvailability,
+  moduleFacts,
+  moduleKeys,
+  moduleName,
+  moduleStates,
+  setModuleAvailability,
+  withRequired,
+  type Availabilities,
+  type ClosedModules,
+  type Closure,
+  type ModuleKey,
+} from "./modules.js";
 export { failureCode } from "./failure.js";
 export { Jobs, RunLater, type CronJob, type JobHandler, type PeriodicTask } from "./jobs.js";
 export { Purges, PurgeParticipants, type Purge } from "./purges.js";

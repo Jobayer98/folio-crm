@@ -1,3 +1,4 @@
+import { type ModuleKey, moduleKeys } from "../platform/public.js";
 import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from "@nestjs/swagger";
 import {
   builtInRoles,
@@ -81,6 +82,8 @@ export class MyMembership {
   @ApiProperty({ type: String, format: "uuid" }) membershipId!: string;
   @ApiProperty(role) role!: WorkspaceRole;
   @ApiProperty({ type: [String] }) permissions!: string[];
+  @ApiProperty({ type: String, enum: [...moduleKeys], isArray: true }) modules!: ModuleKey[];
+  @ApiProperty({ type: [String] }) features!: string[];
   @ApiProperty({ type: Boolean }) billingEnabled!: boolean;
   @ApiProperty({ type: Boolean }) readOnly!: boolean;
 }

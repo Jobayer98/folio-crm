@@ -64,7 +64,7 @@ export class AutomationRulesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listAutomationRules", summary: "List automation rules" })
   @ApiOkResponse({ type: AutomationRuleListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async list(@Req() req: Request): Promise<AutomationRuleListResponse> {
     const query = listAutomationRulesQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -78,7 +78,7 @@ export class AutomationRulesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getAutomationRule", summary: "Read one automation rule" })
   @ApiOkResponse({ type: AutomationRuleResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async get(@Req() req: Request): Promise<AutomationRuleResponse> {
     noQuery(req);
     return { data: await this.rules.get(actorOf(req), ruleIdOf(req)) };
@@ -110,7 +110,7 @@ export class AutomationRulesController {
   @ApiOperation({ operationId: "dryRunAutomationRule", summary: "Try an automation rule on a record without changing anything" })
   @ApiBody({ type: DryRunAutomationRuleInput })
   @ApiOkResponse({ type: AutomationDryRunResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async dryRun(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AutomationDryRunResponse> {
     noQuery(req);
     const actor = actorOf(req);
@@ -198,7 +198,7 @@ export class AutomationRunsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listAutomationRuns", summary: "List automation runs, newest first" })
   @ApiOkResponse({ type: AutomationRunListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async list(@Req() req: Request): Promise<AutomationRunListResponse> {
     const query = listAutomationRunsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -212,7 +212,7 @@ export class AutomationRunsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getAutomationRun", summary: "Read one automation run with its steps" })
   @ApiOkResponse({ type: AutomationRunResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async get(@Req() req: Request): Promise<AutomationRunResponse> {
     noQuery(req);
     return { data: await this.history.get(actorOf(req), runIdOf(req)) } as AutomationRunResponse;
@@ -244,7 +244,7 @@ export class AutomationCatalogueController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listAutomationCatalogue", summary: "List what automation rules can react to and do" })
   @ApiOkResponse({ type: AutomationCatalogueResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async list(@Req() req: Request): Promise<AutomationCatalogueResponse> {
     noQuery(req);
     const actor = actorOf(req);
@@ -268,7 +268,7 @@ export class RoutingRulesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listRoutingRules", summary: "List the lead routing rules in their order" })
   @ApiOkResponse({ type: RoutingRulesResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   async read(@Req() req: Request): Promise<RoutingRulesResponse> {
     noQuery(req);
     return { data: await this.routing.get(actorOf(req)) };
@@ -298,7 +298,7 @@ export class RoutingRulesController {
   @ApiOperation({ operationId: "testRouting", summary: "See who the saved routing rules would give a lead to" })
   @ApiBody({ type: TestRoutingInput })
   @ApiOkResponse({ type: RoutingTestResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async test(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<RoutingTestResponse> {
     noQuery(req);
     const actor = actorOf(req);

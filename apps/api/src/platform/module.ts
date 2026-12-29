@@ -4,6 +4,7 @@ import { ErasureDatabase, WorkspaceErasure } from "./erasure.js";
 import { EventConsumer } from "./consumer.js";
 import { Database } from "./database.js";
 import { EventHandlers } from "./events.js";
+import { FeatureAccess } from "./feature-access.js";
 import { ServiceGauges } from "./gauges.js";
 import { Jobs } from "./jobs.js";
 import { MailSender } from "./mail.js";
@@ -27,7 +28,7 @@ import { JobBoard } from "./job-board.js";
 import { SignalHub, Signals } from "./signals.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
+  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, FeatureAccess, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
 ];
 
 /**

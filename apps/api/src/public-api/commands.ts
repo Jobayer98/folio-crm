@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { API_KEY_RESOLVER } from "../integrations/public.js";
-import { Database, Entitlements, apiError, idempotent } from "../platform/public.js";
+import { Database, Entitlements, apiError, idempotent, type Transaction } from "../platform/public.js";
 import { PrincipalResolvers, principalCan, type DelegatedPrincipal, type Permission } from "../tenancy/public.js";
 
 function assertAllowed(principal: DelegatedPrincipal, permissions: readonly Permission[]) {
@@ -24,7 +24,7 @@ export class KeyCommands {
   async read<T>(principal: DelegatedPrincipal, permission: Permission, work: (current: DelegatedPrincipal) => Promise<T>): Promise<T> {
     assertAllowed(principal, [permission]);
     return this.database.run({ workspaceId: principal.workspaceId }, async (tx) =>
-      work(await this.resolvers.reconfirm(tx, principal, API_KEY_RESOLVER, permission)),
+      work(await this.confirm(tx, principal, permission)),
     );
   }
 
@@ -40,7 +40,7 @@ export class KeyCommands {
   ): Promise<T> {
     assertAllowed(principal, permissions);
     return this.database.run({ workspaceId: principal.workspaceId }, async (tx) => {
-      const current = await this.resolvers.reconfirm(tx, principal, API_KEY_RESOLVER, permissions[0]);
+      const current = await this.confirm(tx, principal, permissions[0]);
       assertAllowed(current, permissions);
       await this.entitlements.assertUnlocked(current.workspaceId);
       const result = await idempotent(
@@ -50,5 +50,11 @@ export class KeyCommands {
       );
       return result.body;
     });
+  }
+
+  private async confirm(tx: Transaction, principal: DelegatedPrincipal, permission: Permission): Promise<DelegatedPrincipal> {
+    const current = await this.resolvers.reconfirm(tx, principal, API_KEY_RESOLVER, permission);
+    if (current.closed?.has("api")) throw apiError(403, "FORBIDDEN", "The API is not available to this workspace.");
+    return current;
   }
 }

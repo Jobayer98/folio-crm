@@ -9,6 +9,7 @@ import {
   applyDecorators,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import type { ModuleKey } from "@folio/database/schema/platform";
 import type { Request, Response } from "express";
 import { Database, type Transaction } from "./database.js";
 import { Entitlements } from "./entitlements.js";
@@ -24,6 +25,8 @@ export interface PublicEndpointOptions {
   name: string;
   /** Zero for a read: no body and no content type are expected. */
   maxBodyBytes: number;
+  /** The module that answers here: while the target's workspace can't use it, the target does not exist. */
+  module?: ModuleKey;
   contentTypes: readonly string[];
   /** Per minute, by client address and by target. */
   perAddress?: number;
@@ -139,8 +142,8 @@ export class PublicEndpointGuard implements CanActivate {
     if (options.target !== "provider") await this.limiter.limit(res, targetLimit);
     if (!(await handler.verify(target, req, req.rawBody))) throw hidden();
     if (options.target === "provider") await this.limiter.limit(res, targetLimit);
-    // BR-BIL-004: a locked workspace takes nothing in, and does not tell strangers why.
-    if (target.workspaceId && (await this.entitlements.isHeld(target.workspaceId))) throw hidden();
+    // BR-BIL-004: a workspace that is locked, or lost the module, takes nothing in and does not tell strangers why.
+    if (target.workspaceId && (await this.entitlements.isHeld(target.workspaceId, undefined, options.module))) throw hidden();
     req.publicTarget = target;
     return true;
   }

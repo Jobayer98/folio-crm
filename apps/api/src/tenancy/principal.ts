@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "drizzle-orm";
-import { Participants, apiError, defineKind, type EventActor, type Transaction } from "../platform/public.js";
-import { can, isAdministrator, type Permission } from "./permissions.js";
+import { FeatureAccess, Participants, apiError, defineKind, type ClosedModules, type EventActor, type Transaction } from "../platform/public.js";
+import { can, isAdministrator, isClosed, type Permission } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
 import { RecordScope, recordScope } from "./scope.js";
 
@@ -17,6 +17,8 @@ export interface DelegatedPrincipal {
   depth?: number;
   source?: "CONNECTION" | "API_KEY" | "FORM";
   ceiling: ReadonlySet<Permission>;
+  /** The modules the workspace can't use, as `PrincipalResolvers.reconfirm` found them. */
+  closed?: ClosedModules | undefined;
   visibility: "WORKSPACE" | "NONE";
   /** A snapshot name for audit, at most 100 characters, never a secret. */
   label: string;
@@ -54,7 +56,7 @@ export const delegablePermissions: ReadonlySet<Permission> = new Set<Permission>
 /** Members by the role matrix; integrations and rules only within their ceiling, and only for delegable permissions. */
 export function principalCan(principal: Caller, permission: Permission): boolean {
   if (!isDelegated(principal)) return can(principal, permission);
-  return principal.ceiling.has(permission) && delegablePermissions.has(permission);
+  return principal.ceiling.has(permission) && delegablePermissions.has(permission) && !isClosed(principal, permission);
 }
 
 /**
@@ -134,7 +136,10 @@ export const PrincipalResolverParticipants = defineKind<PrincipalResolver>("prin
  */
 @Injectable()
 export class PrincipalResolvers {
-  constructor(@Inject(Participants) private readonly participants: Participants) {}
+  constructor(
+    @Inject(Participants) private readonly participants: Participants,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
+  ) {}
 
   register(resolver: PrincipalResolver) {
     this.participants.register(PrincipalResolverParticipants, { name: resolver.name, impl: resolver });
@@ -152,10 +157,11 @@ export class PrincipalResolvers {
       throw apiError(403, "PRINCIPAL_REVOKED", "This integration or rule can no longer act in the workspace.");
     }
     const resolver = this.participants.find(PrincipalResolverParticipants, resolverName);
-    const current = resolver?.kind === principal.kind ? await resolver.reconfirm(tx, principal) : null;
-    if (!current || current.workspaceId !== principal.workspaceId || current.id !== principal.id) {
+    const found = resolver?.kind === principal.kind ? await resolver.reconfirm(tx, principal) : null;
+    if (!found || found.workspaceId !== principal.workspaceId || found.id !== principal.id) {
       throw apiError(403, "PRINCIPAL_REVOKED", "This integration or rule can no longer act in the workspace.");
     }
+    const current = { ...found, closed: await this.access.closed(tx, found.workspaceId) };
     if (!principalCan(current, permission)) throw apiError(403, "FORBIDDEN", "This integration or rule may not do this.");
     return current;
   }

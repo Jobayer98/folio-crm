@@ -261,7 +261,7 @@ export class OptionSets {
 
 /** Re-reads the caller inside the unit of work: a role taken away since the request began stops the change. */
 async function manager(tx: Transaction, actor: ActorContext) {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "customization.manage")) throw forbidden();
   return caller;

@@ -249,7 +249,7 @@ export class LeadScoring implements OnModuleInit {
 
   /** The caller as they are now, who may manage scoring. */
   private async manager(tx: Transaction, actor: ActorContext): Promise<ActorContext> {
-    const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+    const caller = await resolveActor(tx, actor);
     if (caller.membershipId !== actor.membershipId) throw notFound();
     if (!can(caller, "scoring.manage")) throw apiError(403, "FORBIDDEN", "You do not have permission to do this.");
     return caller;

@@ -40,7 +40,7 @@ export class SendingController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listSendingAccounts", summary: "List the mailboxes the caller may send from" })
   @ApiOkResponse({ type: SendingAccountListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   accounts(@Req() req: Request): Promise<SendingAccountListResponse> {
     noQuery(req);
     return this.sending.accounts(actorOf(req));
@@ -113,7 +113,7 @@ export class TemplatesController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listTemplates", summary: "List the shared email templates and the caller's own" })
   @ApiOkResponse({ type: MessageTemplateListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<MessageTemplateListResponse> {
     noQuery(req);
     return this.templates.list(actorOf(req));
@@ -177,7 +177,7 @@ export class TemplatesController {
   @ApiOperation({ operationId: "renderTemplate", summary: "Fill a template's fields from records the caller can see" })
   @ApiBody({ type: RenderTemplateInput })
   @ApiOkResponse({ type: RenderedTemplateResponse })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   render(@Req() req: Request): Promise<RenderedTemplateResponse> {
     const templateId = pathId(req, "templateId", "template");
     noQuery(req);

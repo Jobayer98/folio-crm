@@ -3,7 +3,7 @@ import { scheduleOf, type ScheduleTrigger } from "@folio/contracts/automation";
 import { automationRules, automationRuleVersions, automationRuns, automationScheduleMarks } from "@folio/database/schema/automation";
 import { and, asc, eq, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { recordsWithTaskDue } from "../engagement/public.js";
-import { ConditionInvalid, Database, Entitlements, Jobs, MAX_CONDITION_BATCH, conditionSelect, failureCode, log, type ConditionTarget, type QueryField, type Transaction } from "../platform/public.js";
+import { ConditionInvalid, Database, Entitlements, FeatureAccess, Jobs, MAX_CONDITION_BATCH, conditionSelect, failureCode, log, type ConditionTarget, type QueryField, type Transaction } from "../platform/public.js";
 import { isAdministrator, memberActor, workspaceSettings } from "../tenancy/public.js";
 import { entities } from "./entities.js";
 import { RunExecutor } from "./executor.js";
@@ -38,6 +38,7 @@ export class RuleSchedules implements OnModuleInit {
     @Inject(RunExecutor) private readonly executor: RunExecutor,
     @Inject(RulePausing) private readonly pausing: RulePausing,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
   ) {}
 
   onModuleInit() {
@@ -113,9 +114,10 @@ export class RuleSchedules implements OnModuleInit {
       const period = mark.period ?? (await latestDay(tx, schedule.time, timezone));
       let found: { ids: string[]; next?: string } = { ids: [] };
       try {
-        // A workspace that is suspended or waits for its erasure lets the day pass; the rule goes on once it is open again.
+        // A workspace that is suspended, waits for its erasure or can't use automation lets the day pass; the rule goes on once it is open again.
         const target = await entities[schedule.record].target(tx, author);
-        if (status === "ACTIVE" && !suspended) found = await conditionSelect(tx, await onDay(tx, target, schedule, period), version.condition, mark.cursor ?? undefined, MAX_CONDITION_BATCH);
+        const works = status === "ACTIVE" && !suspended && (await this.access.isOpen(workspaceId, "automation", tx));
+        if (works) found = await conditionSelect(tx, await onDay(tx, target, schedule, period), version.condition, mark.cursor ?? undefined, MAX_CONDITION_BATCH);
       } catch (error) {
         if (!(error instanceof ConditionInvalid)) throw error;
         await this.pausing.pause(tx, workspaceId, ruleId, "CONDITION_INVALID", mark.ruleVersion);
@@ -173,7 +175,7 @@ export class RuleSchedules implements OnModuleInit {
         return rows;
       });
       if (open.length === 0) return;
-      for (const workspaceId of await this.entitlements.heldAmong(open.map((run) => run.workspace_id))) locked.add(workspaceId);
+      for (const workspaceId of await this.entitlements.heldAmong(open.map((run) => run.workspace_id), "automation")) locked.add(workspaceId);
       for (const run of open) {
         if (Date.now() >= until) return;
         if (locked.has(run.workspace_id)) continue;

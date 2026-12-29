@@ -332,6 +332,15 @@ export function readBillingSettings(env: Environment) {
   return { enabled: enabled === "true", trialDays: integer(env, "BILLING_TRIAL_DAYS", 365, 14), graceDays: integer(env, "BILLING_GRACE_DAYS", 365, 14) };
 }
 /**
+ * Which column of the feature flags this server follows. A staging server runs as a production one does in every other
+ * respect, so it has to be told. The API and the worker must agree.
+ */
+export function readFlagEnvironment(env: Environment): "production" | "staging" {
+  const value = env.FLAG_ENVIRONMENT || "production";
+  if (value !== "production" && value !== "staging") throw new Error("FLAG_ENVIRONMENT must be production or staging");
+  return value;
+}
+/**
  * The payment provider's keys, or null when this server has none. A live key is for production only, so that no test or
  * development server can ever charge a card. The API and the worker must agree.
  */

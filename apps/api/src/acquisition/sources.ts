@@ -328,7 +328,7 @@ function parseRules(rules: unknown): MappingRule[] {
 
 /** Re-reads the caller inside the unit of work: a role taken away since the request began stops the change. */
 export async function manager(tx: Transaction, actor: ActorContext) {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "integrations.manage")) throw forbidden();
   return caller;

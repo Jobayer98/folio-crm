@@ -171,7 +171,7 @@ test("TC-COM-002 inbound mail", async (t) => {
     assert.equal(res.status, status, JSON.stringify(res.body));
     return res.body?.data;
   };
-  const actorOf = (who) => app.get(Database).run({ workspaceId: ws.id }, (tx) => resolveActor(tx, who.id, ws.id));
+  const actorOf = (who) => app.get(Database).run({ workspaceId: ws.id }, (tx) => resolveActor(tx, { userId: who.id, workspaceId: ws.id }));
 
   const connect = async (as, kind, code, workspaceId = ws.id) => {
     const started = ok(await call("POST", T.connect, { path: path(T.connect, { workspaceId }), as, body: { provider: "fakemail", kind } }));

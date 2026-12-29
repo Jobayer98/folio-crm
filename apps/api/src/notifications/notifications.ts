@@ -90,7 +90,7 @@ export class Notifications {
   /** The member's unit of work: the user in the context for the recipient policy, and the actor as they are now. */
   private run<T>(actor: ActorContext, work: (tx: Transaction, reader: ActorContext) => Promise<T>) {
     return this.database.run({ workspaceId: actor.workspaceId, userId: actor.userId }, async (tx) => {
-      const reader = await resolveActor(tx, actor.userId, actor.workspaceId);
+      const reader = await resolveActor(tx, actor);
       return work(tx, reader);
     });
   }

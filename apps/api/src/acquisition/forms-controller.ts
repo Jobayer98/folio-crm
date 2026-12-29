@@ -17,7 +17,7 @@ import {
   uuidParam,
   type PublicRequest,
 } from "../platform/public.js";
-import { RequirePermission, actorOf } from "../tenancy/public.js";
+import { PartOf, RequirePermission, actorOf } from "../tenancy/public.js";
 import { FORM_READ_ENDPOINT, FORM_SUBMIT_ENDPOINT, FormIntake } from "./form-intake.js";
 import { CaptureForms } from "./forms.js";
 import {
@@ -34,6 +34,7 @@ import {
 /** Web forms (Acquisition §G). A form's status, name, lead source and owner change through its capture source. */
 @ApiTags("acquisition")
 @Controller("api/v1/workspaces/:workspaceId/capture-forms")
+@PartOf("lead_capture")
 export class CaptureFormsController {
   constructor(@Inject(CaptureForms) private readonly forms: CaptureForms) {}
 
@@ -45,7 +46,7 @@ export class CaptureFormsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listCaptureForms", summary: "List web forms, newest first" })
   @ApiOkResponse({ type: CaptureFormListResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   list(@Req() req: Request): Promise<CaptureFormListResponse> {
     const query = listCaptureFormsQuery.safeParse(req.query);
     if (!query.success) throw invalid(query.error);
@@ -80,7 +81,7 @@ export class CaptureFormsController {
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "getCaptureForm", summary: "Get a web form with its current version, link and embed code" })
   @ApiOkResponse({ type: CaptureFormResponse })
-  @errors(400, 401, 403, 404, 429, 503)
+  @errors(400, 401, 402, 403, 404, 429, 503)
   get(@Req() req: Request): Promise<CaptureFormResponse> {
     return this.forms.get(actorOf(req), pathId(req, "sourceId", "form"));
   }
@@ -132,7 +133,7 @@ export class PublicFormsController {
 
   @Get(":publicId")
   // The page's server names the visitor it reads for, so this is each visitor's own share.
-  @PublicEndpoint({ name: FORM_READ_ENDPOINT, maxBodyBytes: 0, contentTypes: [], perAddress: 600, perTarget: 3000 })
+  @PublicEndpoint({ name: FORM_READ_ENDPOINT, module: "lead_capture", maxBodyBytes: 0, contentTypes: [], perAddress: 600, perTarget: 3000 })
   @publicIdParam()
   @ApiOperation({ operationId: "getPublicForm", summary: "What a form's hosted page shows" })
   @ApiOkResponse({ type: PublicFormResponse })
@@ -143,7 +144,7 @@ export class PublicFormsController {
 
   @Post(":publicId/submissions")
   @HttpCode(202)
-  @PublicEndpoint({ name: FORM_SUBMIT_ENDPOINT, maxBodyBytes: 64 * 1024, contentTypes: ["application/json"], perAddress: 10, perTarget: 600 })
+  @PublicEndpoint({ name: FORM_SUBMIT_ENDPOINT, module: "lead_capture", maxBodyBytes: 64 * 1024, contentTypes: ["application/json"], perAddress: 10, perTarget: 600 })
   @publicIdParam()
   @ApiOperation({ operationId: "submitPublicForm", summary: "Send a visitor's answers" })
   @ApiBody({ type: SubmitPublicFormInput })

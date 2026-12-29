@@ -5,7 +5,7 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, asc, count, eq, or, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
-import { Database, Participants, RateLimiter, apiError, defineKind, idempotent, notFound, type IdempotentResult, type Transaction } from "../platform/public.js";
+import { Database, FeatureAccess, Participants, RateLimiter, apiError, defineKind, idempotent, notFound, type IdempotentResult, type Transaction, moduleKeys } from "../platform/public.js";
 import { can, permissionsOf } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
@@ -73,6 +73,7 @@ export class Workspaces {
     @Inject(Database) private readonly database: Database,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(Participants) private readonly participants: Participants,
+    @Inject(FeatureAccess) private readonly access: FeatureAccess,
   ) {}
 
   /**
@@ -224,7 +225,10 @@ export class Workspaces {
     });
   }
 
-  myMembership(actor: ActorContext) {
-    return { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor) };
+  async myMembership(actor: ActorContext) {
+    const { workspaceId } = actor;
+    const closed = actor.closed ?? new Map();
+    const features = await this.database.run({ workspaceId }, (tx) => this.access.features(tx, workspaceId, closed));
+    return { membershipId: actor.membershipId, role: actor.role, permissions: permissionsOf(actor), modules: moduleKeys.filter((key) => !closed.has(key)), features };
   }
 }

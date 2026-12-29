@@ -4,5 +4,6 @@ export { archivePlan, createPlan, discardPlanDraft, planRow, planVersions, publi
 export { discounted } from "./coupons.js";
 export { MoneyActions, smallestRefund } from "./money-actions.js";
 export { SubscriptionActions, type PlanChangePreview } from "./subscription-actions.js";
+export { modulesHeld, modulesOnSale } from "./plans.js";
 export { PlanPrices } from "./plan-prices.js";
-export { checkPlan, entitlementFacts, moduleFacts, planChanges } from "./plan-rules.js";
+export { checkPlan, entitlementFacts, planChanges } from "./plan-rules.js";

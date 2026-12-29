@@ -316,7 +316,7 @@ export class OAuthConnections implements OnModuleInit {
 
   /** The member who started the flow, still active and still allowed to make this kind of connection. */
   private async callerOf(tx: Transaction, stored: StoredState, userId: string, scope: ConnectionScope) {
-    const caller = await resolveActor(tx, userId, stored.workspace_id).catch(() => null);
+    const caller = await resolveActor(tx, { userId, workspaceId: stored.workspace_id }).catch(() => null);
     const allowed = caller && can(caller, scope === "PERSONAL" ? "mailbox.connect" : "integrations.manage");
     if (!caller || caller.membershipId !== stored.membership_id || !allowed) {
       throw new CallbackFailure("OAUTH_STATE_INVALID");
@@ -340,7 +340,7 @@ interface StoredState extends Record<string, unknown> {
 
 /** Re-reads the caller inside the unit of work: a role taken away since the request began stops the change. */
 export async function manager(tx: Transaction, actor: ActorContext) {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "integrations.manage")) throw forbidden();
   return caller;
@@ -348,7 +348,7 @@ export async function manager(tx: Transaction, actor: ActorContext) {
 
 /** Re-reads the caller for a personal mailbox: active, and holding `mailbox.connect`. */
 async function mailboxOwner(tx: Transaction, actor: ActorContext) {
-  const caller = await resolveActor(tx, actor.userId, actor.workspaceId);
+  const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
   if (!can(caller, "mailbox.connect")) throw mailboxForbidden();
   return caller;
