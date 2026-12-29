@@ -54,7 +54,7 @@ Integrations never decide what a delivery means. They hand a provider-neutral no
 
 | ID | Rule |
 |---|---|
-| BR-INT-001 | Only providers in the code registry exist. A provider is offered only when its app credentials are configured on the server; custom webhook needs none Providers that need no server credentials (custom webhook, Google Ads lead forms) are always offered (D123). |
+| BR-INT-001 | Only providers in the code registry exist. A provider is offered only when its app credentials are configured on the server; custom webhook needs none Providers that need no server credentials (custom webhook, Google Ads lead forms) are always offered (D123). Staff can also store credentials in the platform admin, which win over the server's, and switch a provider off: it is not offered then, its connections are not used and stay as they are (D225) |
 | BR-INT-002 | Managing integrations needs `integrations.manage`; viewing them needs `integrations.read`. Both for Owner and Admin only (D119); neither is delegable (D117). |
 | BR-INT-003 | Connection states: `ACTIVE`, `ERROR`, `NEEDS_REAUTH`, `SUSPENDED`, `REVOKED`. Allowed: `ACTIVE ↔ ERROR` (automatic), `ACTIVE` or `ERROR → NEEDS_REAUTH` (automatic, when the provider refuses the credentials), `NEEDS_REAUTH → ACTIVE` (reauthorize), `ACTIVE`, `ERROR` or `NEEDS_REAUTH ↔ SUSPENDED` (system, follows the workspace), any non-final state `→ REVOKED` (disconnect). `REVOKED` is final |
 | BR-INT-004 | Only an `ACTIVE` or `ERROR` connection receives deliveries or makes provider calls. Deliveries to any other state get the guard's uniform 404 (BR-PLT-011) |

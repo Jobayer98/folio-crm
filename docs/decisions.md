@@ -3884,3 +3884,29 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0094. **Plans now switch modules on and off.** Plans from the plan file have every built module, so nobody loses anything by the update. Reads can answer 402. No feature of this release is behind a flag; the first one that needs it adds its key.
 
 **Status.** In review.
+
+## D225 · Integration providers in the platform admin · 2026-12-29
+
+**Context.** M34-C13. BR-OPS-032 and answer O5 let staff enter provider secrets in the console. Which secrets, how they meet the server's settings, and what "disabled" does to running work were open.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Where | `ProviderSettings` in Platform, table `platform_providers`. Read at every use, so a change counts at once in every process |
+| 2 | Order | A stored secret wins over the server's settings, always with the client ID stored beside it. Without one the server's settings count |
+| 3 | What can be replaced | Gmail and Microsoft 365: client ID and secret. Stripe: only the API key. Signing secrets stay on the server and are shown masked |
+| 4 | Email | Status only. This server deliberately has no mail login; the workers do. Editing comes with the email settings (M34-C18) |
+| 5 | Test first | The provider is asked with the new values, outside a transaction. Only accepted values are saved; otherwise 409 `PROVIDER_TEST_FAILED` and nothing changes |
+| 6 | Harmless request | Google and Microsoft: a token request with a grant that does not exist; `invalid_grant` means that the credentials were accepted. Stripe: one of Folio's own prices is read, so a key of another account or mode is refused |
+| 7 | Last four characters | Only of a secret with at least 12; a shorter one shows none |
+| 8 | Switch | Gmail and Microsoft 365. Stripe has `BILLING_ENABLED`; email has no switch, since sign-in depends on it |
+| 9 | While off | Not offered; sign-in, sync and sending stop with `PROVIDER_DISABLED`; its webhooks answer 404. Disconnecting still tells the provider. Connections keep their state, and the next poll goes on from the saved position |
+| 10 | Unsent emails | Fail with a reason; people send them again. Nothing is sent by itself days later |
+| 11 | Logs | From the operator log and each connection's latest failure. No table of their own |
+
+**Alternatives.** A list of enabled providers in the server's settings: every change is a deployment. Saving first and testing after: a typing error would stop every mailbox.
+
+**Consequences.** Migration 0095. A secret replaced in the console makes the server's variable without effect. Another client ID ends the access people gave, so their mailboxes must sign in again; the dialog says so. The tests use fakes of the three providers, not real accounts.
+
+**Status.** In review.

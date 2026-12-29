@@ -49,6 +49,7 @@ There is no paid yearly assessment as with Gmail. **The owner should become a ve
 | `scopes` | `offline_access`, `User.Read`, `Mail.Read`, `Mail.Send`. A grant without the mail permissions is refused |
 | `allowedHosts` | `graph.microsoft.com`, `login.microsoftonline.com` |
 | Server settings | `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: offered only with both. Optional, for push: `MICROSOFT_PUSH_URL` (Folio's public `/hooks/p/microsoft` address) and `MICROSOFT_PUSH_SECRET` |
+| Credentials in the platform admin | Staff can replace the client ID and secret there; stored ones win (D225). The test asks the token endpoint with a refresh token that does not exist: `invalid_grant` means that Microsoft accepted the credentials, `invalid_client` that it refused them. **Not checked with a real account yet** |
 
 - **Reading by time, not by delta.** A rule that files mail in another folder is common, and a delta query on the Inbox would miss that mail. Folio lists all folders from the last `receivedDateTime` it saw, oldest first. Each read starts 10 minutes earlier, since a message can appear a little late, and skips what it already took. Drafts, junk, deleted mail, the outbox and chat history are left out. The daily reconciliation reads 30 days again and catches anything that appeared late.
 - **Least permission.** `Mail.Send` without `Mail.ReadWrite`: Folio can never change or delete a member's mail. The price is that a sent message's ID must be looked up by Message-ID; when it is not there yet, the next sync adds it.

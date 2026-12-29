@@ -69,6 +69,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 |---|---|
 | `allowedHosts` | `api.stripe.com`. Plain HTTP requests through the safe client; no Stripe library |
 | Server settings | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, both or neither. Optional: `STRIPE_PORTAL_CONFIGURATION`, else the account's default portal |
+| Key in the platform admin | Staff can replace the API key there; a stored one wins (D225). The test reads one of Folio's prices (`GET /v1/prices/{id}`), so the key needs to read prices and must be of the same account and mode. **Not checked with a real account yet** |
 | Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons, refunds, invoices, subscriptions (with their schedules). Read: charges |
 | Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `.payment_failed`, `.finalized`, `.updated`, `.voided`, `.marked_uncollectible`, `charge.succeeded`, `.failed`, `.pending`, `.refunded`, `.updated`, `refund.created`, `.updated`, `.failed`. Others are acknowledged and dropped |
 

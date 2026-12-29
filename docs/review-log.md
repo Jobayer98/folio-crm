@@ -6505,3 +6505,40 @@ Baseline `3cceeaa`. REQ-OPS-014 and 015, BR-OPS-029 to 031, AC-OPS-067 to 072. M
 **Open.** Whether an Owner is offered an export of a module's data before a plan without it takes effect. No shipped feature is behind a flag yet.
 
 **Handoff.** Next proposed: M34-C13, integration providers, after the owner's word.
+
+### 2026-12-29 · M34-C13 · Integration providers (D225) · REVIEW
+
+Baseline `c02e717`. REQ-OPS-016, BR-OPS-032, AC-OPS-073 to 076. Migration 0095 (one new table). No new dependency.
+
+**Result.** Platform admin → Integration Providers: Gmail, Microsoft 365, Stripe and email delivery with their status, connections, webhooks and logs. Staff can test a provider, replace its credentials and switch a mailbox provider off or on. New credentials are tested first and saved only when the provider accepts them.
+
+**Files.** `packages/database` (`platform.ts`, 0095), `apps/api/src/platform` (`provider-settings`, `delivery-log`, `public-endpoint`), `apps/api/src/integrations`, `apps/api/src/communication`, `apps/api/src/billing/stripe.ts`, `apps/api/src/operator-console` (`providers*`), `apps/admin/features/providers`, `apps/web/features/communication/labels.ts`, contract YAML and generated files, tests.
+
+| Check | Result |
+|---|---|
+| `operator-providers` (server), `operator-providers-browser` (Chromium) | Pass. Screenshots at 390, 768, 1024 and 1440 px looked at |
+| All server test files, in 2 parts | 1,438 passed, 4 failures reported in 2 files, explained below |
+| All browser test files, in 3 parts | 595 passed, 1 failed, explained below |
+| Database, workspace and architecture, observability, `erasure-runner` alone | Pass (7, 20, 13, 9) |
+| `lint`, `typecheck`, `build`, `architecture:check`, `api:check`, `docs:check`, `audit` (high) | Pass. Audit lists 5 moderate findings |
+| `api:diff c02e717` | 1 finding: `lastErrorCode` of the mailbox sync answer can now be `PROVIDER_DISABLED`. Accepted (D159): only Folio's own site reads it, and both ship together |
+
+**The three files.**
+
+| File | Cause | Change |
+|---|---|---|
+| `observability` | Ran on the port of a Folio already running on this computer. On another port: 13 of 13 | None |
+| `resilience` | Two event jobs gave up with `28000`. The test shortens retries to about 1.5 s in total, and its database outage lasted about 2 s. Alone: pass. Production retries start at 5 s | None |
+| `reminders-browser` | **Not explained.** After a reload the tasks page shows "Something went wrong. Try again."; the API log has no `/me` request. Failed in the full run and in 1 of 7 repeats; 45 repeats with request logging passed | None. See Open |
+
+**Changed fixtures and expectations.** `fake-stripe`: refuses unknown keys, reads one price. Gmail and Microsoft tests: a provider's settings are now read from the database. `operator-access` and `foundation`: the new table and rights are listed.
+
+**Security.** Secrets are encrypted, never returned, and shown by their last four characters at most. Reading and changing need separate permissions; each change needs a reason and is in the operator log.
+
+**Manual test.** `pnpm db:migrate`, `pnpm build`, restart API, worker, web and admin site. Platform admin → Integration Providers → Gmail → replace the credentials with a wrong secret: refused, nothing changes. Switch Gmail off: the CRM no longer offers it, and syncing stops. Switch it on: syncing goes on.
+
+**Not verified.** Real Google, Microsoft and Stripe accounts (the tests use fakes); staging and production; Swagger's page by eye; the owner's local database was not migrated.
+
+**Open.** The `reminders-browser` failure: a member could see the same error page, and "Try again" is the way out. The only change to the CRM site here is a list of labels, but a link to this chore is not ruled out.
+
+**Handoff.** Next proposed: M34-C14, system email templates, after the owner's word.

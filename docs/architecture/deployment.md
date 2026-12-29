@@ -78,11 +78,11 @@ All configuration comes from environment variables validated at start-up by `pac
 | `BILLING_ENABLED` | API, worker | Optional; `false` when not set. Same value in both. `true` starts trials and applies plan limits and the read-only lock; run `pnpm billing:plans` first. Production needs the Stripe keys with it (D194) |
 | `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS` | API, worker | Optional. 1–365; 14 when not set. `[OPEN]` until the owner confirms them (Billing BR-BIL-003) |
 | `BILLING_PLANS_FILE` | `pnpm billing:plans` | Optional. Path of the plan file; the samples when not set |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PORTAL_CONFIGURATION` | API, worker | Optional (D194); the first two together. Same values in both. A live key is accepted in production only ([note](../integrations/providers/stripe.md)) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PORTAL_CONFIGURATION` | API, worker | Optional (D194); the first two together. Same values in both. A live key is accepted in production only ([note](../integrations/providers/stripe.md)). A key stored in the platform admin wins over it (D225) |
 | `MAIL_TRANSPORT` | API, worker | `smtp` in production; `mailpit` (default) is local only |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Worker | The provider (D11, D88). Port 587 uses STARTTLS, 465 TLS; unencrypted is refused in production |
 | `SECRET_KEYS`, `SECRET_KEY_CURRENT` | API, worker | From M12-C04 (D115, Platform §16): `version:base64` keys of 32 bytes and the version used to seal. Never stored in the database or with its backups; production refuses to start without them |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API, worker | Optional (D177). Gmail is offered only when both are set ([note](../integrations/providers/gmail.md)) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | API, worker | Optional (D177). Gmail is offered only when both are set ([note](../integrations/providers/gmail.md)). Credentials stored in the platform admin win over these and the Microsoft ones (D225) |
 | `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_SERVICE_ACCOUNT`, `GMAIL_PUSH_AUDIENCE` | API, worker | Optional (D177). Gmail push notices; without them mailboxes are polled |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | API, worker | Optional (D178). Microsoft 365 is offered only when both are set ([note](../integrations/providers/microsoft.md)) |
 | `MICROSOFT_PUSH_URL`, `MICROSOFT_PUSH_SECRET` | API, worker | Optional (D178). Microsoft push notices; the secret is at most 128 characters |

@@ -48,6 +48,7 @@ A member signs in at Google and lets Folio read their mail and send as them. Fol
 | `scopes` | `gmail.readonly`, `gmail.send`. Both are needed; a grant without one is refused |
 | `allowedHosts` | `gmail.googleapis.com`, `oauth2.googleapis.com`, `www.googleapis.com` |
 | Server settings | `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: Gmail is offered only with both. Optional, for push: `GMAIL_PUBSUB_TOPIC`, `GMAIL_PUSH_SERVICE_ACCOUNT`, `GMAIL_PUSH_AUDIENCE`. Without them Folio only polls |
+| Credentials in the platform admin | Staff can replace the client ID and secret there; stored ones win (D225). The test asks the token endpoint with a refresh token that does not exist: `invalid_grant` means that Google accepted the credentials, `invalid_client` that it refused them. **Not checked with a real account yet** |
 
 - **First read and daily check.** The profile's `historyId` is taken first, then the last 30 days are read 20 messages at a time. Changes during the read are therefore not missed. Drafts, spam, trash and chats are skipped.
 - **Changes.** `history.list` for added messages. An expired `historyId` starts a full read again.

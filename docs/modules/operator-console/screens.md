@@ -174,7 +174,15 @@ List: how access is decided, modules per availability, then module with key and 
 | Customer connections | Business, state, connected, last sync |
 | Operational logs | Time, event, result, error code |
 
-Providers: those Folio has an adapter for (Google, Microsoft, Meta, Stripe, the email provider), and later ones as they are built.
+Providers: those Folio has an adapter for (Gmail, Microsoft 365, Stripe, email delivery), and later ones, such as Meta, as they are built. A tab that a provider has no use for is left out.
+
+| Provider | Replace | Switch off |
+|---|---|---|
+| Gmail, Microsoft 365 | Client ID and secret, or the secret alone | Yes |
+| Stripe | The API key, of the same account and mode | No: `BILLING_ENABLED` on the server |
+| Email delivery | Nothing here; status only, until the email settings (C18) | No |
+
+Saving a secret says "Test and save": the dialog keeps what was typed when the provider refuses it. Another client ID warns that connected mailboxes must sign in again (D225).
 
 ## System Email Templates
 
