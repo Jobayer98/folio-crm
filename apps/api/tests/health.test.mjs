@@ -35,6 +35,7 @@ test("public health probes follow dependency failure and recovery", async () => 
         const response = await probe(path);
         assert.equal(response.status, 200);
         assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.equal(response.headers.get("keep-alive"), "timeout=150");
         assert.deepEqual(await response.json(), { data: { status: "ok" } });
       };
       await healthy("ready");

@@ -1,7 +1,6 @@
 import "reflect-metadata";
-import { Module } from "@nestjs/common";
-import type { INestApplication } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
+import { type BeforeApplicationShutdown, type INestApplication, Inject, Module } from "@nestjs/common";
+import { HttpAdapterHost, NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { readTrustedProxies } from "@folio/config/env";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
@@ -27,16 +26,23 @@ import { NotificationsModule } from "./notifications/module.js";
 import { OperatorConsoleModule } from "./operator-console/module.js";
 import { PublicApiModule } from "./public-api/module.js";
 import { json, type ErrorRequestHandler, type RequestHandler } from "express";
-import { ErrorResponses, assignRequestId, describeRequest, errorReference, frameworkLog, guardBodies, observeRequests, separatePorts } from "./platform/public.js";
+import { ErrorResponses, assignRequestId, describeRequest, dropIdleConnections, errorReference, frameworkLog, guardBodies, keepIdleConnections, observeRequests, separatePorts } from "./platform/public.js";
 
 @Module({
   imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule, OperatorConsoleModule],
 })
-export class ApiModule {}
+export class ApiModule implements BeforeApplicationShutdown {
+  constructor(@Inject(HttpAdapterHost) private readonly host: HttpAdapterHost) {}
+
+  beforeApplicationShutdown() {
+    dropIdleConnections(this.host.httpAdapter.getHttpServer());
+  }
+}
 
 /** `root` is the API module; a test may pass a module that imports it and adds test routes. */
 export async function createApp(root: object = ApiModule) {
   const app = await NestFactory.create<NestExpressApplication>(root as typeof ApiModule, { logger: frameworkLog, bodyParser: false });
+  keepIdleConnections(app.getHttpServer());
   app.useGlobalFilters(new ErrorResponses());
   // Believe X-Forwarded-For only from the listed proxies; `req.ip` is then the client, else the socket peer.
   // An empty list sets `trust proxy` to false, so forwarding headers are ignored entirely.

@@ -1,11 +1,40 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import { isIP } from "node:net";
+import { isIP, type Socket } from "node:net";
 import type { INestApplication } from "@nestjs/common";
 import type { Request, RequestHandler } from "express";
 import { errorReference } from "./request-context.js";
 
 const PREFIX = /^\/api\/v1\/operator(?:\/|$)/i;
 const fromPortal = new WeakSet<IncomingMessage>();
+
+/** Longer than the web apps and Caddy (2 minutes) keep an unused connection, so that it is not closed under a request they are sending. */
+const IDLE_MS = 150_000;
+
+/** Opened in advance by a client, without a request so far. Node does not count these as idle. */
+const unused = new WeakMap<Server, Set<Socket>>();
+
+/** Keeps unused connections open for the web apps and the proxy, which use them again. */
+export function keepIdleConnections(server: Server) {
+  server.keepAliveTimeout = IDLE_MS;
+  const waiting = new Set<Socket>();
+  unused.set(server, waiting);
+  server.on("connection", (socket: Socket) => {
+    waiting.add(socket);
+    socket.once("close", () => waiting.delete(socket));
+  });
+  server.on("request", (req) => waiting.delete(req.socket));
+}
+
+/** For a server that stops: a connection whose last request is just being answered must not hold it up. */
+export function dropIdleConnections(server: Server) {
+  // Zero would mean "never".
+  server.keepAliveTimeout = 1;
+  server.closeIdleConnections();
+  // A moment for a request that is just arriving.
+  setTimeout(() => {
+    for (const socket of unused.get(server) ?? []) socket.destroy();
+  }, 1000).unref();
+}
 
 /** Whether a request came in on the operator console's own port. */
 export const isPortal = (req: IncomingMessage) => fromPortal.has(req);
@@ -20,13 +49,14 @@ export async function servePortal(app: INestApplication, host: string, port: num
     fromPortal.add(req);
     handle(req, res);
   });
+  keepIdleConnections(server);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, host, resolve);
   });
   app.getHttpServer().once("close", () => {
     server.close();
-    server.closeIdleConnections();
+    dropIdleConnections(server);
   });
   return server;
 }
