@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, date, doublePrecision, foreignKey, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, date, doublePrecision, foreignKey, index, inet, integer, jsonb, pgTable, pgView, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { securityEventKinds } from "./auth.js";
 import type { CancelCategory, SubscriptionEventDetails, SubscriptionEventKind } from "./billing.js";
 import { workspaceMemberships, workspaces } from "./tenancy.js";
@@ -188,7 +188,7 @@ export const subscriptionStatistics = pgTable("subscription_statistics", {
   check("subscription_statistics_counts", sql`least(${t.trialing}, ${t.active}, ${t.pastDue}, ${t.mrrMinor}) >= 0`),
 ]);
 
-export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY"] as const;
+export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET"] as const;
 export type OperatorNoticeKind = (typeof operatorNoticeKinds)[number];
 
 /**
@@ -261,6 +261,78 @@ export const announcementDismissals = pgTable("announcement_dismissals", {
     columns: [t.workspaceId, t.membershipId],
     foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
   }).onDelete("restrict"),
+]);
+
+export const supportCategories = ["PROBLEM", "HOW_TO", "BILLING", "ACCOUNT", "OTHER"] as const;
+export const supportPriorities = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
+export const supportStatuses = ["OPEN", "PENDING", "ON_HOLD", "SOLVED", "CLOSED"] as const;
+const oneOf = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+
+/**
+ * A question of a member to Folio's support (BR-OPS-039). The CRM's role reads only what its columns' grant names, so
+ * priority, assignee and what the console did stay with the console.
+ */
+export const supportRequests = pgTable("support_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  /** Said and written as FS-1001. Counted over all businesses. */
+  number: integer("number").notNull().generatedAlwaysAsIdentity({ startWith: 1001 }),
+  requesterMembershipId: uuid("requester_membership_id").notNull(),
+  category: text("category").$type<(typeof supportCategories)[number]>().notNull(),
+  subject: text("subject").notNull(),
+  status: text("status").$type<(typeof supportStatuses)[number]>().notNull().default("OPEN"),
+  priority: text("priority").$type<(typeof supportPriorities)[number]>().notNull().default("NORMAL"),
+  assigneeId: uuid("assignee_id").references(() => operators.id, { onDelete: "restrict" }),
+  /** Of the latest message that is not a note: when, and the member or the name of Folio's operator. */
+  lastMessageAt: instant("last_message_at").notNull().defaultNow(),
+  lastMembershipId: uuid("last_membership_id"),
+  lastSupportName: text("last_support_name"),
+  version: integer("version").notNull().default(1),
+  ...auditTimes(),
+}, (t) => [
+  uniqueIndex("support_requests_number").on(t.number),
+  unique("support_requests_workspace_id").on(t.workspaceId, t.id),
+  foreignKey({
+    name: "support_requests_requester_fk",
+    columns: [t.workspaceId, t.requesterMembershipId],
+    foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+  }).onDelete("restrict"),
+  index("support_requests_workspace_latest").on(t.workspaceId, t.lastMessageAt.desc(), t.id.desc()),
+  index("support_requests_updated").on(t.updatedAt.desc(), t.id.desc()),
+  index("support_requests_waiting").on(t.createdAt).where(sql`${t.status} = 'OPEN'`),
+  check("support_requests_category", sql`${t.category} in (${oneOf(supportCategories)})`),
+  check("support_requests_subject", sql`char_length(${t.subject}) between 1 and 120 and ${t.subject} !~ '[[:cntrl:]]'`),
+  check("support_requests_status", sql`${t.status} in (${oneOf(supportStatuses)})`),
+  check("support_requests_priority", sql`${t.priority} in (${oneOf(supportPriorities)})`),
+  check("support_requests_last", sql`num_nonnulls(${t.lastMembershipId}, ${t.lastSupportName}) = 1`),
+]);
+
+/** A message of a member or of Folio, or a note that only the console sees. Never changed. */
+export const supportMessages = pgTable("support_messages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  membershipId: uuid("membership_id"),
+  operatorId: uuid("operator_id").references(() => operators.id, { onDelete: "restrict" }),
+  /** The operator's first name as the customer reads it; the CRM cannot look an operator up. */
+  supportName: text("support_name"),
+  internal: boolean("internal").notNull().default(false),
+  text: text("text").notNull(),
+  createdAt: instant("created_at").notNull().defaultNow(),
+}, (t) => [
+  foreignKey({
+    name: "support_messages_request_fk",
+    columns: [t.workspaceId, t.requestId],
+    foreignColumns: [supportRequests.workspaceId, supportRequests.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "support_messages_member_fk",
+    columns: [t.workspaceId, t.membershipId],
+    foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+  }).onDelete("restrict"),
+  index("support_messages_request").on(t.workspaceId, t.requestId, t.createdAt, t.id),
+  check("support_messages_author", sql`(${t.membershipId} is not null and ${t.operatorId} is null and ${t.supportName} is null and not ${t.internal}) or (${t.membershipId} is null and ${t.operatorId} is not null and ${t.supportName} is not null)`),
+  check("support_messages_text", sql`char_length(${t.text}) between 1 and 2000`),
 ]);
 
 /**
