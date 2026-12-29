@@ -16,6 +16,8 @@ const READ = "https://www.googleapis.com/auth/gmail.readonly";
 const SEND = "https://www.googleapis.com/auth/gmail.send";
 const PUSHER = "push@folio.iam.gserviceaccount.com";
 const AUDIENCE = "https://crm.example.test/hooks/p/gmail";
+/** Folio's registration at the provider, as `IntegrationProviders` gives it. */
+const registered = { app: async () => ({ clientId: "client", clientSecret: "secret" }) };
 const configure = () =>
   Object.assign(process.env, { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret", GMAIL_PUBSUB_TOPIC: "projects/folio/topics/gmail", GMAIL_PUSH_SERVICE_ACCOUNT: PUSHER, GMAIL_PUSH_AUDIENCE: AUDIENCE });
 
@@ -185,13 +187,13 @@ test("MIME helpers: addresses, encoded words and HTML", () => {
 test("TC-COM-007 AC-COM-016 Gmail adapter", async (t) => {
   configure();
   const provider = fakeGmail();
-  const gmail = new Gmail(null, null, provider.http);
+  const gmail = new Gmail(registered, null, provider.http);
   const { authorizer, verifier, parser, subscriptions } = gmail.provider;
 
   await mailboxContract(t, { adapter: { inbound: gmail, outbound: gmail }, provider });
 
   await t.test("sign-in asks for offline access with PKCE; a permission left out is refused", async () => {
-    const url = authorizer.authorizationUrl({ state: "s", codeChallenge: "c", redirectUri: "https://crm.example.test/cb", scopes: [READ, SEND] });
+    const url = await authorizer.authorizationUrl({ state: "s", codeChallenge: "c", redirectUri: "https://crm.example.test/cb", scopes: [READ, SEND] });
     assert.equal(`${url.origin}${url.pathname}`, "https://accounts.google.com/o/oauth2/v2/auth");
     const asked = Object.fromEntries(url.searchParams);
     assert.deepEqual([asked.access_type, asked.prompt, asked.code_challenge, asked.code_challenge_method, asked.scope], ["offline", "consent", "c", "S256", `${READ} ${SEND}`]);

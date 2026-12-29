@@ -18,8 +18,8 @@ export async function checkAdapter(t, { descriptor, adapter, fixtures = {} }) {
   });
 
   if (adapter.authorizer) {
-    await t.test(`${descriptor.code}: authorizer`, () => {
-      const url = adapter.authorizer.authorizationUrl({
+    await t.test(`${descriptor.code}: authorizer`, async () => {
+      const url = await adapter.authorizer.authorizationUrl({
         state: "state-123",
         codeChallenge: "challenge-456",
         redirectUri: "https://folio.example/api/v1/oauth/x/callback",

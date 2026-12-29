@@ -14,6 +14,8 @@ const expandedIn = (query, what) => Object.entries(query).some(([name, value]) =
  * `change` and `invoice` are what customers do on Stripe's own pages; `event` makes a signed webhook request.
  */
 export function fakeStripe() {
+  /** The keys Stripe accepts now. */
+  const keys = new Set([STRIPE_KEY]);
   let sequence = 0;
   const id = (prefix) => {
     sequence += 1;
@@ -208,7 +210,8 @@ export function fakeStripe() {
   };
 
   const http = fakeHttp(({ method, url, headers, body }) => {
-    assert.equal(headers.Authorization, `Bearer ${STRIPE_KEY}`);
+    assert.match(headers.Authorization, /^Bearer [sr]k_(test|live)_/);
+    if (!keys.has(headers.Authorization.slice(7))) return { status: 401, json: { error: { type: "invalid_request_error", message: "Invalid API Key provided" } } };
     assert.equal(headers["Stripe-Version"], "2026-12-16.endive");
     const form = Object.fromEntries(new URLSearchParams(body));
     const query = Object.fromEntries(url.searchParams);
@@ -318,6 +321,9 @@ export function fakeStripe() {
         return { json: structuredClone(giveBack(charge, Number(form.amount), { folio_refund_id: form["metadata[folio_refund_id]"] })) };
       });
     }
+    const price = /^GET \/prices\/(\w+)$/.exec(route)?.[1];
+    if (price) return prices.has(price) ? { json: structuredClone(prices.get(price)) } : missing;
+    if (route === "GET /prices" && !query["lookup_keys[0]"]) return { json: { object: "list", data: [...prices.values()].slice(0, 1) } };
     if (route === "GET /prices") return { json: { object: "list", data: [...prices.values()].filter((each) => each.lookup_key === query["lookup_keys[0]"] && String(each.active) === query.active) } };
     if (route === "POST /prices") {
       if (!products.has(form.product)) return refused(400, "resource_missing");
@@ -378,6 +384,7 @@ export function fakeStripe() {
     return invoice;
   };
   return {
+    keys,
     http,
     schedules,
     pending,

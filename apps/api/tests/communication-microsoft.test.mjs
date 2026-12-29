@@ -14,6 +14,8 @@ import { freePort } from "./free-port.mjs";
 
 const PUSH_URL = "https://crm.example.test/hooks/p/microsoft";
 const names = ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_PUSH_URL", "MICROSOFT_PUSH_SECRET"];
+/** Folio's registration at the provider, as `IntegrationProviders` gives it. */
+const registered = { app: async () => ({ clientId: "client", clientSecret: "secret" }) };
 const configure = () => Object.assign(process.env, { MICROSOFT_CLIENT_ID: "client", MICROSOFT_CLIENT_SECRET: "secret", MICROSOFT_PUSH_URL: PUSH_URL, MICROSOFT_PUSH_SECRET: "push-secret" });
 const USER = "11111111-aaaa-4bbb-8ccc-222222222222";
 
@@ -123,14 +125,14 @@ const batch = (...value) => Buffer.from(JSON.stringify({ value }));
 test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
   configure();
   const provider = fakeGraph();
-  const microsoft = new Microsoft365(null, null, provider.http);
+  const microsoft = new Microsoft365(registered, null, provider.http);
   const { authorizer, verifier, parser, subscriptions } = microsoft.provider;
 
   await mailboxContract(t, { adapter: { inbound: microsoft, outbound: microsoft }, provider });
 
   await t.test("many messages received at the same moment are all read, once", async () => {
     const own = fakeGraph();
-    const reader = new Microsoft365(null, null, own.http);
+    const reader = new Microsoft365(registered, null, own.http);
     const at = Date.now() - 1000;
     const ids = Array.from({ length: 130 }, () => own.add({ at }));
     const seen = [];
@@ -148,7 +150,7 @@ test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
 
   await t.test("AC-COM-022 a link to a file elsewhere has no content; files of an email deleted meanwhile are none", async () => {
     const own = fakeGraph();
-    const reader = new Microsoft365(null, null, own.http);
+    const reader = new Microsoft365(registered, null, own.http);
     const id = own.add({ files: [{ name: "Shared.docx", content: Buffer.from("x"), link: true }] });
     const [file] = await reader.attachments("token", own.mailbox, id);
     assert.equal(await reader.attachment("token", own.mailbox, id, file.externalId), null);
@@ -173,7 +175,7 @@ test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
 
   await t.test("a quiet mailbox keeps its place, and a late message within ten minutes is found", async () => {
     const own = fakeGraph();
-    const reader = new Microsoft365(null, null, own.http);
+    const reader = new Microsoft365(registered, null, own.http);
     const read = (cursor) => reader.changes("token", own.mailbox, cursor, new Date(Date.now() - 3_600_000));
     own.add({ at: Date.now() - 1000 });
     let { cursor } = await read(null);
@@ -188,7 +190,7 @@ test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
   });
 
   await t.test("sign-in with PKCE; a permission left out is refused; the newest refresh token is kept", async () => {
-    const url = authorizer.authorizationUrl({ state: "s", codeChallenge: "c", redirectUri: "https://crm.example.test/cb", scopes: ["offline_access", "Mail.Read"] });
+    const url = await authorizer.authorizationUrl({ state: "s", codeChallenge: "c", redirectUri: "https://crm.example.test/cb", scopes: ["offline_access", "Mail.Read"] });
     assert.equal(`${url.origin}${url.pathname}`, "https://login.microsoftonline.com/common/oauth2/v2.0/authorize");
     assert.deepEqual(["code_challenge", "code_challenge_method", "scope", "prompt"].map((name) => url.searchParams.get(name)), ["c", "S256", "offline_access Mail.Read", "select_account"]);
     const granted = await authorizer.exchange({ code: "good", codeVerifier: "v", redirectUri: "x" });
@@ -212,7 +214,7 @@ test("TC-COM-007 AC-COM-017 Microsoft 365 adapter", async (t) => {
     const own = fakeGraph();
     own.http.fail.push({ when: /receivedDateTime/, code: "RESPONSE_TOO_LARGE" });
     own.add({ subject: "Huge", text: "x" });
-    const { messages } = await new Microsoft365(null, null, own.http).changes("token", own.mailbox, null, new Date(Date.now() - 60_000));
+    const { messages } = await new Microsoft365(registered, null, own.http).changes("token", own.mailbox, null, new Date(Date.now() - 60_000));
     assert.deepEqual([messages.at(-1).subject, messages.at(-1).text], ["Huge", ""]);
   });
 

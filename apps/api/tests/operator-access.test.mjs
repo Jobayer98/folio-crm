@@ -38,6 +38,7 @@ const rights = {
   users: ["SELECT"],
   subscriptions: ["SELECT"],
   platform_modules: ["INSERT", "SELECT", "UPDATE"],
+  platform_providers: ["INSERT", "SELECT", "UPDATE"],
   feature_flags: ["INSERT", "SELECT", "UPDATE"],
   feature_flag_targets: ["DELETE", "INSERT", "SELECT"],
   billing_plans: ["DELETE", "INSERT", "SELECT", "UPDATE"],
@@ -218,7 +219,7 @@ test("operator permissions and the console's database role", async (t) => {
     for (const column of ["payload", "external_id", "*"]) await refused(console, `select ${column} from inbound_deliveries`);
     for (const column of ["created_by_user_id", "timezone", "currency"]) await refused(console, `select ${column} from workspaces`);
     for (const [table, column] of [
-      ["users", "password_hash"], ["users", "failed_count"], ["auth_sessions", "id"], ["auth_sessions", "access_hash"], ["auth_sessions", "refresh_hash"], ["workspace_memberships", "custom_role_id"], ["subscriptions", "provider_customer_id"], ["subscriptions", "provider_subscription_id"], ["billing_plans", "provider_price_id"], ["billing_plan_versions", "monthly_price_id"], ["billing_plan_versions", "yearly_price_id"], ["billing_addons", "monthly_price_id"], ["billing_addons", "yearly_price_id"],
+      ["platform_providers", "ciphertext"], ["platform_providers", "wrapped_key"], ["platform_providers", "nonce"], ["platform_providers", "key_version"], ["users", "password_hash"], ["users", "failed_count"], ["auth_sessions", "id"], ["auth_sessions", "access_hash"], ["auth_sessions", "refresh_hash"], ["workspace_memberships", "custom_role_id"], ["subscriptions", "provider_customer_id"], ["subscriptions", "provider_subscription_id"], ["billing_plans", "provider_price_id"], ["billing_plan_versions", "monthly_price_id"], ["billing_plan_versions", "yearly_price_id"], ["billing_addons", "monthly_price_id"], ["billing_addons", "yearly_price_id"],
       ["billing_invoices", "provider_invoice_id"], ["billing_invoices", "retry_id"], ["billing_payments", "provider_charge_id"], ["billing_refunds", "provider_refund_id"], ["subscription_events", "provider_ref"], ["subscription_events", "plan_version_id"],
       ["integration_connections", "external_account_name"], ["integration_connections", "external_account_id"], ["integration_connections", "display_name"], ["integration_connections", "intake_public_id"], ["integration_connections", "status_reason"], ["erasure_ledger", "requested_by_user_id"],
     ]) await refused(console, `select ${column} from ${table}`);
