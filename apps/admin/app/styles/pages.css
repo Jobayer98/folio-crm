@@ -100,3 +100,14 @@
 .choices { display: flex; flex-direction: column; max-height: 13rem; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
 .choices .check { padding: 0.5rem var(--s-3); }
 .choices .check + .check { border-top: 1px solid var(--border); }
+
+/* System emails: the preview looks like the mail that is sent. */
+.variables { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.variable { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem var(--s-2); min-width: 0; }
+.mail { width: 100%; max-width: 40rem; margin-inline: auto; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+.mail[data-mode="phone"] { max-width: 22rem; }
+.mail-meta { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); background: var(--surface-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.mail-body { padding: 1.5rem; font: 1rem/1.5 Arial, sans-serif; overflow-wrap: anywhere; white-space: pre-line; }
+.mail-body p { margin: 0 0 1rem; }
+.mail-body p:last-child { margin-bottom: 0; }
+.mail-link { color: var(--primary-text); text-decoration: underline; }
