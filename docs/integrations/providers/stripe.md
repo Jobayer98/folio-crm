@@ -22,6 +22,16 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 
 **A test key on a public server lets anyone "pay" with a test card.** Use one there only while testing.
 
+## Check a real test account
+
+`pnpm billing:stripe-check` runs Folio's money flows against Stripe's test mode: prices, checkout page, portal, webhook, refunds, plan changes, pause, cancellation, renewal, failed payment and deletion. It needs Docker.
+
+1. In Stripe's dashboard, in test mode or a sandbox, open the settings of the customer portal and save them once.
+2. Put `STRIPE_SECRET_KEY=sk_test_…` into `.env`. Nothing else is needed for the check.
+3. Run the command. It refuses a live key, uses a database of its own, and removes what it made. Archived products named "Folio check" stay in the account.
+
+`node apps/api/tests/stripe-account.mjs --rehearse` tries the check itself against the stand-in and proves nothing about Stripe. Paying on Stripe's own page is not part of it: do step 7 above by hand.
+
 ## Part 1: Verification note
 
 | | |

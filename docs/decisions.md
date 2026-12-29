@@ -3987,3 +3987,24 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 **Consequences.** Migration 0098. Event `operator-console.ticket-replied.v1`, IDs only. The email holds the answer's text, so support answers also lie in the requester's mailbox. No attachments and no answering by email.
 
 **Status.** In review.
+
+## D229 · Launch before more features, and the open questions of phase 2 · 2026-12-29
+
+**Context.** The owner asked for advice on phase 2 (M34-C08 to C11) and accepted it. Every payment test so far uses a stand-in for Stripe.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Approval of phase 2 | After the money flows have passed against a real Stripe test account |
+| 2 | New features | Paused, M34-C17 included. First: the Stripe check, prices, legal texts, hosting, email provider; then the parts of phase 5 that a launch needs, the security review (C20) and a few pilot customers |
+| 3 | Pause (D223, row 2) | No automatic credit for unused time. Staff refund by hand in fair cases |
+| 4 | Disputed payments (D220) | Not revenue until the dispute is won. To be built after the Stripe check |
+| 5 | Plan or seats online with add-ons (D218) | Staff do it. Built when customers ask |
+| 6 | Unused columns of `billing_plans` (D217) | Kept until the Stripe check passes; then dropped, after asking the owner once more |
+| 7 | Prices | Still the owner's to set. Advice: two or three simple plans, after asking a few target customers |
+| 8 | Pushing | Not now |
+
+**Consequences.** A new command, `pnpm billing:stripe-check`, outside the test suite because it needs an account and the network. No new dependency. The work since the last push is only on the owner's computer.
+
+**Status.** Accepted by the owner.

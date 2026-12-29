@@ -6653,3 +6653,17 @@ Baseline `26717e0`. REQ-OPS-022, BR-OPS-039, AC-OPS-084 to 088. Migration 0098 (
 **Not verified.** Staging and production; delivery by a real email provider; Swagger's page by eye; screen readers; the owner's local database was not migrated.
 
 **Handoff.** Next proposed: M34-C17, support access with the Owner's approval, after the owner's word.
+
+### 2026-12-29 · Check of phase 2 against Stripe (D229) · WAITING FOR THE OWNER'S TEST KEY
+
+`apps/api/tests/stripe-account.mjs` and `pnpm billing:stripe-check`: nine money flows against a real Stripe test account. It covers issues 1, 2, 4 and 7 of the [Stripe note](integrations/providers/stripe.md) and most of 5 and 6.
+
+| Check | Result |
+|---|---|
+| `node apps/api/tests/stripe-account.mjs --rehearse` | 9 of 9 flows pass against the stand-in. This shows only that the check itself works |
+| Without a key; with a live key | Refused before anything is sent |
+| `lint`, `docs:check` | Pass |
+
+**Not verified.** Anything about Stripe itself: no key is set. Paying on Stripe's page is a step by hand.
+
+**Handoff.** Once `STRIPE_SECRET_KEY` is in `.env`, run the check, fix what it finds, then ask the owner to approve phase 2.
