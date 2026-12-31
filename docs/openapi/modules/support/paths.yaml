@@ -247,7 +247,7 @@ conversationTicket:
     summary: Turn a conversation into a ticket
     description: >-
       Workspace-scoped command for tickets.write, on a conversation in the caller's scope (404 otherwise). The subject defaults to the
-      conversation's and the requester to its first linked contact; without either the answer is 400 naming the field.
+      conversation's and the requester to its linked contact who last wrote, else the first linked; without either the answer is 400 naming the field.
       A conversation has one ticket that is not Closed: if there is one already it is answered with 200 and nothing changes,
       or 409 CONVERSATION_HAS_TICKET when the caller cannot see it. After a Closed ticket the new one points to it. Audited
       as ticket.created. Requires the configured Origin and CSRF proof.

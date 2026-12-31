@@ -12,6 +12,7 @@ import {
 import { contacts } from "@folio/database/schema/customers";
 import { PgDialect, QueryBuilder } from "drizzle-orm/pg-core";
 import { tellObservers } from "../dist/communication/observers.js";
+import { askingContact } from "../dist/communication/references.js";
 import { publicTicket } from "../dist/public-api/views.js";
 import { decodeCursor, encodeCursor, fingerprint } from "../dist/support/cursor.js";
 import {
@@ -133,6 +134,14 @@ test("AC-SUP-002 the subject a conversation gives", () => {
   assert.equal(Array.from(subjectFrom("😀".repeat(500))).length, 200);
   assert.equal(subjectFrom(`${"a".repeat(199)} b`), "a".repeat(199), "a cut never ends in a space");
   for (const text of ["😀".repeat(500), `${"a".repeat(199)} b`]) assert.equal(createTicketInput.safeParse({ subject: subjectFrom(text), requesterContactId: ID }).success, true, "always a valid subject");
+});
+
+test("AC-SUP-002 the requester is the linked contact who wrote, not somebody in copy", () => {
+  assert.equal(askingContact([OTHER, ID], [ID]), ID, "the copied contact's link comes first by chance");
+  assert.equal(askingContact([ID, OTHER], [ID]), ID);
+  assert.equal(askingContact([OTHER], [ID]), OTHER, "a writer who is not linked is not made the requester");
+  assert.equal(askingContact([OTHER, ID], []), OTHER, "an unknown address: whom the conversation was linked to first");
+  assert.equal(askingContact([], [ID]), null);
 });
 
 test("AC-SUP-002 a support inbox leaves the mail from before alone", () => {

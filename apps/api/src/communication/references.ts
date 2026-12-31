@@ -1,5 +1,6 @@
 import { channelAccounts as accounts, conversationLinks as links, conversations, inboxes, messages } from "@folio/database/schema/communication";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { findActiveContactIdsByEmail } from "../customers/public.js";
 import type { Transaction } from "../platform/public.js";
 import { can, type ActorContext } from "../tenancy/public.js";
 import { conversationScope, visibleConversation } from "./scope.js";
@@ -24,13 +25,19 @@ export interface ConversationFacts {
   subject: string;
   inboxId: string | null;
   assigneeMembershipId: string | null;
-  /** The contact it was linked to first. */
+  /** The contact who asks: see `askingContact`. */
   contactId: string | null;
   /** When the customer last wrote. */
   receivedAt: Date | null;
   /** When its mailbox was connected: mail from before that is history. */
   accountSince: Date;
 }
+
+/**
+ * Of the linked contacts, first linked first, the one who last wrote. An email links everyone it names at the same
+ * moment, so the first link may be somebody in copy; it counts only when the writer is not a linked contact.
+ */
+export const askingContact = (linked: readonly string[], writers: readonly string[]): string | null => linked.find((id) => writers.includes(id)) ?? linked[0] ?? null;
 
 /** `conversationFacts`: for the system, without visibility; the caller checks what it may do and whom it tells. */
 export async function conversationFacts(tx: Transaction, workspaceId: string, conversationId: string): Promise<ConversationFacts | null> {
@@ -41,12 +48,19 @@ export async function conversationFacts(tx: Transaction, workspaceId: string, co
     .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)));
   if (!row) return null;
   const [latest] = await tx
-    .select({ sentAt: messages.sentAt })
+    .select({ sentAt: messages.sentAt, from: messages.fromAddress })
     .from(messages)
     .where(and(eq(messages.workspaceId, workspaceId), eq(messages.conversationId, conversationId), eq(messages.direction, "INBOUND")))
     .orderBy(desc(messages.sentAt))
     .limit(1);
-  return { ...row, contactId: await linkedRecord(tx, workspaceId, conversationId, "CONTACT"), receivedAt: latest?.sentAt ?? null };
+  const linked = await tx
+    .select({ id: links.contactId })
+    .from(links)
+    .where(and(eq(links.workspaceId, workspaceId), eq(links.conversationId, conversationId), isNotNull(links.contactId)))
+    .orderBy(asc(links.createdAt), asc(links.id));
+  const writers = latest?.from ? await findActiveContactIdsByEmail(tx, workspaceId, [latest.from]) : [];
+  const contactId = askingContact(linked.flatMap((link) => link.id ?? []), writers.map((writer) => writer.id));
+  return { ...row, contactId, receivedAt: latest?.sentAt ?? null };
 }
 
 /** `lockConversation`: 404 unless the member sees the conversation. It stays as it is until the unit of work ends. */
