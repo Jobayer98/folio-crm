@@ -281,3 +281,112 @@ export const apiKeys = pgTable(
     index("api_keys_list").on(t.workspaceId, t.createdAt, t.id),
   ],
 );
+
+/** The events a webhook may ask for (BR-INT-019), a closed list. */
+export const webhookEvents = [
+  "lead.created", "lead.converted", "contact.created", "deal.created", "deal.stage-changed", "deal.won", "deal.lost",
+  "ticket.created", "meeting.booked", "invoice.paid",
+] as const;
+const quoted = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+
+/**
+ * Outbound webhooks: an address of the customer's that Folio sends events to. The signing secret is sealed; lists name
+ * their columns, so they never read it.
+ */
+export const webhookSubscriptions = pgTable(
+  "webhook_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    url: text("url").notNull(),
+    events: text("events").array().notNull(),
+    keyVersion: integer("key_version").notNull(),
+    wrappedKey: bytea("wrapped_key").notNull(),
+    nonce: bytea("nonce").notNull(),
+    ciphertext: bytea("ciphertext").notNull(),
+    status: text("status").$type<"ACTIVE" | "PAUSED">().notNull().default("ACTIVE"),
+    /** Failed attempts in a row since the last success. */
+    failureCount: integer("failure_count").notNull().default(0),
+    pausedAt: instant("paused_at"),
+    lastAttemptAt: instant("last_attempt_at"),
+    lastStatusCode: smallint("last_status_code"),
+    lastErrorCode: text("last_error_code"),
+    createdByMembershipId: uuid("created_by_membership_id").notNull(),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("webhook_subscriptions_tenant_key").on(t.workspaceId, t.id),
+    foreignKey({
+      name: "webhook_subscriptions_created_by_fk",
+      columns: [t.workspaceId, t.createdByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("webhook_subscriptions_url", sql`${t.url} ~ '^https://[^[:space:][:cntrl:]]+$' and char_length(${t.url}) <= 2048`),
+    check("webhook_subscriptions_events", sql`cardinality(${t.events}) >= 1 and ${t.events} <@ array[${quoted(webhookEvents)}]::text[]`),
+    check("webhook_subscriptions_key_version", sql`${t.keyVersion} >= 1`),
+    check("webhook_subscriptions_status", sql`${t.status} in ('ACTIVE', 'PAUSED')`),
+    check("webhook_subscriptions_paused_at", sql`(${t.status} = 'PAUSED') = (${t.pausedAt} is not null)`),
+    check("webhook_subscriptions_failures", sql`${t.failureCount} >= 0`),
+    check("webhook_subscriptions_last_error_code", errorCode(t.lastErrorCode)),
+    check("webhook_subscriptions_version_positive", sql`${t.version} >= 1`),
+    index("webhook_subscriptions_list").on(t.workspaceId, t.createdAt, t.id),
+  ],
+);
+
+/**
+ * One row per attempt to deliver one event to one webhook. The next attempt of an undelivered event is its PENDING row;
+ * a failed attempt keeps its row and adds the next one, so that the log shows them all.
+ */
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id").notNull(),
+    subscriptionId: uuid("subscription_id").notNull(),
+    eventId: uuid("event_id").notNull(),
+    event: text("event").notNull(),
+    /** Null for a test, which is about no record. */
+    recordType: text("record_type"),
+    recordId: uuid("record_id"),
+    occurredAt: instant("occurred_at").notNull(),
+    attempt: integer("attempt").notNull().default(1),
+    /** Failures since the first attempt or since the webhook was resumed: the place in the retry schedule. */
+    retry: integer("retry").notNull().default(0),
+    failingSince: instant("failing_since"),
+    status: text("status").$type<"PENDING" | "DELIVERED" | "FAILED">().notNull().default("PENDING"),
+    statusCode: smallint("status_code"),
+    errorCode: text("error_code"),
+    durationMs: integer("duration_ms"),
+    nextAttemptAt: instant("next_attempt_at"),
+    attemptedAt: instant("attempted_at"),
+    deliveredAt: instant("delivered_at"),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "webhook_deliveries_subscription_fk",
+      columns: [t.workspaceId, t.subscriptionId],
+      foreignColumns: [webhookSubscriptions.workspaceId, webhookSubscriptions.id],
+    }).onDelete("cascade"),
+    check("webhook_deliveries_event", sql`${t.event} in (${quoted([...webhookEvents, "webhook.test"])})`),
+    check("webhook_deliveries_record", sql`num_nulls(${t.recordType}, ${t.recordId}) = case when ${t.event} = 'webhook.test' then 2 else 0 end`),
+    check("webhook_deliveries_record_type", sql`${t.recordType} ~ '^[a-z]{1,30}$'`),
+    check("webhook_deliveries_status", sql`${t.status} in ('PENDING', 'DELIVERED', 'FAILED')`),
+    check("webhook_deliveries_next_attempt", sql`(${t.status} = 'PENDING') = (${t.nextAttemptAt} is not null)`),
+    check("webhook_deliveries_attempted", sql`(${t.status} = 'PENDING') = (${t.attemptedAt} is null)`),
+    check("webhook_deliveries_delivered", sql`(${t.status} = 'DELIVERED') = (${t.deliveredAt} is not null)`),
+    check("webhook_deliveries_counters", sql`${t.attempt} >= 1 and ${t.retry} >= 0 and ${t.durationMs} >= 0`),
+    check("webhook_deliveries_error_code", errorCode(t.errorCode)),
+    uniqueIndex("webhook_deliveries_attempt_key").on(t.subscriptionId, t.eventId, t.attempt),
+    uniqueIndex("webhook_deliveries_pending_key").on(t.subscriptionId, t.eventId).where(sql`${t.status} = 'PENDING'`),
+    // What waits before an event of the same record.
+    index("webhook_deliveries_order").on(t.workspaceId, t.subscriptionId, t.recordId, t.occurredAt, t.eventId).where(sql`${t.status} = 'PENDING'`),
+    index("webhook_deliveries_due").on(t.nextAttemptAt).where(sql`${t.status} = 'PENDING'`),
+    index("webhook_deliveries_list").on(t.workspaceId, t.subscriptionId, t.createdAt, t.id),
+    index("webhook_deliveries_created_at").on(t.createdAt),
+  ],
+);
