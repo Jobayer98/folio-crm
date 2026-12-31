@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { authSessions as sessions, mfaChallenges as challenges, mfaRecoveryCodes as recoveryCodes, userMfa, users } from "@folio/database/schema/auth";
-import { and, count, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Database, type Transaction } from "../platform/public.js";
 import { authError } from "./http.js";
 import { requestRecoveryCodeUsedMail } from "./identity-mail.js";
@@ -24,6 +24,8 @@ type MfaRow = typeof userMfa.$inferSelect;
 /**
  * Two-step sign-in with an authenticator app. Every command first locks the account's row, as signing in, resetting a
  * password and an operator's changes do, so two requests with one code follow each other and only the first is accepted.
+ * A signed-in command then checks that its session still stands: one that was ended a moment ago, perhaps because it was
+ * stolen, must not put a code before the account.
  */
 @Injectable()
 export class Mfa {
@@ -43,10 +45,10 @@ export class Mfa {
   }
 
   /** A new key, in place of one that no code has confirmed. Shown once. */
-  async setup(userId: string) {
+  async setup(userId: string, family: string) {
     return databaseCall(() =>
       this.database.run({}, async (tx) => {
-        const account = await this.lock(tx, userId);
+        const account = await this.lock(tx, userId, family);
         if (mfaState(await this.stored(tx, userId)) === "ON") throw alreadyOn();
         const key = newTotpKey();
         try {
@@ -61,11 +63,11 @@ export class Mfa {
   }
 
   /** Turns it on with a first code. Answers the recovery codes, which nobody can read again. */
-  async confirm(userId: string, code: string, source: RequestSource): Promise<string[]> {
+  async confirm(userId: string, family: string, code: string, source: RequestSource): Promise<string[]> {
     const made = await this.makeRecoveryCodes(userId);
     return databaseCall(() =>
       this.database.run({}, async (tx) => {
-        await this.lock(tx, userId);
+        await this.lock(tx, userId, family);
         const row = await this.stored(tx, userId);
         if (mfaState(row) === "ON") throw alreadyOn();
         if (!row) throw conflict("MFA_NOT_STARTED", "Start the set-up first.");
@@ -83,7 +85,7 @@ export class Mfa {
   async disable(userId: string, family: string, code: string, source: RequestSource): Promise<void> {
     await databaseCall(() =>
       this.database.run({}, async (tx) => {
-        await this.proveCurrent(tx, userId, code);
+        await this.proveCurrent(tx, userId, family, code);
         await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
         await tx.delete(challenges).where(eq(challenges.userId, userId));
         await tx.delete(userMfa).where(eq(userMfa.userId, userId));
@@ -98,7 +100,7 @@ export class Mfa {
     const made = await this.makeRecoveryCodes(userId);
     return databaseCall(() =>
       this.database.run({}, async (tx) => {
-        await this.proveCurrent(tx, userId, code);
+        await this.proveCurrent(tx, userId, family, code);
         await this.replaceRecoveryCodes(tx, userId, made.digests);
         await this.endOthers(tx, userId, family);
         await recordEvent(tx, userId, "MFA_CODES_REPLACED", source);
@@ -162,9 +164,15 @@ export class Mfa {
     });
   }
 
-  private async lock(tx: Transaction, userId: string) {
+  private async lock(tx: Transaction, userId: string, family: string) {
     const [account] = await tx.select({ email: users.normalizedEmail }).from(users).where(and(eq(users.id, userId), isNull(users.disabledAt))).for("no key update");
     if (!account) throw denied();
+    const [open] = await tx
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(and(eq(sessions.userId, userId), eq(sessions.familyId, family), isNull(sessions.revokedAt), gt(sessions.expiresAt, now)))
+      .limit(1);
+    if (!open) throw denied();
     return account;
   }
 
@@ -199,8 +207,8 @@ export class Mfa {
     return used.length === 1;
   }
 
-  private async proveCurrent(tx: Transaction, userId: string, code: string): Promise<void> {
-    await this.lock(tx, userId);
+  private async proveCurrent(tx: Transaction, userId: string, family: string, code: string): Promise<void> {
+    await this.lock(tx, userId, family);
     const row = await this.stored(tx, userId);
     if (!row || mfaState(row) !== "ON") throw notOn();
     if (!(await this.spendCode(tx, row, code))) throw notCurrent();

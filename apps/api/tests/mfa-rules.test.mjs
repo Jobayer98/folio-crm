@@ -209,7 +209,7 @@ test("AC-IDN-016 commands need our own page and a six-digit code, and spare the 
     }
   }
   assert.deepEqual(did(), []);
-  for (const name of ["disable", "regenerate"]) {
+  for (const name of ["confirm", "disable", "regenerate"]) {
     const { req, res } = request();
     await controller[name](req, res, { code: "123456" });
     const [, userId, family, code] = calls.findLast(([called]) => called !== "limit");

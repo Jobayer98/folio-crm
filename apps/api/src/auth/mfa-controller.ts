@@ -57,9 +57,9 @@ export class MfaController {
   @ApiUnauthorizedResponse({ type: AuthError })
   @ApiConflictResponse(conflicts)
   async setup(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
-    const { userId } = await this.command(req, res);
+    const { userId, family } = await this.command(req, res);
     validateCommand(body);
-    return { data: await this.mfa.setup(userId) };
+    return { data: await this.mfa.setup(userId, family) };
   }
 
   @Post("confirm")
@@ -71,8 +71,8 @@ export class MfaController {
   @ApiUnauthorizedResponse({ type: AuthError })
   @ApiConflictResponse(conflicts)
   async confirm(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
-    const { userId } = await this.command(req, res);
-    return { data: { recoveryCodes: await this.mfa.confirm(userId, codeIn(body), sourceOf(req)) } };
+    const { userId, family } = await this.command(req, res);
+    return { data: { recoveryCodes: await this.mfa.confirm(userId, family, codeIn(body), sourceOf(req)) } };
   }
 
   @Post("challenge")
