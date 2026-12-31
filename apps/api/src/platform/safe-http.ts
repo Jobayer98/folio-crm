@@ -83,7 +83,9 @@ const deniedRanges = (() => {
     ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
     ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 4], ["240.0.0.0", 4],
   ] as const) list.addSubnet(net, prefix, "ipv4");
-  for (const [net, prefix] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) list.addSubnet(net, prefix, "ipv6");
+  for (const [net, prefix] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8],
+    // Tunnels and local translation, which carry an IPv4 address that the list above would not see.
+    ["64:ff9b:1::", 48], ["2001::", 32], ["2002::", 16]] as const) list.addSubnet(net, prefix, "ipv6");
   return list;
 })();
 
@@ -179,7 +181,7 @@ export class SafeHttp {
    * `UPSTREAM_ERROR` for a name that leads nowhere. A pass says nothing about later, so every request checks again.
    */
   async assertAllowed(endpoint: ProviderEndpoint, url: string): Promise<void> {
-    await this.pin(this.check(endpoint, url).hostname);
+    await this.pin(this.check(endpoint, url).hostname, Math.min(endpoint.timeoutMs ?? DEFAULT_TOTAL_MS, MAX_TOTAL_MS));
   }
 
   private check(endpoint: ProviderEndpoint, raw: string): URL {
@@ -195,15 +197,24 @@ export class SafeHttp {
     return url;
   }
 
-  /** Resolves every address, refuses the request if any is denied, and returns the one to connect to. */
-  private async pin(host: string): Promise<{ address: string; family: number }> {
+  /**
+   * Resolves every address, refuses the request if any is denied, and returns the one to connect to. Within the
+   * request's time: whoever owns the name decides how long its answer takes.
+   */
+  private async pin(host: string, limitMs: number): Promise<{ address: string; family: number }> {
     const resolve = this.overrides.resolve ?? ((name: string) => dns.lookup(name, { all: true, verbatim: true }));
     const denied = this.overrides.denied ?? isDeniedAddress;
     let addresses: Array<{ address: string; family: number }>;
+    let timer: NodeJS.Timeout | undefined;
+    const tooLong = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new SafeHttpError("TIMEOUT")), limitMs);
+    });
     try {
-      addresses = await resolve(host);
-    } catch {
-      throw new SafeHttpError("UPSTREAM_ERROR");
+      addresses = await Promise.race([resolve(host), tooLong]);
+    } catch (error) {
+      throw error instanceof SafeHttpError ? error : new SafeHttpError("UPSTREAM_ERROR");
+    } finally {
+      clearTimeout(timer);
     }
     if (addresses.length === 0 || addresses.some(({ address }) => denied(address))) throw new SafeHttpError("ADDRESS_DENIED");
     return addresses[0] as { address: string; family: number };
@@ -211,7 +222,9 @@ export class SafeHttp {
 
   private async send(url: URL, input: SafeRequest, remainingMs: number, maxBytes: number): Promise<SafeResponse> {
     if (remainingMs <= 0) throw new SafeHttpError("TIMEOUT");
-    const pinned = await this.pin(url.hostname);
+    const started = Date.now();
+    const pinned = await this.pin(url.hostname, remainingMs);
+    const leftMs = Math.max(1, remainingMs - (Date.now() - started));
     const headers: Record<string, string> = {};
     for (const [name, value] of Object.entries(input.headers ?? {})) if (!HOP_BY_HOP.has(name.toLowerCase())) headers[name] = value;
     headers["User-Agent"] = "Folio";
@@ -257,8 +270,8 @@ export class SafeHttp {
           res.on("error", () => finish(new SafeHttpError("UPSTREAM_ERROR")));
         },
       );
-      const total = setTimeout(() => finish(new SafeHttpError("TIMEOUT")), remainingMs);
-      const connect = setTimeout(() => finish(new SafeHttpError("TIMEOUT")), Math.min(CONNECT_MS, remainingMs));
+      const total = setTimeout(() => finish(new SafeHttpError("TIMEOUT")), leftMs);
+      const connect = setTimeout(() => finish(new SafeHttpError("TIMEOUT")), Math.min(CONNECT_MS, leftMs));
       req.on("socket", (socket) => socket.once("secureConnect", () => clearTimeout(connect)));
       req.on("error", () => finish(new SafeHttpError("UPSTREAM_ERROR")));
       req.end(body);
