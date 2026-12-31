@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { readStripeSettings } from "@folio/config/env";
-import { billingPlanVersions as versions } from "@folio/database/schema/billing";
+import { type DisputeState, billingPlanVersions as versions } from "@folio/database/schema/billing";
 import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { Database, ProviderSettings, ProviderTestFailed, SafeHttp, SafeHttpError, type ProviderEndpoint } from "../platform/public.js";
 import type { CouponTerms } from "./coupons.js";
@@ -14,6 +14,7 @@ import {
   type PayResult,
   type PriceRequest,
   type ProviderInvoice,
+  type ProviderDisputeCopy,
   type ProviderInvoiceCopy,
   type ProviderMoney,
   type ProviderNews,
@@ -60,6 +61,8 @@ const RELEVANT = new Set([
   "refund.failed",
   "refund.updated",
 ]);
+/** Reports about a dispute name the payment and no customer. */
+const ABOUT_DISPUTES = new Set(["charge.dispute.closed", "charge.dispute.created", "charge.dispute.funds_reinstated", "charge.dispute.funds_withdrawn", "charge.dispute.updated"]);
 /** Refusals that are the card's or the bank's, whatever their status. */
 const DECLINED = new Set(["card_declined", "expired_card", "authentication_required", "invoice_payment_intent_requires_action"]);
 /** Everything but a first payment that never came and a subscription that ended. */
@@ -127,11 +130,23 @@ interface StripeCharge {
   created: number;
   amount: number;
   amount_refunded: number;
+  /** Also after the dispute was won. */
+  disputed: boolean;
   currency: string;
   payment_intent: string | null;
   failure_code: string | null;
   outcome?: { reason?: string | null } | null;
   payment_method_details?: { type?: string; card?: { brand?: string | null; last4?: string | null } | null } | null;
+}
+interface StripeDispute {
+  id: string;
+  status: string;
+  created: number;
+  amount: number;
+  currency: string;
+  reason: string | null;
+  evidence_details?: { due_by: number | null } | null;
+  balance_transactions?: Array<{ amount: number }>;
 }
 interface StripeRefund {
   id: string;
@@ -269,6 +284,27 @@ function refundCopy(refund: StripeRefund, paymentId: string): ProviderRefundCopy
     failureCode: word(refund.failure_reason),
     occurredAt: at(refund.created),
   };
+}
+
+function disputeCopy({ id, status, created, amount, currency, reason, evidence_details: evidence, balance_transactions: moves }: StripeDispute, paymentId: string): ProviderDisputeCopy {
+  return {
+    id,
+    paymentId,
+    state: disputeState(status, (moves ?? []).reduce((sum, move) => sum + move.amount, 0) < 0),
+    currency: currency.toUpperCase(),
+    amountMinor: amount,
+    reason: word(reason),
+    respondBy: status.endsWith("needs_response") ? time(evidence?.due_by) : null,
+    openedAt: at(created),
+  };
+}
+/** A state that is not known here counts as open, so that its money is not called revenue. */
+function disputeState(status: string, taken: boolean): DisputeState {
+  if (status === "won") return "WON";
+  if (status === "lost") return "LOST";
+  if (status === "warning_closed") return "CLOSED";
+  if (status === "prevented") return taken ? "LOST" : "CLOSED";
+  return status.startsWith("warning_") ? "INQUIRY" : "OPEN";
 }
 
 /** Another request made it since. */
@@ -528,10 +564,15 @@ export class Stripe extends BillingProvider implements OnModuleInit {
     for (const charge of refunded) {
       for (const refund of await this.all<StripeRefund>(workspaceId, "/refunds", { charge })) refunds.push(refundCopy(refund, charge));
     }
+    const disputes: ProviderDisputeCopy[] = [];
+    for (const { id: charge } of charges.filter(({ disputed }) => disputed)) {
+      for (const dispute of await this.all<StripeDispute>(workspaceId, "/disputes", { charge })) disputes.push(disputeCopy(dispute, charge));
+    }
     return {
       invoices: invoices.flatMap((invoice) => invoiceCopy(invoice) ?? []),
       payments: charges.flatMap((charge) => paymentCopy(charge, (charge.payment_intent && invoiceOf.get(charge.payment_intent)) || null) ?? []),
       refunds,
+      disputes,
     };
   }
 
@@ -710,7 +751,12 @@ export class Stripe extends BillingProvider implements OnModuleInit {
     if (!isObject(event) || typeof event.id !== "string" || !/^[\x21-\x7e]{1,200}$/.test(event.id) || typeof event.type !== "string") return null;
     const object = isObject(event.data) && isObject(event.data.object) ? event.data.object : {};
     const customer = event.type === "customer.deleted" ? object.id : object.customer;
-    return { id: event.id, type: event.type, customerId: RELEVANT.has(event.type) && typeof customer === "string" ? customer : null };
+    return {
+      id: event.id,
+      type: event.type,
+      customerId: RELEVANT.has(event.type) && typeof customer === "string" ? customer : null,
+      paymentId: ABOUT_DISPUTES.has(event.type) && typeof object.charge === "string" ? object.charge : null,
+    };
   }
 
   /** One request. The fields of a GET go to the query, those of a POST to the form body. */

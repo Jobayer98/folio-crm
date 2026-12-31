@@ -88675,6 +88675,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "disputedMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
           "netMinor": {
             "type": "integer"
           }
@@ -88683,6 +88687,7 @@
           "month",
           "collectedMinor",
           "refundedMinor",
+          "disputedMinor",
           "netMinor"
         ]
       },
@@ -88697,6 +88702,10 @@
             "minimum": 0
           },
           "refundedMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "disputedMinor": {
             "type": "integer",
             "minimum": 0
           },
@@ -88727,6 +88736,7 @@
           "currency",
           "collectedMinor",
           "refundedMinor",
+          "disputedMinor",
           "failed",
           "failedMinor",
           "outstanding",
@@ -88793,7 +88803,9 @@
               "PENDING",
               "FAILED",
               "PARTIALLY_REFUNDED",
-              "REFUNDED"
+              "REFUNDED",
+              "DISPUTED",
+              "DISPUTE_LOST"
             ]
           },
           "currency": {
@@ -89140,6 +89152,59 @@
           "to"
         ]
       },
+      "OperatorDispute": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "INQUIRY",
+              "OPEN",
+              "WON",
+              "LOST",
+              "CLOSED"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "respondBy": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "state",
+          "currency",
+          "amountMinor",
+          "reason",
+          "respondBy",
+          "openedAt"
+        ]
+      },
       "OperatorInvoice": {
         "type": "object",
         "properties": {
@@ -89258,6 +89323,12 @@
             "items": {
               "$ref": "#/components/schemas/OperatorRefund"
             }
+          },
+          "disputes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorDispute"
+            }
           }
         },
         "required": [
@@ -89286,7 +89357,8 @@
           "moreLines",
           "ownerEmail",
           "payments",
-          "refunds"
+          "refunds",
+          "disputes"
         ]
       },
       "OperatorInvoiceResponse": {

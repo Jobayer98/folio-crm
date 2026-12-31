@@ -4755,7 +4755,7 @@ operatorPaymentRefund:
     x-operator-permission: billing.refund
     summary: "Give back a payment or a part of it"
     description: >-
-      At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.
+      At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_DISPUTED, PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.
     security:
       - operatorCsrfCookie: []
         operatorCookie: []

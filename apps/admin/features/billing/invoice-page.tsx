@@ -1,5 +1,6 @@
 "use client";
-import { Check, Clock, Download, RotateCw, Send, Undo2, X } from "lucide-react";
+import { Check, Clock, Download, RotateCw, Scale, Send, Undo2, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +10,7 @@ import { type Schema, api, failureText, isMissing } from "../../lib/api";
 import { date, dateTime, money } from "../../lib/format";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { canRefund, canRetry, useBillingActions } from "./actions";
-import { type Invoice, InvoiceBadge, PaymentBadge, RefundBadge, failureWords, invoiceName, methodText, useInvoice } from "./data";
+import { type Dispute, DisputeBadge, type Invoice, InvoiceBadge, type Payment, PaymentBadge, RefundBadge, failureWords, invoiceName, methodText, objectionWords, useInvoice } from "./data";
 
 /** One invoice: what was billed, how it was paid and what went back. */
 export function InvoicePage() {
@@ -37,7 +38,9 @@ export function InvoicePage() {
 
 function Details({ invoice }: { invoice: Invoice }) {
   const { manage, refund, retry, email, dialog } = useBillingActions();
-  const { id, number, businessName, status, issuedAt, payments, retryAskedAt } = invoice;
+  const { id, number, businessName, status, issuedAt, payments, retryAskedAt, disputes } = invoice;
+  const awaited = (state: Dispute["state"]) => disputes.flatMap((one) => (one.state === state && one.respondBy) || []).sort()[0];
+  const [answerBy, replyBy] = [awaited("OPEN"), awaited("INQUIRY")];
   const refundable = payments.find(canRefund);
   const waiting = payments.some(({ refundOpen }) => refundOpen);
   return (
@@ -69,6 +72,8 @@ function Details({ invoice }: { invoice: Invoice }) {
       />
       {retryAskedAt && <Callout tone="warning">A payment was tried on {dateTime(retryAskedAt)} and Stripe has not said how it ended. This page shows the result by itself.</Callout>}
       {waiting && <Callout tone="warning">A refund was asked for and Stripe has not confirmed it. This page shows the result by itself. Until then the payment cannot be refunded again.</Callout>}
+      {answerBy && <Callout tone="warning">The customer objected to this payment at the bank. Answer in Stripe’s dashboard by {dateTime(answerBy)}. Without an answer the money is lost.</Callout>}
+      {replyBy && <Callout tone="info">The bank has a question about this payment. Answer in Stripe’s dashboard by {dateTime(replyBy)}. Without an answer it can become a dispute.</Callout>}
       <div className="grid cols-main align-start">
         <div className="stack">
           <Lines invoice={invoice} />
@@ -76,6 +81,7 @@ function Details({ invoice }: { invoice: Invoice }) {
         </div>
         <div className="stack">
           <BilledTo invoice={invoice} />
+          {disputes.length > 0 && <Disputes invoice={invoice} />}
           <Refunds invoice={invoice} />
         </div>
       </div>
@@ -172,6 +178,14 @@ function Lines({ invoice: { lines, moreLines, currency, subtotalMinor, discountM
   );
 }
 
+/** How an attempt looks in the timeline; everything not named here brought money. */
+const marks: Partial<Record<Payment["status"], { icon: LucideIcon; tone: "danger" | "info" | "warning" }>> = {
+  FAILED: { icon: X, tone: "danger" },
+  PENDING: { icon: Clock, tone: "info" },
+  DISPUTED: { icon: Scale, tone: "warning" },
+  DISPUTE_LOST: { icon: Scale, tone: "danger" },
+};
+
 const Attempts = ({ invoice: { payments, status } }: { invoice: Invoice }) => (
   <Panel title="Payment attempts" flush={payments.length === 0}>
     {payments.length === 0 ? (
@@ -182,8 +196,7 @@ const Attempts = ({ invoice: { payments, status } }: { invoice: Invoice }) => (
       <Timeline
         items={payments.map((payment) => ({
           key: payment.id,
-          icon: payment.status === "FAILED" ? X : payment.status === "PENDING" ? Clock : Check,
-          tone: payment.status === "FAILED" ? "danger" : payment.status === "PENDING" ? "info" : "success",
+          ...(marks[payment.status] ?? { icon: Check, tone: "success" as const }),
           title: (
             <span className="row-wrap">
               {money(payment.amountMinor, payment.currency)} <PaymentBadge status={payment.status} />
@@ -213,6 +226,27 @@ function BilledTo({ invoice: { businessId, businessName, ownerEmail, issuedAt, d
     </Panel>
   );
 }
+
+const Disputes = ({ invoice: { disputes } }: { invoice: Invoice }) => (
+  <Panel title="Disputes" flush>
+    <ul className="list">
+      {disputes.map(({ id, amountMinor, currency, state, reason, respondBy, openedAt }) => (
+        <li key={id}>
+          <span className="grow">
+            <span className="row-wrap">
+              <span className="medium">{money(amountMinor, currency)}</span> <DisputeBadge state={state} />
+            </span>
+            <span className="xsmall block">{objectionWords(reason)}</span>
+            <span className="xsmall muted block">
+              Opened {date(openedAt)}
+              {respondBy && `, answer by ${date(respondBy)}`}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </Panel>
+);
 
 const Refunds = ({ invoice: { refunds } }: { invoice: Invoice }) => (
   <Panel title="Refunds" flush>

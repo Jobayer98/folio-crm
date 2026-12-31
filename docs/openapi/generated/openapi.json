@@ -8157,7 +8157,7 @@
         "operationId": "refundPayment",
         "x-operator-permission": "billing.refund",
         "summary": "Give back a payment or a part of it",
-        "description": "At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.",
+        "description": "At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_DISPUTED, PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.",
         "security": [
           {
             "operatorCsrfCookie": [],
@@ -47730,6 +47730,7 @@
           "month",
           "collectedMinor",
           "refundedMinor",
+          "disputedMinor",
           "netMinor"
         ],
         "properties": {
@@ -47745,6 +47746,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "disputedMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
           "netMinor": {
             "type": "integer"
           }
@@ -47756,6 +47761,7 @@
           "currency",
           "collectedMinor",
           "refundedMinor",
+          "disputedMinor",
           "failed",
           "failedMinor",
           "outstanding",
@@ -47773,6 +47779,11 @@
           "refundedMinor": {
             "type": "integer",
             "minimum": 0
+          },
+          "disputedMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Taken back by banks in disputes that began in these days and are open or lost."
           },
           "failed": {
             "type": "integer",
@@ -47893,7 +47904,9 @@
               "PENDING",
               "FAILED",
               "PARTIALLY_REFUNDED",
-              "REFUNDED"
+              "REFUNDED",
+              "DISPUTED",
+              "DISPUTE_LOST"
             ]
           },
           "currency": {
@@ -47910,7 +47923,7 @@
           "refundableMinor": {
             "type": "integer",
             "minimum": 0,
-            "description": "What can still be given back; 0 when that is less than 0.50."
+            "description": "What can still be given back; 0 when that is less than 0.50, and while a dispute is open or after it is lost."
           },
           "refundOpen": {
             "type": "boolean",
@@ -48256,7 +48269,8 @@
           "moreLines",
           "ownerEmail",
           "payments",
-          "refunds"
+          "refunds",
+          "disputes"
         ],
         "properties": {
           "id": {
@@ -48377,6 +48391,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OperatorRefund"
+            }
+          },
+          "disputes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorDispute"
             }
           }
         }
@@ -56138,6 +56158,62 @@
             "type": "string",
             "minLength": 10,
             "maxLength": 500
+          }
+        }
+      },
+      "OperatorDispute": {
+        "type": "object",
+        "required": [
+          "id",
+          "paymentId",
+          "state",
+          "currency",
+          "amountMinor",
+          "reason",
+          "respondBy",
+          "openedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "INQUIRY",
+              "OPEN",
+              "WON",
+              "LOST",
+              "CLOSED"
+            ],
+            "description": "INQUIRY and CLOSED took no money. OPEN and LOST did, and it is not revenue. WON brought it back."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The bank's reason as Stripe names it."
+          },
+          "respondBy": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when Stripe takes an answer; null when none is awaited."
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

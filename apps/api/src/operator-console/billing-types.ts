@@ -1,4 +1,4 @@
-import { operatorInvoiceStatuses, operatorPaymentStatuses, operatorRefundStates } from "@folio/contracts/operator-console";
+import { operatorDisputeStates, operatorInvoiceStatuses, operatorPaymentStatuses, operatorRefundStates } from "@folio/contracts/operator-console";
 import { ApiProperty } from "@nestjs/swagger";
 
 const uuid = { type: String, format: "uuid" } as const;
@@ -16,12 +16,15 @@ export class OperatorNetRevenueMonth {
   @ApiProperty({ type: String, pattern: "^[0-9]{4}-[0-9]{2}$" }) month!: string;
   @ApiProperty(count) collectedMinor!: number;
   @ApiProperty(count) refundedMinor!: number;
+  @ApiProperty(count) disputedMinor!: number;
   @ApiProperty(amount) netMinor!: number;
 }
 export class OperatorNetRevenueCurrency {
   @ApiProperty(text) currency!: string;
   @ApiProperty(count) collectedMinor!: number;
   @ApiProperty(count) refundedMinor!: number;
+  /** Taken back by banks in disputes that began in these days and are open or lost. */
+  @ApiProperty(count) disputedMinor!: number;
   @ApiProperty(count) failed!: number;
   @ApiProperty(count) failedMinor!: number;
   /** Open invoices now. */
@@ -51,7 +54,7 @@ export class OperatorPayment {
   @ApiProperty(text) currency!: string;
   @ApiProperty(count) amountMinor!: number;
   @ApiProperty(count) refundedMinor!: number;
-  /** What can still be given back; 0 when that is less than 0.50. */
+  /** What can still be given back; 0 when that is less than 0.50, and while a dispute is open or after it is lost. */
   @ApiProperty(count) refundableMinor!: number;
   /** The result of a refund is not known yet. */
   @ApiProperty({ type: Boolean }) refundOpen!: boolean;
@@ -126,6 +129,17 @@ export class OperatorInvoiceLine {
   @ApiProperty(maybe(dateTime)) from!: string | null;
   @ApiProperty(maybe(dateTime)) to!: string | null;
 }
+export class OperatorDispute {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty(uuid) paymentId!: string;
+  @ApiProperty({ type: String, enum: [...operatorDisputeStates] }) state!: (typeof operatorDisputeStates)[number];
+  @ApiProperty(text) currency!: string;
+  @ApiProperty(count) amountMinor!: number;
+  @ApiProperty(maybe(text)) reason!: string | null;
+  /** Until when Stripe takes an answer; null when none is awaited. */
+  @ApiProperty(maybe(dateTime)) respondBy!: string | null;
+  @ApiProperty(dateTime) openedAt!: string;
+}
 export class OperatorInvoice extends OperatorInvoiceSummary {
   @ApiProperty(amount) subtotalMinor!: number;
   @ApiProperty(count) discountMinor!: number;
@@ -138,6 +152,7 @@ export class OperatorInvoice extends OperatorInvoiceSummary {
   @ApiProperty(maybe(text)) ownerEmail!: string | null;
   @ApiProperty({ type: [OperatorPayment] }) payments!: OperatorPayment[];
   @ApiProperty({ type: [OperatorRefund] }) refunds!: OperatorRefund[];
+  @ApiProperty({ type: [OperatorDispute] }) disputes!: OperatorDispute[];
 }
 export class OperatorInvoiceResponse {
   @ApiProperty({ type: OperatorInvoice }) data!: OperatorInvoice;

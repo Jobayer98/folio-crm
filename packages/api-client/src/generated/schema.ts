@@ -1779,7 +1779,7 @@ export interface paths {
         put?: never;
         /**
          * Give back a payment or a part of it
-         * @description At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.
+         * @description At least 0.50 and at most what is left (BR-OPS-025). It cannot be undone and does not change the subscription. The same requestId refunds once, however often it is sent. State UNKNOWN: Stripe did not answer; the list shows the result once it is known. 409 PAYMENT_DISPUTED, PAYMENT_NOT_REFUNDABLE, REFUND_TOO_LARGE, REFUND_IN_PROGRESS while an earlier result is unknown, or REFUND_REFUSED; 503 PAYMENT_PROVIDER_UNAVAILABLE, and nothing was given back.
          */
         post: operations["refundPayment"];
         delete?: never;
@@ -9489,12 +9489,15 @@ export interface components {
             month: string;
             collectedMinor: number;
             refundedMinor: number;
+            disputedMinor: number;
             netMinor: number;
         };
         OperatorNetRevenueCurrency: {
             currency: string;
             collectedMinor: number;
             refundedMinor: number;
+            /** @description Taken back by banks in disputes that began in these days and are open or lost. */
+            disputedMinor: number;
             failed: number;
             failedMinor: number;
             /** @description Open invoices now. */
@@ -9525,11 +9528,11 @@ export interface components {
             invoiceId: string | null;
             invoiceNumber: string | null;
             /** @enum {string} */
-            status: "SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED";
+            status: "SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "DISPUTED" | "DISPUTE_LOST";
             currency: string;
             amountMinor: number;
             refundedMinor: number;
-            /** @description What can still be given back; 0 when that is less than 0.50. */
+            /** @description What can still be given back; 0 when that is less than 0.50, and while a dispute is open or after it is lost. */
             refundableMinor: number;
             /** @description The result of a refund is not known yet. */
             refundOpen: boolean;
@@ -9664,6 +9667,7 @@ export interface components {
             ownerEmail: string | null;
             payments: components["schemas"]["OperatorPayment"][];
             refunds: components["schemas"]["OperatorRefund"][];
+            disputes: components["schemas"]["OperatorDispute"][];
         };
         OperatorInvoiceResponse: {
             data: components["schemas"]["OperatorInvoice"];
@@ -11813,6 +11817,28 @@ export interface components {
         OperatorBusinessReactivateInput: {
             version: number;
             reason: string;
+        };
+        OperatorDispute: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            paymentId: string;
+            /**
+             * @description INQUIRY and CLOSED took no money. OPEN and LOST did, and it is not revenue. WON brought it back.
+             * @enum {string}
+             */
+            state: "INQUIRY" | "OPEN" | "WON" | "LOST" | "CLOSED";
+            currency: string;
+            amountMinor: number;
+            /** @description The bank's reason as Stripe names it. */
+            reason: string | null;
+            /**
+             * Format: date-time
+             * @description Until when Stripe takes an answer; null when none is awaited.
+             */
+            respondBy: string | null;
+            /** Format: date-time */
+            openedAt: string;
         };
         OperatorModulePlan: {
             code: string;

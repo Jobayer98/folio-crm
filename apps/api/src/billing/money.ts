@@ -1,4 +1,4 @@
-import { billingCoupons, billingInvoices as invoices, billingPayments as payments, billingRefunds as refunds, subscriptions } from "@folio/database/schema/billing";
+import { billingCoupons, billingDisputes as disputes, billingInvoices as invoices, billingPayments as payments, billingRefunds as refunds, subscriptions } from "@folio/database/schema/billing";
 import { type SQL, and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Transaction } from "../platform/public.js";
 import type { ProviderMoney } from "./provider.js";
@@ -75,6 +75,10 @@ export async function keepMoney(tx: Transaction, workspaceId: string, found: Pro
   for (const refund of found.refunds) {
     const paymentId = idOfPayment.get(refund.paymentId);
     if (paymentId) await keepRefund(tx, workspaceId, paymentId, refund);
+  }
+  for (const { id, paymentId: name, ...dispute } of found.disputes) {
+    const paymentId = idOfPayment.get(name);
+    if (paymentId) await tx.insert(disputes).values({ workspaceId, paymentId, providerDisputeId: id, ...dispute }).onConflictDoUpdate({ target: disputes.providerDisputeId, set: dispute });
   }
   const unanswered = asked.flatMap((name) => idOfPayment.get(name) ?? []);
   if (unanswered.length > 0) {

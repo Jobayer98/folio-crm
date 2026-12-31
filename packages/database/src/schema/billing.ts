@@ -612,6 +612,41 @@ export const billingRefunds = pgTable(
   ],
 );
 
+export const disputeStates = ["INQUIRY", "OPEN", "WON", "LOST", "CLOSED"] as const;
+export type DisputeState = (typeof disputeStates)[number];
+
+/**
+ * A copy of a customer's objection to a payment at the bank (BR-OPS-028). `OPEN` and `LOST`: the bank has taken the money
+ * back. `INQUIRY` is only a question, and `CLOSED` one that ended without taking anything. A payment can have several.
+ */
+export const billingDisputes = pgTable(
+  "billing_disputes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    paymentId: uuid("payment_id").notNull(),
+    providerDisputeId: text("provider_dispute_id").notNull(),
+    state: text("state").$type<DisputeState>().notNull(),
+    currency: text("currency").notNull(),
+    amountMinor: minor("amount_minor").notNull(),
+    reason: text("reason"),
+    /** Until when the provider takes an answer. Null when it waits for none. */
+    respondBy: instant("respond_by"),
+    openedAt: instant("opened_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("billing_disputes_provider_key").on(t.providerDisputeId),
+    foreignKey({ name: "billing_disputes_payment", columns: [t.workspaceId, t.paymentId], foreignColumns: [billingPayments.workspaceId, billingPayments.id] }).onDelete("restrict"),
+    index("billing_disputes_of_payment").on(t.workspaceId, t.paymentId),
+    check("billing_disputes_provider", sql`${t.providerDisputeId} ~ '^[A-Za-z0-9_]{1,100}$'`),
+    check("billing_disputes_state", sql`${t.state} in ('INQUIRY', 'OPEN', 'WON', 'LOST', 'CLOSED')`),
+    check("billing_disputes_amount", sql`${t.amountMinor} >= 0 and ${t.currency} ~ '^[A-Z]{3}$'`),
+    check("billing_disputes_reason", sql`char_length(${t.reason}) <= 100`),
+  ],
+);
+
 /** What erased businesses paid and got back on a day, naming none of them, so that past revenue stays as it was. Triggers fill it. */
 export const billingErasedRevenue = pgTable(
   "billing_erased_revenue",
@@ -620,6 +655,7 @@ export const billingErasedRevenue = pgTable(
     currency: text("currency").notNull(),
     paidMinor: minor("paid_minor").notNull().default(0),
     refundedMinor: minor("refunded_minor").notNull().default(0),
+    disputedMinor: minor("disputed_minor").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.day, t.currency] })],
 );

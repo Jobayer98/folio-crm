@@ -77,14 +77,22 @@ function realAccount() {
       await call("POST", `/customers/${customer}`, { "invoice_settings[default_payment_method]": id });
       if (subscription) await call("POST", `/subscriptions/${subscription}`, { default_payment_method: id });
     },
+    /** Its first payment succeeds and is disputed at once. */
+    disputedCard: (customer) => card(customer, "pm_card_createDispute"),
+    dispute: async () => undefined,
+    /** Stripe's test evidence decides how the dispute ends. */
+    async endDispute(charge, end) {
+      const { data: [{ id }] } = await call("GET", "/disputes", { charge });
+      await call("POST", `/disputes/${id}`, { "evidence[uncategorized_text]": end === "won" ? "winning_evidence" : "losing_evidence", submit: "true" });
+    },
     subscription: (id) => call("GET", `/subscriptions/${id}`),
     endOnDate: (id, date) => call("POST", `/subscriptions/${id}`, { cancel_at: String(date) }),
     waitingDifferences: async (customer) => (await call("GET", "/invoiceitems", { customer, pending: "true", limit: "100" })).data.reduce((sum, { amount }) => sum + amount, 0),
     /** Real events, signed with this run's secret, since Stripe cannot reach a server on this computer. */
-    async events(customer, wanted) {
+    async events(about, wanted) {
       for (let tries = 0; tries < 30; tries += 1) {
         const { data } = await call("GET", "/events", { "created[gte]": String(since), limit: "100" });
-        const news = data.filter(({ id, data: { object } }) => !seen.has(id) && (object.customer === customer || object.id === customer));
+        const news = data.filter(({ id, data: { object } }) => !seen.has(id) && [object.customer, object.id, object.charge].includes(about));
         if (news.some(({ type }) => type === wanted)) {
           for (const { id } of news) seen.add(id);
           return news.reverse().map((event) => ({ type: event.type, raw: JSON.stringify(event) }));
@@ -139,12 +147,18 @@ function standIn(stripe) {
     badCard: async () => {
       stripe.state.decline = "generic_decline";
     },
+    disputedCard: async (customer) => {
+      stripe.customers.get(customer).method = "pm_visa";
+      return "pm_visa";
+    },
+    dispute: async (charge) => void stripe.dispute(stripe.charges.find(({ id }) => id === charge)),
+    endDispute: async (charge, end) => void stripe.judge(stripe.disputes.find((each) => each.charge === charge), end),
     subscription: async (id) => of(id),
     endOnDate: async (id, date) => {
       of(id).cancel_at = date;
     },
     waitingDifferences: async (customer) => stripe.pending.filter(({ subscription }) => of(subscription).customer === customer).reduce((sum, { amount }) => sum + amount, 0),
-    events: async (customer, wanted) => [{ type: wanted, raw: stripe.event(wanted, customer).raw }],
+    events: async (about, wanted) => [{ type: wanted, raw: (wanted.startsWith("charge.dispute.") ? stripe.disputeEvent(wanted, stripe.disputes.find(({ charge }) => charge === about)) : stripe.event(wanted, about)).raw }],
     customerWithClock: async (workspaceId) => {
       const id = `cus_clock${stripe.customers.size}`;
       stripe.customers.set(id, { id, workspaceId });
@@ -212,18 +226,34 @@ test(`Stripe ${rehearse ? "stand-in (a rehearsal, no proof about Stripe)" : "tes
   const refund = (paymentId, amountMinor) => send("POST", "billing/payments/{paymentId}/refund", `billing/payments/${paymentId}/refund`, { requestId: randomUUID(), amountMinor, reason: REASON });
 
   /** A business that pays for a plan with a saved card, as after a checkout. */
-  const paying = async (name, plan, { clock = false } = {}) => {
+  const paying = async (name, plan, { clock = false, card = there.goodCard } = {}) => {
     const { id } = await workspace(name, [{ user: olga, role: "OWNER" }]);
     await subscribeTo(admin, id, code("team"), "TRIALING", { seats: 9, trial: new Date(Date.now() + 5 * 86_400_000) });
     const { customer, clock: ticking } = clock ? await there.customerWithClock(id) : { customer: await provider.createCustomer(id, null) };
     there.customers.add(customer);
     await admin.query("update subscriptions set provider_customer_id = $2 where workspace_id = $1", [id, customer]);
-    const paymentMethodId = await there.goodCard(customer);
+    const paymentMethodId = await card(customer);
     await provider.start(id, { customerId: customer, items: [{ priceId: prices[plan][0], quantity: 1 }], paymentMethodId }, randomUUID());
     await payments.ask(id);
     const { subscription } = (await admin.query("select provider_subscription_id as subscription from subscriptions where workspace_id = $1", [id])).rows[0];
     assert.ok(subscription, "Folio does not see the subscription");
     return { id, customer, subscription, clock: ticking, paidUntil: await there.paidUntil(subscription) };
+  };
+
+  /** Stripe's reports about a customer or a payment arrive, up to the wanted one, and the worker's part is done. */
+  const receive = async (id, about, wanted) => {
+    const waiting = async () => (await admin.query("select id from outbox_events o where type = 'platform.inbound-received' and workspace_id = $1 and not exists (select 1 from processed_events p where p.event_id = o.id)", [id])).rows;
+    for (const { raw } of await there.events(about, wanted)) {
+      const time = now();
+      const v1 = createHmac("sha256", WEBHOOK_SECRET).update(`${time}.${raw}`).digest("hex");
+      const res = await fetch(`${site}/hooks/billing`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${time},v1=${v1}` }, body: raw });
+      assert.equal(res.status, 200, await res.text());
+    }
+    const rows = await waiting();
+    assert.ok(rows.length > 0, "the webhook left nothing to do");
+    for (const row of rows) await consumer.consume({ eventId: row.id, handler: "platform.inbound-process", workspaceId: id });
+    await payments.applyNews();
+    await payments.readMoneyDue();
   };
 
   // Without prices nothing else can work, so a failure here ends the check.
@@ -255,17 +285,7 @@ test(`Stripe ${rehearse ? "stand-in (a rehearsal, no proof about Stripe)" : "tes
 
   await t.test("a payment arrives by webhook, with its invoice and PDF, and can be refunded", async () => {
     const { id, customer } = await paying("Refund Co", "team");
-    for (const { raw } of await there.events(customer, "invoice.paid")) {
-      const time = now();
-      const v1 = createHmac("sha256", WEBHOOK_SECRET).update(`${time}.${raw}`).digest("hex");
-      const res = await fetch(`${site}/hooks/billing`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${time},v1=${v1}` }, body: raw });
-      assert.equal(res.status, 200, await res.text());
-    }
-    const { rows } = await admin.query("select id from outbox_events where type = 'platform.inbound-received' and workspace_id = $1", [id]);
-    assert.ok(rows.length > 0, "the webhook left nothing to do");
-    for (const row of rows) await consumer.consume({ eventId: row.id, handler: "platform.inbound-process", workspaceId: id });
-    await payments.applyNews();
-    await payments.readMoneyDue();
+    await receive(id, customer, "invoice.paid");
     assert.equal((await read(id)).status, "ACTIVE");
     const [invoice] = await list("invoices", id);
     assert.deepEqual([invoice.status, invoice.totalMinor, invoice.dueMinor, invoice.currency], ["PAID", 2000, 0, "USD"]);
@@ -278,6 +298,27 @@ test(`Stripe ${rehearse ? "stand-in (a rehearsal, no proof about Stripe)" : "tes
     await payments.readMoney(id);
     assert.equal((await list("refunds", id)).length, 2, "Stripe's copies are the same two refunds");
     assert.equal((await list("payments", id))[0].status, "REFUNDED");
+  });
+
+  await t.test("a disputed payment is reported, is no revenue and gives nothing back, until the dispute is won", async () => {
+    for (const end of ["won", "lost"]) {
+      const { id } = await paying(`Dispute ${end} Co`, "team", { card: there.disputedCard });
+      await payments.readMoney(id);
+      const { rows: [{ charge }] } = await admin.query("select provider_charge_id as charge from billing_payments where workspace_id = $1", [id]);
+      await there.dispute(charge);
+      await receive(id, charge, "charge.dispute.created");
+      const [payment] = await list("payments", id);
+      assert.deepEqual([payment.status, payment.refundableMinor], ["DISPUTED", 0]);
+      // As if the copy did not know of it: Stripe itself refuses.
+      await admin.query("delete from billing_disputes where workspace_id = $1", [id]);
+      const refusal = await refund(payment.id, 100);
+      assert.deepEqual([refusal.status, refusal.code], [409, "PAYMENT_DISPUTED"]);
+      await there.endDispute(charge, end);
+      await receive(id, charge, "charge.dispute.closed");
+      const [after] = await list("payments", id);
+      assert.deepEqual([after.status, after.refundableMinor], end === "won" ? ["SUCCEEDED", 2000] : ["DISPUTE_LOST", 0]);
+      if (end === "won") assert.equal(good(await refund(payment.id, 100)).state, "SUCCEEDED", "refunds work again");
+    }
   });
 
   await t.test("an upgrade costs what the preview said", async () => {

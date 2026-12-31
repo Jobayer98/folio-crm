@@ -1,4 +1,4 @@
-import type { InvoiceLine, InvoiceStatus, PaymentStatus, RefundState } from "@folio/database/schema/billing";
+import type { DisputeState, InvoiceLine, InvoiceStatus, PaymentStatus, RefundState } from "@folio/database/schema/billing";
 import type { CouponTerms } from "./coupons.js";
 import type { ProviderItem, ProviderSubscription } from "./subscriptions.js";
 
@@ -17,6 +17,8 @@ export interface ProviderNews {
   type: string;
   /** Null when the report concerns no customer's subscription. */
   customerId: string | null;
+  /** The payment it is about, where the provider names no customer. */
+  paymentId: string | null;
 }
 
 export interface CheckoutRequest {
@@ -85,10 +87,21 @@ export interface ProviderRefundCopy {
   failureCode: string | null;
   occurredAt: Date;
 }
+export interface ProviderDisputeCopy {
+  id: string;
+  paymentId: string;
+  state: DisputeState;
+  currency: string;
+  amountMinor: number;
+  reason: string | null;
+  respondBy: Date | null;
+  openedAt: Date;
+}
 export interface ProviderMoney {
   invoices: ProviderInvoiceCopy[];
   payments: ProviderPaymentCopy[];
   refunds: ProviderRefundCopy[];
+  disputes: ProviderDisputeCopy[];
 }
 /** `OPEN`: the provider took the request and has no result yet. */
 export type PayResult = { result: "PAID" | "OPEN" } | { result: "DECLINED"; failureCode: string };
@@ -153,7 +166,7 @@ export abstract class BillingProvider {
   abstract price(request: PriceRequest): Promise<string>;
   /** The latest invoices, newest first, without drafts. */
   abstract invoices(workspaceId: string, customerId: string, limit: number): Promise<ProviderInvoice[]>;
-  /** Everything a customer was asked for, paid and got back, without drafts. Refunds of `payments` are read in any case. */
+  /** Everything a customer was asked for, paid, got back and disputed, without drafts. Refunds of `payments` are read in any case. */
   abstract money(workspaceId: string, customerId: string, payments: readonly string[]): Promise<ProviderMoney>;
   /** Gives back a part of a payment. The same request ID gives it back once, for at least a day. */
   abstract refund(workspaceId: string, request: { id: string; paymentId: string; amountMinor: number }): Promise<ProviderRefundCopy>;

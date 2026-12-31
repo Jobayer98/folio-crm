@@ -116,7 +116,7 @@ test("TC-OPS-019 billing and transactions in the platform admin", async (t) => {
     await row(page, "NW-0007").waitFor();
     await ready(page);
     const figures = page.getByRole("region", { name: "Payments in numbers" });
-    assert.match(await figures.textContent(), /Collected\$76\.75.*Refunded\$0\.00.*Failed attempts1\$49\.00 attempted.*Outstanding now\$49\.001 open invoice/);
+    assert.match(await figures.textContent(), /Collected\$76\.75.*Refunded\$0\.00.*Disputed\$0\.00Open or lost.*Failed attempts1\$49\.00 attempted.*Outstanding now\$49\.001 open invoice/);
     assert.match(await row(page, "HB-0001").textContent(), /Visa ending 4242.*\$49\.00.*Failed/);
     await button(page, "Show table").click();
     await panel(page, "Net revenue collected, last 12 months").waitFor();
@@ -265,6 +265,45 @@ test("TC-OPS-019 billing and transactions in the platform admin", async (t) => {
     await panel(page, "Refunds").getByText("Refunded", { exact: true }).waitFor();
     assert.equal(silent.amount_refunded, 2000);
     assert.equal(await count("select count(*) from billing_refunds where workspace_id = $1", [pine.id]), 2);
+    await page.context().close();
+  });
+
+  await t.test("a disputed payment says so on its invoice, until when to answer, and offers no refund", async () => {
+    const cedar = await company("Cedar & Co");
+    const charge = stripe.collect(bill(cedar.customer, "CD-0001", { created: ago(1), total: 2000 }), { created: ago(1) });
+    const [first, dispute] = [stripe.dispute(charge, { status: "warning_closed", reason: "general", amount: 500 }), stripe.dispute(charge)];
+    const known = () => payments.readMoney(cedar.id);
+    await known();
+    const page = await open(biller);
+    await go(page, "/billing");
+    const link = page.getByRole("region", { name: "Payments in numbers" }).getByRole("link", { name: /Disputed/ });
+    assert.match(await link.textContent(), /\$20\.00/);
+    await everyWidth(page, "billing-disputed");
+    await link.click();
+    await page.waitForURL(/status=DISPUTED(,|%2C)DISPUTE_LOST/);
+    await ready(page);
+    assert.match(await row(page, "CD-0001").textContent(), /\$20\.00.*Disputed/s);
+    assert.equal(await page.locator("tbody tr").filter({ hasText: "NW-0007" }).count(), 0);
+    await go(page, `/billing/invoices/${await idOf("CD-0001")}`);
+    await page.getByText(/The customer objected to this payment at the bank\. Answer in Stripe’s dashboard by .+ Without an answer the money is lost\./).waitFor();
+    const text = await panel(page, "Disputes").textContent();
+    assert.match(text, /\$20\.00.*Open.*The cardholder did not make this payment.*answer by/s);
+    assert.match(text, /\$5\.00.*Closed.*No particular reason/s);
+    assert.equal(await button(page, "Refund").count(), 0);
+    assert.equal(first.status, "warning_closed");
+    await everyWidth(page, "invoice-disputed");
+    stripe.judge(first, "warning_needs_response");
+    stripe.judge(dispute, "lost");
+    await known();
+    await page.reload();
+    await page.getByText(/The bank has a question about this payment\. .+ Without an answer it can become a dispute\./).waitFor();
+    await panel(page, "Disputes").getByText("Lost", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Without an answer the money is lost").count(), 0);
+    if (shots) await page.screenshot({ path: join(shots, "invoice-dispute-lost-1440.png"), fullPage: true });
+    stripe.judge(dispute, "won");
+    await known();
+    await page.reload();
+    await button(page, "Refund").waitFor();
     await page.context().close();
   });
 

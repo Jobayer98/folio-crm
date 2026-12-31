@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnApplicationBootstrap, type OnModuleInit } from "@nestjs/common";
 import { readBillingSettings, readInboundPayloadDays } from "@folio/config/env";
 import type { CreateCheckoutInput } from "@folio/contracts/billing";
-import { billingEvents, billingRedemptions, subscriptionEvents, subscriptions } from "@folio/database/schema/billing";
+import { billingEvents, billingPayments, billingRedemptions, subscriptionEvents, subscriptions } from "@folio/database/schema/billing";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   Database,
@@ -202,10 +202,13 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
 
   /** Stores the news before the provider hears back: which event and for whom, not the names and addresses in it. */
   async receive(news: ProviderNews): Promise<void> {
-    const { customerId } = news;
-    if (!customerId) return;
+    const { customerId, paymentId } = news;
+    if (!customerId && !paymentId) return;
+    // A payment that is not copied yet is found by the reading after its own news, which asks about disputes too.
     const [payer] = await this.database.run({ systemJob: "billing" }, (tx) =>
-      tx.select({ workspaceId: subscriptions.workspaceId }).from(subscriptions).where(eq(subscriptions.providerCustomerId, customerId)),
+      customerId
+        ? tx.select({ workspaceId: subscriptions.workspaceId }).from(subscriptions).where(eq(subscriptions.providerCustomerId, customerId))
+        : tx.select({ workspaceId: billingPayments.workspaceId }).from(billingPayments).where(eq(billingPayments.providerChargeId, String(paymentId))),
     );
     const stored = await this.ledger.receive({
       workspaceId: payer?.workspaceId ?? null,

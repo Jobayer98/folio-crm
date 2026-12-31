@@ -119,8 +119,8 @@ function Transactions() {
           <Metrics label="Payments in numbers" items={metricsOf(shown, query.data?.data.range, currencies !== undefined)} />
           <ChartPanel
             title="Net revenue collected"
-            description="Payments less refunds, by calendar month in UTC. This month is incomplete."
-            series={currencies && (shown?.months.some(({ collectedMinor, refundedMinor }) => collectedMinor || refundedMinor) ? [{ label: "Net revenue", values: shown.months.map(({ netMinor }) => netMinor) }] : [])}
+            description="Payments less refunds and disputes that are open or lost, by calendar month in UTC. This month is incomplete."
+            series={currencies && (shown?.months.some(({ collectedMinor, refundedMinor, disputedMinor }) => collectedMinor || refundedMinor || disputedMinor) ? [{ label: "Net revenue", values: shown.months.map(({ netMinor }) => netMinor) }] : [])}
             times={(shown?.months ?? []).map(({ month }) => monthName(month))}
             period="last 12 months"
             timeLabel="Month"
@@ -139,13 +139,14 @@ function Transactions() {
 }
 
 function metricsOf(figures: Schema["OperatorNetRevenueCurrency"] | undefined, range: Schema["OperatorRevenueRange"] | undefined, known: boolean): Metric[] {
-  const names = ["Collected", "Refunded", "Failed attempts", "Outstanding now"];
+  const names = ["Collected", "Refunded", "Disputed", "Failed attempts", "Outstanding now"];
   if (!figures || !range) return names.map((label) => ({ label, value: known ? null : undefined, ...(known && { hint: "Nothing billed yet" }) }));
-  const { currency, collectedMinor, refundedMinor, failed, failedMinor, outstanding, outstandingMinor } = figures;
+  const { currency, collectedMinor, refundedMinor, disputedMinor, failed, failedMinor, outstanding, outstandingMinor } = figures;
   const days = range.from === range.to ? date(range.from) : `${date(range.from)} to ${date(range.to)}`;
   return [
     { label: "Collected", value: money(collectedMinor, currency), hint: days },
     { label: "Refunded", value: money(refundedMinor, currency), hint: days },
+    { label: "Disputed", value: money(disputedMinor, currency), hint: "Open or lost", href: "/billing?status=DISPUTED,DISPUTE_LOST" },
     { label: "Failed attempts", value: failed, hint: `${money(failedMinor, currency)} attempted`, href: "/billing/failed" },
     { label: "Outstanding now", value: money(outstandingMinor, currency), hint: plural(outstanding, "open invoice"), href: "/billing/invoices?status=OPEN" },
   ];

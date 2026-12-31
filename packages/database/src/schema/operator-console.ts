@@ -573,14 +573,14 @@ export const operatorInvoices = pgView("operator_invoices", {
     from billing_payments p where p.workspace_id = i.workspace_id and p.invoice_id = i.id and p.status = 'FAILED'
   ) f`);
 
-/** Every attempt to collect money. A refund takes its amount from the payment until it is known to have failed. */
+/** Every attempt to collect money. A refund takes its amount from the payment until it is known to have failed. A dispute that took the money says more than a refund. */
 export const operatorPayments = pgView("operator_payments", {
   id: uuid("id").notNull(),
   businessId: uuid("business_id").notNull(),
   businessName: text("business_name").notNull(),
   invoiceId: uuid("invoice_id"),
   invoiceNumber: text("invoice_number"),
-  status: text("status").$type<"SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED">().notNull(),
+  status: text("status").$type<"SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "DISPUTED" | "DISPUTE_LOST">().notNull(),
   currency: text("currency").notNull(),
   amountMinor: doublePrecision("amount_minor").notNull(),
   refundedMinor: doublePrecision("refunded_minor").notNull(),
@@ -592,14 +592,32 @@ export const operatorPayments = pgView("operator_payments", {
   occurredAt: instant("occurred_at").notNull(),
 }).with({ securityInvoker: true }).as(sql`
   select p.id, p.workspace_id as business_id, w.name as business_name, p.invoice_id, i.number as invoice_number,
-    case when p.status <> 'SUCCEEDED' or r.returned = 0 then p.status when r.returned >= p.amount_minor then 'REFUNDED' else 'PARTIALLY_REFUNDED' end as status,
+    case when d.open then 'DISPUTED' when d.lost then 'DISPUTE_LOST' when p.status <> 'SUCCEEDED' or r.returned = 0 then p.status when r.returned >= p.amount_minor then 'REFUNDED' else 'PARTIALLY_REFUNDED' end as status,
     p.currency, p.amount_minor::double precision as amount_minor, r.taken::double precision as refunded_minor, r.open as refund_open, p.method, p.card_brand, p.card_last4, p.failure_code, p.occurred_at
   from billing_payments p join workspaces w on w.id = p.workspace_id left join billing_invoices i on i.id = p.invoice_id
   cross join lateral (
     select coalesce(sum(x.amount_minor) filter (where x.state in ('SENDING', 'PENDING', 'SUCCEEDED')), 0) as taken, coalesce(sum(x.amount_minor) filter (where x.state in ('PENDING', 'SUCCEEDED')), 0) as returned,
       coalesce(bool_or(x.state = 'SENDING'), false) as open
     from billing_refunds x where x.workspace_id = p.workspace_id and x.payment_id = p.id
-  ) r`);
+  ) r
+  cross join lateral (
+    select coalesce(bool_or(y.state = 'OPEN'), false) as open, coalesce(bool_or(y.state = 'LOST'), false) as lost from billing_disputes y where y.workspace_id = p.workspace_id and y.payment_id = p.id
+  ) d`);
+
+/** Every dispute, with the invoice that its payment was for. */
+export const operatorDisputes = pgView("operator_disputes", {
+  id: uuid("id").notNull(),
+  paymentId: uuid("payment_id").notNull(),
+  invoiceId: uuid("invoice_id"),
+  state: text("state").$type<"INQUIRY" | "OPEN" | "WON" | "LOST" | "CLOSED">().notNull(),
+  currency: text("currency").notNull(),
+  amountMinor: doublePrecision("amount_minor").notNull(),
+  reason: text("reason"),
+  respondBy: instant("respond_by"),
+  openedAt: instant("opened_at").notNull(),
+}).with({ securityInvoker: true }).as(sql`
+  select d.id, d.payment_id, p.invoice_id, d.state, d.currency, d.amount_minor::double precision as amount_minor, d.reason, d.respond_by, d.opened_at
+  from billing_disputes d join billing_payments p on p.id = d.payment_id`);
 
 /** Every refund with who asked for it. One whose answer is still missing reads as unknown. */
 export const operatorRefunds = pgView("operator_refunds", {
@@ -621,7 +639,7 @@ export const operatorRefunds = pgView("operator_refunds", {
     p.currency, r.amount_minor::double precision as amount_minor, r.reason, o.name as requested_by, r.failure_code, r.occurred_at
   from billing_refunds r join billing_payments p on p.id = r.payment_id join workspaces w on w.id = r.workspace_id left join billing_invoices i on i.id = p.invoice_id left join operators o on o.id = r.requested_by`);
 
-/** What came in and went back on each day in UTC, in each currency, with the sums of businesses that were erased since. */
+/** What came in, went back and was taken by disputes that are open or lost, on each day in UTC, in each currency, with the sums of businesses that were erased since. */
 export const operatorRevenueDays = pgView("operator_revenue_days", {
   day: date("day").notNull(),
   currency: text("currency").notNull(),
@@ -629,12 +647,14 @@ export const operatorRevenueDays = pgView("operator_revenue_days", {
   refundedMinor: doublePrecision("refunded_minor").notNull(),
   failed: integer("failed").notNull(),
   failedMinor: doublePrecision("failed_minor").notNull(),
+  disputedMinor: doublePrecision("disputed_minor").notNull(),
 }).with({ securityInvoker: true }).as(sql`
   select (p.occurred_at at time zone 'UTC')::date as day, p.currency, coalesce(sum(p.amount_minor) filter (where p.status = 'SUCCEEDED'), 0)::double precision as collected_minor, 0::double precision as refunded_minor,
-    count(*) filter (where p.status = 'FAILED')::int as failed, coalesce(sum(p.amount_minor) filter (where p.status = 'FAILED'), 0)::double precision as failed_minor
+    count(*) filter (where p.status = 'FAILED')::int as failed, coalesce(sum(p.amount_minor) filter (where p.status = 'FAILED'), 0)::double precision as failed_minor, 0::double precision as disputed_minor
   from billing_payments p group by 1, 2
-  union all select (r.occurred_at at time zone 'UTC')::date, p.currency, 0, sum(r.amount_minor)::double precision, 0, 0 from billing_refunds r join billing_payments p on p.id = r.payment_id where r.state = 'SUCCEEDED' group by 1, 2
-  union all select e.day, e.currency, e.paid_minor::double precision, e.refunded_minor::double precision, 0, 0 from billing_erased_revenue e`);
+  union all select (r.occurred_at at time zone 'UTC')::date, p.currency, 0, sum(r.amount_minor)::double precision, 0, 0, 0 from billing_refunds r join billing_payments p on p.id = r.payment_id where r.state = 'SUCCEEDED' group by 1, 2
+  union all select (d.opened_at at time zone 'UTC')::date, d.currency, 0, 0, 0, 0, sum(d.amount_minor)::double precision from billing_disputes d where d.state in ('OPEN', 'LOST') group by 1, 2
+  union all select e.day, e.currency, e.paid_minor::double precision, e.refunded_minor::double precision, 0, 0, e.disputed_minor::double precision from billing_erased_revenue e`);
 
 /** What a business has on top of its plan, at the price of its own interval. */
 export const operatorBusinessAddons = pgView("operator_business_addons", {

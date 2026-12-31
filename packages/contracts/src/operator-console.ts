@@ -434,7 +434,8 @@ export const operatorSubscriptionCancel = z.strictObject({ requestId: z.uuid(), 
 export type OperatorSubscriptionCancel = z.output<typeof operatorSubscriptionCancel>;
 
 /** What came in and went back: payments, invoices and refunds as Stripe reports them. */
-export const operatorPaymentStatuses = ["SUCCEEDED", "PENDING", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED"] as const;
+export const operatorPaymentStatuses = ["SUCCEEDED", "PENDING", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED", "DISPUTED", "DISPUTE_LOST"] as const;
+export const operatorDisputeStates = ["INQUIRY", "OPEN", "WON", "LOST", "CLOSED"] as const;
 export const operatorInvoiceStatuses = ["OPEN", "PAID", "VOID", "UNCOLLECTIBLE"] as const;
 export const operatorRefundStates = ["UNKNOWN", "PENDING", "SUCCEEDED", "FAILED", "CANCELED"] as const;
 export const operatorPaymentSorts = ["time", "-time", "amount", "-amount", "business", "-business", "status", "-status", "invoice", "-invoice"] as const;

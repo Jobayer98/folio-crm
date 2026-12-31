@@ -1634,19 +1634,24 @@ OperatorCouponEnabledInput:
     enabled: {type: boolean}
 OperatorNetRevenueMonth:
   type: object
-  required: [month, collectedMinor, refundedMinor, netMinor]
+  required: [month, collectedMinor, refundedMinor, disputedMinor, netMinor]
   properties:
     month: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}
     collectedMinor: {type: integer, minimum: 0}
     refundedMinor: {type: integer, minimum: 0}
+    disputedMinor: {type: integer, minimum: 0}
     netMinor: {type: integer}
 OperatorNetRevenueCurrency:
   type: object
-  required: [currency, collectedMinor, refundedMinor, failed, failedMinor, outstanding, outstandingMinor, months]
+  required: [currency, collectedMinor, refundedMinor, disputedMinor, failed, failedMinor, outstanding, outstandingMinor, months]
   properties:
     currency: {type: string}
     collectedMinor: {type: integer, minimum: 0}
     refundedMinor: {type: integer, minimum: 0}
+    disputedMinor:
+      type: integer
+      minimum: 0
+      description: Taken back by banks in disputes that began in these days and are open or lost.
     failed: {type: integer, minimum: 0}
     failedMinor: {type: integer, minimum: 0}
     outstanding:
@@ -1681,14 +1686,14 @@ OperatorPayment:
     businessName: {type: string}
     invoiceId: {type: string, format: uuid, nullable: true}
     invoiceNumber: {type: string, nullable: true}
-    status: {type: string, enum: [SUCCEEDED, PENDING, FAILED, PARTIALLY_REFUNDED, REFUNDED]}
+    status: {type: string, enum: [SUCCEEDED, PENDING, FAILED, PARTIALLY_REFUNDED, REFUNDED, DISPUTED, DISPUTE_LOST]}
     currency: {type: string}
     amountMinor: {type: integer, minimum: 0}
     refundedMinor: {type: integer, minimum: 0}
     refundableMinor:
       type: integer
       minimum: 0
-      description: What can still be given back; 0 when that is less than 0.50.
+      description: What can still be given back; 0 when that is less than 0.50, and while a dispute is open or after it is lost.
     refundOpen:
       type: boolean
       description: The result of a refund is not known yet.
@@ -1782,9 +1787,24 @@ OperatorInvoiceLine:
     amountMinor: {type: integer}
     from: {type: string, format: date-time, nullable: true}
     to: {type: string, format: date-time, nullable: true}
+OperatorDispute:
+  type: object
+  required: [id, paymentId, state, currency, amountMinor, reason, respondBy, openedAt]
+  properties:
+    id: {type: string, format: uuid}
+    paymentId: {type: string, format: uuid}
+    state:
+      type: string
+      enum: [INQUIRY, OPEN, WON, LOST, CLOSED]
+      description: INQUIRY and CLOSED took no money. OPEN and LOST did, and it is not revenue. WON brought it back.
+    currency: {type: string}
+    amountMinor: {type: integer, minimum: 0}
+    reason: {type: string, nullable: true, description: The bank's reason as Stripe names it.}
+    respondBy: {type: string, format: date-time, nullable: true, description: Until when Stripe takes an answer; null when none is awaited.}
+    openedAt: {type: string, format: date-time}
 OperatorInvoice:
   type: object
-  required: [id, businessId, businessName, number, status, currency, totalMinor, dueMinor, attempts, nextAttemptAt, issuedAt, dueAt, paidAt, failedAt, failureCode, retryAskedAt, subtotalMinor, discountMinor, couponId, couponCode, couponMinor, lines, moreLines, ownerEmail, payments, refunds]
+  required: [id, businessId, businessName, number, status, currency, totalMinor, dueMinor, attempts, nextAttemptAt, issuedAt, dueAt, paidAt, failedAt, failureCode, retryAskedAt, subtotalMinor, discountMinor, couponId, couponCode, couponMinor, lines, moreLines, ownerEmail, payments, refunds, disputes]
   properties:
     id: {type: string, format: uuid}
     businessId: {type: string, format: uuid}
@@ -1825,6 +1845,7 @@ OperatorInvoice:
       description: Only for those who may see businesses.
     payments: {type: array, items: {$ref: "#/OperatorPayment"}}
     refunds: {type: array, items: {$ref: "#/OperatorRefund"}}
+    disputes: {type: array, items: {$ref: "#/OperatorDispute"}}
 OperatorInvoiceResponse:
   type: object
   required: [data]

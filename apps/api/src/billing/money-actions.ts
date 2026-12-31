@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { billingInvoices as invoices, billingPayments as payments, billingRefunds as refunds, type RefundState } from "@folio/database/schema/billing";
-import { and, eq, sql } from "drizzle-orm";
+import { billingDisputes as disputes, billingInvoices as invoices, billingPayments as payments, billingRefunds as refunds, type RefundState } from "@folio/database/schema/billing";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { Database, apiError, failureCode, log, notFound, type Transaction } from "../platform/public.js";
 import { keepRefund, moneyIsDue } from "./money.js";
 import { sendInvoiceCopy } from "./notices.js";
@@ -24,6 +24,7 @@ type Note = (tx: Transaction) => Promise<void>;
 const REPEATABLE = sql.raw("interval '10 minutes'");
 
 const unreachable = () => apiError(503, "PAYMENT_PROVIDER_UNAVAILABLE", "Stripe can't be reached, and nothing was changed. Try again in a minute.");
+const disputed = () => apiError(409, "PAYMENT_DISPUTED", "The customer disputed this payment, and the bank has taken the money back. Nothing can be refunded unless the dispute is won.");
 const tooLarge = () => apiError(409, "REFUND_TOO_LARGE", "This is more than what is left of the payment.");
 
 const digitsOf = (currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
@@ -61,6 +62,7 @@ export class MoneyActions {
       });
       if (error instanceof BillingProviderUnavailable) throw unreachable();
       if (code === "charge_already_refunded") throw tooLarge();
+      if (code === "charge_disputed") throw disputed();
       throw apiError(409, "REFUND_REFUSED", "Stripe refused this refund, and nothing was given back.", { code });
     }
   }
@@ -80,6 +82,12 @@ export class MoneyActions {
       return { state: same.state, send: same.state === "SENDING" && same.recent, chargeId };
     }
     if (payment.status !== "SUCCEEDED") throw apiError(409, "PAYMENT_NOT_REFUNDABLE", "Only a payment that succeeded can be refunded.");
+    const [taken] = await tx
+      .select({ id: disputes.id })
+      .from(disputes)
+      .where(and(eq(disputes.workspaceId, workspaceId), eq(disputes.paymentId, paymentId), inArray(disputes.state, ["OPEN", "LOST"])))
+      .limit(1);
+    if (taken) throw disputed();
     if (earlier.some(({ state }) => state === "SENDING")) throw apiError(409, "REFUND_IN_PROGRESS", "The result of an earlier refund of this payment is not known yet. Wait until it is.");
     const left = earlier.reduce((sum, { state, amountMinor: taken }) => (state === "PENDING" || state === "SUCCEEDED" ? sum - taken : sum), payment.amountMinor);
     if (amountMinor < smallestRefund(payment.currency)) throw apiError(400, "INVALID_INPUT", "Check the details and try again.", { amountMinor: "Refund at least 0.50." });

@@ -12418,12 +12418,14 @@ export interface components {
             month: string;
             collectedMinor: number;
             refundedMinor: number;
+            disputedMinor: number;
             netMinor: number;
         };
         OperatorNetRevenueCurrency: {
             currency: string;
             collectedMinor: number;
             refundedMinor: number;
+            disputedMinor: number;
             failed: number;
             failedMinor: number;
             outstanding: number;
@@ -12447,7 +12449,7 @@ export interface components {
             invoiceId: string | null;
             invoiceNumber: string | null;
             /** @enum {string} */
-            status: "SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED";
+            status: "SUCCEEDED" | "PENDING" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "DISPUTED" | "DISPUTE_LOST";
             currency: string;
             amountMinor: number;
             refundedMinor: number;
@@ -12536,6 +12538,21 @@ export interface components {
             /** Format: date-time */
             to: string | null;
         };
+        OperatorDispute: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            paymentId: string;
+            /** @enum {string} */
+            state: "INQUIRY" | "OPEN" | "WON" | "LOST" | "CLOSED";
+            currency: string;
+            amountMinor: number;
+            reason: string | null;
+            /** Format: date-time */
+            respondBy: string | null;
+            /** Format: date-time */
+            openedAt: string;
+        };
         OperatorInvoice: {
             /** Format: uuid */
             id: string;
@@ -12573,6 +12590,7 @@ export interface components {
             ownerEmail: string | null;
             payments: components["schemas"]["OperatorPayment"][];
             refunds: components["schemas"]["OperatorRefund"][];
+            disputes: components["schemas"]["OperatorDispute"][];
         };
         OperatorInvoiceResponse: {
             data: components["schemas"]["OperatorInvoice"];

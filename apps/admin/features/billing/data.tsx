@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Ban, CircleCheck, CircleSlash, CircleX, Clock, Hourglass, Undo2 } from "lucide-react";
+import { Ban, CircleCheck, CircleHelp, CircleSlash, CircleX, Clock, Hourglass, Scale, Undo2 } from "lucide-react";
 import { useCallback } from "react";
 import { Badge, type Tone } from "../../components/ui";
 import { type Schema, api } from "../../lib/api";
@@ -12,6 +12,7 @@ export type Payment = Schema["OperatorPayment"];
 export type InvoiceSummary = Schema["OperatorInvoiceSummary"];
 export type Invoice = Schema["OperatorInvoice"];
 export type Refund = Schema["OperatorRefund"];
+export type Dispute = Schema["OperatorDispute"];
 
 export const paymentStatuses = {
   SUCCEEDED: { label: "Succeeded", tone: "success", icon: CircleCheck },
@@ -19,6 +20,8 @@ export const paymentStatuses = {
   FAILED: { label: "Failed", tone: "danger", icon: CircleX },
   PARTIALLY_REFUNDED: { label: "Partly refunded", tone: "neutral", icon: Undo2 },
   REFUNDED: { label: "Refunded", tone: "neutral", icon: Undo2 },
+  DISPUTED: { label: "Disputed", tone: "warning", icon: Scale },
+  DISPUTE_LOST: { label: "Dispute lost", tone: "danger", icon: Scale },
 } as const;
 export const invoiceStatuses = {
   OPEN: { label: "Open", tone: "warning", icon: Clock },
@@ -33,6 +36,13 @@ export const refundStates = {
   FAILED: { label: "Failed", tone: "danger", icon: CircleX },
   CANCELED: { label: "Canceled", tone: "neutral", icon: CircleSlash },
 } as const;
+export const disputeStates = {
+  INQUIRY: { label: "Question from the bank", tone: "info", icon: CircleHelp },
+  OPEN: { label: "Open", tone: "warning", icon: Scale },
+  WON: { label: "Won", tone: "success", icon: CircleCheck },
+  LOST: { label: "Lost", tone: "danger", icon: CircleX },
+  CLOSED: { label: "Closed", tone: "neutral", icon: CircleSlash },
+} as const;
 const badge = ({ label, tone, icon }: { label: string; tone: Tone; icon: LucideIcon }) => (
   <Badge tone={tone} icon={icon}>
     {label}
@@ -41,6 +51,7 @@ const badge = ({ label, tone, icon }: { label: string; tone: Tone; icon: LucideI
 export const PaymentBadge = ({ status }: { status: Payment["status"] }) => badge(paymentStatuses[status]);
 export const InvoiceBadge = ({ status }: { status: InvoiceSummary["status"] }) => badge(invoiceStatuses[status]);
 export const RefundBadge = ({ state }: { state: Refund["state"] }) => badge(refundStates[state]);
+export const DisputeBadge = ({ state }: { state: Dispute["state"] }) => badge(disputeStates[state]);
 
 const reasons: Record<string, string> = {
   insufficient_funds: "Not enough funds",
@@ -53,10 +64,24 @@ const reasons: Record<string, string> = {
   lost_or_stolen_card: "The card was reported lost or stolen",
   expired_or_canceled_card: "The card has expired or was canceled",
   charge_for_pending_refund_disputed: "The customer disputed the payment",
+  charge_disputed: "The customer disputed the payment",
   NOT_SENT: "It never reached Stripe",
 };
 /** Why a payment or a refund failed; what this page does not know is shown as Stripe names it. */
 export const failureWords = (code: string | null) => (code ? (reasons[code] ?? sentence(code)) : "No reason given");
+
+const objections: Record<string, string> = {
+  fraudulent: "The cardholder did not make this payment",
+  unrecognized: "The cardholder does not recognize this payment",
+  duplicate: "Charged twice",
+  subscription_canceled: "The subscription was canceled before",
+  credit_not_processed: "A promised refund did not arrive",
+  product_not_received: "The service was not received",
+  product_unacceptable: "The service was not as described",
+  general: "No particular reason",
+};
+/** Why the customer objects; what this page does not know is shown as Stripe names it. */
+export const objectionWords = (reason: string | null) => (reason ? (objections[reason] ?? sentence(reason)) : "No reason given");
 
 const brands: Record<string, string> = { amex: "American Express", mastercard: "Mastercard", diners: "Diners Club", jcb: "JCB", unionpay: "UnionPay" };
 export function methodText({ method, cardBrand, cardLast4 }: Pick<Payment, "method" | "cardBrand" | "cardLast4">): string {

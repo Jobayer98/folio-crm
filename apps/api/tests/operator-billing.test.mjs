@@ -229,7 +229,7 @@ test("TC-OPS-012 billing and transactions", async (t) => {
     assert.equal(good(await send(viewer, "GET", "invoices/{invoiceId}/file", { path: `invoices/${invoiceId}/file` })).url, bill.invoice_pdf);
     await quiet(/^GET \/invoices\//, "before", async () => refused(await send(viewer, "GET", "invoices/{invoiceId}/file", { path: `invoices/${invoiceId}/file` }), 503, "PAYMENT_PROVIDER_UNAVAILABLE"));
     // The CRM's role sees the copies of its own workspace only, and nothing without one.
-    for (const table of ["billing_invoices", "billing_payments", "billing_refunds"]) assert.equal((await appRole.query(`select 1 from ${table}`)).rowCount, 0);
+    for (const table of ["billing_invoices", "billing_payments", "billing_refunds", "billing_disputes"]) assert.equal((await appRole.query(`select 1 from ${table}`)).rowCount, 0);
   });
 
   await t.test("AC-OPS-057 a refund is at least 0.50, at most what is left, of a succeeded payment and with a reason", async () => {
@@ -345,6 +345,104 @@ test("TC-OPS-012 billing and transactions", async (t) => {
     assert.equal((await list("payments", `?businessId=${id}`)).data[0].refundableMinor, 2000);
   });
 
+  /** What Stripe reports about a dispute, and what the worker makes of it. */
+  const report = async (type, dispute) => {
+    await deliver(stripe.disputeEvent(`charge.dispute.${type}`, dispute));
+    await settle();
+  };
+  const dollarsNow = async () => {
+    const { collectedMinor, refundedMinor, disputedMinor, months } = inCurrency(await revenue(), "USD");
+    return { disputedMinor, net: collectedMinor - refundedMinor - disputedMinor, year: months.reduce((sum, { netMinor }) => sum + netMinor, 0) };
+  };
+
+  await t.test("AC-OPS-057, AC-OPS-060 a disputed payment is no revenue and gives nothing back until the dispute is won", async () => {
+    const { id, charge, payment, bill } = await paid("Dispute Co", 2000);
+    const shown = async () => (await list("payments", `?businessId=${id}`)).data[0];
+    const before = await dollarsNow();
+    const dispute = stripe.dispute(charge);
+    assert.equal(JSON.parse(stripe.disputeEvent("charge.dispute.created", dispute).raw).data.object.customer, undefined, "the report names no customer");
+    await report("created", dispute);
+    const open = await shown();
+    assert.deepEqual([open.status, open.refundableMinor, open.refundedMinor], ["DISPUTED", 0, 0]);
+    const during = await dollarsNow();
+    assert.deepEqual([during.disputedMinor - before.disputedMinor, before.net - during.net, before.year - during.year], [2000, 2000, 2000]);
+    const sent = asked(/POST .*\/refunds$/);
+    refused(await refund(payment.id, 100), 409, "PAYMENT_DISPUTED");
+    assert.equal(asked(/POST .*\/refunds$/), sent, "Stripe is not asked");
+    const { disputes: [copy, ...more], status } = await invoice(payment.invoiceId);
+    assert.deepEqual([copy.state, copy.amountMinor, copy.currency, copy.reason, copy.paymentId, copy.respondBy, more.length, status], ["OPEN", 2000, "USD", "fraudulent", payment.id, new Date(dispute.evidence_details.due_by * 1000).toISOString(), 0, "PAID"]);
+    assert.doesNotMatch(JSON.stringify([copy, open]), /\b(du|ch|in|cus)_\w+/);
+    assert.equal((await list("payments", `?businessId=${id}&status=DISPUTED`)).total, 1);
+    assert.equal((await list("payments", `?businessId=${id}&status=SUCCEEDED`)).total, 0);
+    assert.equal((await admin.query("select state from subscriptions where workspace_id = $1", [id])).rows[0].state, "ACTIVE", "the subscription stays as it is");
+
+    await report("updated", stripe.judge(dispute, "under_review"));
+    const waiting = (await invoice(payment.invoiceId)).disputes;
+    assert.deepEqual(waiting.map(({ id: same, state, respondBy }) => [same, state, respondBy]), [[copy.id, "OPEN", null]], "answered, so nothing is awaited");
+    await report("closed", stripe.judge(dispute, "lost"));
+    assert.deepEqual([(await shown()).status, (await shown()).refundableMinor, await dollarsNow()], ["DISPUTE_LOST", 0, during]);
+    refused(await refund(payment.id, 100), 409, "PAYMENT_DISPUTED");
+    // The bank changes its mind.
+    await report("funds_reinstated", stripe.judge(dispute, "won"));
+    assert.deepEqual([(await shown()).status, (await shown()).refundableMinor, await dollarsNow()], ["SUCCEEDED", 2000, before]);
+    assert.equal(good(await refund(payment.id, 500)).state, "SUCCEEDED");
+    assert.equal(bill.status, "paid");
+  });
+
+  await t.test("a question from the bank takes nothing, and every other end of a dispute is known", async () => {
+    const { id, charge, payment } = await paid("Inquiry Co", 2000);
+    const before = await dollarsNow();
+    const dispute = stripe.dispute(charge, { status: "warning_needs_response", reason: "general" });
+    await report("created", dispute);
+    const now = async () => [(await list("payments", `?businessId=${id}`)).data[0].status, (await invoice(payment.invoiceId)).disputes[0].state, (await dollarsNow()).disputedMinor - before.disputedMinor];
+    assert.deepEqual(await now(), ["SUCCEEDED", "INQUIRY", 0]);
+    assert.ok((await invoice(payment.invoiceId)).disputes[0].respondBy, "an answer is awaited");
+    good(await refund(payment.id, 100));
+    for (const [status, ...expected] of [
+      ["warning_under_review", "PARTIALLY_REFUNDED", "INQUIRY", 0],
+      ["warning_closed", "PARTIALLY_REFUNDED", "CLOSED", 0],
+      ["prevented", "PARTIALLY_REFUNDED", "CLOSED", 0],
+      ["a_status_of_tomorrow", "DISPUTED", "OPEN", 2000],
+      ["prevented", "DISPUTE_LOST", "LOST", 2000],
+    ]) {
+      await report("updated", stripe.judge(dispute, status));
+      assert.deepEqual(await now(), expected, status);
+    }
+  });
+
+  await t.test("several disputes of one payment count each for itself, and one that took money is enough", async () => {
+    const { id, charge, payment } = await paid("Twice Co", 2000);
+    const before = await dollarsNow();
+    const [one, two] = [stripe.dispute(charge, { amount: 700 }), stripe.dispute(charge, { amount: 900 })];
+    await report("created", one);
+    const status = async () => [(await list("payments", `?businessId=${id}`)).data[0].status, (await dollarsNow()).disputedMinor - before.disputedMinor];
+    assert.deepEqual(await status(), ["DISPUTED", 1600]);
+    await report("closed", stripe.judge(one, "lost"));
+    assert.deepEqual(await status(), ["DISPUTED", 1600], "one is still open");
+    await report("closed", stripe.judge(two, "won"));
+    assert.deepEqual(await status(), ["DISPUTE_LOST", 700]);
+    refused(await refund(payment.id, 100), 409, "PAYMENT_DISPUTED");
+    assert.equal((await invoice(payment.invoiceId)).disputes.length, 2);
+  });
+
+  await t.test("a dispute that is not known here yet is refused by Stripe, and its news may come before the payment's", async () => {
+    const { payment, charge, id } = await paid("Early Co", 2000);
+    stripe.dispute(charge);
+    refused(await refund(payment.id, 100), 409, "PAYMENT_DISPUTED");
+    assert.equal(charge.amount_refunded, 0);
+    await payments.readMoneyDue();
+    assert.equal((await list("payments", `?businessId=${id}`)).data[0].status, "DISPUTED", "the refusal has the money read again");
+
+    const business = await company("Late News Co");
+    const late = stripe.collect(stripe.invoice(business.customer, { status: "open", total: 2000 }));
+    const event = stripe.disputeEvent("charge.dispute.created", stripe.dispute(late));
+    await deliver(event);
+    assert.deepEqual((await admin.query("select status, workspace_id from inbound_deliveries where external_id = $1", [event.eventId])).rows, [{ status: "REJECTED", workspace_id: null }]);
+    await deliver(stripe.event("invoice.paid", business.customer));
+    await settle();
+    assert.equal((await list("payments", `?businessId=${business.id}`)).data[0].status, "DISPUTED");
+  });
+
   await t.test("AC-OPS-059 only an open invoice can be collected, and the result appears", async () => {
     const { open, bill, id } = await unpaid("Retry Co");
     assert.deepEqual([open.failureCode, open.attempts, open.dueMinor, open.status], ["insufficient_funds", 1, 2000, "OPEN"]);
@@ -425,6 +523,10 @@ test("TC-OPS-012 billing and transactions", async (t) => {
     const old = stripe.collect(bill(first, 10_000), { created: seconds(first) });
     stripe.giveBack(old, 2500, {}, seconds(last));
     stripe.collect(bill(last, 6000), { created: seconds(last) });
+    // A dispute counts on the day it began, not on the day of its payment. One that was won took nothing.
+    const objected = stripe.collect(bill(first, 3000), { created: seconds(first) });
+    stripe.dispute(objected, { status: "lost", created: seconds(last) });
+    stripe.dispute(stripe.collect(bill(first, 800), { created: seconds(first) }), { status: "won", created: seconds(last) });
     stripe.collect(bill(last, 9_000, "jpy"), { created: seconds(last) });
     const due = bill(monthsAgo(0), 700);
     stripe.collect(due, { failure: "expired_card", created: seconds(monthsAgo(0)) });
@@ -436,13 +538,13 @@ test("TC-OPS-012 billing and transactions", async (t) => {
     const euro = inCurrency(all, "EUR");
     const month = (date) => euro.months.find((one) => one.month === date.toISOString().slice(0, 7));
     assert.equal(euro.months.length, 12);
-    assert.deepEqual(month(first), { month: first.toISOString().slice(0, 7), collectedMinor: 10_111, refundedMinor: 0, netMinor: 10_111 });
-    assert.deepEqual(month(last), { month: last.toISOString().slice(0, 7), collectedMinor: 6000, refundedMinor: 2500, netMinor: 3500 }, "a refund counts when it is made, not when the payment was");
+    assert.deepEqual(month(first), { month: first.toISOString().slice(0, 7), collectedMinor: 13_911, refundedMinor: 0, disputedMinor: 0, netMinor: 13_911 });
+    assert.deepEqual(month(last), { month: last.toISOString().slice(0, 7), collectedMinor: 6000, refundedMinor: 2500, disputedMinor: 3000, netMinor: 500 }, "a refund counts when it is made, not when the payment was");
     assert.deepEqual([euro.outstanding, euro.outstandingMinor], [1, 700]);
     assert.equal(inCurrency(all, "JPY").months.find((one) => one.month === last.toISOString().slice(0, 7)).netMinor, 9000);
     const day = last.toISOString().slice(0, 10);
     const inDay = inCurrency(await revenue(`?from=${day}&to=${day}`), "EUR");
-    assert.deepEqual([inDay.collectedMinor, inDay.refundedMinor, inDay.failed], [6000, 2500, 0]);
+    assert.deepEqual([inDay.collectedMinor, inDay.refundedMinor, inDay.disputedMinor, inDay.failed], [6000, 2500, 3000, 0]);
     const today = new Date().toISOString().slice(0, 10);
     const failed = inCurrency(await revenue(`?from=${today}&to=${today}`), "EUR");
     assert.deepEqual([failed.failed, failed.failedMinor, failed.collectedMinor], [1, 700, 0]);
@@ -452,7 +554,7 @@ test("TC-OPS-012 billing and transactions", async (t) => {
     const purger = app.get(Participants).find(ErasurePurgers, "billing.workspace");
     const removed = [];
     while (removed.at(-1) !== 0) removed.push(await purger.purge(drizzle(admin), id, 2));
-    assert.equal(await count("select (select count(*) from billing_invoices where workspace_id = $1) + (select count(*) from billing_payments where workspace_id = $1) + (select count(*) from billing_refunds where workspace_id = $1) as count", [id]), 0);
+    assert.equal(await count("select (select count(*) from billing_invoices where workspace_id = $1) + (select count(*) from billing_payments where workspace_id = $1) + (select count(*) from billing_refunds where workspace_id = $1) + (select count(*) from billing_disputes where workspace_id = $1) as count", [id]), 0);
     const after = inCurrency(await revenue(), "EUR");
     assert.deepEqual(after.months, euro.months);
     assert.equal(after.outstanding, 0);

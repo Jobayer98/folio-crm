@@ -27,6 +27,7 @@ export function fakeStripe() {
   const invoices = [];
   const charges = [];
   const refunds = [];
+  const disputes = [];
   const products = new Map();
   const prices = new Map();
   const coupons = new Map();
@@ -52,7 +53,7 @@ export function fakeStripe() {
   const state = { decline: null, silent: null };
   const collect = (invoice, { failure = null, created = now(), amount = invoice.amount_remaining, card = { brand: "visa", last4: "4242" } } = {}) => {
     const charge = {
-      id: id("ch"), object: "charge", customer: invoice.customer, created, currency: invoice.currency, amount, amount_refunded: 0, payment_intent: invoice.intent, status: failure ? "failed" : "succeeded",
+      id: id("ch"), object: "charge", customer: invoice.customer, created, currency: invoice.currency, amount, amount_refunded: 0, disputed: false, payment_intent: invoice.intent, status: failure ? "failed" : "succeeded",
       failure_code: failure ? "card_declined" : null, outcome: { reason: failure }, payment_method_details: { type: "card", card },
     };
     charges.push(charge);
@@ -324,10 +325,16 @@ export function fakeStripe() {
     }
     if (route === "GET /charges") return known(query.customer) ? paged(charges.filter((each) => each.customer === query.customer), query) : missing;
     if (route === "GET /refunds") return paged(refunds.filter((each) => each.charge === query.charge), query);
+    // As Stripe does: a dispute names its payment and never the customer, and cannot be looked up by customer.
+    if (route === "GET /disputes") {
+      assert.deepEqual(Object.keys(query).filter((name) => !["charge", "limit", "starting_after"].includes(name)), []);
+      return paged(disputes.filter((each) => each.charge === query.charge), query);
+    }
     if (route === "POST /refunds") {
       return once(headers["Idempotency-Key"], form, () => {
         const charge = charges.find((each) => each.id === form.charge);
         const left = charge.amount - charge.amount_refunded;
+        if (disputes.some((each) => each.charge === charge.id && !each.is_charge_refundable)) return refused(400, "charge_disputed");
         if (left === 0) return refused(400, "charge_already_refunded");
         if (Number(form.amount) > left) return refused(400, undefined);
         return { json: structuredClone(giveBack(charge, Number(form.amount), { folio_refund_id: form["metadata[folio_refund_id]"] })) };
@@ -395,9 +402,31 @@ export function fakeStripe() {
     invoices.push(invoice);
     return invoice;
   };
+  /** What a status means at Stripe: whether the money is away, and whether a refund is possible. */
+  const judge = (dispute, status) => {
+    const away = !status.startsWith("warning_") && status !== "won" && status !== "prevented";
+    const taken = dispute.balance_transactions.length > 0;
+    if (away && !taken) dispute.balance_transactions.push({ amount: -dispute.amount });
+    if (status === "won" && taken) dispute.balance_transactions.push({ amount: dispute.amount });
+    return Object.assign(dispute, { status, is_charge_refundable: !away });
+  };
   return {
     keys,
     http,
+    disputes,
+    /** The customer objects to a payment at the bank. */
+    dispute(charge, { status = "needs_response", amount = charge.amount, created = now(), reason = "fraudulent" } = {}) {
+      const dispute = { id: id("du"), object: "dispute", charge: charge.id, amount, currency: charge.currency, created, reason, evidence_details: { due_by: created + 7 * DAY }, balance_transactions: [] };
+      charge.disputed = true;
+      disputes.push(dispute);
+      return judge(dispute, status);
+    },
+    judge,
+    /** News about a dispute, in Stripe's shape. */
+    disputeEvent(type, dispute) {
+      const eventId = id("evt");
+      return this.event(type, undefined, { eventId, body: JSON.stringify({ id: eventId, object: "event", type, data: { object: dispute } }) });
+    },
     schedules,
     pending,
     born,

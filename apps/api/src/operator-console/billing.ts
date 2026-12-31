@@ -2,7 +2,7 @@ import {
   type OperatorFailedPaymentFilter, type OperatorFailedPaymentPage, type OperatorInvoiceFilter, type OperatorInvoicePage, type OperatorOverviewRange, type OperatorPaymentFilter, type OperatorPaymentPage, type OperatorRefundFilter,
   type OperatorRefundInput, type OperatorRefundPage, operatorListLimit,
 } from "@folio/contracts/operator-console";
-import { operatorBusinesses as businesses, operatorInvoices as invoices, operatorPayments as payments, operatorRefunds as refunds, operatorRevenueDays as revenue } from "@folio/database/schema/operator-console";
+import { operatorBusinesses as businesses, operatorDisputes as disputes, operatorInvoices as invoices, operatorPayments as payments, operatorRefunds as refunds, operatorRevenueDays as revenue } from "@folio/database/schema/operator-console";
 import { Inject, Injectable } from "@nestjs/common";
 import { type AnyColumn, type SQL, and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { MoneyActions, smallestRefund } from "../billing/public.js";
@@ -87,7 +87,7 @@ export class BillingRecords {
     @Inject(MoneyActions) private readonly money: MoneyActions,
   ) {}
 
-  /** Payments less refunds, in calendar months in UTC, for each currency on its own (BR-OPS-028). */
+  /** Payments less refunds and what disputes took, in calendar months in UTC, for each currency on its own (BR-OPS-028). */
   async revenue(query: OperatorOverviewRange): Promise<{ data: OperatorRevenue }> {
     const now = new Date();
     const { from, to } = rangeOf(query, now);
@@ -95,13 +95,13 @@ export class BillingRecords {
     return this.console.run(async (tx) => {
       const sum = (column: AnyColumn) => sql<number>`coalesce(sum(${column}), 0)::double precision`;
       const inDays = await tx
-        .select({ currency: revenue.currency, collectedMinor: sum(revenue.collectedMinor), refundedMinor: sum(revenue.refundedMinor), failed: sql<number>`sum(${revenue.failed})::int`, failedMinor: sum(revenue.failedMinor) })
+        .select({ currency: revenue.currency, collectedMinor: sum(revenue.collectedMinor), refundedMinor: sum(revenue.refundedMinor), disputedMinor: sum(revenue.disputedMinor), failed: sql<number>`sum(${revenue.failed})::int`, failedMinor: sum(revenue.failedMinor) })
         .from(revenue)
         .where(sql`${revenue.day} between ${from} and ${to}`)
         .groupBy(revenue.currency);
       const month = sql<string>`to_char(${revenue.day}, 'YYYY-MM')`;
       const perMonth = await tx
-        .select({ month, currency: revenue.currency, collectedMinor: sum(revenue.collectedMinor), refundedMinor: sum(revenue.refundedMinor) })
+        .select({ month, currency: revenue.currency, collectedMinor: sum(revenue.collectedMinor), refundedMinor: sum(revenue.refundedMinor), disputedMinor: sum(revenue.disputedMinor) })
         .from(revenue)
         .where(sql`${revenue.day} >= ${`${months[0]}-01`}`)
         .groupBy(sql`1`, revenue.currency);
@@ -111,7 +111,7 @@ export class BillingRecords {
         .where(eq(invoices.status, "OPEN"))
         .groupBy(invoices.currency);
       const currencies = [...new Set([...inDays, ...perMonth, ...open].map(({ currency }) => currency))].sort();
-      const none = { collectedMinor: 0, refundedMinor: 0, failed: 0, failedMinor: 0 };
+      const none = { collectedMinor: 0, refundedMinor: 0, disputedMinor: 0, failed: 0, failedMinor: 0 };
       return {
         data: {
           range: { from, to },
@@ -120,8 +120,8 @@ export class BillingRecords {
             return {
               ...none, ...inDays.find((row) => row.currency === currency), currency, outstanding, outstandingMinor,
               months: months.map((name) => {
-                const { collectedMinor, refundedMinor } = perMonth.find((row) => row.month === name && row.currency === currency) ?? none;
-                return { month: name, collectedMinor, refundedMinor, netMinor: collectedMinor - refundedMinor };
+                const { collectedMinor, refundedMinor, disputedMinor } = perMonth.find((row) => row.month === name && row.currency === currency) ?? none;
+                return { month: name, collectedMinor, refundedMinor, disputedMinor, netMinor: collectedMinor - refundedMinor - disputedMinor };
               }),
             };
           }),
@@ -183,9 +183,11 @@ export class BillingRecords {
       const [business] = permissions.has("businesses.view") ? await tx.select({ email: businesses.ownerEmail }).from(businesses).where(eq(businesses.id, row.businessId)) : [];
       const attempts = await tx.select().from(payments).where(eq(payments.invoiceId, id)).orderBy(desc(payments.occurredAt), asc(payments.id));
       const returned = await tx.select().from(refunds).where(eq(refunds.invoiceId, id)).orderBy(desc(refunds.occurredAt), asc(refunds.id));
+      const objections = await tx.select().from(disputes).where(eq(disputes.invoiceId, id)).orderBy(desc(disputes.openedAt), asc(disputes.id));
       const { subtotalMinor, discountMinor, couponId, couponCode, couponMinor, lines, moreLines } = row;
       return {
-        data: { ...invoiceSummary(row), subtotalMinor, discountMinor, couponId, couponCode, couponMinor, lines, moreLines, ownerEmail: business?.email ?? null, payments: attempts.map(payment), refunds: returned.map(refund) },
+        data: { ...invoiceSummary(row), subtotalMinor, discountMinor, couponId, couponCode, couponMinor, lines, moreLines, ownerEmail: business?.email ?? null, payments: attempts.map(payment), refunds: returned.map(refund),
+          disputes: objections.map(({ invoiceId: _invoiceId, respondBy, openedAt, ...row }) => ({ ...row, respondBy: iso(respondBy), openedAt: openedAt.toISOString() })) },
       };
     });
   }
