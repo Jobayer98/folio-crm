@@ -28,6 +28,7 @@ const messages: Record<string, string> = {
   FORBIDDEN: "You do not have permission to do this.",
   WORKSPACE_SUSPENDED: "Folio suspended this workspace. Its Owner can sort this out with Folio.",
   WORKSPACE_LOCKED: "This workspace is read-only until its subscription is paid. Nothing is lost, and you can still read and export.",
+  MODULE_NOT_INCLUDED: "Your plan does not include this. An Owner can change the plan under Settings → Billing.",
   SEAT_LIMIT: "Every seat of your plan is taken. Remove a member or choose a larger plan, then try again.",
   PLAN_LIMIT: "Your plan has no room for more of these. Remove or pause one, or choose a larger plan.",
   BILLING_OFF: "This server does not use billing.",

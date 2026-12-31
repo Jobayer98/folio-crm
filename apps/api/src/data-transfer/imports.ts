@@ -18,9 +18,10 @@ import {
   type Transaction,
   toCsv,
 } from "../platform/public.js";
-import { MemberDirectory, isActiveMember, isAdministrator, resolveActor, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, assertOpen, isActiveMember, isAdministrator, resolveActor, type ActorContext } from "../tenancy/public.js";
 import { CsvProblem, parseCsv } from "./csv.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
+import { moduleOf } from "./exports.js";
 import { ImportRunner, mayImport } from "./process.js";
 import type { ImportJobView, ImportListResponse, ImportMappingView, ImportRowListResponse, ImportSummary } from "./types.js";
 import type { Upload } from "./upload.js";
@@ -103,7 +104,7 @@ export class Imports {
     const digest = createHash("sha256").update(bytes).digest("hex");
     const stored = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
       const caller = await member(tx, actor);
-      if (!mayImport(caller, { entity: upload.entity, mapping: null })) throw notImportable();
+      assertMayImport(caller, { entity: upload.entity, mapping: null });
       return idempotent(
         tx,
         {
@@ -349,7 +350,7 @@ export class Imports {
       throw apiError(403, "FORBIDDEN", "Only the member who uploaded this file can change its import.");
     }
     // The mapping counts when the import runs; saving a new one checks it on its own.
-    if (!mayImport(caller, { entity: job.entity, mapping: states === remappable ? null : job.mapping })) throw notImportable();
+    assertMayImport(caller, { entity: job.entity, mapping: states === remappable ? null : job.mapping });
     if (job.version !== version) throw versionConflict();
     if (!states.includes(job.status)) throw invalidTransition();
     return job;
@@ -462,6 +463,12 @@ function rowCursor(value: string, workspaceId: string, filter: string): number {
     throw invalidCursor();
   }
   return cursor.r;
+}
+
+/** Throws 402 or 404 when the module of the records is closed (BR-OPS-029), and 403 when the member may not create them. */
+function assertMayImport(caller: ActorContext, job: Pick<JobRow, "entity" | "mapping">) {
+  assertOpen(caller, moduleOf[job.entity]);
+  if (!mayImport(caller, job)) throw notImportable();
 }
 
 function seesAll(caller: ActorContext) {

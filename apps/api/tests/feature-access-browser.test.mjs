@@ -108,5 +108,21 @@ test("TC-OPS-014 the CRM shows only the modules of the plan", async (t) => {
     await page.context().close();
   });
 
+  await t.test("AC-OPS-067 importing leads without leads in the plan says that it is the plan", async () => {
+    await sellPlan(admin, { code: "lists", name: "Lists", price: 700, entitlements: { seats: 5 }, modules: ["contacts", "imports"] });
+    await admin.query("update subscriptions set plan_code = 'lists', plan_version_id = (select id from billing_plan_versions where plan_code = 'lists' and state = 'PUBLISHED') where workspace_id = $1", [id]);
+    const page = await open(olga);
+    await page.goto(at("/imports/new?entity=LEAD"));
+    await page.locator("#import-file").setInputFiles({ name: "leads.csv", mimeType: "text/csv", buffer: Buffer.from("Last name,Email\nLovelace,ada@example.com\n") });
+    await page.getByRole("button", { name: "Upload and continue" }).click();
+    await page.getByRole("alert").filter({ hasText: "Your plan does not include this. An Owner can change the plan under Settings → Billing." }).waitFor();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settled(page.locator("main"));
+      if (shots) await page.screenshot({ path: join(shots, `crm-import-closed-${width}.png`) });
+    }
+    await page.context().close();
+  });
+
   assert.deepEqual(problems, []);
 });

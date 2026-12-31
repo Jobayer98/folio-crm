@@ -45,7 +45,8 @@ class ExporterGone extends Error {}
 type JobRow = typeof exportJobs.$inferSelect;
 const plural: Record<ExportEntity, string> = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals" };
 const readPermission = { LEAD: "leads.read", CONTACT: "contacts.read", COMPANY: "companies.read", DEAL: "deals.read" } as const;
-const moduleOf = { LEAD: "leads", CONTACT: "contacts", COMPANY: "contacts", DEAL: "deals" } as const;
+/** The module that has the records of each kind. */
+export const moduleOf = { LEAD: "leads", CONTACT: "contacts", COMPANY: "contacts", DEAL: "deals" } as const;
 
 /** What `create` answers: the file itself for a small list, or the job that will store it. */
 export type CreatedExport = { kind: "stream"; fileName: string; lines: AsyncIterable<string> } | { kind: "job"; job: ExportJobView };
