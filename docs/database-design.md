@@ -55,6 +55,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Billing (MOD-BIL, from M24) | `billing_plans`, `billing_plan_versions`, `billing_addons`, `billing_coupons`, `billing_coupon_plans` (no tenant, read-only to the application; written by `folio_operator`, D217, D218), `billing_redemptions`, `subscriptions`, `subscription_addons`, `usage_meters`, `billing_events`, `billing_invoices`, `billing_payments`, `billing_refunds`, `billing_disputes`, `billing_erased_revenue` (no tenant), `subscription_events` ([specification](modules/billing/specification.md#f-database-design)) |
 | Files (MOD-FIL, from M17) | `files` ([specification](modules/files/specification.md#f-database-design)) |
 | Sales operations (MOD-SOP, from M21) | `products`, `quotes`, `quote_lines`, `quote_share_links`, `quote_number_sequences`, `sales_targets` ([specification](modules/sales-operations/specification.md#f-database-design)) |
+| Calendar (MOD-CAL, from M26) | `meetings`, `meeting_attendees`, `availability` ([specification](modules/calendar/specification.md#f-database-design)) |
 
 Analytics and Health own no tables. Aggregates, relationships, lifecycles and invariants (`BR-*`) are in the [domain model](architecture/domain-model.md).
 
