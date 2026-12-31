@@ -48,7 +48,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 |---|---|
 | Range | 7, 30 (default), 90, 365 days or own dates; change against the period before; "Export summary" |
 | Metrics | Total businesses, active businesses, active subscriptions, trials, MRR, active users, new registrations; each opens its list |
-| Needs attention | Open incidents, dead jobs, past-due subscriptions with the unpaid sum of their open invoices, access requests waiting (C17), tickets without assignee, trials ending in 3 days. Empty: "Nothing needs attention" |
+| Needs attention | Open incidents, dead jobs, past-due subscriptions with the unpaid sum of their open invoices, access requests waiting, tickets without assignee, trials ending in 3 days. Empty: "Nothing needs attention" |
 | Charts | MRR for 12 months; businesses gained and lost; subscriptions by plan. Each can be read as a table |
 | Lists | System health, 6 latest registrations, 6 latest administrator actions |
 | By role | Only the parts of the role's areas. A figure that nobody measured says "Not measured", never 0 |
@@ -61,7 +61,7 @@ Authoritative for: what each screen shows and does. Rules are in the [specificat
 | Metrics | All, active, suspended, in trial (with those ending in 7 days), past due |
 | Columns | Business, owner, plan, members, business status, subscription, registered, last activity. No count of workspaces: always one (D210) |
 | Filters | Plan, business status, subscription, registered |
-| Row actions | View, review activity, suspend or reactivate; manage subscription, request support access with C17 |
+| Row actions | View, review activity, suspend or reactivate; manage subscription, request support access |
 
 | Tab of a business | Contents |
 |---|---|
@@ -223,7 +223,7 @@ Incoming only: Folio sends no webhooks, and it stores neither HTTP code nor head
 | Screen | Contents |
 |---|---|
 | Tickets | Built (D228). Metrics: open, unassigned, urgent, waiting for the customer. Columns: number, subject, business, requester, category, priority, status, assignee, updated |
-| Ticket | Built (D228). Conversation, internal notes in another color, business and subscription at a glance; reply, note; status, priority and assignee are saved together with "Save changes". "Request access" comes with C17 |
+| Ticket | Built (D228). Conversation, internal notes in another color, business and subscription at a glance; reply, note; status, priority and assignee are saved together with "Save changes". "Request access" opens the request with this ticket |
 | Access requests | Number, business, scopes, duration, state, requested by, ends; filters by state |
 | Access request | Reason, scopes, decision and by whom, time left, what was opened; open a scope, end access, withdraw |
 

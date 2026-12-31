@@ -230,6 +230,7 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `workspace.settings.update` | ✓ | ✓ | | |
 | `workspace.erase` | ✓ | | | |
 | `workspace.mfa.manage` (from M23, Identity BR-IDN-011) | ✓ | | | |
+| `support.access.decide` (Operator console BR-OPS-040) | ✓ | | | |
 | `members.read` | ✓ | ✓ | ✓ | ✓ |
 | `members.email.read` | ✓ | ✓ | | |
 | `members.role.update` | ✓ (any role) | ✓ (between Manager and Rep only; see note) | | |
