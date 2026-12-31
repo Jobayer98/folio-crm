@@ -6821,3 +6821,27 @@ Baseline `f7cb594`. The owner approved phase 2 (M34-C08 to C11) and D232 the sam
 **Uncommitted, not from this work.** `.env.example`, `apps/admin/AGENTS.md`, `apps/web/AGENTS.md`.
 
 **Next step.** The owner reviews D233 and phase 3.
+
+### 2026-12-31 · M34-C10 follow-up · Notice to staff about a dispute (D234) · REVIEW
+
+Baseline `5fdaede`. The owner accepted D233 and ordered this. Migration 0100 (one more allowed kind). No new dependency. Not pushed.
+
+**Built.** Staff who may see billing get a notice in the bell, and by email unless they switch it off, when a dispute or a bank's question waits for an answer.
+
+**Files.** `apps/api/src/operator-console` (`notices.ts`, `mail.ts`, types), `apps/api/src/billing` (`public.ts`, `notice-mail.ts`: the amount formatter is shared), `apps/admin` (bell, account settings), `packages/contracts`, `packages/database`, operator console YAML with generated files, tests, living documents.
+
+| Check | Result |
+|---|---|
+| Notices, account, overview, tickets, access, billing notices, billing tests | First run 86 of 90: two tests failed, each counted with its file. After the corrections below, the two files pass, 29 of 29 |
+| `operator-overview-browser`, `operator-console-browser` | 22 of 22; bell at 1440 px and account settings at 390 px read in screenshots |
+| Database package | 7 of 7 |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass |
+| `api:diff HEAD` | 2 breaking changes, both intended: required `disputes` in the email choices, new notice kind. The only client is the admin site, released together. An admin page left open during the release must be reloaded before saving the choices |
+
+**Corrections in tests.** The new notice test left an extra administrator behind. The ticket test failed once and passed on repeat; the likely cause is the worker's own round after 60 seconds on a slow run. It now clears notices before its rounds; the assertions are unchanged.
+
+**Not run.** The full suites; a real email about a real dispute at Stripe.
+
+**Manual test.** `pnpm db:migrate`, start the API and worker, pay a test checkout with `4000 0000 0000 0259`. Within about a minute after the dispute arrives, the bell shows "Disputed payment, answer needed" and Mailpit holds the email.
+
+**Next step.** The owner reviews D234 and phase 3.

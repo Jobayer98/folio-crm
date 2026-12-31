@@ -4070,4 +4070,22 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 **Consequences.** Migration 0099. The webhook endpoint needs five more events and a restricted key needs to read disputes ([Stripe note](integrations/providers/stripe.md)). API answers have new payment statuses; the only client is Folio's own admin site. Closes the open item of D220.
 
+**Status.** Accepted by the owner on 2026-12-31.
+
+## D234 · Notice to staff about a dispute · 2026-12-31
+
+**Context.** The owner accepted D233 and ordered the notice it left out. A dispute that nobody answers in time is lost.
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | When | While Stripe waits for an answer and the date has not passed, however old the dispute is. Not for one that is answered or over |
+| 2 | How often | Once per dispute. A question of the bank that becomes a dispute is told again |
+| 3 | Who | Staff who may see billing |
+| 4 | Email | Yes, on until somebody switches it off under Account settings ("Disputed payments"). Not sent if the dispute was answered meanwhile |
+| 5 | Content | Amount, date and a link to the invoice. No name of a business in the email |
+
+**Not built.** A reminder shortly before the date.
+
+**Consequences.** Migration 0100. Saving the email choices needs the new field `disputes`; the only client is Folio's own admin site.
+
 **Status.** In review.
