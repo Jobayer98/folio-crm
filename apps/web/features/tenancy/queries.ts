@@ -10,6 +10,7 @@ export const keys = {
   workspaces: (userId: string) => ["identity", userId, "workspaces"] as const,
   workspace: (userId: string, id: string) => ["identity", userId, "workspace", id] as const,
   settings: (userId: string, id: string) => ["identity", userId, "workspace", id, "settings"] as const,
+  mfaPolicy: (userId: string, id: string) => ["identity", userId, "workspace", id, "mfa-policy"] as const,
   suspension: (userId: string, id: string) => ["identity", userId, "workspace", id, "suspension"] as const,
   membership: (userId: string, id: string) => ["identity", userId, "workspace", id, "membership"] as const,
   members: (userId: string, id: string) => ["identity", userId, "workspace", id, "members"] as const,
@@ -68,6 +69,38 @@ export function useSuspended(id: string): boolean {
   const listed = useWorkspaces().data?.find((workspace) => workspace.id === id);
   const { error } = useMembership(id);
   return Boolean(listed?.suspended && !listed.erasureRequested) || (error instanceof ApiFailure && error.code === "WORKSPACE_SUSPENDED");
+}
+
+/**
+ * Whether the workspace is closed to this member until they set up two-step sign-in (BR-IDN-011). `accepted` once it
+ * opens; `reopen` forgets every refused answer of the workspace and asks again.
+ */
+export function useMfaRefusal(id: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const { data, error } = useMembership(id);
+  return {
+    refused: error instanceof ApiFailure && error.code === "MFA_SETUP_REQUIRED",
+    accepted: data !== undefined && error === null,
+    reopen: () => void client.resetQueries({ queryKey: keys.workspace(identity.id, id) }),
+  };
+}
+
+/** The rule itself, for an Owner. */
+export function useMfaPolicy(id: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: keys.mfaPolicy(identity.id, id), queryFn: ({ signal }) => tenancyApi.getMfaPolicy(id, signal), staleTime: 0 });
+}
+
+export function useSetMfaPolicy(id: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (requireMfa: boolean) => tenancyApi.setMfaPolicy(id, requireMfa),
+    onSuccess: (policy) => client.setQueryData(keys.mfaPolicy(identity.id, id), policy),
+    // Refused: somebody's sign-in or role is not what the page shows.
+    onError: () => client.invalidateQueries({ queryKey: keys.mfaPolicy(identity.id, id) }),
+  });
 }
 
 /** Since when, and who can help. Asked again now and then, so that the workspace opens once it is reactivated. */

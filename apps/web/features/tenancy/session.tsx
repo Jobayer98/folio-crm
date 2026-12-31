@@ -36,9 +36,16 @@ function makeClient() {
     if (error instanceof ApiFailure && error.code === "MODULE_NOT_INCLUDED")
       void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[4] === "membership" }, { cancelRefetch: false });
   };
+  // The workspace began to require two-step sign-in, or it was turned off elsewhere: the membership is refused too, and
+  // the set-up then takes the page's place. The membership's own refusal is that answer already.
+  const onQueryError = (error: unknown, refused?: readonly unknown[]) => {
+    onError(error);
+    if (error instanceof ApiFailure && error.code === "MFA_SETUP_REQUIRED" && refused?.[4] !== "membership")
+      void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[4] === "membership" }, { cancelRefetch: false });
+  };
   const client = new QueryClient({
-    queryCache: new QueryCache({ onError }),
-    mutationCache: new MutationCache({ onError }),
+    queryCache: new QueryCache({ onError: (error, query) => onQueryError(error, query.queryKey) }),
+    mutationCache: new MutationCache({ onError: (error) => onQueryError(error) }),
     defaultOptions: {
       queries: {
         // API failures are answers (404, 403); only network failures are worth one silent retry.

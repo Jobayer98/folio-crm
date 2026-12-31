@@ -3,6 +3,7 @@ import { announceSessionChange, loadSession } from "../auth/public";
 import { ownedWorkspaceCap } from "./labels";
 
 export type Schema = components["schemas"];
+export type MfaPolicy = Schema["WorkspaceMfaPolicy"];
 export type Workspace = Schema["Workspace"];
 export type WorkspaceSummary = Schema["WorkspaceSummary"];
 export type Membership = Schema["MyMembership"];
@@ -28,6 +29,9 @@ const messages: Record<string, string> = {
   FORBIDDEN: "You do not have permission to do this.",
   DEMO_READ_ONLY: "The demo can't be changed. Create your own account to try this.",
   INVALID_CODE: "That code is not correct, or it was used already. Wait for the next one and try again.",
+  MFA_SETUP_REQUIRED: "This workspace requires two-step sign-in. Turn it on for your account to continue.",
+  OWNER_MFA_NEEDED: "Turn on two-step sign-in for your own account first.",
+  DEMO_MEMBER: "This workspace is open to visitors of the demo, who can't use two-step sign-in. It can't be required here.",
   MFA_ALREADY_ON: "Two-step sign-in is already on.",
   MFA_NOT_ON: "Two-step sign-in is off already.",
   MFA_NOT_STARTED: "Start the set-up again to get a new key.",
@@ -235,6 +239,10 @@ export const tenancyApi = {
     request<Schema["WorkspaceResponse"]>(`/api/v1/workspaces/${id}`, { method: "PATCH", body: input }).then(
       (r) => r.data,
     ),
+  getMfaPolicy: (id: string, signal?: AbortSignal) =>
+    request<Schema["WorkspaceMfaPolicyResponse"]>(`/api/v1/workspaces/${id}/settings`, { signal }).then((r) => r.data),
+  setMfaPolicy: (id: string, requireMfa: boolean) =>
+    request<Schema["WorkspaceMfaPolicyResponse"]>(`/api/v1/workspaces/${id}/settings`, { method: "PATCH", body: { requireMfa } }).then((r) => r.data),
   getSuspension: (id: string, signal?: AbortSignal) =>
     request<Schema["WorkspaceSuspensionResponse"]>(`/api/v1/workspaces/${id}/suspension`, { signal }).then((r) => r.data),
   getMyMembership: (id: string, signal?: AbortSignal) =>

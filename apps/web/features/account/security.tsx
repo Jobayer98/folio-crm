@@ -1,7 +1,7 @@
 "use client";
 import { Eye, ShieldCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CopyField } from "../../components/shared/copy-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
@@ -50,9 +50,34 @@ export function AccountSecuritySkeleton() {
 
 /** Your account → Security: two-step sign-in with an authenticator app, and its recovery codes. */
 export function AccountSecurity() {
+  return (
+    <div className="grid min-w-0 max-w-content gap-6">
+      <PageHeader title="Security" description={securityDescription} />
+      <TwoStepSignIn />
+    </div>
+  );
+}
+
+/**
+ * Turning it on and off, and its recovery codes. `onBusy` says when a key or codes are on the screen that leaving would
+ * lose; pass a stable function.
+ */
+export function TwoStepSignIn({ onBusy }: { onBusy?: (busy: boolean) => void }) {
   const { identity } = useSession();
   const status = useMfaStatus();
+  const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [codes, setCodes] = useState<readonly string[] | null>(null);
+  // A key counts only until it is on, which another tab can have done.
+  const busy = codes !== null || (setup !== null && !status.data?.enabled);
+  useEffect(() => onBusy?.(busy), [onBusy, busy]);
+  const turnedOff = (message: string) => {
+    setSetup(null);
+    setToast(message);
+  };
+  const showCodes = (made: readonly string[]) => {
+    setCodes(made);
+    setSetup(null);
+  };
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
   const scope = failureScope(status);
@@ -92,22 +117,20 @@ export function AccountSecurity() {
     return (
       <>
         {scope === "refresh" && <RefreshFailure requestId={failureReference(status.error)} onRetry={() => void status.refetch()} />}
-        {status.data.enabled ? <TurnedOn status={status.data} onCodes={setCodes} onDone={setToast} /> : <TurnedOff onCodes={setCodes} />}
+        {status.data.enabled ? <TurnedOn status={status.data} onCodes={showCodes} onDone={turnedOff} /> : <TurnedOff setup={setup} onSetup={setSetup} onCodes={showCodes} />}
       </>
     );
   };
   return (
-    <div className="grid min-w-0 max-w-content gap-6">
-      <PageHeader title="Security" description={securityDescription} />
+    <>
       {content()}
       <Toast message={toast} onDismiss={dismiss} />
-    </div>
+    </>
   );
 }
 
-function TurnedOff({ onCodes }: { onCodes: (codes: readonly string[]) => void }) {
-  const [setup, setSetup] = useState<MfaSetup | null>(null);
-  const start = useMfaCommand(() => accountApi.start(), setSetup);
+function TurnedOff({ setup, onSetup, onCodes }: { setup: MfaSetup | null; onSetup: (setup: MfaSetup | null) => void; onCodes: (codes: readonly string[]) => void }) {
+  const start = useMfaCommand(() => accountApi.start(), onSetup);
   const confirm = useMfaCommand(accountApi.confirm, onCodes);
   if (!setup) {
     return (
@@ -149,7 +172,7 @@ function TurnedOff({ onCodes }: { onCodes: (codes: readonly string[]) => void })
                   disabled={confirm.isPending}
                   onClick={() => {
                     confirm.reset();
-                    setSetup(null);
+                    onSetup(null);
                   }}
                 >
                   Cancel
@@ -196,7 +219,7 @@ function TurnedOn({ status, onCodes, onDone }: { status: MfaStatus; onCodes: (co
         <CodeDialog
           danger
           title="Turn off two-step sign-in"
-          description="Your password alone will open your account again, and your other devices are signed out."
+          description="Your password alone will open your account again, and your other devices are signed out. A workspace that requires two-step sign-in closes to you until you turn it on again."
           action={accountApi.disable}
           label="Turn off"
           pendingLabel="Turning off…"

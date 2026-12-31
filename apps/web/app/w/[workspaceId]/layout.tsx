@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MfaGate } from "../../../features/account/public";
 import { GlobalSearch } from "../../../features/analytics/public";
 import { AnnouncementBanner } from "../../../features/announcements/public";
 import { BillingBanner } from "../../../features/billing/public";
@@ -25,8 +26,10 @@ const Banners = () => (
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
-    <AppShell search={<GlobalSearch />} actions={<Actions />} banner={<Banners />}>
-      {children}
-    </AppShell>
+    <MfaGate>
+      <AppShell search={<GlobalSearch />} actions={<Actions />} banner={<Banners />}>
+        {children}
+      </AppShell>
+    </MfaGate>
   );
 }

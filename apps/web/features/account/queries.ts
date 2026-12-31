@@ -5,9 +5,10 @@ import { accountApi } from "./api";
 
 const statusKey = (userId: string) => ["identity", userId, "mfa"] as const;
 
-export function useMfaStatus() {
+/** `fresh` asks again even when an answer was just read. */
+export function useMfaStatus({ fresh = false } = {}) {
   const { identity } = useSession();
-  return useQuery({ queryKey: statusKey(identity.id), queryFn: ({ signal }) => accountApi.status(signal) });
+  return useQuery({ queryKey: statusKey(identity.id), queryFn: ({ signal }) => accountApi.status(signal), refetchOnMount: fresh ? "always" : true });
 }
 
 /**
@@ -17,7 +18,11 @@ export function useMfaStatus() {
 export function useMfaCommand<Input, Answer>(run: (input: Input) => Promise<Answer>, onAnswer: (answer: Answer) => void) {
   const client = useQueryClient();
   const { identity } = useSession();
-  const refresh = () => client.invalidateQueries({ queryKey: statusKey(identity.id) });
+  const refresh = () => {
+    // Whether a workspace that requires it opens can have changed as well.
+    void client.invalidateQueries({ predicate: ({ queryKey }) => queryKey[2] === "workspace" && queryKey[4] === "membership" });
+    return client.invalidateQueries({ queryKey: statusKey(identity.id) });
+  };
   return useMutation({
     mutationFn: run,
     gcTime: 0,
