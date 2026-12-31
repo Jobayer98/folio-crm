@@ -431,6 +431,8 @@ paths:
     $ref: "./modules/tenancy/paths.yaml#/workspaces"
   "/api/v1/workspaces/{workspaceId}":
     $ref: "./modules/tenancy/paths.yaml#/workspace"
+  "/api/v1/workspaces/{workspaceId}/settings":
+    $ref: "./modules/tenancy/paths.yaml#/workspaceMfaPolicy"
   "/api/v1/workspaces/{workspaceId}/suspension":
     $ref: "./modules/tenancy/paths.yaml#/workspaceSuspension"
   "/api/v1/workspaces/{workspaceId}/erasure":

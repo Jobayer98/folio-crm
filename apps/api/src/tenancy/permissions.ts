@@ -27,6 +27,8 @@ const matrix = {
   "workspace.settings.read": ALL,
   "workspace.settings.update": OWNER_ADMIN,
   "workspace.erase": ["OWNER"],
+  // BR-IDN-011; not delegable
+  "workspace.mfa.manage": ["OWNER"],
   "members.read": ALL,
   "members.email.read": OWNER_ADMIN,
   "members.role.update": OWNER_ADMIN,

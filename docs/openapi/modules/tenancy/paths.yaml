@@ -158,6 +158,92 @@ workspace:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+workspaceMfaPolicy:
+  get:
+    tags: [tenancy]
+    operationId: getWorkspaceMfaPolicy
+    summary: Read whether members need two-step sign-in, and who has none
+    description: >-
+      Requires workspace.mfa.manage (Owner only; other roles get 403). Answers whether the workspace requires two-step
+      sign-in, whether the caller has it, and the names of active members who don't (BR-IDN-011). Reject query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The policy as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceMfaPolicyResponse"}
+            example: {data: {requireMfa: true, ownMfa: true, memberCount: 6, missingCount: 2, missing: ["Ada Park", "Sam Lee"]}}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  patch:
+    tags: [tenancy]
+    operationId: setWorkspaceMfaPolicy
+    summary: Require two-step sign-in of every member, or stop requiring it
+    description: >-
+      Workspace-scoped command. Requires workspace.mfa.manage (Owner only; other roles get 403), the configured Origin
+      and CSRF proof. While it is required, every route of the workspace answers 403 MFA_SETUP_REQUIRED to a member
+      without two-step sign-in, from their next request; other workspaces and API keys are unaffected (BR-IDN-011). Turning
+      it on returns 409 OWNER_MFA_NEEDED while the caller has no two-step sign-in, and 409 DEMO_MEMBER while the shared
+      demo account is a member. Setting the current value changes nothing. Audited as workspace.mfa-required-changed.
+      JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/WorkspaceMfaPolicyInput"}
+          example: {requireMfa: true}
+    responses:
+      "200":
+        description: The policy as it is now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WorkspaceMfaPolicyResponse"}
+            example: {data: {requireMfa: true, ownMfa: true, memberCount: 6, missingCount: 2, missing: ["Ada Park", "Sam Lee"]}}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
 workspaceSuspension:
   get:
     tags: [tenancy]

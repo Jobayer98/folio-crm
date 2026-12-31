@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { readDemoVisitor } from "@folio/config/env";
 import { users } from "@folio/database/schema/auth";
 import { eq, inArray } from "drizzle-orm";
 import { Database, type Transaction } from "../platform/public.js";
@@ -16,6 +17,8 @@ export interface UserDescription {
  */
 @Injectable()
 export class IdentityDirectory {
+  private readonly demoVisitor = readDemoVisitor(process.env);
+
   constructor(@Inject(Database) private readonly database: Database) {}
 
   /** Pass `tx` inside a unit of work, so it does not wait for a second connection. */
@@ -28,6 +31,13 @@ export class IdentityDirectory {
         .where(inArray(users.id, [...new Set(ids)]));
     const rows = await (tx ? read(tx) : this.database.run({}, read));
     return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  /** The shared demo account (BR-IDN-012), read in the caller's unit of work; null when this server has none. */
+  async demoVisitorId(tx: Transaction): Promise<string | null> {
+    if (!this.demoVisitor) return null;
+    const [row] = await tx.select({ id: users.id }).from(users).where(eq(users.normalizedEmail, this.demoVisitor));
+    return row?.id ?? null;
   }
 
   /** An account's address, read in the caller's unit of work; null for an unknown ID. */

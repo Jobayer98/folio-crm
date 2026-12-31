@@ -9,7 +9,7 @@ import { IdentityDirectory, RequestAuthentication } from "../auth/public.js";
 import { Database, RateLimiter, WorkspaceErasure, apiError, notFound, outbox } from "../platform/public.js";
 import { erasureRequested } from "./erasure-mail.js";
 import { can } from "./permissions.js";
-import { reconfirmActor, type ActorContext } from "./pipeline.js";
+import { assertMfaPolicy, reconfirmActor, type ActorContext } from "./pipeline.js";
 
 /** Initial limit, accepted with the specification and tunable from observed traffic. */
 const REQUEST_LIMIT = { max: 5, windowSeconds: 3600 };
@@ -86,7 +86,7 @@ export class Erasure {
     const { userId } = await this.auth.authenticate(req);
     await this.database.run({ workspaceId }, async (tx) => {
       const [current] = await tx
-        .select({ status: workspaces.status, startedAt: workspaces.erasureStartedAt })
+        .select({ status: workspaces.status, startedAt: workspaces.erasureStartedAt, requireMfa: workspaces.requireMfa })
         .from(workspaces)
         .where(eq(workspaces.id, workspaceId))
         .for("update");
@@ -97,6 +97,7 @@ export class Erasure {
             .where(and(eq(memberships.workspaceId, workspaceId), eq(memberships.userId, userId), eq(memberships.status, "ACTIVE")))
         : [];
       if (!current || !member) throw notFound();
+      await assertMfaPolicy(tx, current.requireMfa, userId);
       if (!can({ role: member.role as WorkspaceRole }, "workspace.erase")) throw forbidden();
       if (current.status !== "ERASURE_REQUESTED") throw apiError(409, "NOT_REQUESTED", "Erasure of this workspace is not requested.");
       if (current.startedAt) throw apiError(409, "ERASURE_STARTED", "Erasure has started and can no longer be cancelled.");
