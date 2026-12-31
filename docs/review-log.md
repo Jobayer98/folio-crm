@@ -6867,3 +6867,11 @@ Baseline `98fa81f`. The owner accepted D234 and ordered this. Migration 0101 (on
 **Manual test.** With an open dispute that was announced: set its `respond_by` to 47 hours from now and the `created_at` of its notices to 5 days ago in the local database. Within a minute the bell shows "Dispute still unanswered" and Mailpit holds "Reminder: …".
 
 **Next step.** The owner reviews D235 and phase 3.
+
+### 2026-12-31 · Approvals by the owner · D235 and M34 phase 3
+
+Approved: D235, and M34-C12 to C15 (D224 to D227). Documents only; no code changed and no tests run beyond `docs:check`.
+
+**Still open from D224.** Whether an Owner is offered an export of a module's data before a plan without it takes effect (readiness item 33).
+
+**Next step.** The owner reviews M34-C16, support tickets (D228).

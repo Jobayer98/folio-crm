@@ -3883,7 +3883,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0094. **Plans now switch modules on and off.** Plans from the plan file have every built module, so nobody loses anything by the update. Reads can answer 402. No feature of this release is behind a flag; the first one that needs it adds its key.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31, except the open part of item 6.
 
 ## D225 · Integration providers in the platform admin · 2026-12-29
 
@@ -3909,7 +3909,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0095. A secret replaced in the console makes the server's variable without effect. Another client ID ends the access people gave, so their mailboxes must sign in again; the dialog says so. The tests use fakes of the three providers, not real accounts.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D226 · System emails in the platform admin · 2026-12-29
 
@@ -3933,7 +3933,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0096. The wording customers get is unchanged until staff publish something. A later release that removes a variable makes published texts with it unusable; customers then get the standard text.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D227 · Announcements in the platform admin and the CRM · 2026-12-29
 
@@ -3958,7 +3958,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0097. An open tab shows or drops a message up to 5 minutes late; a page load is immediate.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D228 · Support tickets in the platform admin and "Contact support" in the CRM · 2026-12-29
 
@@ -4102,4 +4102,4 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 **Consequences.** Migration 0101: one more kind of notice.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
