@@ -49,7 +49,7 @@ export async function startStack(t, database, { mail: withMail = false, scanner 
     APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(), OPERATOR_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
-  let environment = new DockerComposeEnvironment(root, "docker-compose.yml")
+  let environment = new DockerComposeEnvironment(root, ["docker-compose.yml", "docker-compose.test.yml"])
     .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0", MAILPIT_PORT: "0", CLAMAV_PORT: "0" })
     .withDefaultWaitStrategy(Wait.forHealthCheck());
   if (withMail) {

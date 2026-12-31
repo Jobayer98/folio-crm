@@ -87,7 +87,7 @@ test("registration and verification through PostgreSQL, Redis, Mailpit and Chrom
     APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
-  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+  const stack = await new DockerComposeEnvironment(root, ["docker-compose.yml", "docker-compose.test.yml"])
     .withProfiles("mail")
     .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0", MAILPIT_PORT: "0" })
     .withWaitStrategy("postgres-1", Wait.forHealthCheck())

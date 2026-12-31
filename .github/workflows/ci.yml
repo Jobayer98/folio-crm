@@ -81,6 +81,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm --filter @folio/api exec playwright install --with-deps chromium
+      # With docker-compose.test.yml: containers come and go without the machine's addresses changing, which would make
+      # Chromium drop connections in the middle of a test.
+      - run: sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
       - name: Test, part ${{ matrix.shard }} of 4
         run: >-
           node --test --test-concurrency=3 --test-shard=${{ matrix.shard }}/4

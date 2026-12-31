@@ -1,0 +1,12 @@
+# Added by the tests to docker-compose.yml. Each test file starts a stack of its own, several at a time. On a network of
+# its own every start and stop would change the computer's addresses, and Chromium then drops the connections it is
+# opening (ERR_NETWORK_CHANGED), in whichever test runs beside it. Docker's default network is always there.
+services:
+  mailpit:
+    network_mode: bridge
+  postgres:
+    network_mode: bridge
+  redis:
+    network_mode: bridge
+  clamav:
+    network_mode: bridge

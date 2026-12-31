@@ -52,7 +52,7 @@ test("Tenancy workspaces, idempotency, rate limits and bootstrap RLS against Pos
     APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(),
     REDIS_PASSWORD: randomUUID(),
   };
-  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+  const stack = await new DockerComposeEnvironment(root, ["docker-compose.yml", "docker-compose.test.yml"])
     .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0" })
     .withDefaultWaitStrategy(Wait.forHealthCheck())
     .up();

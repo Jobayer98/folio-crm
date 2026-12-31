@@ -295,8 +295,9 @@ test("TC-OPS-015 integration providers", async (t) => {
     refused(await enable(false, {}, "email"), 409, "PROVIDER_NOT_SWITCHABLE");
     refused(await rotate({ secret: secretOf("EML0") }, "email"), 409, "PROVIDER_NOT_EDITABLE");
     assert.equal(good(await send(manager, "POST", "/test", "stripe")).ok, true, "no price yet: any list will do");
-    const next = "rk_test_folioReplaced9999";
-    const live = "sk_live_folioReplaced9999";
+    // The letter before the last four is no hex digit: a random id in a log line can never end like the key.
+    const next = "rk_test_folioReplacedX9999";
+    const live = "sk_live_folioReplacedX9999";
     secrets.push(next, live);
     const failing = async (secret, words) => assert.match(refused(await rotate({ secret }, "stripe"), 409, "PROVIDER_TEST_FAILED").message, words);
     await failing(live, /another mode/);

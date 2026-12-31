@@ -16,7 +16,7 @@ test("public health probes follow dependency failure and recovery", async () => 
     APP_DB_PASSWORD: randomUUID(), RELAY_DB_PASSWORD: randomUUID(), ERASURE_DB_PASSWORD: randomUUID(), MIGRATION_PASSWORD: randomUUID(), REDIS_PASSWORD: randomUUID(),
   };
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+  const stack = await new DockerComposeEnvironment(root, ["docker-compose.yml", "docker-compose.test.yml"])
     .withEnvironment({ ...credentials, PGPORT: "0", REDIS_PORT: "0" })
     .withDefaultWaitStrategy(Wait.forHealthCheck()).up();
   try {

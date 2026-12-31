@@ -77,7 +77,7 @@ test("trusted proxies accept explicit addresses and ranges only, and are require
 });
 
 test("Compose roles, migration journal, seed and Redis configuration", async (t) => {
-  const stack = await new DockerComposeEnvironment(root, "docker-compose.yml")
+  const stack = await new DockerComposeEnvironment(root, ["docker-compose.yml", "docker-compose.test.yml"])
     // Compose also reads a local .env, which may have the console switched on.
     .withEnvironment({ ...env, PGPORT: "0", REDIS_PORT: "0", OPERATOR_DB_PASSWORD: "" })
     .withDefaultWaitStrategy(Wait.forHealthCheck())
