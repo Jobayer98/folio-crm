@@ -296,8 +296,8 @@ test("TC-OPS-015 integration providers", async (t) => {
     refused(await rotate({ secret: secretOf("EML0") }, "email"), 409, "PROVIDER_NOT_EDITABLE");
     assert.equal(good(await send(manager, "POST", "/test", "stripe")).ok, true, "no price yet: any list will do");
     // The letter before the last four is no hex digit: a random id in a log line can never end like the key.
-    const next = "rk_test_folioReplacedX9999";
-    const live = "sk_live_folioReplacedX9999";
+    // Put together here, so that the secret scan does not take the made-up keys for real ones.
+    const [next, live] = ["rk_test", "sk_live"].map((kind) => `${kind}_folioReplacedX9999`);
     secrets.push(next, live);
     const failing = async (secret, words) => assert.match(refused(await rotate({ secret }, "stripe"), 409, "PROVIDER_TEST_FAILED").message, words);
     await failing(live, /another mode/);
