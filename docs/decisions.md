@@ -4122,4 +4122,4 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 **Consequences.** No migration. `getBilling` has `plannedChange`, and plans list their modules. Every planned change now shows on the billing page, also one that loses nothing.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.

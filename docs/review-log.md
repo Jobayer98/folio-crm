@@ -6912,3 +6912,31 @@ Baseline `e681877`. Ordered by the owner; closes the open part of D224. No migra
 **Manual test.** In the platform admin, change a paying business to a plan without Deals. Mailpit holds "Your Folio CRM plan changes on …" for its Owner. Settings → Billing shows the panel; "Export deals" downloads a CSV file.
 
 **Next step.** The owner reviews D236.
+
+### 2026-12-31 · Approval of D236, and the message of an import the plan does not include · REVIEW
+
+Approved by the owner: D236, the export offer before a smaller plan, with the banner in the last 7 days.
+
+Baseline `b3ba659`. Ordered by the owner. No migration, dependency or contract change (402 was already in the contract). Not pushed.
+
+**Fixed.** Uploading, mapping, checking or committing an import of records whose module the plan lacks answered 403 "You do not have permission". It is now 402 `MODULE_NOT_INCLUDED`, or 404 for a module nobody has (BR-OPS-029). Reading and cancelling such an import still work.
+
+**Also found.** The CRM's pages had no sentence for this code and showed "Something went wrong. Try again.", also for the export corrected with D236. They now say "Your plan does not include this. An Owner can change the plan under Settings → Billing."
+
+**Files.** `apps/api/src/data-transfer` (`imports.ts`, `exports.ts`), `apps/web/features/tenancy/api.ts`, tests, living documents.
+
+| Check | Result |
+|---|---|
+| `data-transfer-import-closed` (new), `billing-export-offer` | 14 of 14 |
+| `feature-access-browser`, with a new case | 5 of 5; read in screenshots at 390 and 1440 px |
+| `data-transfer-import-browser`, `billing-page-browser` | 22 of 22 |
+| `data-transfer-imports`, `-commit`, `-queue`, `billing-lock`, `operator-features` | 52 of 52 |
+| `build`, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass |
+
+**Not run.** The full suites.
+
+**Not covered, read in the code.** The import page still offers "Leads" when the plan lacks them. An import already running when the plan loses leads goes on, though BR-OPS-029 says that it waits: the worker asks only for the module "Import".
+
+**Manual test.** With a plan that has Contacts and Import but not Leads, open `/imports/new?entity=LEAD` in the workspace, choose a CSV file and press "Upload and continue".
+
+**Next step.** The owner reviews this fix and decides on the two points above.
