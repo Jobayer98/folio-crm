@@ -10,6 +10,7 @@ import { MailboxSync } from "../dist/communication/sync.js";
 import { ProviderUnavailable } from "../dist/integrations/public.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
+import { onOption } from "./controls.mjs";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
@@ -125,8 +126,9 @@ test("TC-COM-008 the composer in Chromium", async (t) => {
     await form.getByText("Write the message.").waitFor();
     await form.getByRole("combobox", { name: "Insert template" }).focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("option", { name: "Liner answer" }).waitFor();
+    await onOption(page);
     await page.keyboard.press("End");
+    await onOption(page, "Liner answer");
     await page.keyboard.press("Enter");
     await form.getByText(/left these fields empty: lead\.firstName/).waitFor();
     assert.equal(await form.getByLabel("Message", { exact: true }).inputValue(), "Hi Mei, yes.");

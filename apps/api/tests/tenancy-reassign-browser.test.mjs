@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { Reassignments } from "../dist/tenancy/reassignments.js";
+import { onOption } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
@@ -96,8 +97,13 @@ test("TC-TEN-015 reassign records, in Chromium", async (t) => {
     await tabTo(page, to);
     await page.keyboard.press("Enter");
     const option = page.getByRole("option", { name: "Tia Target" });
-    await option.waitFor();
-    for (let step = 0; step < 10 && (await option.getAttribute("data-highlighted")) === null; step += 1) await page.keyboard.press("ArrowDown");
+    await onOption(page);
+    const at = () => page.evaluate(() => document.activeElement?.textContent);
+    for (let step = 0; step < 10 && (await option.getAttribute("data-highlighted")) === null; step += 1) {
+      const before = await at();
+      await page.keyboard.press("ArrowDown");
+      await page.waitForFunction((text) => document.activeElement?.textContent !== text, before);
+    }
     await page.keyboard.press("Enter");
     assert.match(await to.textContent(), /Tia Target/);
     const contacts = page.getByRole("checkbox", { name: /^Contacts/ });

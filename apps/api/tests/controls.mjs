@@ -16,6 +16,9 @@ export async function optionsOf(page, trigger) {
   return texts;
 }
 
+/** Waits until the keyboard is on this option of an open list. A key pressed before that is lost or meant for another. */
+export const onOption = (page, text = "") => page.locator('[role="option"]:focus').filter({ hasText: text }).waitFor();
+
 /** The text a select currently shows. */
 export const chosenIn = async (trigger) => (await trigger.textContent()).trim();
 

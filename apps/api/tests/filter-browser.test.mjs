@@ -352,12 +352,17 @@ test("TC-ANL-008 the filter builder in Chromium", async (t) => {
     await page.waitForFunction(() => document.activeElement?.textContent === "Owner");
     await page.keyboard.press("Enter");
     await page.getByRole("listbox").waitFor({ state: "detached" });
-    assert.equal(await chosenIn(dialog.getByLabel("Field 1", { exact: true })), "Owner");
+    const field = dialog.getByLabel("Field 1", { exact: true });
+    assert.equal(await chosenIn(field), "Owner");
+    // The focus comes back to the field a moment after its list has closed.
+    await field.and(page.locator(":focus")).waitFor();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
+    await dialog.getByLabel("Value 1", { exact: true }).and(page.locator(":focus")).waitFor();
     await page.keyboard.press("Enter");
     await page.getByRole("combobox", { name: "Value 1: search" }).waitFor();
     await page.keyboard.type("Rae");
+    await page.getByRole("option", { name: /Rae/ }).first().waitFor();
     await page.keyboard.press("Enter");
     await dialog.getByRole("button", { name: "Apply filters" }).focus();
     await page.keyboard.press("Enter");
