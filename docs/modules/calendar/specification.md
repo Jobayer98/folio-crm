@@ -62,7 +62,7 @@ A member schedules a meeting with a contact or lead, and it shows in Folio's cal
 | When | At once after a change of a meeting, at a provider's notice, and every 15 minutes |
 | Provider down | The meeting is saved all the same. The sync tries again after 1 minute, then 2, 4, 8 and 15. Old busy times stay meanwhile |
 | Health | `CONNECTING`, `OK`, `DELAYED`, `NEEDS_REAUTH`, `SUSPENDED` |
-| Refused event | One meeting the provider does not accept holds up no other; it is tried again once it changes, and the link says so |
+| Refused event | One meeting the provider does not accept holds up no other. An outdated event of it is removed; it is tried again once it changes, and the link says so |
 | Disconnect | Stops at once and deletes the busy times. Events already written stay in the member's calendar `[OPEN: remove them instead]`. Linking the same account again takes them up |
 
 Audited: `integration.connected`, `integration.reauthorized` and `integration.disconnected` (Integrations), `meeting.scheduled`, `meeting.rescheduled`, `meeting.updated`, `meeting.completed`, `meeting.no-show`, `meeting.canceled`, `booking-page.published`. Notes are recorded as changed, without their text.

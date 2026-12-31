@@ -32,7 +32,7 @@ A member signs in at Microsoft and lets Folio add their meetings to their calend
 
 **Open issues** (to check with a real test account before release):
 
-1. What `POST` answers when a `transactionId` is repeated, and for how long Microsoft remembers it. If it forgets, a retry after a lost answer could make a second event.
+1. What `POST` answers when a `transactionId` is repeated, and for how long Microsoft remembers it. Folio takes a `409` as "already made" and looks for the event by its `transactionId` in the days around it; if it finds none, it makes a new one. If Microsoft forgets the ID, or the meeting moved by days in between, a second event could remain.
 2. The form of the notice's `resource` for personal accounts. If it names no user ID, those calendars are only read every 15 minutes.
 3. Whether `calendarView` returns the same immutable IDs as `POST`. Folio leaves its own events out by ID.
 4. The largest page `calendarView` gives. Folio asks for 200 and follows the next page.
