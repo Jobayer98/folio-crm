@@ -208,6 +208,7 @@ A user turns on two-step sign-in with an authenticator app (Google Authenticator
 - Recovery codes use letters and digits that are not mistaken for one another (no 0, 1, i, l, o). They are stored as an Argon2id digest with the account as salt, because 50 bits are too few for a fast hash. Case, spaces and hyphens do not matter.
 - A password reset ends sign-ins that wait for a code. It does not turn two-step sign-in off.
 - The demo account (BR-IDN-012) is refused every change here with 403 `DEMO_READ_ONLY`, and its own entry never asks for a code.
+- Set-up, confirm, disable and new codes check, after locking the account, that the caller's session is still open. One that a password reset or an operator just ended gets 401 and changes nothing.
 - Turning it on asks for no password and ends no other session. `[OPEN]`: whether it should.
 
 Rate limits: challenge attempts share the sign-in limiter. The signed-in commands have one of their own, 10 per account per 15 minutes. Audited (Tenancy audit for the policy): `workspace.mfa-required-changed`. Identity logs `MFA_ENABLED`, `MFA_DISABLED`, `MFA_RECOVERY_USED` and `MFA_CODES_REPLACED` in its security log.
