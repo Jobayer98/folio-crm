@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { Merges } from "../dist/customers/merges.js";
 import { chosen } from "./combobox.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -79,6 +80,7 @@ test("TC-CUS-010 merge contacts and companies, in Chromium", async (t) => {
     const picker = dialog.getByRole("button", { name: "Merge with", exact: true });
     await tabTo(page, picker);
     await page.keyboard.press("Enter");
+    assert.ok(await hasFocus(page.getByRole("combobox", { name: "Merge with: search" })), "the search box takes the focus");
     await page.keyboard.type("Duplicate");
     const option = page.getByRole("option", { name: /Kwame Duplicate/ });
     await option.waitFor();

@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
+import { onOption } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -52,9 +54,11 @@ test("TC-TEN-015 custom roles, in Chromium", async (t) => {
   async function pick(page, select, option) {
     await select.focus();
     await page.keyboard.press("Enter");
+    await onOption(page);
     await page.getByRole("option", { name: option, exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("listbox").waitFor({ state: "detached" });
+    assert.ok(await hasFocus(select), "a closed list gives the focus back");
   }
 
   await t.test("AC-TEN-069: built-in roles are read-only; an Owner creates a custom role by keyboard, 1440 px", async () => {

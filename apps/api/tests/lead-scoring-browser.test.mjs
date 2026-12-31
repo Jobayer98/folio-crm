@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { LeadScoring } from "../dist/leads/scoring.js";
 import { pick } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -128,6 +129,7 @@ test("TC-LEA-022 lead scoring in Chromium", async (t) => {
       await page.waitForFunction((text) => document.activeElement?.textContent === text, option);
       await page.keyboard.press("Enter");
       await choice.waitFor({ state: "detached" });
+      assert.ok(await hasFocus(dialog.getByRole("combobox", { name })), "a closed list gives the focus back");
     }
     await dialog.getByRole("button", { name: "Add rule" }).focus();
     await page.keyboard.press("Enter");

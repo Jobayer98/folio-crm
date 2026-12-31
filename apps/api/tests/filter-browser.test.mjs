@@ -6,8 +6,9 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { choose, chosen } from "./combobox.mjs";
-import { chosenIn, optionsOf, pick } from "./controls.mjs";
+import { chosenIn, onOption, optionsOf, pick } from "./controls.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -347,23 +348,23 @@ test("TC-ANL-008 the filter builder in Chromium", async (t) => {
     const dialog = page.getByRole("dialog", { name: "Filter companies" });
     await dialog.getByLabel("Field 1", { exact: true }).focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("listbox").waitFor();
+    await onOption(page);
     await page.keyboard.type("Ow");
     await page.waitForFunction(() => document.activeElement?.textContent === "Owner");
     await page.keyboard.press("Enter");
     await page.getByRole("listbox").waitFor({ state: "detached" });
     const field = dialog.getByLabel("Field 1", { exact: true });
     assert.equal(await chosenIn(field), "Owner");
-    // The focus comes back to the field a moment after its list has closed.
-    await field.and(page.locator(":focus")).waitFor();
+    assert.ok(await hasFocus(field), "a closed list gives the focus back");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await dialog.getByLabel("Value 1", { exact: true }).and(page.locator(":focus")).waitFor();
+    assert.ok(await hasFocus(dialog.getByLabel("Value 1", { exact: true })), "two tabs lead from the field to its value");
     await page.keyboard.press("Enter");
     await page.getByRole("combobox", { name: "Value 1: search" }).waitFor();
     await page.keyboard.type("Rae");
     await page.getByRole("option", { name: /Rae/ }).first().waitFor();
     await page.keyboard.press("Enter");
+    assert.ok(await hasFocus(dialog.getByLabel("Value 1", { exact: true })), "a closed list gives the focus back");
     await dialog.getByRole("button", { name: "Apply filters" }).focus();
     await page.keyboard.press("Enter");
     await shows(page, "Companies", "Zenith");

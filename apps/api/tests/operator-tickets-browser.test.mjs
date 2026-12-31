@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { startConsole } from "./operator-stack.mjs";
-import { settled } from "./ui-ready.mjs";
+import { hasFocus, settled } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -107,6 +107,7 @@ test("TC-OPS-020 support tickets in the platform admin and in the CRM", async (t
       }
       await member.keyboard.press("Enter");
       await member.getByRole("option").first().waitFor({ state: "detached" });
+      assert.ok(await hasFocus(member.locator("#support-category")), "a closed list gives the focus back");
       await tabTo(member, field(member, "Subject"));
       await member.keyboard.type(subject);
       await member.keyboard.press("Tab");

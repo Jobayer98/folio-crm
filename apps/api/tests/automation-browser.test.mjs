@@ -415,6 +415,7 @@ test("TC-AUT-008 automation in Chromium", async (t) => {
     await page.waitForFunction(() => document.activeElement?.textContent === "A contact is created");
     await page.keyboard.press("Enter");
     await page.getByRole("option").first().waitFor({ state: "detached" });
+    assert.ok(await hasFocus(page.getByRole("combobox", { name: "Trigger" })), "a closed list gives the focus back");
     await page.getByRole("button", { name: "Add step" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("menuitem", { name: "Add a note" }).waitFor();

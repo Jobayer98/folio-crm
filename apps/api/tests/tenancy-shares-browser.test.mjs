@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { choose } from "./combobox.mjs";
 import { onOption } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -85,6 +86,7 @@ test("TC-TEN-015 the share dialog, in Chromium", async (t) => {
     await page.keyboard.press("ArrowDown");
     await onOption(page, "Can edit");
     await page.keyboard.press("Enter");
+    assert.ok(await hasFocus(access), "a closed list gives the focus back");
     await dialog.getByRole("button", { name: "Share", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.getByText("Shared with Bea Grantee.").waitFor();

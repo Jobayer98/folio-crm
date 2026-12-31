@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { ImportRunner } from "../dist/data-transfer/process.js";
+import { onOption } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -213,8 +215,9 @@ test("TC-DAT-006 the import wizard and the imports list, in Chromium", async (t)
     // Keyboard: open the Notes field and keep it ignored, then check the rows with Enter.
     await field(page, "Notes").focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("option", { name: "Don’t import" }).waitFor();
+    await onOption(page);
     await page.keyboard.press("Escape");
+    assert.ok(await hasFocus(field(page, "Notes")), "a closed list gives the focus back");
     await page.getByRole("button", { name: "Check rows" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("heading", { name: "Checking 5 rows" }).waitFor();

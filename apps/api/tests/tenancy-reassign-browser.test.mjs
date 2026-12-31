@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { Reassignments } from "../dist/tenancy/reassignments.js";
 import { onOption } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -105,6 +106,7 @@ test("TC-TEN-015 reassign records, in Chromium", async (t) => {
       await page.waitForFunction((text) => document.activeElement?.textContent !== text, before);
     }
     await page.keyboard.press("Enter");
+    assert.ok(await hasFocus(to), "a closed list gives the focus back");
     assert.match(await to.textContent(), /Tia Target/);
     const contacts = page.getByRole("checkbox", { name: /^Contacts/ });
     await tabTo(page, contacts);
