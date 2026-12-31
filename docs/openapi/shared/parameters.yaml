@@ -410,6 +410,11 @@ TicketId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+AccessRequestId:
+  name: accessRequestId
+  in: path
+  required: true
+  schema: {type: string, format: uuid}
 SupportRequestId:
   name: supportRequestId
   in: path

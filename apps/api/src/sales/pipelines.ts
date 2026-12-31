@@ -573,3 +573,23 @@ function invalidPosition(max: number): never {
 }
 
 const categoryLabel = (category: StageCategory) => (category === "OPEN" ? "Open" : category === "WON" ? "Won" : "Lost");
+
+/** How a workspace's pipelines are set up. No deal, no figure of one. */
+export interface PipelineOutline {
+  name: string;
+  archived: boolean;
+  stages: Array<{ name: string; category: StageCategory; probability: number; archived: boolean }>;
+}
+/** The workspace's pipelines with their stages in board order, archived ones last. */
+export async function pipelineOutlines(tx: Transaction, workspaceId: string): Promise<PipelineOutline[]> {
+  const rows = await tx.select(pipelineColumns).from(pipelines).where(eq(pipelines.workspaceId, workspaceId)).orderBy(asc(pipelines.createdAt), asc(pipelines.id));
+  const stages = await tx.select(stageColumns).from(pipelineStages).where(eq(pipelineStages.workspaceId, workspaceId));
+  return [...rows.filter(({ archivedAt }) => !archivedAt), ...rows.filter(({ archivedAt }) => archivedAt)].map(({ id, name, archivedAt }) => ({
+    name,
+    archived: archivedAt !== null,
+    stages: stages
+      .filter(({ pipelineId }) => pipelineId === id)
+      .sort(stageOrder)
+      .map(({ name, category, probability, archivedAt }) => ({ name, category, probability, archived: archivedAt !== null })),
+  }));
+}

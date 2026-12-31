@@ -15,6 +15,7 @@ import { DAY_MS, type Range, dayOf, major, monthsUntil, rangeOf } from "./period
 import { Plans } from "./plans.js";
 import type { OperatorContext } from "./sign-in.js";
 import { planFigures } from "./subscription-statistics.js";
+import { SupportAccessRequests } from "./support-access.js";
 import { Tickets } from "./tickets.js";
 import { Users } from "./users.js";
 
@@ -38,6 +39,7 @@ export class Overview {
     @Inject(Plans) private readonly plans: Plans,
     @Inject(BillingRecords) private readonly billing: BillingRecords,
     @Inject(Tickets) private readonly tickets: Tickets,
+    @Inject(SupportAccessRequests) private readonly access: SupportAccessRequests,
   ) {}
 
   async get(query: OperatorOverviewRange, { permissions }: Pick<OperatorContext, "permissions">): Promise<{ data: OperatorOverview }> {
@@ -59,7 +61,10 @@ export class Overview {
       data.attention.incidents = stored.open.rows;
       data.attention.deadJobs = deadJobs;
     }
-    if (permissions.has("support.view")) data.attention.unassignedTickets = await this.tickets.waiting();
+    if (permissions.has("support.view")) {
+      data.attention.unassignedTickets = await this.tickets.waiting();
+      data.attention.accessRequests = await this.access.waiting();
+    }
     if (permissions.has("audit.view")) data.latestActions = await this.console.run(latestActions);
     return { data };
   }

@@ -381,6 +381,16 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorTicketReplies"
   "/api/v1/operator/tickets/{ticketId}/notes":
     $ref: "./modules/operator-console/paths.yaml#/operatorTicketNotes"
+  "/api/v1/operator/access-requests":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessRequests"
+  "/api/v1/operator/access-requests/{accessRequestId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessRequest"
+  "/api/v1/operator/access-requests/{accessRequestId}/withdraw":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessWithdrawal"
+  "/api/v1/operator/access-requests/{accessRequestId}/end":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessEnd"
+  "/api/v1/operator/access-requests/{accessRequestId}/views":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessViews"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -771,6 +781,14 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/supportRequestMessages"
   "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}/solve":
     $ref: "./modules/operator-console/paths.yaml#/supportRequestSolution"
+  "/api/v1/workspaces/{workspaceId}/support-access":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccess"
+  "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/approve":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccessApproval"
+  "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/deny":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccessDenial"
+  "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/end":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccessEnd"
   "/api/v1/workspaces/{workspaceId}/channel-accounts":
     $ref: "./modules/communication/paths.yaml#/channelAccounts"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/providers":

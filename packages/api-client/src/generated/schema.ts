@@ -3172,6 +3172,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List requests for access to a business
+         * @description `state` takes several values, separated by commas. The search looks at number, business and who asked.
+         */
+        get: operations["listAccessRequests"];
+        put?: never;
+        /**
+         * Ask the Owners of a business for access
+         * @description Opens nothing by itself: an Owner of the business decides in the CRM (BR-OPS-040). Each of them gets an email. Without an answer the request lapses after 7 days. A ticket must be one of the same business. 409 ACCESS_ALREADY_REQUESTED while the caller's last request for this business waits, BUSINESS_NOT_FOUND when it is gone or about to be erased.
+         */
+        post: operations["requestAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a request for access, its decision and what was opened
+         * @description The latest 50 views are named; all are counted.
+         */
+        get: operations["getAccessRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a request that nobody has answered
+         * @description 409 ACCESS_NOT_PENDING once it was answered, withdrawn or has lapsed.
+         */
+        post: operations["withdrawAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End access before its time is over
+         * @description 409 ACCESS_NOT_ACTIVE when it is not open.
+         */
+        post: operations["endAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open one approved scope
+         * @description Read only. The view is recorded before anything is read, in the operator log and in the list that the Owner sees (BR-OPS-041). 403 ACCESS_NOT_YOURS for anybody but who asked, ACCESS_NOT_OPEN before the approval and after the end, SCOPE_NOT_APPROVED for another scope. Exactly one of the four parts is in the answer. None holds leads, deals, contacts, companies, activities, files or conversations.
+         */
+        post: operations["viewWithAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -7270,6 +7374,86 @@ export interface paths {
          * @description Repeating it changes nothing.
          */
         post: operations["solveSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folio's requests for access to the workspace
+         * @description Requires support.access.decide (Owner only; other roles get 403). `open` has those that wait or are active, on every page; `data` the earlier ones, newest first, in cursor pages of 25 by default. Also works while the workspace is read-only or suspended.
+         */
+        get: operations["listSupportAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let the operator who asked read the named scopes
+         * @description Requires support.access.decide (Owner only). The time starts now. 409 ACCESS_NOT_PENDING when it was withdrawn, answered or has lapsed.
+         */
+        post: operations["approveSupportAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a request for access
+         * @description Requires support.access.decide (Owner only). The note is for whoever asked. 409 ACCESS_NOT_PENDING when it was withdrawn, answered or has lapsed.
+         */
+        post: operations["denySupportAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Folio's access now
+         * @description Requires support.access.decide (Owner only). The operator's next request is refused. 409 ACCESS_NOT_ACTIVE when it is not open.
+         */
+        post: operations["endSupportAccess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11868,6 +12052,8 @@ export interface components {
             pastDue?: number;
             trialsEnding?: number;
             unassignedTickets?: number;
+            /** @description Requests for access that wait for an Owner. */
+            accessRequests?: number;
         };
         OperatorComparedFigure: {
             value: number | null;
@@ -12012,7 +12198,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET" | "DISPUTE" | "DISPUTE_DUE";
+            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET" | "DISPUTE" | "DISPUTE_DUE" | "ACCESS_DECISION";
             /** Format: uuid */
             target: string | null;
             label: string | null;
@@ -12784,6 +12970,222 @@ export interface components {
         };
         OperatorTicketMessageInput: {
             message: string;
+        };
+        OperatorAccessRequestSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            business: components["schemas"]["OperatorTicketPerson"];
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            /** @enum {string} */
+            state: "PENDING_APPROVAL" | "ACTIVE" | "DENIED" | "REVOKED" | "EXPIRED";
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Of a waiting request, when it lapses; else when access ends or ended, or when it was refused.
+             */
+            endsAt: string;
+        };
+        OperatorAccessRequestListResponse: {
+            data: components["schemas"]["OperatorAccessRequestSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorAccessRequestInput: {
+            /** Format: uuid */
+            businessId: string;
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            reason: string;
+            /** Format: uuid */
+            ticketId?: string;
+        };
+        SupportAccessView: {
+            /** @enum {string} */
+            scope: "CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING";
+            /** Format: date-time */
+            viewedAt: string;
+        };
+        OperatorAccessRequest: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            business: components["schemas"]["OperatorTicketPerson"];
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            /** @enum {string} */
+            state: "PENDING_APPROVAL" | "ACTIVE" | "DENIED" | "REVOKED" | "EXPIRED";
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description The caller asked, so the caller may open what was approved. */
+            mine: boolean;
+            reason: string;
+            ticket: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+            } | null;
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            denialNote: string | null;
+            endedBy: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            views: components["schemas"]["SupportAccessView"][];
+            viewCount: number;
+        };
+        OperatorAccessRequestResponse: {
+            data: components["schemas"]["OperatorAccessRequest"];
+        };
+        OperatorAccessViewInput: {
+            /** @enum {string} */
+            scope: "CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING";
+        };
+        OperatorAccessSettings: {
+            name: string;
+            currency: string;
+            timezone: string;
+            defaultPhoneRegion: string | null;
+            requireMfa: boolean;
+        };
+        OperatorAccessStage: {
+            name: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            probability: number;
+            archived: boolean;
+        };
+        OperatorAccessPipeline: {
+            name: string;
+            archived: boolean;
+            stages: components["schemas"]["OperatorAccessStage"][];
+        };
+        OperatorAccessRole: {
+            name: string;
+            description: string | null;
+            builtIn: boolean;
+            members: number;
+            permissions: string[];
+        };
+        OperatorAccessMember: {
+            name: string;
+            email: string;
+            role: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "DEACTIVATED";
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        OperatorAccessConfiguration: {
+            settings: components["schemas"]["OperatorAccessSettings"];
+            pipelines: components["schemas"]["OperatorAccessPipeline"][];
+            roles: components["schemas"]["OperatorAccessRole"][];
+            members: components["schemas"]["OperatorAccessMember"][];
+            moreMembers: boolean;
+        };
+        OperatorAccessConnection: {
+            provider: string;
+            /** @enum {string} */
+            scope: "WORKSPACE" | "PERSONAL";
+            status: string;
+            connectedBy: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCode: string | null;
+        };
+        OperatorAccessSyncRun: {
+            provider: string;
+            /** @enum {string} */
+            kind: "BACKFILL" | "RECONCILE";
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            received: number;
+            duplicates: number;
+            failed: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        OperatorAccessDelivery: {
+            source: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+            errorCode: string | null;
+            attempts: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            processedAt: string | null;
+        };
+        OperatorAccessIntegrations: {
+            connections: components["schemas"]["OperatorAccessConnection"][];
+            runs: components["schemas"]["OperatorAccessSyncRun"][];
+            deliveries: components["schemas"]["OperatorAccessDelivery"][];
+        };
+        OperatorAccessJob: {
+            queue: string;
+            name: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "delayed" | "failed" | "dead" | "completed";
+            attempts: number;
+            maxAttempts: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        OperatorAccessJobs: {
+            jobs: components["schemas"]["OperatorAccessJob"][];
+            more: boolean;
+        };
+        OperatorAccessInvoice: {
+            number: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
+            currency: string;
+            totalMinor: number;
+            dueMinor: number;
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        OperatorAccessBilling: {
+            planName: string | null;
+            /** @enum {string|null} */
+            subscriptionState: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
+            /** @description The Owner of the business, who gets its billing emails. */
+            contact: {
+                name: string;
+                email: string;
+            } | null;
+            invoices: components["schemas"]["OperatorAccessInvoice"][];
+        };
+        OperatorAccessView: {
+            /** @enum {string} */
+            scope: "CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING";
+            /** Format: date-time */
+            viewedAt: string;
+            configuration?: components["schemas"]["OperatorAccessConfiguration"];
+            integrations?: components["schemas"]["OperatorAccessIntegrations"];
+            jobs?: components["schemas"]["OperatorAccessJobs"];
+            billing?: components["schemas"]["OperatorAccessBilling"];
+        };
+        OperatorAccessViewResponse: {
+            data: components["schemas"]["OperatorAccessView"];
         };
         WorkspaceMfaPolicy: {
             requireMfa: boolean;
@@ -15078,6 +15480,48 @@ export interface components {
         ReplyToSupportRequestInput: {
             message: string;
         };
+        SupportAccess: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            operatorName: string;
+            reason: string;
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            /** @enum {string} */
+            state: "PENDING_APPROVAL" | "ACTIVE" | "DENIED" | "REVOKED" | "EXPIRED";
+            ticket: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            denialNote: string | null;
+            /** @description The member who ended it; null when Folio did or its time was over. */
+            endedBy: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            views: components["schemas"]["SupportAccessView"][];
+            viewCount: number;
+        };
+        SupportAccessListResponse: {
+            open: components["schemas"]["SupportAccess"][];
+            data: components["schemas"]["SupportAccess"][];
+            nextCursor: string | null;
+        };
+        SupportAccessResponse: {
+            data: components["schemas"]["SupportAccess"];
+        };
+        DenySupportAccessInput: {
+            note?: string;
+        };
         /** @description Whether Folio can still reach the mailbox: its connection's status, last success and last error code. */
         ChannelAccountConnection: {
             /** @enum {string} */
@@ -16214,6 +16658,7 @@ export interface components {
         OperatorEmailKey: string;
         AnnouncementId: string;
         TicketId: string;
+        AccessRequestId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -22262,6 +22707,225 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listAccessRequests: {
+        parameters: {
+            query?: {
+                search?: string;
+                state?: string;
+                business?: string;
+                sort?: "number" | "-number" | "business" | "-business" | "requester" | "-requester" | "ends" | "-ends";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    requestAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAccessRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The new request. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    withdrawAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    endAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    viewWithAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAccessViewInput"];
+            };
+        };
+        responses: {
+            /** @description What the scope shows now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessViewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
@@ -32825,6 +33489,155 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSupportAccess: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    approveSupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    denySupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DenySupportAccessInput"];
+            };
+        };
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    endSupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

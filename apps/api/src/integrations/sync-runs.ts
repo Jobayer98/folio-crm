@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { integrationConnections as connections, integrationSyncRuns as runs } from "@folio/database/schema/integrations";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { connectionInactive } from "./tokens.js";
 
@@ -90,3 +90,17 @@ export class SyncRuns {
 }
 
 const running = (workspaceId: string, runId: string) => and(eq(runs.workspaceId, workspaceId), eq(runs.id, runId), eq(runs.status, "RUNNING"));
+
+/** The workspace's latest runs: how each went and how much it found, never what. The resume point stays inside. */
+export function latestSyncRuns(tx: Transaction, workspaceId: string, limit: number) {
+  return tx
+    .select({
+      provider: connections.provider, kind: runs.kind, status: runs.status, received: runs.received, duplicates: runs.duplicates, failed: runs.failed,
+      errorCode: runs.errorCode, startedAt: runs.startedAt, finishedAt: runs.finishedAt,
+    })
+    .from(runs)
+    .innerJoin(connections, and(eq(connections.workspaceId, runs.workspaceId), eq(connections.id, runs.connectionId)))
+    .where(eq(runs.workspaceId, workspaceId))
+    .orderBy(desc(runs.createdAt), desc(runs.id))
+    .limit(limit);
+}
