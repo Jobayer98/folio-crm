@@ -123,6 +123,9 @@ test("AC-IDN-017 cancelling the erasure, which has no pipeline, is refused as we
   await assert.rejects(refused.cancel(), refusal(403, "MFA_SETUP_REQUIRED"));
   assert.deepEqual(refused.written(), []);
   await assert.rejects(waiting({ member: false }).cancel(), refusal(404, "NOT_FOUND"));
+  const allowed = waiting({ withMfa: [owner] });
+  await allowed.cancel();
+  assert.deepEqual(allowed.written(), ["update workspaces", "insert audit_logs"], "an Owner with it can still cancel");
 });
 
 test("only a finished set-up counts, and an empty list asks nothing", async () => {
@@ -158,6 +161,14 @@ test("AC-IDN-017 an Owner with it turns the rule on and off; each change is audi
     assert.ok(entry.params.some((value) => typeof value === "string" && value.includes(JSON.stringify({ requireMfa: { old: before, new: after } }))));
     assert.match(made.statements[0].sql, /from "workspaces".* for update$/, "the workspace is locked before anything is decided");
     assert.deepEqual(made.contexts, [{ workspaceId }]);
+    // The stand-in answers whatever is asked, so what limits the question is checked here: this workspace, active members.
+    const people = made.statements.filter(({ table }) => table === "workspace_memberships");
+    assert.ok(people.length >= 2);
+    for (const { sql, params } of people) {
+      assert.match(sql, /"workspace_id" = \$\d/);
+      assert.match(sql, /"workspace_memberships"."status" = \$\d/);
+      assert.ok(params.includes(workspaceId) && params.includes("ACTIVE"), sql);
+    }
   }
 });
 
