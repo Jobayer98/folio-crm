@@ -137,6 +137,12 @@ services:
       # The fixed addresses on the internal network of Caddy, and of the web server, which reads public pages for
       # visitors: only these are trusted for X-Forwarded-For.
       TRUSTED_PROXIES: 172.30.0.10,172.30.0.11
+      # Seals stored secrets, such as two-way connections. Never change a key that is in use.
+      SECRET_KEYS: ${SECRET_KEYS:?set SECRET_KEYS}
+      SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
+      BLOB_DIR: /data/blobs
+    volumes:
+      - blobs:/data/blobs
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -173,8 +179,13 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      # Seals stored secrets, such as two-way connections. Never change a key that is in use.
+      SECRET_KEYS: ${SECRET_KEYS:?set SECRET_KEYS}
+      SECRET_KEY_CURRENT: ${SECRET_KEY_CURRENT:?set SECRET_KEY_CURRENT}
+      BLOB_DIR: /data/blobs
     volumes:
       - erasures:/data/erasures
+      - blobs:/data/blobs
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -241,6 +252,8 @@ networks:
 volumes:
   # The list of erased workspaces. Never delete it: every restore needs it.
   erasures:
+  # Files: exports, attachments and documents. Back them up with the database.
+  blobs:
   postgres-data:
   redis-data:
   caddy-data:

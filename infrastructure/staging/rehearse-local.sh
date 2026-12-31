@@ -35,6 +35,8 @@ APP_DB_PASSWORD=$(secret)
 RELAY_DB_PASSWORD=$(secret)
 ERASURE_DB_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
+SECRET_KEYS=1:$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))")
+SECRET_KEY_CURRENT=1
 SMTP_HOST=mailpit
 SMTP_PORT=1025
 SMTP_USER=folio
@@ -69,7 +71,7 @@ echo "== smoke account (operator command), twice"
 compose run --rm operator create-smoke-account
 compose run --rm operator create-smoke-account
 echo "== application, worker and HTTPS front door"
-compose up -d --wait mailpit api worker web caddy
+compose up -d --wait mailpit api worker web caddy || { compose logs --tail 40 api worker; exit 1; }
 compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$work/root.crt" >/dev/null
 echo "== published ports: only Caddy"
 published=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Names}} {{.Ports}}' | grep -- '->' | awk '{print $1}' | tr '\n' ' ')
