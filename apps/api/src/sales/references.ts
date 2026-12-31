@@ -25,6 +25,17 @@ export async function assertVisible(tx: Transaction, actor: Caller, dealIds: rea
   if (rows.length !== ids.length) throw notFound();
 }
 
+/**
+ * The IDs of the deals the actor can see, archived ones included, as a subquery for another context's `IN` condition in
+ * the same unit of work. The visibility rule stays here; callers never read the table.
+ */
+export async function visibleDealIds(tx: Transaction, actor: ActorContext) {
+  const scope = await recordScope(tx, actor, "deals.read");
+  return {
+    dealIds: tx.select({ id: deals.id }).from(deals).where(and(eq(deals.workspaceId, actor.workspaceId), scope.condition(deals.ownerMembershipId, deals.id))),
+  };
+}
+
 /** Which deals `dealIdsFor` relates to a record: those of the company, those with the contact, or either. */
 export interface DealRelation {
   companyId?: string;

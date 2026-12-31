@@ -2052,6 +2052,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare the members' work for a period */
+        get: operations["getTeamReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/channel-accounts/sending": {
         parameters: {
             query?: never;
@@ -8750,6 +8767,43 @@ export interface components {
         AttributionReportResponse: {
             data: components["schemas"]["AttributionReport"];
         };
+        TeamReportMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+            active: boolean;
+            leads: {
+                assigned: number;
+                converted: number;
+                conversionRate: number | null;
+            } | null;
+            deals: {
+                won: number;
+                wonValue: string;
+                lost: number;
+                winRate: number | null;
+            } | null;
+            activities: {
+                total: number;
+                calls: number;
+                emails: number;
+                meetings: number;
+                notes: number;
+            } | null;
+            tasks: {
+                completed: number;
+                overdue: number;
+            } | null;
+            medianFirstResponseMinutes: number | null;
+        };
+        TeamReport: {
+            period: components["schemas"]["ReportPeriod"];
+            currency: string;
+            members: components["schemas"]["TeamReportMember"][];
+        };
+        TeamReportResponse: {
+            data: components["schemas"]["TeamReport"];
+        };
         SendingAccount: {
             /** Format: uuid */
             id: string;
@@ -10087,9 +10141,17 @@ export interface components {
             /** @enum {string} */
             direction: "asc" | "desc";
         };
+        ExportReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uuid */
+            teamId?: string;
+        };
         CreateExportInput: {
             /** @enum {string} */
-            entity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD";
+            entity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD" | "TEAM_REPORT";
             columns: string[];
             /** @description The list's filter tree, as its query operation takes it. */
             filter?: Record<string, never>;
@@ -10099,12 +10161,13 @@ export interface components {
             sort?: components["schemas"]["ExportSort"][];
             /** Format: uuid */
             viewId?: string;
+            report?: components["schemas"]["ExportReport"];
         };
         ExportJobView: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD";
+            entity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD" | "TEAM_REPORT";
             /** @enum {string} */
             status: "RUNNING" | "READY" | "FAILED" | "EXPIRED";
             rowCount: number;
@@ -27664,6 +27727,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttributionReportResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getTeamReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                teamId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportResponse"];
                 };
             };
             400: {

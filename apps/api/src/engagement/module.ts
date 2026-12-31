@@ -6,6 +6,7 @@ import { Activities } from "./activities.js";
 import { EngagementController } from "./controller.js";
 import { OnboardingTasks } from "./onboarding.js";
 import { TaskReassign } from "./reassign.js";
+import { EngagementReports } from "./reports.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
 import { Tasks } from "./tasks.js";
 import { EngagementMerge } from "./merge.js";
@@ -15,7 +16,7 @@ import { TaskSubjects } from "./subjects.js";
 @Module({
   imports: [AuthModule, TenancyModule],
   controllers: [EngagementController],
-  exports: [Activities, Tasks],
-  providers: [Activities, Tasks, ReminderDelivery, OnboardingTasks, TaskReassign, TaskSubjects, EngagementMerge, EngagementErasure],
+  exports: [Activities, Tasks, EngagementReports],
+  providers: [Activities, Tasks, EngagementReports, ReminderDelivery, OnboardingTasks, TaskReassign, TaskSubjects, EngagementMerge, EngagementErasure],
 })
 export class EngagementModule {}

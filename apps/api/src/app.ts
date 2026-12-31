@@ -132,7 +132,7 @@ export function openapi(app: INestApplication) {
     "AddOptionInput", "UpdateOptionInput", "ReorderOptionsInput", "OptionVersionInput",
     "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
     "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",
-    "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
+    "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportReport", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
     "ConnectionVersionInput", "SaveScoringModelInput", "TestScoringModelInput", "ScoringRuleInput", "ScoringBand",
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",

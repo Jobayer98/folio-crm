@@ -121,12 +121,17 @@ export class ImportRowListResponse {
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
 
-const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD"];
+const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD", "TEAM_REPORT"];
 const exportStatuses = ["RUNNING", "READY", "FAILED", "EXPIRED"];
 
 export class ExportSort {
   @ApiProperty(fieldKey) field!: string;
   @ApiProperty({ type: String, enum: ["asc", "desc"] }) direction!: "asc" | "desc";
+}
+export class ExportReport {
+  @ApiProperty({ type: String, format: "date" }) from!: string;
+  @ApiProperty({ type: String, format: "date" }) to!: string;
+  @ApiPropertyOptional(uuid) teamId?: string;
 }
 export class CreateExportInput {
   @ApiProperty({ type: String, enum: exportEntities }) entity!: string;
@@ -137,6 +142,7 @@ export class CreateExportInput {
   @ApiPropertyOptional({ type: String, enum: ["false", "true", "all"] }) archived?: string;
   @ApiPropertyOptional({ type: [ExportSort], maxItems: 2 }) sort?: ExportSort[];
   @ApiPropertyOptional(uuid) viewId?: string;
+  @ApiPropertyOptional({ type: ExportReport }) report?: ExportReport;
 }
 export class ExportJobView {
   @ApiProperty(uuid) id!: string;

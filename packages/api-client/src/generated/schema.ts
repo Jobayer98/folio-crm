@@ -5680,6 +5680,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare the members' work for a period
+         * @description Workspace-scoped read for leads.read or deals.read. One row per member: Owners and Admins get every member, a Manager themself and the members of the teams they manage, a Rep only themself, and a custom role the members its read scopes reach. teamId keeps only that team's members; an unknown team is 404. A deactivated member is listed only with figures in the period. leads.assigned counts the active leads whose owner became the member in the period, each once; converted those converted in the period by the member who owned them; conversionRate is the share of the assigned leads the member has converted by now. deals.won, wonValue, lost and winRate cover active deals closed in the period, by current owner. activities are those the member logged, by when they happened, without archived ones and those of automation rules. tasks.completed were completed in the period; overdue were open past their due time when the period ended, or are now while it is still going on. medianFirstResponseMinutes is the median time from a conversation's first incoming message to the first answer, for conversations the member answered first in the period. For Owners and Admins every record counts; for anyone else only those they can see now, so no figure reveals a hidden one. leads, deals, activities and tasks are null for a viewer who may not read that kind of record; a share or median without any case is null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getTeamReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/audit": {
         parameters: {
             query?: never;
@@ -6915,7 +6935,7 @@ export interface paths {
         put?: never;
         /**
          * Export a list as CSV: up to 5,000 rows in the response, more as a stored file
-         * @description Workspace-scoped command for data.export (Owner, Admin, Manager) and the list's read permission. The rows are the list's own query as the member (its filter or saved view, text search, archived rule and sort) joined with AND to the workspace and visibility conditions; the owner refuses a filter it cannot use with 400 INVALID_FILTER. Columns are 1 to 50 fields of the list's metadata, in order; another is 400 COLUMN_NOT_ALLOWED. More rows than the configured limit is 400 EXPORT_TOO_LARGE; more exports per member per hour than configured is 429. Up to 5,000 rows are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the background and kept for the configured days (202). Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.
+         * @description Workspace-scoped command for data.export (Owner, Admin, Manager) and the list's read permission. The rows are the list's own query as the member (its filter or saved view, text search, archived rule and sort) joined with AND to the workspace and visibility conditions; the owner refuses a filter it cannot use with 400 INVALID_FILTER. Columns are 1 to 50 fields of the list's metadata, in order; another is 400 COLUMN_NOT_ALLOWED. More rows than the configured limit is 400 EXPORT_TOO_LARGE; more exports per member per hour than configured is 429. Up to 5,000 rows are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the background and kept for the configured days (202). TEAM_REPORT exports the team report instead of a list: it needs report, and takes no filter, search, archived rule, sort or view; its columns are the report's figures the member may read. Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.
          */
         post: operations["createExport"];
         delete?: never;
@@ -13639,6 +13659,43 @@ export interface components {
         AttributionReportResponse: {
             data: components["schemas"]["AttributionReport"];
         };
+        TeamReportMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+            active: boolean;
+            leads: {
+                assigned: number;
+                converted: number;
+                conversionRate: number | null;
+            } | null;
+            deals: {
+                won: number;
+                wonValue: string;
+                lost: number;
+                winRate: number | null;
+            } | null;
+            activities: {
+                total: number;
+                calls: number;
+                emails: number;
+                meetings: number;
+                notes: number;
+            } | null;
+            tasks: {
+                completed: number;
+                overdue: number;
+            } | null;
+            medianFirstResponseMinutes: number | null;
+        };
+        TeamReport: {
+            period: components["schemas"]["ReportPeriod"];
+            currency: string;
+            members: components["schemas"]["TeamReportMember"][];
+        };
+        TeamReportResponse: {
+            data: components["schemas"]["TeamReport"];
+        };
         AuditActor: {
             /** @enum {string} */
             type: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
@@ -14687,7 +14744,7 @@ export interface components {
             nextCursor: string | null;
         };
         /** @enum {string} */
-        ExportEntity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD";
+        ExportEntity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD" | "TEAM_REPORT";
         /** @enum {string} */
         ExportStatus: "RUNNING" | "READY" | "FAILED" | "EXPIRED";
         ExportJobView: {
@@ -14718,6 +14775,15 @@ export interface components {
             /** @enum {string} */
             direction: "asc" | "desc";
         };
+        /** @description What a TEAM_REPORT export covers, as getTeamReport takes it. */
+        ExportReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uuid */
+            teamId?: string;
+        };
         CreateExportInput: {
             entity: components["schemas"]["ExportEntity"];
             columns: string[];
@@ -14729,6 +14795,7 @@ export interface components {
             sort?: components["schemas"]["ExportSort"][];
             /** Format: uuid */
             viewId?: string;
+            report?: components["schemas"]["ExportReport"];
         };
         ExportJobResponse: {
             data: components["schemas"]["ExportJobView"];
@@ -29038,6 +29105,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttributionReportResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getTeamReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                teamId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members the viewer may report on, by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

@@ -199,7 +199,7 @@ ImportRowListResponse:
     nextCursor: {type: string, nullable: true}
 ExportEntity:
   type: string
-  enum: [COMPANY, CONTACT, DEAL, LEAD]
+  enum: [COMPANY, CONTACT, DEAL, LEAD, TEAM_REPORT]
 ExportStatus:
   type: string
   enum: [RUNNING, READY, FAILED, EXPIRED]
@@ -210,6 +210,15 @@ ExportSort:
   properties:
     field: {type: string, minLength: 1, maxLength: 100}
     direction: {type: string, enum: [asc, desc]}
+ExportReport:
+  type: object
+  additionalProperties: false
+  description: What a TEAM_REPORT export covers, as getTeamReport takes it.
+  required: [from, to]
+  properties:
+    from: {type: string, format: date}
+    to: {type: string, format: date}
+    teamId: {type: string, format: uuid}
 CreateExportInput:
   type: object
   additionalProperties: false
@@ -232,6 +241,7 @@ CreateExportInput:
       maxItems: 2
       items: {$ref: "#/ExportSort"}
     viewId: {type: string, format: uuid}
+    report: {$ref: "#/ExportReport"}
 ExportJobView:
   type: object
   required: [id, entity, status, rowCount, fileName, columns, byteSize, failureCode, downloadable, createdAt, finishedAt, expiresAt]

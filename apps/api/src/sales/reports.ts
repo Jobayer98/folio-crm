@@ -21,6 +21,13 @@ export interface SalesAggregates {
   salesCycleDays: number | null;
 }
 
+/** What one member's deals came to in a period. */
+export interface MemberDeals {
+  won: number;
+  wonValue: string;
+  lost: number;
+}
+
 const inScope = (scope: RecordScope): SQL | undefined => scope.condition(deals.ownerMembershipId);
 /** Amounts have two decimals; sums of many stay exact, because PostgreSQL adds them as decimals. */
 const money = (expression: SQL) => sql<string>`round(coalesce(${expression}, 0), 2)::text`;
@@ -104,6 +111,39 @@ export class SalesReports {
         .where(and(eq(deals.workspaceId, actor.workspaceId), inScope(await recordScope(tx, actor, "deals.read")), isNull(deals.archivedAt)))
         .limit(1);
       return { currency, timezone, hasDeals: some.length > 0, ...row };
+    });
+  }
+
+  /**
+   * The deals closed in a period of whole days, by who owns them now (BR-ANL-015), over the active deals the actor can
+   * see now. A member without any is absent. The caller has checked whose figures the actor may see.
+   */
+  byMember(actor: ActorContext, members: readonly string[], period: { from: string; to: string }): Promise<Map<string, MemberDeals>> {
+    return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
+      const { timezone } = await workspaceSettings(tx, actor.workspaceId);
+      const scope = await recordScope(tx, actor, "deals.read");
+      const won = sql`${pipelineStages.category} = 'WON'`;
+      const rows = await tx
+        .select({
+          member: deals.ownerMembershipId,
+          won: sql<number>`(count(*) filter (where ${won}))::int`,
+          wonValue: money(sql`sum(${deals.closingAmount}) filter (where ${won})`),
+          lost: sql<number>`(count(*) filter (where ${pipelineStages.category} = 'LOST'))::int`,
+        })
+        .from(deals)
+        .innerJoin(pipelineStages, eq(pipelineStages.id, deals.stageId))
+        .where(
+          and(
+            eq(deals.workspaceId, actor.workspaceId),
+            workloadOf(members, deals.ownerMembershipId),
+            scope.condition(deals.ownerMembershipId, deals.id),
+            isNull(deals.archivedAt),
+            gte(deals.closedAt, startOfDay(period.from, timezone)),
+            lt(deals.closedAt, endOfDay(period.to, timezone)),
+          ),
+        )
+        .groupBy(deals.ownerMembershipId);
+      return new Map(rows.flatMap(({ member, ...figures }) => (member ? [[member, figures] as const] : [])));
     });
   }
 

@@ -617,6 +617,8 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/stageDuration"
   "/api/v1/workspaces/{workspaceId}/reports/lead-sources":
     $ref: "./modules/analytics/paths.yaml#/leadSources"
+  "/api/v1/workspaces/{workspaceId}/reports/team":
+    $ref: "./modules/analytics/paths.yaml#/teamReport"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
   "/api/v1/billing/plans":

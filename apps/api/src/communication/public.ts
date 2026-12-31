@@ -12,3 +12,6 @@ export { linkedRecord } from "./references.js";
 
 // The header's search asks Conversations for matching conversations inside the member's scope.
 export { Conversations } from "./inbox.js";
+
+// The team report reads how soon each member first answers.
+export { ConversationReports } from "./reports.js";

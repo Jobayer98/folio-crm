@@ -59,7 +59,9 @@ export async function createDealForConversion(
 export { SalesQueries } from "./queries.js";
 export { DealListResponse } from "./types.js";
 /** Dashboard figures and the funnel over visible deals. */
-export { SalesReports, type SalesAggregates } from "./reports.js";
+export { SalesReports, type MemberDeals, type SalesAggregates } from "./reports.js";
+/** `visibleDealIds`: Engagement counts only the activities and tasks on deals the actor can see. */
+export { visibleDealIds } from "./references.js";
 /** `wonByOwner`: Sales operations measures targets by it. */
 export { wonByOwner } from "./reports.js";
 export {
