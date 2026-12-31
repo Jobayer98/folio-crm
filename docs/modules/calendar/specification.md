@@ -1,6 +1,6 @@
 # MOD-CAL Calendar: specification
 
-Status: Proposed 2026-12-21 (D142, expansion batch D138). Accepted 2026-12-21 (D150). Built 2026-12-31: M26-C01 (in review).
+Status: Proposed 2026-12-21 (D142, expansion batch D138). Accepted 2026-12-21 (D150). Built 2026-12-31: M26-C01, M26-C02 (in review).
 Purpose: plan meetings with customers, see them in one calendar, and let customers book a time themselves.
 Depends on: [Engagement](../engagement/specification.md), [Integrations](../integrations/specification.md), [Notifications](../notifications/specification.md), [Acquisition](../acquisition/specification.md), Platform B6, decisions D113, D138, D142.
 Authoritative for (once accepted): `REQ-CAL-*`, `BR-CAL-*`, meetings, booking pages, availability.
@@ -18,7 +18,7 @@ A member schedules a meeting with a contact or lead, and it shows in Folio's cal
 | Release | M26 (wave E2) |
 | In scope | Meetings with members and one linked record; day, week and month views; reminders; two-way push to Google and Microsoft calendars with free/busy read; booking pages per member or team round robin; working hours |
 | Out of scope | Reading event details from personal calendars; video-meeting creation (Zoom, Meet, Teams links are typed by hand); group events and classes; paid bookings; resource rooms |
-| Owned data | `meetings`, `meeting_attendees`, `availability` (built); `booking_pages`, `calendar_links`, `busy_blocks` (with their chores) |
+| Owned data | `meetings`, `meeting_attendees`, `availability`, `calendar_links`, `calendar_events`, `busy_blocks` (built); `booking_pages` (with its chore) |
 
 ## B. Requirements
 
@@ -43,14 +43,29 @@ A member schedules a meeting with a contact or lead, and it shows in Folio's cal
 | BR-CAL-004 | **Reminders**: 15 minutes before (member may choose 0, 5, 15, 30, 60). Sent as in-app notifications by job to every member attendee, once per start: a moved meeting is reminded again. One time per meeting; a member who wants none turns the kind off. None for a meeting that is over or not `SCHEDULED`; a late one only while the meeting still runs |
 | BR-CAL-011 | **Customer invitation** (REQ-CAL-003): sent by Folio's mail with an ICS file, to the linked lead or contact or the deal's primary contact as the organizer sees them, never to a typed address. A change of title, time, zone or location and a cancellation before the end send another email; notes and attendees are never in it. The file asks for no reply. At most 50 an hour per member and per workspace `[OPEN: confirm the limit]` |
 | BR-CAL-012 | **Working hours**: per member, whole week at once; up to 4 separate stretches a day in one IANA zone; an end may be midnight. None until the member sets them `[OPEN: a default week]` |
-| BR-CAL-005 | **Calendar sync**: Integrations connection with the `calendar` capability, scope limited to free/busy read and writing events Folio created. Folio stores only busy start and end (`busy_blocks`), refreshed every 15 minutes and on push notice, kept 60 days ahead and deleted after they pass |
+| BR-CAL-005 | **Calendar sync**: Integrations connection with the `calendar` capability, scope limited to free/busy read and writing events Folio created. Folio stores only busy start and end (`busy_blocks`), refreshed every 15 minutes and on push notice, kept 60 days ahead and deleted after they pass. Details: [calendar sync](#calendar-sync) |
 | BR-CAL-006 | **Booking page**: slug unique per workspace; meeting types (name, length 15–240 min, buffer before and after 0–60, minimum notice 0–14 days, horizon 1–90 days, questions from a closed field list); owner is one member or a team (round robin among available members) |
 | BR-CAL-007 | **Booking**: public, through the B6 guard, honeypot and signed time token like forms; the slot is rechecked and reserved under a lock in the booking's unit of work, so two visitors never get one slot (409 `SLOT_TAKEN`). The visitor's email matches an existing contact or lead; otherwise a lead is created with source `Booking page` |
 | BR-CAL-008 | **Visitor links**: reschedule and cancel tokens are random, stored as hashes, valid until the meeting starts |
 | BR-CAL-009 | **Permissions**: `meetings.read`, `meetings.write` (all roles, within visibility); `booking-pages.manage` own page (all), team pages (Owner, Admin, Manager) |
 | BR-CAL-010 | **Locked workspace** (Billing): booking pages show "not taking bookings" |
 
-Audited: `meeting.scheduled`, `meeting.rescheduled`, `meeting.updated`, `meeting.completed`, `meeting.no-show`, `meeting.canceled`, `booking-page.published`. Notes are recorded as changed, without their text.
+### Calendar sync
+
+| Topic | Built as |
+|---|---|
+| Whose | A member links their own calendars, several if they want. Nobody else sees or manages the link here (404). Owners and Admins see the connection in Settings, Integrations (BR-INT-018). The connection ends when its member leaves |
+| What is written | Each meeting the member attends that is not over: title, time, place and a link to Folio. Never notes, the customer, the record or attendees. A canceled meeting, or one the member no longer attends, is removed |
+| Which side wins | Folio. A change made outside is replaced at the meeting's next change; a deleted event comes back then, while the meeting is ahead |
+| What is read | Busy start and end. Folio's own events are left out, and times that overlap or touch are joined |
+| Who sees busy times | Only the member, as "Busy" in their own calendar `[OPEN: whether colleagues see them too]` |
+| When | At once after a change of a meeting, at a provider's notice, and every 15 minutes |
+| Provider down | The meeting is saved all the same. The sync tries again after 1 minute, then 2, 4, 8 and 15. Old busy times stay meanwhile |
+| Health | `CONNECTING`, `OK`, `DELAYED`, `NEEDS_REAUTH`, `SUSPENDED` |
+| Refused event | One meeting the provider does not accept holds up no other; it is tried again once it changes, and the link says so |
+| Disconnect | Stops at once and deletes the busy times. Events already written stay in the member's calendar `[OPEN: remove them instead]`. Linking the same account again takes them up |
+
+Audited: `integration.connected`, `integration.reauthorized` and `integration.disconnected` (Integrations), `meeting.scheduled`, `meeting.rescheduled`, `meeting.updated`, `meeting.completed`, `meeting.no-show`, `meeting.canceled`, `booking-page.published`. Notes are recorded as changed, without their text.
 
 ## F. Database design
 
@@ -58,14 +73,15 @@ All with `workspace_id`, composite keys and RLS.
 
 | Table | Columns (main) |
 |---|---|
-| `meetings` | `id`, `title`, `starts_at`, `ends_at`, `time_zone`, `location`, `notes`, `status`, `organizer_membership_id`, `lead_id`, `contact_id`, `deal_id` (at most one), `reminder_minutes`, `remind_at`, `reminder_generation`, `reminder_done_at`, `version`. Later: `external_ids` jsonb (M26-C02), `booking_page_id` (M26-C03) |
+| `meetings` | `id`, `title`, `starts_at`, `ends_at`, `time_zone`, `location`, `notes`, `status`, `organizer_membership_id`, `lead_id`, `contact_id`, `deal_id` (at most one), `reminder_minutes`, `remind_at`, `reminder_generation`, `reminder_done_at`, `version`. Later: `booking_page_id` (M26-C03) |
 | `meeting_attendees` | `meeting_id`, `membership_id` or `email` + `name` + `invite_sequence` (customer, at most one) |
 | `availability` | `membership_id`, `weekday`, `start_minute`, `end_minute`, `time_zone` |
 | `booking_pages` | `id`, `slug`, `owner_type` (`MEMBER`, `TEAM`), `owner_id`, `meeting_types` jsonb, `active` |
-| `calendar_links` | `membership_id`, `connection_id`, `sync_cursor`, `status` |
-| `busy_blocks` | `membership_id`, `starts_at`, `ends_at` (no titles) |
+| `calendar_links` | `membership_id`, `connection_id`, `provider`, `address`, `status` (`ACTIVE`, `DISCONNECTED`), `external_calendar_id`, `watch_expires_at`, `last_success_at`, `last_error_at`, `last_error_code`, `failures`, `version`. One per member, provider and address |
+| `calendar_events` | `link_id`, `meeting_id`, `external_id`, `meeting_version`: which version of a meeting a linked calendar holds. One per link and meeting |
+| `busy_blocks` | `link_id`, `membership_id`, `starts_at`, `ends_at` (no titles) |
 
-Indexes: `meetings (workspace_id, starts_at, id)`, `meetings (workspace_id, contact_id)` for merges, `meetings (remind_at, id)` for waiting reminders, `busy_blocks (membership_id, starts_at)`.
+Indexes: `meetings (workspace_id, starts_at, id)`, `meetings (workspace_id, contact_id)` for merges, `meetings (remind_at, id)` for waiting reminders, `busy_blocks (workspace_id, membership_id, starts_at)`, `busy_blocks (ends_at)` for the purge.
 
 ## G. API
 
@@ -76,7 +92,10 @@ Indexes: `meetings (workspace_id, starts_at, id)`, `meetings (workspace_id, cont
 | `createMeeting`, `updateMeeting` | POST `/{workspaceId}/meetings`, PATCH `…/{meetingId}` | `meetings.write` |
 | `setMeetingOutcome` | POST `/{workspaceId}/meetings/{meetingId}/outcome` | `meetings.write` |
 | `getAvailability`, `setAvailability` | GET, PUT `/{workspaceId}/members/me/availability` | Self, with `meetings.read`, `meetings.write` |
-| `connectCalendar` | via Integrations connect flow, capability `calendar` | Self |
+| `listCalendarConnections` | GET `/{workspaceId}/calendar-connections` | Own, with `meetings.read` |
+| `startCalendarConnection` | POST `/{workspaceId}/calendar-connections/connect` | Own, with `meetings.write` |
+| `reauthorizeCalendar` | POST `/{workspaceId}/calendar-connections/{connectionId}/reauthorize` | Own, with `meetings.write` |
+| `disconnectCalendar` | POST `/{workspaceId}/calendar-connections/{connectionId}/disconnect` | Own, with `meetings.read` |
 | `listBookingPages`, `saveBookingPage` | GET, PUT `/{workspaceId}/booking-pages…` | `booking-pages.manage` |
 | `getPublicSlots` | GET `/book/{workspaceSlug}/{pageSlug}/slots?type&from` | Public, B6 |
 | `bookSlot` | POST `/book/{workspaceSlug}/{pageSlug}` | Public, B6 |
@@ -92,6 +111,8 @@ Indexes: `meetings (workspace_id, starts_at, id)`, `meetings (workspace_id, cont
 | `updateMeeting` | `expectedVersion` and one more; `startsAt` and `endsAt` only together | As above without `target`; `inviteCustomer` only `true` |
 | `setMeetingOutcome` | `expectedVersion`, `outcome` | |
 | `setAvailability` | `timeZone`, `hours` (`weekday`, `startMinute`, `endMinute`) | |
+| `startCalendarConnection` | `provider` | |
+| `reauthorizeCalendar`, `disconnectCalendar` | `expectedVersion` | |
 
 ## H. Cross-module contracts
 
@@ -100,7 +121,7 @@ Indexes: `meetings (workspace_id, starts_at, id)`, `meetings (workspace_id, cont
 | ENG `Activities.meetingFor(tx, actor, meeting)` | Completed meetings on the timeline. The target was checked when it was linked, so an attendee who cannot see it can still complete the meeting |
 | CUS `contactAddress`, LEA `leadAddress`, SAL `primaryContactOf` | The invited customer, as the caller sees them |
 | LEA `createFromCapture`, CUS/LEA `findByEmail`, `assertVisible` | Booking creates or links leads; visibility |
-| INT connections (`calendar` capability) and adapters for Google Calendar and Microsoft Graph | Push events, read free/busy; each adapter after a verification note |
+| INT personal connections (`calendar` capability): `OAuthConnections`, `Disconnections`, `AccessTokens`, `ConnectionHealth`, `Deliveries`, `ConnectionListeners` | Link, reconnect and disconnect; push events, read free/busy. Adapters: [Google](../../integrations/providers/google-calendar.md), [Microsoft](../../integrations/providers/microsoft-calendar.md) |
 | NTF `notify`, PLT mail, B6, jobs | Reminders, invitations, public endpoint |
 | Entitlements port | Lock state |
 
@@ -112,14 +133,14 @@ Events: `EVT-calendar.customer-mail-requested.v1` (`meetingId`, `kind`, `sequenc
 
 | ID | STRIDE | Threat | Mitigation | Verified by | Residual |
 |---|---|---|---|---|---|
-| TM-172 | I | Personal calendar contents stored in Folio | Free/busy scope only; only times stored; deleted after they pass | AC-CAL-006 | Low |
+| TM-172 | I | Personal calendar contents stored in Folio | Google: free/busy scope only. Microsoft: the scope is wider, only times are asked for. Only times stored; deleted after they pass | AC-CAL-006 | Low |
 | TM-173 | D | Bots fill booking pages | B6 limits, honeypot, time token | AC-CAL-009 | Medium |
 | TM-174 | T | Two visitors book one slot | Lock and recheck in one unit of work | AC-CAL-008 | Low |
 | TM-175 | I | Booking page leaks other members' schedules | Only free slots of the page's owners are returned, never titles | AC-CAL-007 | Low |
 
 ## J. UI
 
-Mockups: [calendar.html](../../../design/mockups/calendar.html) (week view, meeting dialog, outcome), [booking-public.html](../../../design/mockups/booking-public.html) (visitor picks a slot, confirmation). Booking page settings live in the calendar page's "Booking pages" tab.
+Mockups: [calendar.html](../../../design/mockups/calendar.html) (week view, meeting dialog, outcome), [booking-public.html](../../../design/mockups/booking-public.html) (visitor picks a slot, confirmation). Linked calendars are in the "Connected calendars" tab. Booking page settings live in the "Booking pages" tab.
 
 ## L. Tests
 
@@ -127,7 +148,7 @@ Mockups: [calendar.html](../../../design/mockups/calendar.html) (week view, meet
 |---|---|---|
 | TC-CAL-001 | Unit | Slot calculation: hours, busy blocks, buffers, notice, horizon, time zones and DST |
 | TC-CAL-002 | Integration | Meetings: validation, visibility, states, activity logging once, reminders |
-| TC-CAL-003 | Integration | Calendar sync with fake providers: push, free/busy only, cursor, disconnect |
+| TC-CAL-003 | Unit; Integration | Calendar sync with fake providers: push, free/busy only, retries, disconnect |
 | TC-CAL-004 | Integration | Booking: public guard, concurrency, lead matching, visitor links, locked workspace |
 | TC-CAL-005 | Browser; the view arithmetic as unit tests | Calendar views, meeting dialog, booking flow, 390 and 1440 px, keyboard |
 
@@ -145,6 +166,8 @@ Mockups: [calendar.html](../../../design/mockups/calendar.html) (week view, meet
 
 ## N. Readiness
 
-**Proposed.** `[OPEN]`: Google and Microsoft calendar verification notes (scopes, app review); whether invitations to customers go from the member's own calendar or from Folio's mail (built as proposed: Folio's mail with ICS). The first blocks M26-C02.
+**Proposed.** `[OPEN]`: Google's and Microsoft's app review for calendars, and Microsoft's wide permission ([notes](../../integrations/providers/microsoft-calendar.md)); whether invitations to customers go from the member's own calendar or from Folio's mail (built as proposed: Folio's mail with ICS). The first blocks customers connecting a calendar, not the build.
 
-**M26-C01 is built**, checked by unit tests only so far: the integration and browser parts of TC-CAL-002 and TC-CAL-005 still have to be written and run. The free/busy part of REQ-CAL-006, booking pages and calendar connections come with M26-C02 and C03.
+**M26-C01 is built**, checked by unit tests only so far: the integration and browser parts of TC-CAL-002 and TC-CAL-005 still have to be written and run. The slot calculation of REQ-CAL-006 and booking pages come with M26-C03.
+
+**M26-C02 is built** against the providers' documentation, with unit tests and fakes only. No real account was used, and the integration part of TC-CAL-003 still has to be written. The providers stay off until the server has their credentials.

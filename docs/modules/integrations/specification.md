@@ -80,7 +80,7 @@ All tables: `workspace_id` with composite tenant keys `(workspace_id, id)`, RLS 
 | `id` | uuid | no | PK; unique `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK `workspaces` |
 | `provider` | text | no | A registry code, at most 50 characters |
-| `scope` | text | no | `WORKSPACE`. `PERSONAL` is reserved for mailboxes (S7) |
+| `scope` | text | no | `WORKSPACE`. `PERSONAL` for mailboxes (S7) and calendars (M26-C02) |
 | `display_name` | text | no | 1–100 characters, trimmed. Default from the account name |
 | `external_account_id` | text | yes | The provider's account ID for OAuth connections; null for custom webhooks |
 | `external_account_name` | text | yes | At most 200 characters, as the provider reported it |
@@ -208,7 +208,7 @@ The conventions of the existing API apply: workspace-scoped paths, the `{data: �
 
 | Offered (`integrations/public.ts`) | Used by | Behaviour |
 |---|---|---|
-| `registerConsumer(capability, consumerName)` and the event `EVT-integrations.delivery-received.v1 {deliveryId, connectionId, capability}` | ACQ (S8a), COM (S7) | A consumer registers at start-up for a capability (`lead-source`, later `mailbox`); one event per verified delivery |
+| `registerConsumer(capability, consumerName)` and the event `EVT-integrations.delivery-received.v1 {deliveryId, connectionId, capability}` | ACQ (S8a), COM (S7) | A consumer registers at start-up for a capability (`lead-source`, `mailbox`, `calendar`); one event per verified delivery |
 | `notices(uow, deliveryId) → NormalizedNotice[]` | Consumers | Parses the stored payload through the adapter; provider-neutral (§11) |
 | `completeDelivery(uow, deliveryId, outcome)` | Consumers | Sets the ledger status in the consumer's unit of work (`PROCESSED`, `REJECTED` with a code) |
 | `fetch(connectionId, notice)`, `discover(connectionId, …)`, `subscribe`, `unsubscribe`, `startSyncRun` | Consumers, outside any transaction | Adapter calls through B4, with credentials opened just for the call and refreshed when needed |
@@ -228,7 +228,7 @@ Events: `EVT-integrations.delivery-received.v1`, promoted with its first consume
 
 ```ts
 interface ProviderDescriptor {
-  code: string; name: string; category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
+  code: string; name: string; category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING";
   authKind: "OAUTH2" | "SHARED_SECRET"; intake: "PER_CONNECTION" | "PER_APP" | "NONE";
   capabilities: ReadonlyArray<"discovery" | "subscriptions" | "fetch" | "backfill">;
   allowedHosts: readonly string[]; scopes: readonly string[]; appConfig: readonly string[]; // env var names
@@ -236,7 +236,7 @@ interface ProviderDescriptor {
   verification: { notePath: string; verifiedOn: string }; // §15; registration fails without it
 }
 interface Authorizer { authorizationUrl(input): URL; exchange(code, verifier): Promise<GrantedCredentials>; refresh?(creds): Promise<GrantedCredentials>; revoke?(creds): Promise<void>; account(creds): Promise<ExternalAccount>; }
-interface WebhookVerifier { verify(raw: Buffer, headers: Headers, secrets: Buffer[]): VerifiedDelivery; handshake?(query): string | null; }
+interface WebhookVerifier { verify(raw: Buffer, headers: Headers, secrets: Buffer[]): VerifiedDelivery; handshake?(query): string | null; bodiless?: boolean; /* proof and content are in the headers */ }
 interface DeliveryParser { externalDeliveryId(v: VerifiedDelivery): string; routeKeys(v): ExternalAccountRef[]; notices(v): NormalizedNotice[]; }
 interface AccountDiscovery { accounts(conn): AsyncIterable<ExternalAccount>; children(conn, accountId, kind: "form"): AsyncIterable<ExternalChild>; }
 interface Subscriptions { subscribe(conn, accountId): Promise<void>; unsubscribe(conn, accountId): Promise<void>; }
@@ -388,7 +388,7 @@ An Owner or Admin creates an **API key** for a tool the business uses (a booking
 | BR-INT-015 | **Authentication.** `Authorization: Bearer fk_<prefix>_<secret>` only; cookies are ignored and never set; CORS is off; HTTPS only. Lookup by prefix, constant-time hash comparison, `last_used_at` at most once a minute. At most 20 active keys per workspace (proposed); with billing on, the plan's `api_keys` (D191) |
 | BR-INT-016 | **Public API v1.** Operations: `list`, `get`, `create`, `update` for leads, contacts and companies, with the same validation, rules and input fields as the internal operations (custom fields included). Every write needs `Idempotency-Key`. Pagination by cursor, at most 100 per page. Per-key limit: B6's default of 600 requests per minute (Platform §17) until measured, and twice that per client address, checked before the key (D182). Changes to v1 are additive only; removing or changing anything needs v2 and a deprecation period `[OPEN]` (proposed 6 months) |
 | BR-INT-017 | **Audit.** Every write through the public API is audited by the owner module with actor kind `INTEGRATION` and the key's ID; key creation and revocation are audited by Integrations (`api-key.created`, `api-key.revoked`), never with the secret |
-| BR-INT-018 | **Personal connections** (D133). For providers with the `mailbox` capability, a member with `mailbox.connect` creates a connection with `scope = PERSONAL` and themself as `owner_membership_id`. BR-INT-002 (Owner and Admin only) still applies to every other connection. The membership-deactivated consumer disconnects the owner's personal connections. Connection views carry `scope`, and Owners and Admins see personal connections marked as such (D173) |
+| BR-INT-018 | **Personal connections** (D133). For providers with the `mailbox` capability, a member with `mailbox.connect` creates a connection with `scope = PERSONAL` and themself as `owner_membership_id`. The same holds for the `calendar` capability with `meetings.write`; a calendar is only ever personal. BR-INT-002 (Owner and Admin only) still applies to every other connection. The membership-deactivated consumer disconnects the owner's personal connections. Connection views carry `scope`, and Owners and Admins see personal connections marked as such (D173) |
 
 ### Database
 
