@@ -2,9 +2,10 @@ import { operatorAuditLogs as audit, operatorRoles, operators } from "@folio/dat
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
 import { EventHandlers, HealthRecords, OperatorDatabase, SystemEmails, mailBody, renderSystemEmail, type MailMessage, type StoredEvent } from "../platform/public.js";
+import { amountText } from "../billing/public.js";
 import { latestText, samplesOf, systemEmailTestDue } from "./email-templates.js";
 import { adminOrigin } from "./http.js";
-import { noticeEmailDue, noticeFor } from "./notices.js";
+import { awaitedDispute, noticeEmailDue, noticeFor } from "./notices.js";
 import { Overview } from "./overview.js";
 import { rangeOf } from "./periods.js";
 import { issueToken } from "./sign-in.js";
@@ -46,9 +47,9 @@ export class OperatorMail implements OnModuleInit {
   private async notice(event: StoredEvent): Promise<MailMessage | null> {
     const noticeId = (event.payload as { noticeId?: unknown } | null)?.noticeId;
     if (typeof noticeId !== "string") return null;
-    const { notice, title } = await this.database.run(async (tx) => {
+    const { notice, title, dispute } = await this.database.run(async (tx) => {
       const notice = await noticeFor(tx, noticeId);
-      return { notice, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
+      return { notice, dispute: notice?.kind === "DISPUTE" ? await awaitedDispute(tx, notice.subject) : undefined, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
     });
     const choice = "You chose to get this by email. Change that under Account settings.";
     if (notice?.kind === "INCIDENT" && title) {
@@ -56,6 +57,25 @@ export class OperatorMail implements OnModuleInit {
         to: notice.email,
         subject: `Incident: ${title}`,
         ...mailBody([`${title}. Two checks in a row failed.`, { label: "Open the incident", url: `${adminOrigin()}/health?incident=${notice.subject}` }, choice]),
+      };
+    }
+    if (notice?.kind === "DISPUTE" && dispute?.respondBy) {
+      const { state, amountMinor, currency, respondBy, invoiceId } = dispute;
+      const day = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "long" }).format(respondBy);
+      const time = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", timeStyle: "short" }).format(respondBy);
+      const [subject, what, otherwise] =
+        state === "INQUIRY"
+          ? ["A bank asks about a payment", "The bank has a question about a payment", "Without an answer it can become a dispute."]
+          : ["Disputed payment", "A customer objected at the bank to a payment", "Without an answer the money is lost."];
+      return {
+        to: notice.email,
+        subject: `${subject}: answer by ${day}`,
+        ...mailBody([
+          `${what}. Amount: ${amountText(amountMinor, currency)}.`,
+          `Answer in Stripe's dashboard by ${day}, ${time} UTC. ${otherwise}`,
+          { label: "See the payment", url: `${adminOrigin()}/billing${invoiceId ? `/invoices/${invoiceId}` : "?status=DISPUTED"}` },
+          choice,
+        ]),
       };
     }
     if (notice?.kind !== "WEEKLY_SUMMARY") return null;

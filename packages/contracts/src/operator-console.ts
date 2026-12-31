@@ -44,9 +44,9 @@ export type OperatorProfile = z.output<typeof operatorProfile>;
 export const operatorPasswordChange = z.strictObject({ currentPassword: z.string().min(1, "Enter your current password.").max(256), password: operatorPassword });
 
 /** Which notices an operator also gets by email, and what applies until they choose. */
-export const operatorPreferences = z.strictObject({ incidents: z.boolean(), accessDecisions: z.boolean(), weeklySummary: z.boolean() });
+export const operatorPreferences = z.strictObject({ incidents: z.boolean(), disputes: z.boolean(), accessDecisions: z.boolean(), weeklySummary: z.boolean() });
 export type OperatorPreferences = z.output<typeof operatorPreferences>;
-export const defaultPreferences: OperatorPreferences = { incidents: true, accessDecisions: true, weeklySummary: false };
+export const defaultPreferences: OperatorPreferences = { incidents: true, disputes: true, accessDecisions: true, weeklySummary: false };
 
 /** A list can be paged through, and exported, up to this many rows. */
 export const operatorListLimit = 10_000;

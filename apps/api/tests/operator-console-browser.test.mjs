@@ -382,6 +382,7 @@ test("TC-OPS-019 the platform admin's shell, table and account", async (t) => {
 
     await page.getByRole("link", { name: "Account settings" }).click();
     await page.waitForURL(/preferences$/);
+    assert.equal(await page.getByRole("switch", { name: "Disputed payments" }).isChecked(), true);
     await page.getByRole("switch", { name: "Weekly summary" }).click({ force: true });
     await page.getByRole("button", { name: "Save preferences" }).click();
     await page.getByText("Preferences saved").waitFor();

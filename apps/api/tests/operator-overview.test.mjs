@@ -203,7 +203,7 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     assert.equal(data.health.components.find(({ id }) => id === "postgres").state, "OPERATIONAL");
     assert.deepEqual(data.latestBusinesses.map(({ name }) => name).slice(0, 3), ["Today", "Midnight", "Before midnight"]);
     assert.equal(data.latestBusinesses.length, 6);
-    await superAdmin.call("PUT", "me/preferences", { body: { incidents: true, accessDecisions: true, weeklySummary: false } });
+    await superAdmin.call("PUT", "me/preferences", { body: { incidents: true, disputes: true, accessDecisions: true, weeklySummary: false } });
     const { latestActions } = await get();
     assert.deepEqual([latestActions[0].operatorName, latestActions[0].action, latestActions[0].result], ["Mina Hart", "operator.set-preferences", "SUCCESS"]);
     assert.ok(latestActions.length <= 6 && latestActions.every(({ action }) => !["session.start", "session.end"].includes(action)));

@@ -82099,6 +82099,9 @@
           "incidents": {
             "type": "boolean"
           },
+          "disputes": {
+            "type": "boolean"
+          },
           "accessDecisions": {
             "type": "boolean"
           },
@@ -82108,6 +82111,7 @@
         },
         "required": [
           "incidents",
+          "disputes",
           "accessDecisions",
           "weeklySummary"
         ]
@@ -82295,6 +82299,9 @@
           "incidents": {
             "type": "boolean"
           },
+          "disputes": {
+            "type": "boolean"
+          },
           "accessDecisions": {
             "type": "boolean"
           },
@@ -82304,6 +82311,7 @@
         },
         "required": [
           "incidents",
+          "disputes",
           "accessDecisions",
           "weeklySummary"
         ],
@@ -86546,7 +86554,8 @@
               "INCIDENT",
               "DEAD_JOB",
               "WEEKLY_SUMMARY",
-              "UNASSIGNED_TICKET"
+              "UNASSIGNED_TICKET",
+              "DISPUTE"
             ]
           },
           "target": {

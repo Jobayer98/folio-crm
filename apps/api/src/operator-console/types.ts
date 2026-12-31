@@ -34,6 +34,7 @@ export class OperatorAuthenticatorResponse {
 }
 export class OperatorPreferences {
   @ApiProperty({ type: Boolean }) incidents!: boolean;
+  @ApiProperty({ type: Boolean }) disputes!: boolean;
   @ApiProperty({ type: Boolean }) accessDecisions!: boolean;
   @ApiProperty({ type: Boolean }) weeklySummary!: boolean;
 }

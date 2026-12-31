@@ -67,8 +67,8 @@ test("the operator's own account, and the log as a file", async (t) => {
   });
 
   await t.test("AC-OPS-018: preferences are kept, whole and nothing else", async () => {
-    assert.deepEqual(ana.me.preferences, { incidents: true, accessDecisions: true, weeklySummary: false });
-    const wanted = { incidents: false, accessDecisions: true, weeklySummary: true };
+    assert.deepEqual(ana.me.preferences, { incidents: true, disputes: true, accessDecisions: true, weeklySummary: false });
+    const wanted = { incidents: false, disputes: false, accessDecisions: true, weeklySummary: true };
     assert.deepEqual((await ana.call("PUT", "me/preferences", { body: wanted })).body.data.preferences, wanted);
     assert.deepEqual((await ana.call("GET", "me")).body.data.preferences, wanted);
     for (const wrong of [{}, { incidents: true }, { ...wanted, incidents: "yes" }, { ...wanted, sms: true }]) {

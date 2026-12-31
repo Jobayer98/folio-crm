@@ -42795,10 +42795,14 @@
         "description": "Which notices the operator also gets by email.",
         "required": [
           "incidents",
+          "disputes",
           "accessDecisions",
           "weeklySummary"
         ],
         "properties": {
+          "disputes": {
+            "type": "boolean"
+          },
           "incidents": {
             "type": "boolean"
           },
@@ -42815,10 +42819,14 @@
         "additionalProperties": false,
         "required": [
           "incidents",
+          "disputes",
           "accessDecisions",
           "weeklySummary"
         ],
         "properties": {
+          "disputes": {
+            "type": "boolean"
+          },
           "incidents": {
             "type": "boolean"
           },
@@ -56075,7 +56083,8 @@
               "INCIDENT",
               "DEAD_JOB",
               "WEEKLY_SUMMARY",
-              "UNASSIGNED_TICKET"
+              "UNASSIGNED_TICKET",
+              "DISPUTE"
             ]
           },
           "target": {

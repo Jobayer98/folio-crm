@@ -8386,11 +8386,13 @@ export interface components {
         };
         /** @description Which notices the operator also gets by email. */
         OperatorPreferences: {
+            disputes: boolean;
             incidents: boolean;
             accessDecisions: boolean;
             weeklySummary: boolean;
         };
         OperatorPreferencesInput: {
+            disputes: boolean;
             incidents: boolean;
             accessDecisions: boolean;
             weeklySummary: boolean;
@@ -11792,7 +11794,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET";
+            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET" | "DISPUTE";
             /** Format: uuid */
             target: string | null;
             label: string | null;

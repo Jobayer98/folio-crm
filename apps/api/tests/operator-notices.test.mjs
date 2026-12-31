@@ -83,7 +83,7 @@ test("TC-OPS-009 notices to administrators", async (t) => {
   });
 
   await t.test("AC-OPS-044 an incident is told once, and by email to those who want it", async () => {
-    const wants = async (who, incidents) => assert.equal((await who.call("PUT", "me/preferences", { body: { incidents, accessDecisions: true, weeklySummary: false } })).status, 200);
+    const wants = async (who, incidents) => assert.equal((await who.call("PUT", "me/preferences", { body: { incidents, disputes: true, accessDecisions: true, weeklySummary: false } })).status, 200);
     await wants(support, false);
     const { rows: [incident] } = await admin.query("insert into incidents (component, title, status, started_at) values ('redis', 'Redis is not answering', 'INVESTIGATING', now()) returning id");
     await admin.query("insert into incidents (component, title, status, started_at, resolved_at) values ('web', 'Long ago', 'RESOLVED', now() - interval '5 days', now() - interval '4 days')");
@@ -150,7 +150,7 @@ test("TC-OPS-009 notices to administrators", async (t) => {
 
   await t.test("the weekly summary comes once a week, by email only to those who chose it", async () => {
     assert.deepEqual(await told("WEEKLY_SUMMARY"), only(mina, support, billing));
-    assert.equal((await mina.call("PUT", "me/preferences", { body: { incidents: true, accessDecisions: true, weeklySummary: true } })).status, 200);
+    assert.equal((await mina.call("PUT", "me/preferences", { body: { incidents: true, disputes: true, accessDecisions: true, weeklySummary: true } })).status, 200);
     const next = new Date(Date.now() + 7 * 24 * HOUR);
     await notices.round(next);
     await notices.round(next);
@@ -160,6 +160,54 @@ test("TC-OPS-009 notices to administrators", async (t) => {
     assert.match(message.Text, /Businesses: \d+/);
     assert.match(message.Text, /\/overview\?date=custom&from=\d{4}-\d\d-\d\d&to=\d{4}-\d\d-\d\d/);
     assert.equal((await mail.messages(billing.email)).length, 0);
+  });
+
+  await t.test("AC-OPS-044 a dispute is told while an answer is awaited, and again when a question becomes a dispute", async () => {
+    const ben = await operator("Billing Admin", "Ben Quiet");
+    assert.equal((await ben.call("PUT", "me/preferences", { body: { incidents: true, disputes: false, accessDecisions: true, weeklySummary: false } })).status, 200);
+    const { rows: [invoice] } = await admin.query("insert into billing_invoices (workspace_id, provider_invoice_id, status, currency, subtotal_minor, discount_minor, total_minor, due_minor, lines, attempts, issued_at) values ($1, 'in_disputed', 'PAID', 'USD', 2000, 0, 2000, 0, '[]', 1, now()) returning id", [north.id]);
+    const { rows: [payment] } = await admin.query("insert into billing_payments (workspace_id, provider_charge_id, invoice_id, status, currency, amount_minor, occurred_at) values ($1, 'ch_disputed', $2, 'SUCCEEDED', 'USD', 2000, now()) returning id", [north.id, invoice.id]);
+    // The dispute of 5 days ago is older than other news may be, and still needs an answer.
+    const dispute = async (name, state, respondBy) => (await admin.query("insert into billing_disputes (workspace_id, payment_id, provider_dispute_id, state, currency, amount_minor, reason, respond_by, opened_at) values ($1, $2, $3, $4, 'USD', 1950, 'fraudulent', $5, now() - interval '5 days') returning id", [north.id, payment.id, name, state, respondBy])).rows[0].id;
+    const due = new Date("2099-03-07T02:05:00Z");
+    const asked = await dispute("du_asked", "INQUIRY", due);
+    for (const [name, state, respondBy] of [["du_answered", "OPEN", null], ["du_late", "OPEN", new Date(Date.now() - HOUR)], ["du_lost", "LOST", due], ["du_won", "WON", due], ["du_closed", "CLOSED", due]]) await dispute(name, state, respondBy);
+    await Promise.all([notices.round(), app.get(Notices).round()]);
+    await notices.round();
+    assert.deepEqual(await told("DISPUTE"), only(mina, billing, ben), "the one that waits, once each, and not to support");
+    const item = (await read(billing)).items.find(({ kind }) => kind === "DISPUTE");
+    assert.deepEqual([item.label, item.target], ["Northwind Studio", invoice.id]);
+    assert.equal((await read(support)).items.filter(({ kind }) => kind === "DISPUTE").length, 0);
+    await relay.relayOnce();
+    const letters = async (who) => (await mail.messages(who.email)).filter(({ Subject }) => Subject.includes("answer by"));
+    const [question] = await until("the email about the question", async () => { const found = await letters(billing); return found.length && found; });
+    assert.equal(question.Subject, "A bank asks about a payment: answer by 7 March 2099");
+    assert.match(question.Text, /it can become a dispute/);
+
+    await admin.query("update billing_disputes set state = 'OPEN' where id = $1", [asked]);
+    await notices.round();
+    await notices.round();
+    assert.equal((await told("DISPUTE")).length, 6);
+    await relay.relayOnce();
+    const letter = await until("the email about the dispute", async () => (await letters(billing)).find(({ Subject }) => Subject === "Disputed payment: answer by 7 March 2099"));
+    assert.match(letter.Text, /\$19\.50/);
+    assert.match(letter.Text, /by 7 March 2099, 02:05 UTC\. Without an answer the money is lost\./);
+    assert.ok(letter.Text.includes(`/billing/invoices/${invoice.id}`), letter.Text);
+    assert.doesNotMatch(letter.Text, /Northwind|du_|ch_/);
+
+    // Answered between the notice and its email: nothing is asked of anybody any more.
+    const quick = await dispute("du_quick", "OPEN", due);
+    await notices.round();
+    await admin.query("update billing_disputes set respond_by = null where id = $1", [quick]);
+    const emails = "select count(*) from outbox_events o where type = 'operator-console.notice-email-due' and not exists (select 1 from processed_events p where p.event_id = o.id and p.handler = 'operator.notice-email')";
+    assert.equal(await count(emails), 2, "one for each who wants them");
+    await relay.relayOnce();
+    await until("the emails are done", async () => (await count(emails)) === 0);
+    assert.deepEqual([(await letters(billing)).length, (await letters(mina)).length, (await letters(ben)).length], [2, 2, 0]);
+    // Whoever chose before this kind existed gets it.
+    await admin.query("update operators set preferences = '{\"incidents\": false}' where id = $1", [ben.id]);
+    assert.equal((await ben.call("GET", "me")).body.data.preferences.disputes, true);
+    await admin.query("update operators set status = 'SUSPENDED' where id = $1", [ben.id]);
   });
 
   await t.test("AC-OPS-044 reading one lowers the count, reading all clears it, and what arrives meanwhile stays unread", async () => {

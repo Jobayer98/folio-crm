@@ -205,6 +205,7 @@ function Sessions() {
 
 const notices = [
   { name: "incidents", label: "Incidents", detail: "When an incident opens or ends" },
+  { name: "disputes", label: "Disputed payments", detail: "When the bank waits for an answer. Only for those who may see billing" },
   { name: "accessDecisions", label: "Support access decisions", detail: "When an owner approves or denies my request" },
   { name: "weeklySummary", label: "Weekly summary", detail: "Every Monday morning" },
 ] as const;
@@ -223,7 +224,7 @@ function Preferences({ me }: { me: Me }) {
     event.preventDefault();
     if (save.isPending) return;
     const data = new FormData(event.currentTarget);
-    save.mutate({ incidents: data.has("incidents"), accessDecisions: data.has("accessDecisions"), weeklySummary: data.has("weeklySummary") });
+    save.mutate({ incidents: data.has("incidents"), disputes: data.has("disputes"), accessDecisions: data.has("accessDecisions"), weeklySummary: data.has("weeklySummary") });
   };
   return (
     <form method="post" noValidate onSubmit={onSubmit}>

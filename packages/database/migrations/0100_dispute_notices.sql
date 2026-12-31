@@ -1,0 +1,2 @@
+ALTER TABLE "operator_notifications" DROP CONSTRAINT "operator_notifications_kind";--> statement-breakpoint
+ALTER TABLE "operator_notifications" ADD CONSTRAINT "operator_notifications_kind" CHECK ("operator_notifications"."kind" in ('NEW_BUSINESS', 'PAYMENT_FAILED', 'BUSINESS_SUSPENDED', 'BUSINESS_REACTIVATED', 'INCIDENT', 'DEAD_JOB', 'WEEKLY_SUMMARY', 'UNASSIGNED_TICKET', 'DISPUTE'));

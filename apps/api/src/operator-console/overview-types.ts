@@ -162,7 +162,7 @@ export class OperatorSearchResponse {
   @ApiProperty({ type: OperatorSearchResults }) data!: OperatorSearchResults;
 }
 
-const kinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET"] as const;
+const kinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE"] as const;
 export class OperatorNotice {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, enum: kinds }) kind!: (typeof kinds)[number];

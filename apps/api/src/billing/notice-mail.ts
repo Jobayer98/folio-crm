@@ -130,7 +130,7 @@ export class NoticeMail implements OnModuleInit {
   }
 }
 
-function amount(minor: number, currency: string): string {
+export function amount(minor: number, currency: string): string {
   const format = new Intl.NumberFormat("en-US", { style: "currency", currency });
   return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }

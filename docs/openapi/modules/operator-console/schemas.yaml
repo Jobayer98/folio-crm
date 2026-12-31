@@ -64,16 +64,18 @@ OperatorMe:
 OperatorPreferences:
   type: object
   description: Which notices the operator also gets by email.
-  required: [incidents, accessDecisions, weeklySummary]
+  required: [incidents, disputes, accessDecisions, weeklySummary]
   properties:
+    disputes: {type: boolean}
     incidents: {type: boolean}
     accessDecisions: {type: boolean}
     weeklySummary: {type: boolean}
 OperatorPreferencesInput:
   type: object
   additionalProperties: false
-  required: [incidents, accessDecisions, weeklySummary]
+  required: [incidents, disputes, accessDecisions, weeklySummary]
   properties:
+    disputes: {type: boolean}
     incidents: {type: boolean}
     accessDecisions: {type: boolean}
     weeklySummary: {type: boolean}
@@ -1183,7 +1185,7 @@ OperatorNotice:
   required: [id, kind, target, label, createdAt, readAt]
   properties:
     id: {type: string, format: uuid}
-    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET]}
+    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET, DISPUTE]}
     target: {type: string, format: uuid, nullable: true}
     label: {type: string, nullable: true}
     createdAt: {type: string, format: date-time}

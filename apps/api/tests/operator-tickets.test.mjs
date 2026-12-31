@@ -414,6 +414,8 @@ test("TC-OPS-017 support tickets", async (t) => {
     assert.ok(!good(await writer.call("GET", "search", { path: "search?search=Alpha" })).tickets?.length);
 
     const notices = worker.get(Notices);
+    // The worker looks every minute by itself, so a slow run may have told of tickets that nobody had yet.
+    await admin.query("delete from operator_notifications");
     await Promise.all([notices.round(), app.get(Notices).round()]);
     await notices.round();
     const { rows: [{ id }] } = await admin.query("select id from support_requests where subject = 'Alpha 100%'");
