@@ -4000,6 +4000,77 @@ export interface paths {
         patch: operations["updateTarget"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the meetings of a time range */
+        get: operations["listMeetings"];
+        put?: never;
+        /** Schedule a meeting */
+        post: operations["createMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a meeting */
+        get: operations["getMeeting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change or reschedule a meeting */
+        patch: operations["updateMeeting"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say how a meeting ended, or cancel it */
+        post: operations["setMeetingOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/members/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the caller's working hours */
+        get: operations["getAvailability"];
+        /** Set the caller's working hours */
+        put: operations["setAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/csrf": {
         parameters: {
             query?: never;
@@ -7429,7 +7500,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES" | "MEETINGS";
             count: number;
         };
         ContactMergePreview: {
@@ -7458,7 +7529,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES" | "MEETINGS";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -10130,7 +10201,7 @@ export interface components {
         };
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting";
             /** Format: uuid */
             id: string;
             title: string;
@@ -10145,7 +10216,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER";
             subject: components["schemas"]["NotificationSubject"];
             actor: components["schemas"]["NotificationActor"];
             itemCount: number;
@@ -10172,7 +10243,7 @@ export interface components {
         };
         NotificationPreference: {
             /** @enum {string} */
-            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER";
             enabled: boolean;
             mandatory: boolean;
         };
@@ -10181,7 +10252,7 @@ export interface components {
         };
         NotificationPreferenceChange: {
             /** @enum {string} */
-            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER";
             enabled: boolean;
         };
         UpdateNotificationPreferencesInput: {
@@ -10944,6 +11015,125 @@ export interface components {
         UpdateTargetInput: {
             expectedVersion: number;
             amount: string;
+        };
+        MeetingAttendee: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        Meeting: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            notes: string | null;
+            /** @enum {string} */
+            status: "SCHEDULED" | "COMPLETED" | "NO_SHOW" | "CANCELED";
+            target: {
+                /** @enum {string} */
+                type: "lead" | "contact" | "deal";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            targetName: string | null;
+            /** Format: uuid */
+            organizerMembershipId: string;
+            organizerName: string;
+            attendees: components["schemas"]["MeetingAttendee"][];
+            customer: {
+                name: string | null;
+                email: string;
+            } | null;
+            /** @enum {integer} */
+            reminderMinutes: 0 | 5 | 15 | 30 | 60;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BusyTime: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        MeetingListResponse: {
+            data: components["schemas"]["Meeting"][];
+            busy: components["schemas"]["BusyTime"][];
+            truncated: boolean;
+        };
+        MeetingTarget: {
+            /** @enum {string} */
+            type: "lead" | "contact" | "deal";
+            /** Format: uuid */
+            id: string;
+        };
+        CreateMeetingInput: {
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location?: string | null;
+            notes?: string | null;
+            attendeeMembershipIds?: string[];
+            target?: components["schemas"]["MeetingTarget"];
+            /**
+             * @default 15
+             * @enum {integer}
+             */
+            reminderMinutes: 0 | 5 | 15 | 30 | 60;
+            /** @default false */
+            inviteCustomer: boolean;
+        };
+        MeetingResponse: {
+            data: components["schemas"]["Meeting"];
+        };
+        UpdateMeetingInput: {
+            expectedVersion: number;
+            title?: string;
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            timeZone?: string;
+            location?: string | null;
+            notes?: string | null;
+            attendeeMembershipIds?: string[];
+            /** @enum {integer} */
+            reminderMinutes?: 0 | 5 | 15 | 30 | 60;
+            /** @enum {boolean} */
+            inviteCustomer?: true;
+        };
+        MeetingOutcomeInput: {
+            expectedVersion: number;
+            /** @enum {string} */
+            outcome: "COMPLETED" | "NO_SHOW" | "CANCELED";
+        };
+        WorkingHours: {
+            weekday: number;
+            startMinute: number;
+            endMinute: number;
+        };
+        Availability: {
+            timeZone: string;
+            hours: components["schemas"]["WorkingHours"][];
+        };
+        AvailabilityResponse: {
+            data: components["schemas"]["Availability"];
+        };
+        SetAvailabilityInput: {
+            timeZone: string;
+            hours: components["schemas"]["WorkingHours"][];
         };
         OperatorLoginInput: {
             /** Format: email */
@@ -40272,6 +40462,637 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listMeetings: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                memberIds?: string;
+                teamId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingListResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMeetingInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeetingInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setMeetingOutcome: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingOutcomeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAvailabilityInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

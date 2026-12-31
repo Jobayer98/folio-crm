@@ -65,6 +65,9 @@ tags:
     name: "sales-operations"
     description: "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
   -
+    name: "calendar"
+    description: "Calendar: meetings with customers, who attends them and how they ended, and each member's working hours."
+  -
     name: "operator-console"
     description: "Operator console: Folio's own staff, on their own address and port."
 security: []
@@ -865,8 +868,29 @@ paths:
     $ref: "./modules/files/paths.yaml#/file"
   /api/v1/workspaces/{workspaceId}/files/{fileId}/rescan:
     $ref: "./modules/files/paths.yaml#/rescan"
+  "/api/v1/workspaces/{workspaceId}/meetings":
+    $ref: "./modules/calendar/paths.yaml#/meetings"
+  "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}":
+    $ref: "./modules/calendar/paths.yaml#/meeting"
+  "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}/outcome":
+    $ref: "./modules/calendar/paths.yaml#/meeting-outcome"
+  "/api/v1/workspaces/{workspaceId}/members/me/availability":
+    $ref: "./modules/calendar/paths.yaml#/availability"
 components:
   schemas:
+    MeetingTarget: {$ref: "./modules/calendar/schemas.yaml#/MeetingTarget"}
+    MeetingAttendee: {$ref: "./modules/calendar/schemas.yaml#/MeetingAttendee"}
+    Meeting: {$ref: "./modules/calendar/schemas.yaml#/Meeting"}
+    MeetingResponse: {$ref: "./modules/calendar/schemas.yaml#/MeetingResponse"}
+    BusyTime: {$ref: "./modules/calendar/schemas.yaml#/BusyTime"}
+    MeetingListResponse: {$ref: "./modules/calendar/schemas.yaml#/MeetingListResponse"}
+    CreateMeetingInput: {$ref: "./modules/calendar/schemas.yaml#/CreateMeetingInput"}
+    UpdateMeetingInput: {$ref: "./modules/calendar/schemas.yaml#/UpdateMeetingInput"}
+    MeetingOutcomeInput: {$ref: "./modules/calendar/schemas.yaml#/MeetingOutcomeInput"}
+    WorkingHours: {$ref: "./modules/calendar/schemas.yaml#/WorkingHours"}
+    Availability: {$ref: "./modules/calendar/schemas.yaml#/Availability"}
+    AvailabilityResponse: {$ref: "./modules/calendar/schemas.yaml#/AvailabilityResponse"}
+    SetAvailabilityInput: {$ref: "./modules/calendar/schemas.yaml#/SetAvailabilityInput"}
     OperatorLoginInput:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorLoginInput"
     OperatorCodeInput:

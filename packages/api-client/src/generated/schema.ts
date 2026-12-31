@@ -8280,10 +8280,249 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the meetings of a time range
+         * @description Workspace-scoped read for meetings.read. The meetings that touch the time from `from` up to `to` (at most 45 days) and that the caller, the members named or the members of one team attend. A meeting the caller may not see, because they neither take part nor see its record, only shows as busy time, unless it is canceled. Another member's calendar also needs members.read, and a team's teams.read (403). An unknown team is 404.
+         */
+        get: operations["listMeetings"];
+        put?: never;
+        /**
+         * Schedule a meeting
+         * @description Workspace-scoped command for meetings.write. The caller becomes the organizer. The linked record must exist and be visible to the caller (404 otherwise), and every attendee an active member (400 INACTIVE_MEMBER). With inviteCustomer the linked customer is emailed an invitation with a calendar file; without an address to write to it is 400. Invitations are rate limited. Audited as meeting.scheduled. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a meeting
+         * @description Workspace-scoped read for meetings.read. A meeting the caller may not see is 404.
+         */
+        get: operations["getMeeting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or reschedule a meeting
+         * @description Workspace-scoped command for meetings.write, for everyone who can see the meeting. Only a scheduled meeting changes (409 INVALID_TRANSITION). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT with details.currentVersion. A new time plans the reminder again. An invited customer is emailed when the title, time, zone or location changes. Members who are added must be active. Audited as meeting.rescheduled for a new time and meeting.updated for the rest. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateMeeting"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say how a meeting ended, or cancel it
+         * @description Workspace-scoped command for meetings.write, for everyone who can see the meeting. COMPLETED and NO_SHOW need the meeting to be over (409 MEETING_NOT_OVER); CANCELED works at any time before another outcome. COMPLETED logs one MEETING activity on the linked record. The outcome the meeting already has changes nothing and returns it, whatever the version; any other outcome is then 409 INVALID_TRANSITION. A stale expectedVersion gets 409 VERSION_CONFLICT with details.currentVersion. Canceling emails an invited customer. Audited as meeting.completed, meeting.no-show or meeting.canceled. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["setMeetingOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/members/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's working hours
+         * @description Workspace-scoped read for meetings.read, about the caller only.
+         */
+        get: operations["getAvailability"];
+        /**
+         * Set the caller's working hours
+         * @description Workspace-scoped command for meetings.write, about the caller only. Replaces the whole week. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["setAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The one record a meeting is about. A meeting has at most one (BR-CAL-001). */
+        MeetingTarget: {
+            /** @enum {string} */
+            type: "lead" | "contact" | "deal";
+            /** Format: uuid */
+            id: string;
+        };
+        MeetingAttendee: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        /** @description A meeting as someone who may see it sees it: its attendees, its organizer and members who can see the linked record (BR-CAL-002). An attendee who cannot see that record gets targetName and customer null. Every value is plain text; a location may be a link. */
+        Meeting: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            notes: string | null;
+            status: components["schemas"]["MeetingStatus"];
+            target: {
+                /** @enum {string} */
+                type: "lead" | "contact" | "deal";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            targetName: string | null;
+            /** Format: uuid */
+            organizerMembershipId: string;
+            organizerName: string;
+            attendees: components["schemas"]["MeetingAttendee"][];
+            /** @description The customer who was emailed an invitation, at the address it went to. */
+            customer: {
+                name: string | null;
+                email: string;
+            } | null;
+            /** @enum {integer} */
+            reminderMinutes: 0 | 5 | 15 | 30 | 60;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MeetingResponse: {
+            data: components["schemas"]["Meeting"];
+        };
+        /** @description A time at which one of the members asked for is in a meeting the caller may not see. Nothing else is told. */
+        BusyTime: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        MeetingListResponse: {
+            /** @description Soonest first. */
+            data: components["schemas"]["Meeting"][];
+            busy: components["schemas"]["BusyTime"][];
+            /** @description More than 1,000 meetings touch this time; the later ones are missing. */
+            truncated: boolean;
+        };
+        CreateMeetingInput: {
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description 5 minutes to 12 hours after the start.
+             */
+            endsAt: string;
+            /** @description An IANA time zone. */
+            timeZone: string;
+            location?: string | null;
+            /** @description For the team. Never sent to the customer. */
+            notes?: string | null;
+            /** @description Active members. The caller alone when left out. */
+            attendeeMembershipIds?: string[];
+            target?: components["schemas"]["MeetingTarget"];
+            /**
+             * @default 15
+             * @enum {integer}
+             */
+            reminderMinutes: 0 | 5 | 15 | 30 | 60;
+            /**
+             * @description Emails the linked lead or contact, or the deal's primary contact, an invitation with a calendar file.
+             * @default false
+             */
+            inviteCustomer: boolean;
+        };
+        UpdateMeetingInput: {
+            expectedVersion: number;
+            title?: string;
+            /**
+             * Format: date-time
+             * @description Only together with endsAt.
+             */
+            startsAt?: string;
+            /**
+             * Format: date-time
+             * @description Only together with startsAt.
+             */
+            endsAt?: string;
+            timeZone?: string;
+            location?: string | null;
+            notes?: string | null;
+            attendeeMembershipIds?: string[];
+            /** @enum {integer} */
+            reminderMinutes?: 0 | 5 | 15 | 30 | 60;
+            /**
+             * @description Invites the customer now. An invitation cannot be taken back; canceling the meeting tells them.
+             * @enum {boolean}
+             */
+            inviteCustomer?: true;
+        };
+        MeetingOutcomeInput: {
+            expectedVersion: number;
+            /** @enum {string} */
+            outcome: "COMPLETED" | "NO_SHOW" | "CANCELED";
+        };
+        /** @description One stretch of working hours, in minutes from midnight on the wall clock of the zone. */
+        WorkingHours: {
+            /** @description 1 is Monday, 7 is Sunday. */
+            weekday: number;
+            startMinute: number;
+            endMinute: number;
+        };
+        Availability: {
+            /** @description The workspace's zone until the member saves working hours. */
+            timeZone: string;
+            /** @description By weekday, then by start. Empty when the member has set none. */
+            hours: components["schemas"]["WorkingHours"][];
+        };
+        AvailabilityResponse: {
+            data: components["schemas"]["Availability"];
+        };
+        SetAvailabilityInput: {
+            timeZone: string;
+            /** @description The whole week. At most 4 stretches a day, which neither overlap nor touch. */
+            hours: components["schemas"]["WorkingHours"][];
+        };
         OperatorLoginInput: {
             /** Format: email */
             email: string;
@@ -12860,7 +13099,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES" | "MEETINGS";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -12911,7 +13150,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES" | "MEETINGS";
             count: number;
         };
         CompanyMergePreview: {
@@ -14734,11 +14973,11 @@ export interface components {
             data: components["schemas"]["ExportJobView"];
         };
         /** @enum {string} */
-        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER";
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting";
             /** Format: uuid */
             id: string;
             title: string;
@@ -15558,6 +15797,11 @@ export interface components {
             /** @description Above 0; a whole number for WON_COUNT. */
             amount: string;
         };
+        /**
+         * @description SCHEDULED leads to one of the others and nothing leads back (BR-CAL-003).
+         * @enum {string}
+         */
+        MeetingStatus: "SCHEDULED" | "COMPLETED" | "NO_SHOW" | "CANCELED";
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -15785,7 +16029,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, JOB_RUNNING or CONTENT_EXPIRED. */
+        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, MEETING_NOT_OVER, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, JOB_RUNNING or CONTENT_EXPIRED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -16027,6 +16271,7 @@ export interface components {
         FileParentType: "leads" | "contacts" | "companies" | "deals";
         FileParentId: string;
         FileId: string;
+        MeetingId: string;
     };
     requestBodies: never;
     headers: {
@@ -35148,6 +35393,312 @@ export interface operations {
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listMeetings: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description Up to 20 member IDs separated by commas. The caller when left out. */
+                memberIds?: string;
+                teamId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meetings and busy times, soonest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Quote walkthrough",
+                 *       "startsAt": "2027-01-12T14:00:00Z",
+                 *       "endsAt": "2027-01-12T14:45:00Z",
+                 *       "timeZone": "America/New_York",
+                 *       "target": {
+                 *         "type": "deal",
+                 *         "id": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+                 *       },
+                 *       "inviteCustomer": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateMeetingInput"];
+            };
+        };
+        responses: {
+            /** @description The meeting, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "startsAt": "2027-01-12T15:00:00Z",
+                 *       "endsAt": "2027-01-12T15:45:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateMeetingInput"];
+            };
+        };
+        responses: {
+            /** @description The meeting after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setMeetingOutcome: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "outcome": "COMPLETED"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MeetingOutcomeInput"];
+            };
+        };
+        responses: {
+            /** @description The meeting with its outcome. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The working hours; none until the member sets them. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "timeZone": "America/New_York",
+                 *       "hours": [
+                 *         {
+                 *           "weekday": 1,
+                 *           "startMinute": 540,
+                 *           "endMinute": 1020
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetAvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description The working hours as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
