@@ -57,7 +57,7 @@ Audited: `ticket.created`, `ticket.updated` (subject, priority, category, team),
 | Next ticket | Mail after `CLOSED` makes a ticket with `previous_ticket_id`, the same requester, subject, category and team, priority `NORMAL`; assignee: the conversation's, else the old one while active |
 | Support inbox | Applies to mail received after the setting was turned on and after the mailbox was connected (`[OPEN]`). An unknown sender has no requester: the ticket starts once a contact is linked |
 | Existing ticket | `createTicketFromConversation` answers 200 with the ticket the conversation has, 201 with a new one. A ticket the caller cannot see: 409 `CONVERSATION_HAS_TICKET` |
-| Requester | The conversation's own contact can be the requester without the caller seeing that contact. The company is the contact's when the ticket is made and does not follow later changes |
+| Requester | Of the contacts a conversation is linked to, the one who last wrote, else the first linked. That contact can be the requester without the caller seeing that contact. The company is the contact's when the ticket is made and does not follow later changes |
 | Categories | Pick list `TICKET_CATEGORY`, stored by key, seeded with "General" only (`[OPEN]`: the list) |
 | Module closed | No new automatic tickets; existing ones keep following their conversations |
 
