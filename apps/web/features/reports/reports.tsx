@@ -14,14 +14,16 @@ import { useStageDuration } from "./queries";
 import { ReportError } from "./report-error";
 import { ReportToolbar, shownPipeline, useReportAddress, useReportFilters, type ReportFilters } from "./report-toolbar";
 import { StageDurationPanel } from "./stage-chart";
+import { TeamReport } from "./team-report";
 
 const views = [
-  { id: "funnel", label: "Funnel", permission: "deals.read" },
-  { id: "stage-duration", label: "Stage duration", permission: "deals.read" },
-  { id: "lead-sources", label: "Lead sources", permission: "leads.read" },
+  { id: "funnel", label: "Funnel", permissions: ["deals.read"] },
+  { id: "stage-duration", label: "Stage duration", permissions: ["deals.read"] },
+  { id: "lead-sources", label: "Lead sources", permissions: ["leads.read"] },
+  { id: "team", label: "Team", permissions: ["leads.read", "deals.read"] },
 ] as const;
 type View = (typeof views)[number]["id"];
-type PipelineView = Exclude<View, "lead-sources">;
+type PipelineView = Exclude<View, "lead-sources" | "team">;
 const about: Record<PipelineView, string> = {
   funnel: "Open deals in each stage right now, by value and count. Closed deals are not part of the funnel.",
   "stage-duration":
@@ -34,11 +36,11 @@ export function Reports() {
   const membership = useMembership(workspaceId);
   const { params, set } = useReportAddress();
   const permissions = membership.data?.permissions;
-  const open = views.filter((one) => permissions?.includes(one.permission));
+  const open = views.filter((one) => one.permissions.some((permission) => permissions?.includes(permission)));
   const view = (open.find((one) => one.id === params.get("view")) ?? open[0])?.id;
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
-      <PageHeader title="Reports" description="How deals move through your pipelines, and where your leads come from." />
+      <PageHeader title="Reports" description="How deals move through your pipelines, where your leads come from, and how your team is doing." />
       {membership.isError && !membership.data ? (
         <ErrorState message={failureMessage(membership.error)} requestId={failureReference(membership.error)} onRetry={() => void membership.refetch()} />
       ) : !membership.data ? (
@@ -49,7 +51,13 @@ export function Reports() {
         <>
           <Tabs idPrefix="reports" label="Report" tabs={open} value={view} onChange={(next) => set({ view: next === open[0]?.id ? "" : next })} />
           <div id={`reports-panel-${view}`} role="tabpanel" aria-labelledby={`reports-tab-${view}`} className="grid min-w-0 gap-6">
-            {view === "lead-sources" ? <LeadSourcesReport workspaceId={workspaceId} /> : <PipelineReport workspaceId={workspaceId} view={view} />}
+            {view === "lead-sources" ? (
+              <LeadSourcesReport workspaceId={workspaceId} />
+            ) : view === "team" ? (
+              <TeamReport workspaceId={workspaceId} />
+            ) : (
+              <PipelineReport workspaceId={workspaceId} view={view} />
+            )}
           </div>
         </>
       )}

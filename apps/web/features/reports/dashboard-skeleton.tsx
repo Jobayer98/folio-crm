@@ -36,6 +36,23 @@ export function ChartSkeleton({ title }: { title: string }) {
   );
 }
 
+/** The team report's table, a row for each member still to come. */
+export function TeamSkeleton() {
+  return (
+    <div aria-hidden="true" className={`grid content-start gap-4 p-5 ${panel}`}>
+      <p className="m-0 text-sm font-semibold text-ink">Team</p>
+      {times(5).map((row) => (
+        <div key={row} className="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] items-center gap-3">
+          <TextSkeleton className={widthAt(row)} />
+          {times(3).map((place) => (
+            <TextSkeleton key={place} className={shortWidthAt(row + place)} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ClosedSkeleton() {
   return (
     <div aria-hidden="true" className={`grid content-start gap-4 p-5 ${panel}`}>
@@ -86,7 +103,7 @@ export function DashboardPageSkeleton() {
 export function ReportsPageSkeleton() {
   return (
     <PageSkeleton>
-      <PageHeader title="Reports" description="How deals move through your pipelines, and where your leads come from." />
+      <PageHeader title="Reports" description="How deals move through your pipelines, where your leads come from, and how your team is doing." />
       <ToolbarSkeleton />
       <ChartSkeleton title="Open pipeline by stage" />
     </PageSkeleton>

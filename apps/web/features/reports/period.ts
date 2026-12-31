@@ -73,5 +73,8 @@ function unit(value: number, name: string) {
   return `${shown} ${name}${shown === 1 ? "" : "s"}`;
 }
 
+/** Minutes in words, such as a response time: "12 minutes", then hours and days as `formatHours`. */
+export const formatMinutes = (minutes: number) => (minutes < 1 ? "Under 1 minute" : minutes < 60 ? unit(minutes, "minute") : formatHours(minutes / 60));
+
 /** A share as "28.5%". */
 export const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
