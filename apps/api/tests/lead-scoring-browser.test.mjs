@@ -141,9 +141,12 @@ test("TC-LEA-022 lead scoring in Chromium", async (t) => {
     await starts.nth(1).fill("20");
     await save.click();
     await page.getByText("Each band starts higher than the one before it.").waitFor();
+    // The page moves the focus a frame after the message; typing before that would land in the other field.
+    assert.ok(await hasFocus(starts.nth(0)), "the field in error has the focus");
     await starts.nth(1).fill("");
     await save.click();
     await page.getByText("Enter a whole number from -1000 to 1000.").waitFor();
+    assert.ok(await hasFocus(starts.nth(1)), "the field in error has the focus");
     await starts.nth(1).fill("10");
     for (const range of ["20 or more", "10 to 19", "below 10"]) await page.getByText(range, { exact: true }).waitFor();
   });

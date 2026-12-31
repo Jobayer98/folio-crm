@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -224,7 +225,7 @@ test("TC-ACQ-011 web forms in Chromium", async (t) => {
     await visitor.getByRole("button", { name: "Send" }).click();
     await visitor.getByText("Enter an email address or a phone number.").waitFor();
     await visitor.getByText("Tick the box to agree.").waitFor();
-    assert.equal(await visitor.evaluate(() => document.activeElement?.id), "form-lastName");
+    assert.ok(await hasFocus(visitor.locator("#form-lastName")), "the first field in error has the focus");
     await snap(visitor, "form-public-errors-1440");
     // By keyboard alone, in reading order; the trap is never reached.
     await visitor.keyboard.type("Price");
@@ -241,8 +242,7 @@ test("TC-ACQ-011 web forms in Chromium", async (t) => {
     await visitor.keyboard.press("Tab");
     assert.equal(await visitor.evaluate(() => document.activeElement?.getAttribute("type")), "submit");
     await visitor.keyboard.press("Enter");
-    await visitor.getByRole("alert").first().waitFor();
-    assert.equal(await visitor.evaluate(() => document.activeElement?.id), "form-email");
+    assert.ok(await hasFocus(visitor.locator("#form-email")), "the address in error has the focus");
     await visitor.keyboard.press("End");
     await visitor.keyboard.type("example.com");
     await visitor.keyboard.press("Enter");
