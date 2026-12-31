@@ -2,13 +2,15 @@ import { readDatabaseEnv } from "@folio/config/env";
 import pg from "pg";
 
 /**
- * Run on the server, after the demo workspace was loaded: node packages/database/dist/demo-dates.js
+ * Run on the server, after the demo workspace was loaded and then every day: node packages/database/dist/demo-dates.js
  * The demo is made in one go, so every record would be as old as the others and every sale would take 0 days. This
  * dates the deals of the one workspace that DEMO_EMAIL owns from the activities logged on them, over the past weeks,
  * and with them the companies, contacts and leads, so that nothing is younger than a deal it belongs to.
  *
  * It has the application's own rights and no more. Deal history therefore keeps the moment it was written (BR-SAL-025).
- * It changes nothing in a workspace whose deals are already spread. Exit 0 when they are, 1 when refused or failed.
+ * Later runs move every date forward by the days since the run before, so that the demo looks as fresh as when it was
+ * loaded; a second run on the same day changes nothing. The deal won last is always won today: the dashboard opens on
+ * the current month, which would be empty in its first days. Exit 0 when the dates are right, 1 when refused or failed.
  */
 
 /** Closed deals took from under half to nearly all of the time since they began. */
@@ -57,7 +59,30 @@ const others = [
    update contacts c set created_at = least(c.created_at, f.began), updated_at = least(c.updated_at, f.began) from first f where c.workspace_id = $1 and c.id = f.id`,
 ];
 
-async function spread(client: pg.Client, email: string): Promise<string> {
+/**
+ * What is in the past stays there, also when somebody added a record since. An empty date stays empty: least() alone
+ * would make it now. Activities keep the time they were made until they are moved, so the oldest of those times tells
+ * how far the workspace has come.
+ */
+const past = (...columns: string[]) => columns.map((column) => `${column} = case when ${column} is not null then least(${column} + $2 * interval '1 day', now()) end`).join(", ");
+const moves = [
+  `update deals set ${past("created_at", "updated_at", "closed_at")}, expected_close_date = expected_close_date + $2::int where workspace_id = $1`,
+  `update leads set ${past("created_at", "updated_at", "converted_at", "scored_at")} where workspace_id = $1`,
+  `update companies set ${past("created_at", "updated_at")} where workspace_id = $1`,
+  `update contacts set ${past("created_at", "updated_at")} where workspace_id = $1`,
+  `update deal_contacts set ${past("created_at")} where workspace_id = $1`,
+  `update activities set ${past("created_at", "updated_at", "occurred_at")} where workspace_id = $1`,
+  `update tasks set ${past("created_at", "updated_at", "completed_at", "cancelled_at")}, due_at = due_at + $2 * interval '1 day' where workspace_id = $1`,
+  `update reminders set remind_at = remind_at + $2 * interval '1 day' where workspace_id = $1 and status = 'SCHEDULED'`,
+];
+
+const wonToday = `
+  update deals set closed_at = date_trunc('day', now(), $2), updated_at = date_trunc('day', now(), $2)
+  where workspace_id = $1 and id = (
+    select d.id from deals d join pipeline_stages s on s.workspace_id = d.workspace_id and s.id = d.stage_id
+    where d.workspace_id = $1 and s.category = 'WON' and d.created_at < date_trunc('day', now(), $2) order by d.closed_at desc, d.id limit 1)`;
+
+async function refresh(client: pg.Client, email: string): Promise<string> {
   const { rows: people } = await client.query<{ id: string }>("select id from users where normalized_email = $1", [email]);
   const owner = people[0]?.id;
   if (!owner) throw new Refused("DEMO_EMAIL has no account. Load the demo workspace first.");
@@ -68,12 +93,25 @@ async function spread(client: pg.Client, email: string): Promise<string> {
   const id = target.workspace_id;
   await client.query("select set_config('app.workspace_id', $1, true)", [id]);
   // Two runs at once wait for each other here.
-  const { rows: found } = await client.query<{ created_at: Date }>("select created_at from workspaces where id = $1 for no key update", [id]);
-  const { rows: older } = await client.query("select 1 from deals where workspace_id = $1 and created_at < $2 limit 1", [id, found[0]?.created_at]);
-  if (older.length) return "The demo's dates are spread already.";
-  const { rowCount } = await client.query(spreadDeals, [id, CYCLES]);
-  for (const statement of others) await client.query(statement, [id]);
-  return `The dates of ${rowCount} demo deals are spread over the past weeks.`;
+  const { rows: found } = await client.query<{ timezone: string }>("select timezone from workspaces where id = $1 for no key update", [id]);
+  const zone = found[0]?.timezone;
+  // Deal history keeps the moment of loading, so a deal that begins at another time has been spread.
+  const { rows: state } = await client.query<{ spread: boolean; days: number }>(
+    `select exists (select 1 from deals d join deal_history h on h.workspace_id = d.workspace_id and h.deal_id = d.id and h.kind = 'CREATED'
+         where d.workspace_id = $1 and abs(extract(epoch from d.created_at - h.changed_at)) > 3600) as spread,
+       coalesce((now() at time zone $2)::date - (min(a.created_at) at time zone $2)::date, 0) as days
+     from activities a where a.workspace_id = $1`,
+    [id, zone],
+  );
+  const { spread = false, days = 0 } = state[0] ?? {};
+  if (!spread) {
+    await client.query(spreadDeals, [id, CYCLES]);
+    for (const statement of others) await client.query(statement, [id]);
+  }
+  if (days > 0) for (const statement of moves) await client.query(statement, [id, days]);
+  if (spread && days <= 0) return "The demo's dates are up to date.";
+  await client.query(wonToday, [id, zone]);
+  return spread ? `The demo's dates moved forward by ${days} ${days === 1 ? "day" : "days"}.` : "The demo's dates are spread over the past weeks.";
 }
 
 async function main() {
@@ -83,7 +121,7 @@ async function main() {
   await client.connect();
   try {
     await client.query("begin");
-    const said = await spread(client, email);
+    const said = await refresh(client, email);
     await client.query("commit");
     console.log(said);
   } finally {

@@ -79,6 +79,9 @@ over the last eight weeks, and tasks that are overdue, due today and upcoming. S
 - Everything goes through the API, so the audit log, deal history, reports and background jobs show it like any other
   work. Afterwards the dates of deals, leads, companies and contacts are spread over the past weeks. Deal history can't
   be changed by anyone, so on a deal's page its entries keep the day of loading.
+- To keep the demo looking fresh, move its dates forward every day (`crontab -e`). The deal won last is then won that
+  day, so the dashboard's current month is never empty. A second run on the same day changes nothing:
+  `10 0 * * * cd /opt/folio/infrastructure/release && docker compose run --rm --no-deps --entrypoint node demo packages/database/dist/demo-dates.js >> /var/log/folio-demo-dates.log 2>&1`
 - Every name, address, email domain (`.example`) and phone number (the UK drama range 020 7946 0xxx) is invented.
 - **"Try the demo" button.** Set `DEMO_VISITOR_EMAIL` to an address nobody uses (for example
   `visitor@fernhillwren.example`), run the command above, then `docker compose up -d --wait`. The home page and the

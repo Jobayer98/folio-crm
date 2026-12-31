@@ -7032,7 +7032,7 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 
 | Check (local) | Result |
 |---|---|
-| `demo-dates.test.mjs` | 4 of 4: refusals, deal dates, nothing younger than its deal, history and other workspaces unchanged, second run changes nothing |
+| `demo-dates.test.mjs` | 6 of 6: refusals, deal dates, nothing younger than its deal, history and other workspaces unchanged, second run changes nothing, a win today, and three days later every date looks as before |
 | `lint`, `typecheck`, `architecture:check` | Pass |
 
 **Try it.** `docker compose run --rm demo`, then open the dashboard as the demo Owner: the sales cycle is above 0 days and the deals were created on different days.

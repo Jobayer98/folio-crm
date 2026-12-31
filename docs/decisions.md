@@ -4163,11 +4163,12 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Decision.**
 
 1. A command (`demo-dates.ts`) runs after the loading. It dates each deal one day before its first activity, closes the won and lost ones at 45 to 90 % of the time since, and dates leads, companies and contacts to match.
-2. It changes only the one workspace that `DEMO_EMAIL` owns, with the application's own database role, and does nothing on a second run.
-3. Deal history stays as written. It is append-only for every role (BR-SAL-025), and the demo is no reason to switch that off. On a deal's page its entries keep the day of loading.
+2. It changes only the one workspace that `DEMO_EMAIL` owns, with the application's own database role.
+3. Run every day by the server's own scheduler, it moves all dates forward by the days that have passed. The deal won last is always won today, because the dashboard opens on the current month. A second run on the same day changes nothing.
+4. Deal history stays as written. It is append-only for every role (BR-SAL-025), and the demo is no reason to switch that off. On a deal's page its entries keep the day of loading.
 
 **Rejected.** A date field in the API for creation times: a feature nobody asked for, open to misuse.
 
-**Consequences.** The dates don't move with the calendar: early in a month "This month" shows few or no won deals.
+**Consequences.** Deal history does not move, so after about six weeks its entries are older than the deals they belong to. Loading the demo into a fresh workspace corrects that.
 
-**Status.** The spreading was ordered by the owner on 2026-12-31. Items 1 to 3 were decided under the owner's instruction of the same day to take product ownership.
+**Status.** The spreading was ordered by the owner on 2026-12-31. Items 1 to 4 were decided under the owner's instruction of the same day to take product ownership.
