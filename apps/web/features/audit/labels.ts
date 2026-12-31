@@ -82,6 +82,11 @@ export const actionLabel: Record<string, string> = {
   "integration.status-changed": "Connection status changed",
   "api-key.created": "Created an API key",
   "api-key.revoked": "Revoked an API key",
+  "webhook.created": "Created a webhook",
+  "webhook.updated": "Changed a webhook",
+  "webhook.deleted": "Deleted a webhook",
+  "webhook.paused": "Paused a webhook after repeated failures",
+  "webhook.resumed": "Resumed a webhook",
   "conversation.assigned": "Assigned a conversation",
   "conversation.linked": "Linked a conversation to a record",
   "conversation.status-changed": "Changed a conversation's status",
@@ -220,6 +225,7 @@ export const entityLabel: Record<string, string> = {
   target: "Sales target",
   task: "Task",
   team: "Team",
+  webhook: "Webhook",
   workspace: "Workspace",
 };
 

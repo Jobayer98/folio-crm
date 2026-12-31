@@ -85,6 +85,8 @@ const messages: Record<string, string> = {
   ROLE_LIMIT: "This workspace has the most custom roles it can have. Delete one first.",
   SHARE_LIMIT: "This record is shared with the most people and teams it can be. Remove a share first.",
   KEY_LIMIT: "This workspace has 20 active keys, the most it can have. Revoke one you no longer use.",
+  WEBHOOK_LIMIT: "This workspace has 10 webhooks, the most it can have. Delete one you no longer use.",
+  WEBHOOK_NOT_PAUSED: "This webhook is already running. The latest state is shown.",
   CEILING_NOT_ALLOWED: "Something you chose cannot be given away, or is more than you may do yourself.",
   EXPIRY_TOO_LONG: "A key can last at most one year.",
   RECORD_CLOSED: "This record is archived or merged, so it can't be shared.",
