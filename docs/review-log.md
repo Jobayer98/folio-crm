@@ -7039,4 +7039,6 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 
 **Staging.** `2a51f8f` since 2026-12-31, after backup `folio-20261231T161854Z`; no new migration. 17 deals begun on 17 days between 10 November and 12 December, sales cycle 24 days on the dashboard. Dashboard, deals, leads and companies load at 390 and 1440 px without errors. Rollback of the app: `FOLIO_TAG=5cdb114`; of the dates: the backup.
 
-**GitHub.** With the network fix all four test parts passed once (`3d420f7`). Then the secret scan stopped on two made-up Stripe keys, now listed in `.gitleaksignore`. On `2a51f8f` two keyboard tests failed: they pressed a key before the list had reacted. Four such places now wait for the focus (26 of 26 pass locally).
+Later the same day `f4d83eb` (backup `folio-20261231T165618Z`), with a daily entry in the server's `crontab` at 00:10 UTC. Run by hand the way the scheduler does, it ended with 0 and "up to date". **Not verified:** the first real move, due on 2027-01-01.
+
+**GitHub.** With the network fix all four test parts passed once (`3d420f7`). Then the secret scan stopped on two made-up Stripe keys, now listed in `.gitleaksignore`. On `2a51f8f` two keyboard tests failed: they pressed a key before the list had reacted. Every such place found now waits for the focus. The scoring test's miss was reproduced (1 of 91) and is gone after the fix (0 of 182): the page moves the focus one frame after an error message.
