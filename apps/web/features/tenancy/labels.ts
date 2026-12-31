@@ -88,6 +88,13 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     ],
   },
   {
+    area: "Calendar",
+    permissions: [
+      ["meetings.read", "See meetings"],
+      ["meetings.write", "Schedule and change meetings"],
+    ],
+  },
+  {
     area: "Conversations",
     permissions: [
       ["conversations.read", "See conversations"],

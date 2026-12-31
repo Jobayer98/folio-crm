@@ -102,7 +102,7 @@ function Value({ field, value, names }: { field: string; value: unknown; names: 
   if (field === "probability") return `${text}%`;
   if (isRecordId(text)) {
     const kind = kinds[field];
-    if (/membershipId$/i.test(field)) return names.members.get(text) ?? "A member";
+    if (/membershipIds?$/i.test(field)) return names.members.get(text) ?? "A member";
     if (kind) return <RecordLink type={kind} id={text} names={names} />;
     return names.others.get(text) ?? (field.endsWith("Id") ? `A ${fieldName(field).toLowerCase()}` : "A record that no longer exists");
   }

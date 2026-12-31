@@ -1,0 +1,55 @@
+"use client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "../tenancy/public";
+import { calendarApi, type Availability, type Meeting } from "./api";
+import type { Whose } from "./range";
+
+// Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
+const meetingsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "meetings"] as const;
+const hoursKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "availability"] as const;
+
+/** The meetings of a stretch of time. Read again on every visit: others schedule and move them too. */
+export function useMeetings(workspaceId: string, range: { from: string; to: string; whose: Whose } | null, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...meetingsKey(identity.id, workspaceId), "list", range],
+    queryFn: ({ signal }) => calendarApi.list(workspaceId, range as NonNullable<typeof range>, signal),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    enabled: enabled && range !== null,
+  });
+}
+
+export function useMeeting(workspaceId: string, meetingId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...meetingsKey(identity.id, workspaceId), "one", meetingId],
+    queryFn: ({ signal }) => calendarApi.get(workspaceId, meetingId, signal),
+    staleTime: 0,
+  });
+}
+
+/** Every meeting command. The answer is shown at once; then, also after a refusal, meetings are read again. */
+export function useMeetingCommand<I>(workspaceId: string, run: (input: I) => Promise<Meeting>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (saved) => client.setQueryData([...meetingsKey(identity.id, workspaceId), "one", saved.id], saved),
+    onSettled: () => client.invalidateQueries({ queryKey: meetingsKey(identity.id, workspaceId) }),
+  });
+}
+
+export function useWorkingHours(workspaceId: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: hoursKey(identity.id, workspaceId), queryFn: ({ signal }) => calendarApi.hours(workspaceId, signal) });
+}
+
+export function useSaveWorkingHours(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (hours: Availability) => calendarApi.setHours(workspaceId, hours),
+    onSuccess: (saved) => client.setQueryData(hoursKey(identity.id, workspaceId), saved),
+  });
+}
