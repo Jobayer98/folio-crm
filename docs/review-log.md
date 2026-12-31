@@ -6845,3 +6845,25 @@ Baseline `5fdaede`. The owner accepted D233 and ordered this. Migration 0100 (on
 **Manual test.** `pnpm db:migrate`, start the API and worker, pay a test checkout with `4000 0000 0000 0259`. Within about a minute after the dispute arrives, the bell shows "Disputed payment, answer needed" and Mailpit holds the email.
 
 **Next step.** The owner reviews D234 and phase 3.
+
+### 2026-12-31 · M34-C10 follow-up · Reminder before the last day of a dispute (D235) · REVIEW
+
+Baseline `98fa81f`. The owner accepted D234 and ordered this. Migration 0101 (one more allowed kind). No new dependency. Not pushed.
+
+**Built.** From 48 hours before the last moment, staff who may see billing are told once more, in the bell and by email. Not if the dispute was answered, or if the first notice itself came that late.
+
+**Files.** `apps/api/src/operator-console` (`notices.ts`, `mail.ts`, `overview-types.ts`), `apps/admin` (bell, account settings), `packages/database`, operator console YAML with generated files, tests, living documents.
+
+| Check | Result |
+|---|---|
+| Notices, tickets, overview, account tests | 53 of 53 |
+| `operator-overview-browser`, `operator-console-browser` | 22 of 22; the first again after a last change of the bell's wording; bell read in a screenshot at 1440 px |
+| Database package | 7 of 7 |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass |
+| `api:diff HEAD` | 1 breaking change, intended: the new notice kind. The only client is the admin site, released together |
+
+**Not run.** The full suites; a reminder about a real dispute at Stripe.
+
+**Manual test.** With an open dispute that was announced: set its `respond_by` to 47 hours from now and the `created_at` of its notices to 5 days ago in the local database. Within a minute the bell shows "Dispute still unanswered" and Mailpit holds "Reminder: …".
+
+**Next step.** The owner reviews D235 and phase 3.

@@ -4088,4 +4088,18 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 **Consequences.** Migration 0100. Saving the email choices needs the new field `disputes`; the only client is Folio's own admin site.
 
+**Status.** Accepted by the owner on 2026-12-31.
+
+## D235 · Reminder before the last day of a dispute · 2026-12-31
+
+**Context.** The owner accepted D234 and ordered a reminder 2 days before the last day for an answer.
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | When | Once, from 48 hours before the last moment, while Stripe still waits for an answer |
+| 2 | Not when | It was answered, or the first notice itself came within those 48 hours |
+| 3 | Who and how | As the first notice (D234): staff who may see billing, in the bell and by email. The same switch turns both emails off |
+
+**Consequences.** Migration 0101: one more kind of notice.
+
 **Status.** In review.
