@@ -22,6 +22,7 @@ import {
   WorkRefused,
 } from "../platform/public.js";
 import { MemberDirectory, can, isAdministrator, memberActor, type ActorContext } from "../tenancy/public.js";
+import { moduleOf } from "./exports.js";
 
 export const IMPORT_JOB = "data-transfer.import";
 export const importFinishedEvent = { type: "data-transfer.import-finished", version: 1 } as const;
@@ -213,7 +214,9 @@ export class ImportRunner implements OnModuleInit {
         .where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)))
         .for("update");
       if (!current || current.status !== job.status || current.version !== job.version) return { kind: "stale" as const };
-      if (await this.entitlements.isHeld(job.workspaceId, tx, "imports")) {
+      // Importing and the records it makes can belong to different modules; without either one the job waits (BR-OPS-029).
+      const held = (module: "imports" | (typeof moduleOf)[JobRow["entity"]]) => this.entitlements.isHeld(job.workspaceId, tx, module);
+      if ((await held("imports")) || (await held(moduleOf[job.entity]))) {
         // The job waits where it is; the recovery takes it up again, and this keeps it from crowding out the others.
         await tx.update(importJobs).set({ updatedAt: sql`statement_timestamp()` }).where(and(eq(importJobs.workspaceId, job.workspaceId), eq(importJobs.id, job.id)));
         return { kind: "stale" as const };

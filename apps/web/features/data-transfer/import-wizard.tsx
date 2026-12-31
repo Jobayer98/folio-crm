@@ -16,7 +16,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/cn";
 import { ApiFailure, failureReference, failureScope, roleLabel, useMembers, useMembership, useWorkspaceId } from "../tenancy/public";
 import { dataTransferApi, type ImportColumn, type ImportEntity, type ImportJob } from "./api";
-import { entityLabels, fileSize, importEntities, importFailure, isImportEntity, maxBytes } from "./labels";
+import { entityLabels, fileSize, importEntities, importFailure, maxBytes } from "./labels";
 import { useImportIssues, useImportJob, useRememberJob } from "./queries";
 
 const steps = ["Upload", "Map columns", "Review", "Import"] as const;
@@ -70,7 +70,10 @@ export function ImportWizard() {
   const membership = useMembership(workspaceId);
   const job = useImportJob(workspaceId, jobId);
   const [remapping, setRemapping] = useState(false);
-  const entity: ImportEntity = job.data?.entity ?? (isImportEntity(asked) ? asked : "LEAD");
+  const modules = membership.data?.modules;
+  // Only what the plan includes is offered; an address that asks for something else gets the first of these.
+  const offered = importEntities.filter((each) => !modules || modules.includes(entityLabels[each].module));
+  const entity: ImportEntity = job.data?.entity ?? offered.find((each) => each === asked) ?? offered[0] ?? "CONTACT";
   const labels = entityLabels[entity];
   const back = `/w/${workspaceId}/${labels.list}`;
 
@@ -112,6 +115,7 @@ export function ImportWizard() {
         <Steps current={0} />
         <UploadStep
           entity={entity}
+          offered={offered}
           onEntity={(next) => router.replace(`${pathname}?entity=${next}`, { scroll: false })}
           onUploaded={(created) => router.push(`${pathname}?job=${created.id}`)}
         />
@@ -180,7 +184,7 @@ export function ImportWizard() {
 }
 
 /** Step 1: what to import, and the file. The file is checked by the server; only its size is checked here first. */
-function UploadStep({ entity, onEntity, onUploaded }: { entity: ImportEntity; onEntity: (entity: ImportEntity) => void; onUploaded: (job: ImportJob) => void }) {
+function UploadStep({ entity, offered, onEntity, onUploaded }: { entity: ImportEntity; offered: ImportEntity[]; onEntity: (entity: ImportEntity) => void; onUploaded: (job: ImportJob) => void }) {
   const workspaceId = useWorkspaceId();
   const remember = useRememberJob(workspaceId);
   const input = useRef<HTMLInputElement>(null);
@@ -238,7 +242,7 @@ function UploadStep({ entity, onEntity, onUploaded }: { entity: ImportEntity; on
       </h2>
       <fieldset className="segmented" disabled={pending}>
         <legend className="sr-only">What to import</legend>
-        {importEntities.map((option) => (
+        {offered.map((option) => (
           <button key={option} type="button" className="segmented-item" aria-pressed={option === entity} onClick={() => onEntity(option)}>
             {entityLabels[option].title}
           </button>
@@ -587,11 +591,20 @@ function Metric({ label, value, foot }: { label: string; value: number; foot: st
   );
 }
 
+/** Whether a running import waits because the plan no longer includes its records (BR-OPS-029). */
+function useWaits(job: ImportJob) {
+  const membership = useMembership(useWorkspaceId());
+  return Boolean(membership.data && !membership.data.modules.includes(entityLabels[job.entity].module));
+}
+
+const waitsFor = (entity: ImportEntity) => `Your plan doesn’t include ${entityLabels[entity].plural} now, so this import waits. It continues by itself when a plan includes them again.`;
+
 /** Step 3, Review: the dry run's progress, then its counts and the rows that will not be imported. */
 function ReviewStep({ job, onRemap }: { job: ImportJob; onRemap: () => void }) {
   const workspaceId = useWorkspaceId();
   const remember = useRememberJob(workspaceId);
   const issues = useImportIssues(workspaceId, job);
+  const waits = useWaits(job);
   const labels = entityLabels[job.entity];
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<{ message: string; requestId?: string | undefined } | null>(null);
@@ -604,7 +617,7 @@ function ReviewStep({ job, onRemap }: { job: ImportJob; onRemap: () => void }) {
         </h2>
         <Progress label="Rows checked" value={job.processedCount} max={job.rowCount} />
         <p className="m-0 text-sm text-ink-muted" aria-live="polite">
-          {job.processedCount.toLocaleString("en")} of {job.rowCount.toLocaleString("en")} checked. Nothing is created yet. You can leave this page; the check continues.
+          {job.processedCount.toLocaleString("en")} of {job.rowCount.toLocaleString("en")} checked. Nothing is created yet. {waits ? waitsFor(job.entity) : "You can leave this page; the check continues."}
         </p>
       </section>
     );
@@ -714,6 +727,7 @@ const failures: Record<string, string> = {
 /** Step 4: the import's progress, then its result, or why it stopped and how to resume. */
 function ImportStep({ job, back }: { job: ImportJob; back: string }) {
   const workspaceId = useWorkspaceId();
+  const waits = useWaits(job);
   const remember = useRememberJob(workspaceId);
   const labels = entityLabels[job.entity];
   const [pending, setPending] = useState(false);
@@ -737,7 +751,7 @@ function ImportStep({ job, back }: { job: ImportJob; back: string }) {
         </h2>
         <Progress label="Rows imported" value={job.processedCount} max={job.readyCount} />
         <p className="m-0 text-sm text-ink-muted" aria-live="polite">
-          {job.processedCount.toLocaleString("en")} of {job.readyCount.toLocaleString("en")} done. You can leave this page; the import continues.
+          {job.processedCount.toLocaleString("en")} of {job.readyCount.toLocaleString("en")} done. {waits ? waitsFor(job.entity) : "You can leave this page; the import continues."}
         </p>
       </section>
     );

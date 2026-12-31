@@ -1,16 +1,15 @@
 import { ApiFailure, failureMessage } from "../tenancy/public";
 import type { ImportEntity } from "./api";
 
-export const entityLabels: Record<ImportEntity, { singular: string; plural: string; title: string; list: string }> = {
-  LEAD: { singular: "lead", plural: "leads", title: "Leads", list: "leads" },
-  CONTACT: { singular: "contact", plural: "contacts", title: "Contacts", list: "contacts" },
-  COMPANY: { singular: "company", plural: "companies", title: "Companies", list: "companies" },
+type RecordModule = "leads" | "contacts";
+
+export const entityLabels: Record<ImportEntity, { singular: string; plural: string; title: string; list: string; module: RecordModule }> = {
+  LEAD: { singular: "lead", plural: "leads", title: "Leads", list: "leads", module: "leads" },
+  CONTACT: { singular: "contact", plural: "contacts", title: "Contacts", list: "contacts", module: "contacts" },
+  COMPANY: { singular: "company", plural: "companies", title: "Companies", list: "companies", module: "contacts" },
 };
 
 export const importEntities: ImportEntity[] = ["LEAD", "CONTACT", "COMPANY"];
-
-export const isImportEntity = (value: string | null): value is ImportEntity =>
-  value === "LEAD" || value === "CONTACT" || value === "COMPANY";
 
 /** BR-DAT-001's limits, as the upload step states them. */
 export const maxBytes = 5 * 1024 * 1024;

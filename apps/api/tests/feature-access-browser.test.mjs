@@ -108,19 +108,57 @@ test("TC-OPS-014 the CRM shows only the modules of the plan", async (t) => {
     await page.context().close();
   });
 
-  await t.test("AC-OPS-067 importing leads without leads in the plan says that it is the plan", async () => {
+  await t.test("AC-OPS-067 the import page offers only what the plan has, and says why another import is refused or waits", async () => {
+    await sellPlan(admin, { code: "both", name: "Both", price: 800, entitlements: { seats: 5 }, modules: ["contacts", "leads", "imports"] });
     await sellPlan(admin, { code: "lists", name: "Lists", price: 700, entitlements: { seats: 5 }, modules: ["contacts", "imports"] });
-    await admin.query("update subscriptions set plan_code = 'lists', plan_version_id = (select id from billing_plan_versions where plan_code = 'lists' and state = 'PUBLISHED') where workspace_id = $1", [id]);
+    const plan = (code) => admin.query("update subscriptions set plan_code = $2, plan_version_id = (select id from billing_plan_versions where plan_code = $2 and state = 'PUBLISHED') where workspace_id = $1", [id, code]);
+    const file = { name: "leads.csv", mimeType: "text/csv", buffer: Buffer.from("Last name,Email\nLovelace,ada@example.com\n") };
+    const shoot = async (page, name) => {
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await settled(page.locator("main"));
+        assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, `${name} at ${width}`);
+        if (shots) await page.screenshot({ path: join(shots, `crm-import-${name}-${width}.png`) });
+      }
+    };
+    const choices = async (page) => {
+      const buttons = page.getByRole("group", { name: "What to import" }).getByRole("button");
+      await buttons.first().waitFor();
+      return buttons.allTextContents();
+    };
+    await plan("both");
     const page = await open(olga);
     await page.goto(at("/imports/new?entity=LEAD"));
-    await page.locator("#import-file").setInputFiles({ name: "leads.csv", mimeType: "text/csv", buffer: Buffer.from("Last name,Email\nLovelace,ada@example.com\n") });
+    await page.locator("#import-file").setInputFiles(file);
+    await page.getByRole("button", { name: "Upload and continue" }).click();
+    await page.waitForURL(/\?job=/);
+    const jobId = new URL(page.url()).searchParams.get("job");
+
+    // The plan changes while the page is open.
+    await page.goto(at("/imports/new?entity=LEAD"));
+    assert.deepEqual(await choices(page), ["Leads", "Contacts", "Companies"]);
+    await page.locator("#import-file").setInputFiles(file);
+    await plan("lists");
     await page.getByRole("button", { name: "Upload and continue" }).click();
     await page.getByRole("alert").filter({ hasText: "Your plan does not include this. An Owner can change the plan under Settings → Billing." }).waitFor();
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await settled(page.locator("main"));
-      if (shots) await page.screenshot({ path: join(shots, `crm-import-closed-${width}.png`) });
+    await shoot(page, "closed");
+
+    for (const address of ["/imports/new?entity=LEAD", "/imports/new"]) {
+      await page.goto(at(address));
+      await page.getByRole("heading", { name: "Import contacts", level: 1 }).waitFor();
+      assert.deepEqual(await choices(page), ["Contacts", "Companies"], address);
     }
+    await shoot(page, "offered");
+    await page.goto(at("/imports/new?entity=COMPANY"));
+    await page.getByRole("heading", { name: "Import companies", level: 1 }).waitFor();
+
+    for (const [status, done] of [["VALIDATING", "Checking 1 rows"], ["COMMITTING", "Importing 1 leads"]]) {
+      await admin.query("update import_jobs set status = $2, ready_count = 1 where id = $1", [jobId, status]);
+      await page.goto(at(`/imports/new?job=${jobId}`));
+      await page.getByRole("heading", { name: done }).waitFor();
+      await page.getByText("Your plan doesn’t include leads now, so this import waits. It continues by itself when a plan includes them again.").waitFor();
+    }
+    await shoot(page, "waits");
     await page.context().close();
   });
 
