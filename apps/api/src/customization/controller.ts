@@ -26,7 +26,7 @@ export class OptionSetsController {
   @RequirePermission("workspace.settings.read")
   @readOperation()
   @ApiQuery({ name: "includeArchived", required: false, schema: { type: "string", enum: ["true", "false"] } })
-  @ApiQuery({ name: "purpose", required: false, schema: { type: "string", enum: ["LEAD_SOURCE", "LIFECYCLE_STAGE"] } })
+  @ApiQuery({ name: "purpose", required: false, schema: { type: "string", enum: ["LEAD_SOURCE", "LIFECYCLE_STAGE", "TICKET_CATEGORY"] } })
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listOptionSets", summary: "List the workspace's pick lists with their options" })
   @ApiOkResponse({ type: OptionSetListResponse })

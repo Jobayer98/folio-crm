@@ -3482,6 +3482,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the tickets the caller can see */
+        get: operations["listTickets"];
+        put?: never;
+        /** Create a ticket for a contact */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a ticket with its history */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change, assign or move a ticket */
+        patch: operations["updateWorkspaceTicket"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn a conversation into a ticket */
+        post: operations["createTicketFromConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether an inbox creates tickets */
+        get: operations["getInboxTicketSettings"];
+        /** Let an inbox create a ticket for each new conversation */
+        put: operations["saveInboxTicketSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules": {
         parameters: {
             query?: never;
@@ -7533,7 +7604,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES";
             count: number;
         };
         ContactMergePreview: {
@@ -7562,7 +7633,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -7789,7 +7860,7 @@ export interface components {
             /** @enum {string} */
             kind: "SYSTEM" | "FIELD";
             /** @enum {string|null} */
-            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | null;
+            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY" | null;
             options: components["schemas"]["OptionView"][];
         };
         OptionSetListResponse: {
@@ -10457,6 +10528,149 @@ export interface components {
         };
         UpdateNotificationPreferencesInput: {
             preferences: components["schemas"]["NotificationPreferenceChange"][];
+        };
+        TicketRequester: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            restricted: boolean;
+        };
+        Ticket: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            status: "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category: string | null;
+            requester: components["schemas"]["TicketRequester"];
+            company: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+                restricted: boolean;
+            } | null;
+            assignee: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            team: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            conversation: {
+                /** Format: uuid */
+                id: string | null;
+                restricted: boolean;
+            } | null;
+            previousTicket: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+            } | null;
+            /** Format: date-time */
+            firstRespondedAt: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** Format: date-time */
+            closesAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        TicketListResponse: {
+            data: components["schemas"]["Ticket"][];
+            nextCursor: string | null;
+            total: number;
+        };
+        CreateTicketInput: {
+            subject: string;
+            /** Format: uuid */
+            requesterContactId: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        TicketResponse: {
+            data: components["schemas"]["Ticket"];
+        };
+        TicketEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED";
+            from: string | null;
+            to: string | null;
+            fromName: string | null;
+            toName: string | null;
+            /** @enum {string} */
+            actorKind: "MEMBER" | "CUSTOMER" | "SYSTEM";
+            actorName: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        TicketDetail: {
+            ticket: components["schemas"]["Ticket"];
+            events: components["schemas"]["TicketEvent"][];
+        };
+        TicketDetailResponse: {
+            data: components["schemas"]["TicketDetail"];
+        };
+        UpdateTicketInput: {
+            expectedVersion: number;
+            subject?: string;
+            /** @enum {string} */
+            status?: "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        CreateConversationTicketInput: {
+            subject?: string;
+            /** Format: uuid */
+            requesterContactId?: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        InboxTicketSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            teamId: string | null;
+            version: number;
+        };
+        InboxTicketSettingsResponse: {
+            data: components["schemas"]["InboxTicketSettings"];
+        };
+        SaveInboxTicketSettingsInput: {
+            expectedVersion: number;
+            enabled: boolean;
+            /** @enum {string} */
+            defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            teamId: string | null;
         };
         AutomationRule: {
             /** Format: uuid */
@@ -20260,7 +20474,7 @@ export interface operations {
     listOptionSets: {
         parameters: {
             query?: {
-                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE";
+                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY";
                 includeArchived?: "true" | "false";
             };
             header?: never;
@@ -37145,6 +37359,667 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    listTickets: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "newest" | "oldest" | "priority";
+                status?: "ACTIVE" | "ALL" | "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+                assignee?: string;
+                teamId?: string;
+                conversationId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketListResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTicketInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetailResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateWorkspaceTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTicketInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createTicketFromConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateConversationTicketInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getInboxTicketSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                inboxId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    saveInboxTicketSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                inboxId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInboxTicketSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -70,6 +70,8 @@ const expected = {
   "data.import": notRep,
   "data.export": notRep,
   "records.share": notRep,
+  "tickets.read": all,
+  "tickets.write": all,
   "conversations.read": all,
   "conversations.reply": all,
   "mailbox.connect": all,

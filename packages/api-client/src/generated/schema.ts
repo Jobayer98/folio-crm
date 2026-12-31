@@ -6205,7 +6205,7 @@ export interface paths {
         };
         /**
          * List the workspace's pick lists with their options
-         * @description Workspace-scoped read for any active member. Returns the system pick lists (lead sources and lifecycle stages), each created with its starting options on first use, options in their order. Archived options are included only with includeArchived=true, marked archived.
+         * @description Workspace-scoped read for any active member. Returns the system pick lists (lead sources, lifecycle stages and ticket categories), each created with its starting options on first use, options in their order. Archived options are included only with includeArchived=true, marked archived.
          */
         get: operations["listOptionSets"];
         put?: never;
@@ -8300,6 +8300,98 @@ export interface paths {
         patch: operations["updateTarget"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tickets the caller can see
+         * @description Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. A cursor is valid only for the same workspace, filters and sort.
+         */
+        get: operations["listTickets"];
+        put?: never;
+        /**
+         * Create a ticket for a contact
+         * @description Workspace-scoped command for tickets.write. A subject and a requester are required; the requester is a contact the caller can see (404 otherwise) and is not archived (409 CONTACT_ARCHIVED). The company is the contact's. priority defaults to NORMAL. An inactive assignee is 400 INACTIVE_MEMBER. With an assignee the ticket starts as Open, otherwise as New. The answer shows the new ticket even if the caller cannot see it afterwards. Audited as ticket.created. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a ticket with its history
+         * @description Workspace-scoped read for tickets.read. A ticket the caller cannot see answers 404, like a missing one. The history has the latest 200 changes, newest first. No query parameters.
+         */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change, assign or move a ticket
+         * @description Workspace-scoped command for tickets.write on a ticket the caller can see. Assignment comes first: a New ticket that gets an assignee becomes Open. Then the status: Open and Pending change into each other or to Resolved, and Resolved to Closed; anything else is 409 INVALID_TRANSITION. A Closed ticket no longer changes (409 TICKET_CLOSED). A stale expectedVersion is 409 VERSION_CONFLICT. Values equal to the stored ones change nothing. The answer shows the ticket even if the change takes it out of the caller's view. Audited as ticket.updated, ticket.assigned and ticket.status-changed. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateWorkspaceTicket"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a conversation into a ticket
+         * @description Workspace-scoped command for tickets.write, on a conversation in the caller's scope (404 otherwise). The subject defaults to the conversation's and the requester to its first linked contact; without either the answer is 400 naming the field. A conversation has one ticket that is not Closed: if there is one already it is answered with 200 and nothing changes, or 409 CONVERSATION_HAS_TICKET when the caller cannot see it. After a Closed ticket the new one points to it. Audited as ticket.created. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createTicketFromConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether an inbox creates tickets
+         * @description Workspace-scoped read for inboxes.manage (Owner and Admin). An inbox nobody set up answers enabled false and version 0. No query parameters.
+         */
+        get: operations["getInboxTicketSettings"];
+        /**
+         * Let an inbox create a ticket for each new conversation
+         * @description Workspace-scoped command for inboxes.manage. The whole setting. It applies to mail received from when it is turned on; a ticket needs a requester, so a conversation gets its ticket once a contact is linked. expectedVersion is 0 for the first save; a stale one is 409 VERSION_CONFLICT. Audited as inbox.ticket-settings-changed. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveInboxTicketSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/files/usage": {
         parameters: {
             query?: never;
@@ -10205,6 +10297,179 @@ export interface components {
         };
         UpdateQuoteSettingsInput: {
             prefix: string;
+        };
+        /** @description The contact the ticket is for. name is null when the caller cannot see the contact. */
+        TicketRequester: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            restricted: boolean;
+        };
+        /** @description The requester's company when the ticket was made, or null. name is null when the caller cannot see the company. */
+        TicketCompany: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            restricted: boolean;
+        } | null;
+        TicketAssignee: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        } | null;
+        TicketTeam: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        } | null;
+        /** @description The linked conversation. id is null when the caller cannot see it. */
+        TicketConversation: {
+            /** Format: uuid */
+            id: string | null;
+            restricted: boolean;
+        } | null;
+        /** @description The closed ticket this one follows, when the caller can see it. */
+        TicketReference: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+        } | null;
+        /** @description A customer's problem and where it stands (BR-SUP-001, BR-SUP-002). Tickets are never deleted. */
+        Ticket: {
+            /** Format: uuid */
+            id: string;
+            /** @description Counts up per workspace and never changes. */
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            status: "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** @description A key of the ticket category pick list. */
+            category: string | null;
+            requester: components["schemas"]["TicketRequester"];
+            company: components["schemas"]["TicketCompany"];
+            assignee: components["schemas"]["TicketAssignee"];
+            team: components["schemas"]["TicketTeam"];
+            conversation: components["schemas"]["TicketConversation"];
+            previousTicket: components["schemas"]["TicketReference"];
+            /**
+             * Format: date-time
+             * @description When a member first replied to the customer in the conversation.
+             */
+            firstRespondedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set while the ticket is Resolved or Closed.
+             */
+            resolvedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When a Resolved ticket closes unless the customer replies.
+             */
+            closesAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description One change. from and to are the raw values; the names are given for members and teams. */
+        TicketEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED";
+            from: string | null;
+            to: string | null;
+            fromName: string | null;
+            toName: string | null;
+            /** @enum {string} */
+            actorKind: "MEMBER" | "CUSTOMER" | "SYSTEM";
+            /** @description The member's name; null for the customer and the system. */
+            actorName: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        TicketDetail: {
+            ticket: components["schemas"]["Ticket"];
+            events: components["schemas"]["TicketEvent"][];
+        };
+        TicketResponse: {
+            data: components["schemas"]["Ticket"];
+        };
+        TicketDetailResponse: {
+            data: components["schemas"]["TicketDetail"];
+        };
+        TicketListResponse: {
+            data: components["schemas"]["Ticket"][];
+            /** @description Opaque; valid only with the same workspace, filters and sort. null on the last page. */
+            nextCursor: string | null;
+            /** @description Tickets the caller can see that match the filters. */
+            total: number;
+        };
+        /** @description The subject is trimmed. priority defaults to NORMAL. */
+        CreateTicketInput: {
+            subject: string;
+            /** Format: uuid */
+            requesterContactId: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        /** @description expectedVersion and at least one change. */
+        UpdateTicketInput: {
+            expectedVersion: number;
+            subject?: string;
+            /** @enum {string} */
+            status?: "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        /** @description Everything is optional; the subject and the requester come from the conversation when left out. */
+        CreateConversationTicketInput: {
+            subject?: string;
+            /** Format: uuid */
+            requesterContactId?: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        /** @description Whether an inbox creates a ticket for each new conversation, and how the ticket starts (BR-SUP-006). */
+        InboxTicketSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            teamId: string | null;
+            /** @description 0 until the setting is first saved. */
+            version: number;
+        };
+        InboxTicketSettingsResponse: {
+            data: components["schemas"]["InboxTicketSettings"];
+        };
+        SaveInboxTicketSettingsInput: {
+            expectedVersion: number;
+            enabled: boolean;
+            /** @enum {string} */
+            defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            teamId: string | null;
         };
         BillingAddon: {
             /** Format: uuid */
@@ -12988,7 +13253,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -13039,7 +13304,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES";
             count: number;
         };
         CompanyMergePreview: {
@@ -14206,7 +14471,7 @@ export interface components {
             /** @enum {string} */
             kind: "SYSTEM" | "FIELD";
             /** @enum {string|null} */
-            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | null;
+            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY" | null;
             options: components["schemas"]["OptionView"][];
         };
         OptionSetListResponse: {
@@ -30472,7 +30737,7 @@ export interface operations {
     listOptionSets: {
         parameters: {
             query?: {
-                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE";
+                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY";
                 includeArchived?: "true" | "false";
             };
             header?: never;
@@ -35489,6 +35754,361 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesTargetResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listTickets: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "newest" | "oldest" | "priority";
+                /** @description ACTIVE means New, Open or Pending. */
+                status?: "ACTIVE" | "ALL" | "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+                /** @description me, unassigned, mine-or-unassigned, or a membership ID. */
+                assignee?: string;
+                /** @description A team ID, or mine for any team the caller belongs to. */
+                teamId?: string;
+                /** @description Only the tickets of this conversation. */
+                conversationId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of tickets. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0f4d2c1b-7a6e-4c5d-9b8a-1e2f3a4b5c6d",
+                     *           "number": "T-1042",
+                     *           "subject": "Liners arrived torn at the fold",
+                     *           "status": "OPEN",
+                     *           "priority": "URGENT",
+                     *           "category": null,
+                     *           "requester": {
+                     *             "id": "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f",
+                     *             "name": "Mei Tanaka",
+                     *             "restricted": false
+                     *           },
+                     *           "company": null,
+                     *           "assignee": {
+                     *             "membershipId": "7b6a5f4e-3d2c-4b1a-9f8e-7d6c5b4a3f2e",
+                     *             "name": "Hana Kobayashi"
+                     *           },
+                     *           "team": null,
+                     *           "conversation": {
+                     *             "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *             "restricted": false
+                     *           },
+                     *           "previousTicket": null,
+                     *           "firstRespondedAt": null,
+                     *           "resolvedAt": null,
+                     *           "closesAt": null,
+                     *           "closedAt": null,
+                     *           "version": 2,
+                     *           "createdAt": "2026-12-21T13:22:00.000Z",
+                     *           "updatedAt": "2026-12-21T13:25:00.000Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TicketListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "subject": "Liners arrived torn at the fold",
+                 *       "requesterContactId": "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f",
+                 *       "priority": "URGENT"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateTicketInput"];
+            };
+        };
+        responses: {
+            /** @description The new ticket. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket and its history. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateWorkspaceTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "status": "RESOLVED"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateTicketInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTicketFromConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "priority": "HIGH"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateConversationTicketInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket the conversation already has. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            /** @description The new ticket. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getInboxTicketSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveInboxTicketSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "enabled": true,
+                 *       "defaultPriority": "NORMAL",
+                 *       "teamId": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveInboxTicketSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The setting after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxTicketSettingsResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

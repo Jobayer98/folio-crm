@@ -162,7 +162,7 @@ export class ContactDuplicatesResponse {
   @ApiProperty({ type: [ContactDuplicate], maxItems: 5 }) data!: ContactDuplicate[];
 }
 
-const mergeRecords = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS", "CONVERSATIONS", "QUOTES", "FILES"];
+const mergeRecords = ["CONTACTS", "DEALS", "DEAL_CONTACTS", "LEADS", "ACTIVITIES", "TASKS", "CONVERSATIONS", "QUOTES", "TICKETS", "FILES"];
 const merged = { type: "integer", minimum: 0 } as const;
 export class PreviewMergeInput {
   @ApiProperty(uuid) survivorId!: string;

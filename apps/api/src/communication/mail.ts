@@ -299,10 +299,10 @@ async function accountOf(tx: Transaction, delivery: InboundDelivery): Promise<Ma
  * The ledger's processor for one message (BR-COM-003 to 005, 007), in the delivery's unit of work: the conversation,
  * its participants, the message, a new conversation's automatic links and default assignment, and the
  * `message-received` event commit together. Resolution runs again here, against the data as it is now; a message that
- * has become private is refused and its payload deleted at once. Returns the conversation and the files still to be
- * fetched, or undefined for a repeat.
+ * has become private is refused and its payload deleted at once. Returns the conversation, whether the
+ * message was sent from the mailbox, and the files still to be fetched, or undefined for a repeat.
  */
-export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<{ conversationId: string; attachmentIds: string[] } | undefined> {
+export async function storeMail(tx: Transaction, delivery: InboundDelivery): Promise<{ conversationId: string; attachmentIds: string[]; sent: boolean } | undefined> {
   if (!delivery.payload || delivery.payload.length === 0) throw new InboundRejected("DISCARDED_PRIVATE", { discardPayload: true });
   const account = await accountOf(tx, delivery);
   if (!account) throw new InboundRejected("ACCOUNT_NOT_FOUND", { discardPayload: true });
@@ -431,5 +431,5 @@ export async function storeMail(tx: Transaction, delivery: InboundDelivery): Pro
       .where(and(eq(conversations.workspaceId, account.workspaceId), eq(conversations.id, conversationId)));
     await messageReceived(tx, { conversationId, messageId: message.id, inboxId, matched: state?.matched ?? matched, assigneeMembershipId: assignee, newConversation });
   }
-  return { conversationId, attachmentIds: waiting.map((row) => row.id) };
+  return { conversationId, attachmentIds: waiting.map((row) => row.id), sent: mail.sent };
 }

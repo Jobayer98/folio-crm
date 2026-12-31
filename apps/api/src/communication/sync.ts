@@ -31,6 +31,7 @@ import { MailboxAdapters, type MailAttachment, type MailboxMessage } from "./ada
 import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { MAIL_SOURCE, type MailAccount, classifyMail, ledgerId, mailPayload, normalizeAttachments, normalizeMail, storeMail } from "./mail.js";
+import { tellObservers } from "./observers.js";
 
 const SYNC_JOB = "communication.mailbox-sync";
 const POLL = "communication.mailbox-poll";
@@ -83,6 +84,8 @@ export class MailboxSync implements OnModuleInit {
         process: async (tx, delivery) => {
           const stored = await storeMail(tx, delivery);
           if (stored) {
+            const message = { workspaceId: delivery.workspaceId, conversationId: stored.conversationId };
+            await tellObservers(this.participants, (observer) => (stored.sent ? observer.onPublicReply(tx, { ...message, authorMembershipId: null }) : observer.onInboundMessage(tx, message)));
             await this.audience.announce(tx, delivery.workspaceId, [stored.conversationId]);
             this.attachments.request(delivery.workspaceId, stored.attachmentIds);
           }

@@ -10,6 +10,10 @@ export {
 // Automation finds the lead or contact a received message is from through `linkedRecord`.
 export { linkedRecord } from "./references.js";
 
+// Support turns conversations into tickets, follows them through `conversation-observer`, and keeps a setting per inbox.
+export { ConversationObservers, type ConversationObserver } from "./observers.js";
+export { conversationFacts, inboxExists, lockConversation, visibleConversationIds, type ConversationFacts } from "./references.js";
+
 // The header's search asks Conversations for matching conversations inside the member's scope.
 export { Conversations } from "./inbox.js";
 

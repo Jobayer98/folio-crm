@@ -1,6 +1,7 @@
 import type { CompanyView, ContactView } from "../customers/public.js";
 import type { LeadView } from "../leads/public.js";
 import type { DealView } from "../sales/public.js";
+import type { StoredTicket } from "../support/public.js";
 
 // What v1 answers with. Written out field by field, so a field added to the internal views is never published by
 // accident; v1 only ever gains fields.
@@ -26,3 +27,7 @@ export const publicDeal = (view: DealView) => ({
   companyId: view.company?.id ?? null,
   contacts: view.contacts.map((contact) => pick(contact, ["contactId", "isPrimary"])),
 });
+
+/** What a webhook sends of a ticket. v1 has no tickets yet; when it does, this is their shape. */
+export const publicTicket = (view: StoredTicket) =>
+  pick(view, ["id", "number", "subject", "status", "priority", "category", "requesterContactId", "companyId", "assigneeMembershipId", "teamId", "version", "createdAt", "updatedAt"]);

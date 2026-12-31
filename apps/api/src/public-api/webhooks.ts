@@ -4,14 +4,15 @@ import { WebhookSources, type WebhookSource } from "../integrations/public.js";
 import { Leads, leadConvertedEvent, leadCreatedEvent } from "../leads/public.js";
 import { Database, FeatureAccess } from "../platform/public.js";
 import { Deals, dealCreatedEvent, dealLostEvent, dealStageChangedEvent, dealWonEvent } from "../sales/public.js";
+import { Tickets, ticketCreatedEvent } from "../support/public.js";
 import type { DelegatedPrincipal, Permission } from "../tenancy/public.js";
-import { publicContact, publicDeal, publicLead } from "./views.js";
+import { publicContact, publicDeal, publicLead, publicTicket } from "./views.js";
 
 type RecordType = "lead" | "contact" | "deal";
 /** The company and contacts of a record show only their IDs; the owner's read needs the permissions for them all the same. */
 const reads: readonly Permission[] = ["leads.read", "contacts.read", "companies.read", "deals.read"];
 
-/** The events of leads, contacts and deals for outbound webhooks, with each record in its public shape (BR-INT-019). */
+/** The events of leads, contacts, deals and tickets for outbound webhooks, with each record in its public shape (BR-INT-019). */
 @Injectable()
 export class RecordWebhooks implements OnModuleInit {
   constructor(
@@ -21,6 +22,7 @@ export class RecordWebhooks implements OnModuleInit {
     @Inject(Leads) private readonly leads: Leads,
     @Inject(Contacts) private readonly contacts: Contacts,
     @Inject(Deals) private readonly deals: Deals,
+    @Inject(Tickets) private readonly tickets: Tickets,
   ) {}
 
   onModuleInit() {
@@ -34,6 +36,18 @@ export class RecordWebhooks implements OnModuleInit {
     this.sources.register({ event: "deal.stage-changed", on: dealStageChangedEvent, ...deal });
     this.sources.register({ event: "deal.won", on: dealWonEvent, ...deal });
     this.sources.register({ event: "deal.lost", on: dealLostEvent, ...deal });
+    this.sources.register({
+      event: "ticket.created",
+      on: ticketCreatedEvent,
+      recordType: "ticket",
+      recordKey: "ticketId",
+      read: async (workspaceId, _subscriptionId, recordId) => {
+        // A ticket out of the plan since is told of, not shown, like any other record.
+        if (!(await this.access.isOpen(workspaceId, "support"))) return null;
+        const ticket = await this.tickets.record(workspaceId, recordId);
+        return ticket && publicTicket(ticket);
+      },
+    });
   }
 
   private source(recordType: RecordType, show: (reader: DelegatedPrincipal, id: string) => Promise<object>): Pick<WebhookSource, "recordType" | "recordKey" | "read"> {

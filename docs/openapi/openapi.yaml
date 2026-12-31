@@ -65,6 +65,9 @@ tags:
     name: "sales-operations"
     description: "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
   -
+    name: "support"
+    description: "Support: tickets for the problems of a workspace's customers, with their status and history."
+  -
     name: "operator-console"
     description: "Operator console: Folio's own staff, on their own address and port."
 security: []
@@ -867,6 +870,14 @@ paths:
     $ref: "./modules/sales-operations/paths.yaml#/targets"
   "/api/v1/workspaces/{workspaceId}/targets/{targetId}":
     $ref: "./modules/sales-operations/paths.yaml#/target"
+  "/api/v1/workspaces/{workspaceId}/tickets":
+    $ref: "./modules/support/paths.yaml#/tickets"
+  "/api/v1/workspaces/{workspaceId}/tickets/{ticketId}":
+    $ref: "./modules/support/paths.yaml#/ticket"
+  "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/ticket":
+    $ref: "./modules/support/paths.yaml#/conversationTicket"
+  "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/tickets":
+    $ref: "./modules/support/paths.yaml#/inboxTickets"
   /api/v1/workspaces/{workspaceId}/files/usage:
     $ref: "./modules/files/paths.yaml#/usage"
   /api/v1/workspaces/{workspaceId}/{parentType}/{parentId}/files:
@@ -1273,6 +1284,42 @@ components:
       $ref: "./modules/sales-operations/schemas.yaml#/QuoteSettingsResponse"
     UpdateQuoteSettingsInput:
       $ref: "./modules/sales-operations/schemas.yaml#/UpdateQuoteSettingsInput"
+    TicketRequester:
+      $ref: "./modules/support/schemas.yaml#/TicketRequester"
+    TicketCompany:
+      $ref: "./modules/support/schemas.yaml#/TicketCompany"
+    TicketAssignee:
+      $ref: "./modules/support/schemas.yaml#/TicketAssignee"
+    TicketTeam:
+      $ref: "./modules/support/schemas.yaml#/TicketTeam"
+    TicketConversation:
+      $ref: "./modules/support/schemas.yaml#/TicketConversation"
+    TicketReference:
+      $ref: "./modules/support/schemas.yaml#/TicketReference"
+    Ticket:
+      $ref: "./modules/support/schemas.yaml#/Ticket"
+    TicketEvent:
+      $ref: "./modules/support/schemas.yaml#/TicketEvent"
+    TicketDetail:
+      $ref: "./modules/support/schemas.yaml#/TicketDetail"
+    TicketResponse:
+      $ref: "./modules/support/schemas.yaml#/TicketResponse"
+    TicketDetailResponse:
+      $ref: "./modules/support/schemas.yaml#/TicketDetailResponse"
+    TicketListResponse:
+      $ref: "./modules/support/schemas.yaml#/TicketListResponse"
+    CreateTicketInput:
+      $ref: "./modules/support/schemas.yaml#/CreateTicketInput"
+    UpdateTicketInput:
+      $ref: "./modules/support/schemas.yaml#/UpdateTicketInput"
+    CreateConversationTicketInput:
+      $ref: "./modules/support/schemas.yaml#/CreateConversationTicketInput"
+    InboxTicketSettings:
+      $ref: "./modules/support/schemas.yaml#/InboxTicketSettings"
+    InboxTicketSettingsResponse:
+      $ref: "./modules/support/schemas.yaml#/InboxTicketSettingsResponse"
+    SaveInboxTicketSettingsInput:
+      $ref: "./modules/support/schemas.yaml#/SaveInboxTicketSettingsInput"
     BillingAddon:
       $ref: "./modules/billing/schemas.yaml#/BillingAddon"
     BillingHeldAddon:

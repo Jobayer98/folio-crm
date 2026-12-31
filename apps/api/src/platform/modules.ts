@@ -37,7 +37,7 @@ const modules: Record<ModuleKey, Facts> = {
   calendar: planned("Calendar", "Meetings and booking pages", ["activities"]),
   marketing: planned("Marketing", "Segments and email campaigns", ["contacts", "conversations"]),
   whatsapp: planned("WhatsApp", "WhatsApp in the inbox", ["conversations"]),
-  support: planned("Support", "Tickets for customers of a business", ["conversations"]),
+  support: built("Support", "Tickets for customers of a business", ["conversations"]),
   assistant: planned("Assistant", "Drafts and summaries by AI", ["conversations"]),
   sites: planned("Sites", "Landing pages that bring in leads", ["lead_capture"]),
 };

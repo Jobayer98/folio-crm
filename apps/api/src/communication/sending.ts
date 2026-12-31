@@ -24,6 +24,7 @@ import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { mayRetry, messageColumns, messageView } from "./inbox.js";
 import { linkTo, peopleByAddress, peopleSeenBy } from "./matching.js";
+import { tellObservers } from "./observers.js";
 import { visibleConversation } from "./scope.js";
 import type { QueuedEmail, SendingAccount } from "./types.js";
 
@@ -419,6 +420,7 @@ export class Sending implements OnModuleInit {
           changes: { messageId, recipients: message.toAddresses.length + message.ccAddresses.length },
         });
       }
+      await tellObservers(this.participants, (observer) => observer.onPublicReply(tx, { workspaceId, conversationId: message.conversationId, authorMembershipId: message.authorMembershipId }));
       await this.audience.announce(tx, workspaceId, [message.conversationId]);
     });
   }
