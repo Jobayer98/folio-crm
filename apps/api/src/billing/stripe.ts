@@ -85,6 +85,7 @@ interface StripePhase {
 interface StripeSchedule {
   id: string;
   end_behavior: string;
+  current_phase?: { start_date: number; end_date: number } | null;
   phases: StripePhase[];
 }
 interface StripeSubscription {
@@ -150,10 +151,11 @@ const missing = (error: unknown) => error instanceof BillingProviderRefused && (
 const idOf = (value: string | { id: string } | null | undefined) => (typeof value === "string" ? value : (value?.id ?? null));
 
 const itemsOf = ({ items }: StripePhase): ProviderItem[] => items.map(({ price, quantity }) => ({ priceId: idOf(price) ?? "", quantity: quantity ?? 1 }));
-/** The first part of the schedule that has not begun yet. */
+/** The first part of the schedule that has not begun yet, by Stripe's account of which part is running. */
 function plannedOf(schedule: StripeSubscription["schedule"]): ProviderSubscription["schedule"] {
   if (!schedule || typeof schedule === "string") return null;
-  const next = schedule.phases.find(({ start_date: start }) => start * 1000 > Date.now());
+  const begins = schedule.current_phase?.end_date ?? Date.now() / 1000;
+  const next = schedule.phases.find(({ start_date: start }) => start >= begins);
   return { id: schedule.id, spent: !next && schedule.end_behavior === "release", next: next ? { at: at(next.start_date), items: itemsOf(next) } : null };
 }
 
@@ -619,7 +621,7 @@ export class Stripe extends BillingProvider implements OnModuleInit {
   async pause(workspaceId: string, subscriptionId: string, requestId: string): Promise<void> {
     await this.call(
       workspaceId, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}/pause`,
-      { type: "subscription", "bill_for[unused_time_from]": "none", "bill_for[outstanding_usage_through]": "none", invoicing_behavior: "pending_invoice_item" },
+      { type: "subscription", "bill_for[unused_time_from][type]": "none", "bill_for[outstanding_usage_through][type]": "none", invoicing_behavior: "pending_invoice_item" },
       `folio-pause-${requestId}`,
     );
   }
@@ -627,7 +629,7 @@ export class Stripe extends BillingProvider implements OnModuleInit {
   async resume(workspaceId: string, subscriptionId: string, requestId: string): Promise<boolean> {
     const { status } = await this.call<StripeSubscription>(
       workspaceId, "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}/resume`,
-      { billing_cycle_anchor: "now", payment_behavior: "resume_on_payment_success" },
+      { "billing_cycle_anchor[type]": "now", payment_behavior: "resume_on_payment_success" },
       `folio-resume-${requestId}`,
     );
     return status !== "paused";

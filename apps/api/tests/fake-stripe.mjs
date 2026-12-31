@@ -133,15 +133,27 @@ export function fakeStripe() {
       }
       return once(key, { route, form }, () => {
         if (step === "pause") {
-          assert.equal(form["bill_for[unused_time_from]"], "none");
+          assert.deepEqual(form, { type: "subscription", "bill_for[unused_time_from][type]": "none", "bill_for[outstanding_usage_through][type]": "none", invoicing_behavior: "pending_invoice_item" });
           if (subscription.schedule || subscription.status !== "active") return refused(400, "subscription_not_pausable");
+          // Stripe ends the period with the pause, and still knows until when it was paid.
+          subscription.paid_until = subscription.items.data[0].current_period_end;
+          for (const item of subscription.items.data) item.current_period_end = now();
           subscription.status = "paused";
         } else if (step === "resume") {
-          assert.deepEqual(form, { billing_cycle_anchor: "now", payment_behavior: "resume_on_payment_success" });
+          assert.deepEqual(form, { "billing_cycle_anchor[type]": "now", payment_behavior: "resume_on_payment_success" });
           if (subscription.status !== "paused") return refused(400, "subscription_not_paused");
-          const invoice = invoiceFor(subscription);
-          collect(invoice, { failure: state.decline });
-          if (!state.decline) {
+          const paidUntil = subscription.paid_until;
+          const running = paidUntil > now();
+          if (running) {
+            // Nothing is collected now: the days that the new period adds wait for the next invoice.
+            const amount = subscription.items.data.reduce((sum, item) => sum + worth(item), 0);
+            pending.push({ amount: Math.round(amount * (1 - (paidUntil - now()) / (30 * DAY))), subscription: name, parent: { subscription_item_details: { proration: true } }, period: { start: now(), end: now() + 30 * DAY } });
+          } else {
+            // A new try replaces the invoice of the last one.
+            for (const invoice of invoices) if (invoice.customer === subscription.customer && invoice.status === "open") invoice.status = "void";
+            collect(invoiceFor(subscription), { failure: state.decline });
+          }
+          if (running || !state.decline) {
             subscription.status = "active";
             for (const item of subscription.items.data) item.current_period_end = now() + 30 * DAY;
           }
@@ -168,7 +180,7 @@ export function fakeStripe() {
         if (!subscription || subscription.schedule || !["active", "past_due"].includes(subscription.status)) return refused(400, "subscription_has_schedule");
         const [{ current_period_end: end }] = subscription.items.data;
         const phase = { start_date: end - 30 * DAY, end_date: end, items: subscription.items.data.map(({ price, quantity }) => ({ price: price.id, quantity })), discounts: subscription.discounts.map((discount) => ({ coupon: null, discount: discount.id })) };
-        const schedule = { id: id("sub_sched"), object: "subscription_schedule", status: "active", end_behavior: "release", subscription: subscription.id, phases: [phase] };
+        const schedule = { id: id("sub_sched"), object: "subscription_schedule", status: "active", end_behavior: "release", subscription: subscription.id, current_phase: { start_date: phase.start_date, end_date: phase.end_date }, phases: [phase] };
         schedules.set(schedule.id, schedule);
         subscription.schedule = schedule.id;
         return { json: structuredClone(schedule) };
@@ -395,7 +407,12 @@ export function fakeStripe() {
       const phase = schedules.get(subscription.schedule)?.phases.find(({ start_date: start }) => start === end);
       if (phase) subscription.items.data = phase.items.map(({ price, quantity }) => ({ id: id("si"), quantity, price: { id: price }, current_period_end: end }));
       // Time does not pass here, so the period that is over moves back and the next one begins now.
-      if (phase) for (const each of schedules.get(subscription.schedule).phases) for (const name of ["start_date", "end_date"]) each[name] -= end - now();
+      if (phase) {
+        const schedule = schedules.get(subscription.schedule);
+        const passed = end - now();
+        for (const each of schedule.phases) for (const name of ["start_date", "end_date"]) each[name] -= passed;
+        schedule.current_phase = { start_date: phase.start_date, end_date: phase.end_date };
+      }
       for (const item of subscription.items.data) item.current_period_end = now() + 30 * DAY;
       const invoice = invoiceFor(subscription);
       collect(invoice);

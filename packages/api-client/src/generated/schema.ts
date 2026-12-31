@@ -2179,7 +2179,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a paused subscription
-         * @description A new period starts today and is paid at once (BR-OPS-024). 409 SUBSCRIPTION_STATE, PAYMENT_DECLINED or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
+         * @description A new period starts today (BR-OPS-024). After the paid period it is paid at once; within it, only the added days are charged, on the next invoice. 409 SUBSCRIPTION_STATE, PAYMENT_DECLINED or SUBSCRIPTION_CHANGE_REFUSED. 409 SUBSCRIPTION_BUSY while the result of another request is unknown.
          */
         post: operations["resumeSubscription"];
         delete?: never;

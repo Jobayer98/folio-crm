@@ -284,7 +284,16 @@ test("TC-OPS-013 subscriptions and their actions", async (t) => {
     after = good(await change(id, "team"));
     assert.deepEqual([after.planCode, after.status, stripe.pending.filter((line) => line.subscription === there.id).length], ["team", "PAUSED", 0]);
 
+    // Within the paid period nothing is collected, so a bad card does not matter yet.
     stripe.state.decline = "insufficient_funds";
+    const collected = invoicesOf(customer).length;
+    assert.equal(good(await act("resume", id, { reason: REASON })).status, "ACTIVE");
+    assert.equal(invoicesOf(customer).length, collected);
+    assert.equal(good(await act("pause", id, { reason: REASON })).status, "PAUSED");
+    stripe.pending.length = 0;
+
+    // After it, the new period has to be paid first.
+    there.paid_until = Math.floor(Date.now() / 1000) - 86_400;
     refused(await act("resume", id, { reason: REASON }), 409, "PAYMENT_DECLINED");
     stripe.state.decline = null;
     await payments.readMoney(id);
@@ -293,7 +302,7 @@ test("TC-OPS-013 subscriptions and their actions", async (t) => {
     after = good(await act("resume", id, { reason: REASON }));
     assert.deepEqual([after.status, after.readOnly, after.mrrMinor, await locked(id)], ["ACTIVE", false, 2000, false]);
     near(after.nextAt, inDays(30), "a new period from today");
-    assert.deepEqual(kinds(after).filter((kind) => kind === "PAUSED" || kind === "RESUMED"), ["RESUMED", "PAUSED"]);
+    assert.deepEqual(kinds(after).filter((kind) => kind === "PAUSED" || kind === "RESUMED"), ["RESUMED", "PAUSED", "RESUMED", "PAUSED"]);
     refused(await untouched(() => act("resume", id, { reason: REASON })), 409, "SUBSCRIPTION_STATE");
   });
 

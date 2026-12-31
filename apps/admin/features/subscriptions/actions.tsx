@@ -134,9 +134,9 @@ function ResumeDialog({ subscription, close }: DialogProps) {
       title={`Resume the subscription of ${businessName}?`}
       confirmLabel="Resume subscription"
       impact={[
-        `A new ${interval === "YEAR" ? "year" : "month"} starts today and is charged to the saved payment method now.`,
-        "The business can make changes again as soon as it is paid.",
-        "If the payment fails, the subscription stays paused.",
+        `A new ${interval === "YEAR" ? "year" : "month"} starts today, and the business can make changes again.`,
+        `If the paid period is over, the new ${interval === "YEAR" ? "year" : "month"} is charged now to the saved payment method. If that fails, the subscription stays paused.`,
+        "If the paid period still runs, only the added days are charged, on the next invoice.",
       ]}
       reason
       onConfirm={async ({ reason }) => {

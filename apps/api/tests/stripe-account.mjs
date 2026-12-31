@@ -52,6 +52,17 @@ function realAccount() {
     if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${body.error?.code ?? ""} ${body.error?.message ?? ""}`);
     return body;
   };
+  const advance = async (clock, to) => {
+    await call("POST", `/test_helpers/test_clocks/${clock}/advance`, { frozen_time: String(to) });
+    for (let tries = 0; tries < 60; tries += 1) {
+      const { status } = await call("GET", `/test_helpers/test_clocks/${clock}`);
+      if (status === "ready") return;
+      assert.notEqual(status, "internal_failure", "Stripe's test clock failed");
+      await sleep(2000);
+    }
+    assert.fail("Stripe's test clock was not ready within 2 minutes");
+  };
+  const periodEnd = async (subscription) => (await call("GET", `/subscriptions/${subscription}`)).items.data[0].current_period_end;
   const card = async (customer, name) => (await call("POST", `/payment_methods/${name}/attach`, { customer })).id;
   return {
     customers,
@@ -88,18 +99,15 @@ function realAccount() {
       const { id } = await call("POST", "/customers", { test_clock: clock, "metadata[workspace_id]": workspaceId });
       return { customer: id, clock };
     },
-    /** To two hours after the period's end: Stripe collects an invoice about an hour after writing it. */
-    async nextPeriod({ clock, subscription }) {
-      const { items } = await call("GET", `/subscriptions/${subscription}`);
-      await call("POST", `/test_helpers/test_clocks/${clock}/advance`, { frozen_time: String(items.data[0].current_period_end + 2 * HOUR) });
-      for (let tries = 0; tries < 60; tries += 1) {
-        const { status } = await call("GET", `/test_helpers/test_clocks/${clock}`);
-        if (status === "ready") return;
-        assert.notEqual(status, "internal_failure", "Stripe's test clock failed");
-        await sleep(2000);
-      }
-      assert.fail("Stripe's test clock was not ready within 2 minutes");
+    /** To the next period, and on until its invoice is collected. The account's settings say when: an hour later, or up to three days. */
+    async nextPeriod({ clock, customer, subscription }) {
+      await advance(clock, (await periodEnd(subscription)) + 2 * HOUR);
+      const { data: [draft] } = await call("GET", "/invoices", { customer, status: "draft", limit: "1" });
+      if (draft) await advance(clock, draft.automatically_finalizes_at + HOUR);
     },
+    paidUntil: periodEnd,
+    /** A pause outlasts the paid period. While paused, Stripe names the pause itself as the end, so the end is noted before. */
+    paidPeriodOver: async ({ clock, paidUntil }) => advance(clock, paidUntil + 24 * HOUR),
     async cleanUp(priceIds, coupons) {
       const left = [];
       const attempt = (work, name) => work.catch(() => left.push(name));
@@ -149,6 +157,10 @@ function standIn(stripe) {
       stripe.collect(invoice, { failure: stripe.state.decline });
       there.status = "past_due";
     },
+    async paidPeriodOver({ subscription }) {
+      of(subscription).paid_until = now() - 24 * HOUR;
+    },
+    paidUntil: async () => null,
     cleanUp: async () => [],
     coupons: async () => [],
   };
@@ -211,7 +223,7 @@ test(`Stripe ${rehearse ? "stand-in (a rehearsal, no proof about Stripe)" : "tes
     await payments.ask(id);
     const { subscription } = (await admin.query("select provider_subscription_id as subscription from subscriptions where workspace_id = $1", [id])).rows[0];
     assert.ok(subscription, "Folio does not see the subscription");
-    return { id, customer, subscription, clock: ticking };
+    return { id, customer, subscription, clock: ticking, paidUntil: await there.paidUntil(subscription) };
   };
 
   // Without prices nothing else can work, so a failure here ends the check.
@@ -288,9 +300,11 @@ test(`Stripe ${rehearse ? "stand-in (a rehearsal, no proof about Stripe)" : "tes
   });
 
   await t.test("a pause stops charging, a declined card does not end it, and a good one does", async () => {
-    const { id, customer, subscription } = await paying("Pause Co", "team");
+    const business = await paying("Pause Co", "team", { clock: true });
+    const { id, customer, subscription } = business;
     const paused = good(await act("pause", id, { reason: REASON }));
     assert.deepEqual([paused.status, paused.readOnly, (await there.subscription(subscription)).status], ["PAUSED", true, "paused"]);
+    await there.paidPeriodOver(business);
     await there.badCard(customer, subscription);
     const declined = await act("resume", id, { reason: REASON });
     assert.deepEqual([declined.status, declined.code], [409, "PAYMENT_DECLINED"]);
@@ -298,6 +312,33 @@ test(`Stripe ${rehearse ? "stand-in (a rehearsal, no proof about Stripe)" : "tes
     await there.goodCard(customer, subscription);
     const back = good(await act("resume", id, { reason: REASON }));
     assert.deepEqual([back.status, back.readOnly], ["ACTIVE", false]);
+  });
+
+  await t.test("paying the invoice of a declined resume ends the pause", async () => {
+    const business = await paying("Invoice Co", "team", { clock: true });
+    const { id, customer, subscription } = business;
+    good(await act("pause", id, { reason: REASON }));
+    await there.paidPeriodOver(business);
+    await there.badCard(customer, subscription);
+    assert.equal((await act("resume", id, { reason: REASON })).code, "PAYMENT_DECLINED");
+    await payments.readMoney(id);
+    const [open] = await list("failed-payments", id);
+    assert.ok(open, "the invoice of the resume is not listed");
+    await there.goodCard(customer, subscription);
+    assert.equal(good(await retry(open.id)).result, "PAID");
+    if (fake) fake.subscriptions.get(subscription).status = "active";
+    await payments.ask(id);
+    assert.equal((await read(id)).status, "ACTIVE");
+  });
+
+  await t.test("a pause within the paid period ends without a payment, and only the added days are charged later", async () => {
+    const { id, customer } = await paying("Short Pause Co", "team");
+    good(await act("pause", id, { reason: REASON }));
+    assert.equal(good(await act("resume", id, { reason: REASON })).status, "ACTIVE");
+    const added = await there.waitingDifferences(customer);
+    assert.ok(added >= 0 && added < 100, `${added}`);
+    await payments.readMoney(id);
+    assert.equal((await list("payments", id)).filter(({ status }) => status === "SUCCEEDED").length, 1, "nothing was collected for the resume");
   });
 
   await t.test("a cancellation waits, is taken back in both of Stripe's forms, or is immediate; then a new start with the saved card", async () => {

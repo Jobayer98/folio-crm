@@ -172,7 +172,10 @@ export abstract class BillingProvider {
   abstract releaseSchedule(workspaceId: string, scheduleId: string): Promise<void>;
   /** No invoice and no new period until it is resumed. Nothing is credited for the rest of the period. */
   abstract pause(workspaceId: string, subscriptionId: string, requestId: string): Promise<void>;
-  /** Begins a new period now and collects its invoice. False when that was not paid: the subscription stays paused. */
+  /**
+   * Begins a new period now. After the paid period its invoice is collected at once, and false means that it was not paid:
+   * the subscription stays paused. Within the paid period only the added days are charged, on the next invoice.
+   */
   abstract resume(workspaceId: string, subscriptionId: string, requestId: string): Promise<boolean>;
   /** Ends it now without a refund, or when the paid period is over. Ending one that has ended is no failure. */
   abstract cancel(workspaceId: string, subscriptionId: string, when: "NOW" | "PERIOD_END", requestId: string): Promise<void>;

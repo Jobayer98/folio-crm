@@ -278,7 +278,10 @@ test("TC-OPS-019 subscriptions in the platform admin", async (t) => {
     await page.getByText("nothing is charged while the subscription is paused").waitFor();
     await everyWidth(page, "subscription-paused");
     stripe.state.decline = "insufficient_funds";
+    for (const each of stripe.subscriptions.values()) if (each.status === "paused") each.paid_until = Math.floor(Date.now() / 1000) - 86_400;
     dialog = await manage(page, "Resume");
+    assert.match(await dialog.textContent(), /If the paid period is over, the new month is charged now/);
+    await everyWidth(page, "resume");
     await dialog.getByLabel("Reason").fill(REASON);
     await dialog.getByRole("button", { name: "Resume subscription" }).click();
     await dialog.getByText("The payment did not go through, so the subscription stays paused").waitFor();
