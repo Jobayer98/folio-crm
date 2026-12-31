@@ -42,6 +42,8 @@ const rights = {
   announcements: ["INSERT", "SELECT", "UPDATE"],
   support_requests: ["SELECT", "UPDATE"],
   support_messages: ["INSERT", "SELECT"],
+  support_access_requests: ["INSERT", "SELECT", "UPDATE"],
+  support_access_views: ["INSERT", "SELECT"],
   system_email_templates: ["INSERT", "SELECT", "UPDATE"],
   system_email_versions: ["INSERT", "SELECT"],
   feature_flags: ["INSERT", "SELECT", "UPDATE"],

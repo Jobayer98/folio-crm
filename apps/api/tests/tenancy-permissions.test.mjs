@@ -19,6 +19,7 @@ const expected = {
   "workspace.settings.update": ownerAdmin,
   "workspace.erase": ["OWNER"],
   "workspace.mfa.manage": ["OWNER"],
+  "support.access.decide": ["OWNER"],
   "members.read": all,
   "members.email.read": ownerAdmin,
   "members.role.update": ownerAdmin,

@@ -135,7 +135,7 @@ test("TC-OPS-016 system emails", async (t) => {
   await t.test("the list has every email Folio sends to customers, with the text of the code", async () => {
     const all = good(await send(viewer, "GET", "", undefined, ""));
     assert.deepEqual(all.map(({ key }) => key).sort(), [
-      "email-verification", "erasure-requested", "invoice-copy", "password-reset", "payment-failed", "read-only-soon", "recovery-code-used", "smaller-plan", "support-answer", "task-reminder", "trial-ending", "workspace-erased", "workspace-invitation",
+      "email-verification", "erasure-requested", "invoice-copy", "password-reset", "payment-failed", "read-only-soon", "recovery-code-used", "smaller-plan", "support-access-request", "support-answer", "task-reminder", "trial-ending", "workspace-erased", "workspace-invitation",
     ]);
     for (const email of all) assert.deepEqual([email.publishedNumber, email.publishedAt, email.hasDraft, email.usable], [0, null, false, true], email.key);
     const email = await get();

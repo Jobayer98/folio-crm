@@ -217,7 +217,7 @@ test("TC-OPS-009 the overview against known data", async (t) => {
     for (const [who, missing] of expected) assert.deepEqual(Object.keys(await get("", who)).sort(), all.filter((key) => !missing.includes(key)), who.name);
     const text = JSON.stringify(await get("", support));
     assert.doesNotMatch(text, /mrr|minor|EUR|USD|12367|5700/i);
-    assert.deepEqual(Object.keys((await get("", billing)).attention).sort(), ["pastDue", "trialsEnding", "unassignedTickets"]);
+    assert.deepEqual(Object.keys((await get("", billing)).attention).sort(), ["accessRequests", "pastDue", "trialsEnding", "unassignedTickets"]);
     assert.deepEqual(Object.keys((await get("", operations)).attention).sort(), ["deadJobs", "incidents"]);
     // A role with nothing of it still gets an answer.
     const { rows: [role] } = await admin.query("insert into operator_roles (name, description, permissions) values ('Writer', 'Emails only', '{content.view}') returning id");
