@@ -23,6 +23,7 @@
     "./schema/platform": "./dist/schema/platform.js",
     "./schema/sales": "./dist/schema/sales.js",
     "./schema/sales-operations": "./dist/schema/sales-operations.js",
+    "./schema/support": "./dist/schema/support.js",
     "./schema/files": "./dist/schema/files.js",
     "./schema/tenancy": "./dist/schema/tenancy.js"
   },
