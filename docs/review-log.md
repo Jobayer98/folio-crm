@@ -6940,3 +6940,25 @@ Baseline `b3ba659`. Ordered by the owner. No migration, dependency or contract c
 **Manual test.** With a plan that has Contacts and Import but not Leads, open `/imports/new?entity=LEAD` in the workspace, choose a CSV file and press "Upload and continue".
 
 **Next step.** The owner reviews this fix and decides on the two points above.
+
+### 2026-12-31 · Imports when the plan lacks the records: the choice and the waiting · REVIEW
+
+Baseline `8c83736`. Ordered by the owner; closes the two points left open above. No migration, dependency or contract change. Not pushed.
+
+**Built.** The import page offers only the records the plan includes; an address that asks for others opens the first one offered. A running check or import waits between batches while the plan lacks its records, instead of going on, and its page says so. It goes on by itself when a plan includes them again: the recovery task queues it, as after a payment.
+
+**Files.** `apps/api/src/data-transfer/process.ts`, `apps/web/features/data-transfer` (`import-wizard.tsx`, `labels.ts`), tests, living documents.
+
+| Check | Result |
+|---|---|
+| `data-transfer-import-closed`, with a new case: 450 rows, stopped after 200, then completed with no row twice; another import is not held up | 7 of 7 |
+| `feature-access-browser`, with a wider case | 5 of 5; read in screenshots at 390 and 1440 px |
+| `data-transfer-import-browser` | 11 of 11 |
+| `data-transfer-imports`, `-commit`, `-queue`, `billing-lock` | 38 of 38 |
+| `build`, `lint`, `typecheck`, `architecture:check`, `docs:check` | Pass |
+
+**Not run.** The full suites; the recovery task taking up a waiting import on its own (the test runs the step by hand).
+
+**Known.** A waiting check or import can't be cancelled, as any that is running (BR-DAT-002).
+
+**Next step.** The owner reviews the import fixes.
