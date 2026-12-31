@@ -27,8 +27,7 @@ jobs:
       - run: pnpm architecture:check
       - run: pnpm typecheck
       - run: pnpm build
-      - run: pnpm --filter @folio/api exec playwright install --with-deps chromium
-      - run: pnpm test
+      - run: pnpm --filter @folio/database test
       - name: Validate and reproduce the API contract
         run: |
           pnpm openapi
@@ -60,6 +59,32 @@ jobs:
       - name: Stop local services
         if: always() && hashFiles('.env.infra') != ''
         run: docker compose --env-file .env --env-file .env.infra down
+
+  # The rest of `pnpm test`: the same files, divided over parallel jobs. Keep the file list equal to the script in
+  # package.json, and `shard` complete up to the number after the slash.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # Every part runs to its end, so that one run shows all failures.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.15.0
+      - run: npm install --global pnpm@12.14.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @folio/api exec playwright install --with-deps chromium
+      - name: Test, part ${{ matrix.shard }} of 4
+        run: >-
+          node --test --test-concurrency=3 --test-shard=${{ matrix.shard }}/4
+          apps/api/tests/*.test.mjs tests/workspace.test.mjs tests/release-env.test.mjs
 
   # Build the release images, rehearse the staging stack behind Caddy (migrations, operator command, smoke tests,
   # trusted-proxy handling through the proxy), then fail on fixable high or critical vulnerabilities.
