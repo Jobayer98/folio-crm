@@ -7021,3 +7021,5 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 **Not explained.** Two failures seen only on GitHub: a message missing in `automation-browser`, and "Access denied" in `operator-tickets-browser`.
 
 **Try it.** Set `DEMO_VISITOR_EMAIL` for the API and the web server, run the command after the demo data, open the home page and choose "Try the demo". The company opens with a banner and no add or edit buttons.
+
+**Staging.** `5cdb114` since 2026-12-31, ordered by the owner. Backed up first (`folio-20261231T151613Z`), no migration. From outside: the button opens the demo at 390 and 1440 px, eight pages load without errors, four attempted changes answer 403 `DEMO_READ_ONLY`, no error in the API and worker logs. Rollback: `FOLIO_TAG=a51448d`; to switch only the demo off, empty `DEMO_VISITOR_EMAIL` and run `docker compose up -d`.
