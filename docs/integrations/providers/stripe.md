@@ -24,7 +24,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 
 ## Check a real test account
 
-`pnpm billing:stripe-check` runs Folio's money flows against Stripe's test mode: prices, checkout page, portal, webhook, refunds, plan changes, pause, cancellation, renewal, failed payment and deletion. It needs Docker.
+`pnpm billing:stripe-check` runs Folio's money flows against Stripe's test mode: prices, checkout page, portal, webhook, refunds, disputes, plan changes, pause, cancellation, renewal, failed payment and deletion. It needs Docker.
 
 1. In Stripe's dashboard, in test mode or a sandbox, open the settings of the customer portal and save them once.
 2. Put `STRIPE_SECRET_KEY=sk_test_…` into `.env`. Nothing else is needed for the check.
@@ -37,7 +37,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | | |
 |---|---|
 | Provider | Stripe Billing, API version `2026-12-16.endive` |
-| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28; schedules, pause, resume and previews 2026-12-28; all of these against a real test account 2026-12-31 (D232) |
+| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28; schedules, pause, resume and previews 2026-12-28; all of these against a real test account 2026-12-31 (D232); disputes the same day (D233) |
 | Reviewer | Claude (M24-C02), for the owner's review |
 | Official sources | [versions](https://docs.stripe.com/api/versioning), [webhooks](https://docs.stripe.com/webhooks), [checkout sessions](https://docs.stripe.com/api/checkout/sessions/create), [portal configuration](https://docs.stripe.com/api/customer_portal/configurations/create), [portal sessions](https://docs.stripe.com/api/customer_portal/sessions/create), [subscriptions](https://docs.stripe.com/api/subscriptions/object), [subscription states](https://docs.stripe.com/billing/subscriptions/overview), [invoices](https://docs.stripe.com/api/invoices/object), [deleting customers](https://docs.stripe.com/api/customers/delete), [charges](https://docs.stripe.com/api/charges/object), [paying an invoice](https://docs.stripe.com/api/invoices/pay), [refunds](https://docs.stripe.com/refunds), [idempotency](https://docs.stripe.com/api/idempotent_requests), [keys](https://docs.stripe.com/keys) |
 
@@ -54,6 +54,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | Invoice | Names its payments only in `payments`, which must be expanded. `open` and `uncollectible` can still be paid. `attempt_count` leaves out manual tries after the first |
 | Invoice PDF | The address expires; one that was just read works for at least 10 days |
 | Refund | Several partial ones per payment. One can fail later (`refund.failed`), up to 30 days on. The list cannot be filtered by customer |
+| Dispute | Its events name the charge and no customer. The list is filtered by charge, not by customer; `disputed` on the charge stays true after a win, and one charge can have several. An inquiry (`warning_…`) takes no money. Open and lost ones take it, and a refund is refused with `charge_disputed`. The invoice stays `paid` and the subscription `active` |
 | Retries | Stripe's Smart Retries try up to 8 times in 2 weeks unless set otherwise |
 | Change now | New items with `proration_behavior=create_prorations` and a `proration_date`; `/invoices/create_preview` with the same date gives the same difference |
 | Change at renewal | A subscription schedule, made in two requests: from the subscription, then with the next phase. While it is attached, the portal cannot change the subscription. Releasing it leaves the subscription as it is |
@@ -82,8 +83,8 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | `allowedHosts` | `api.stripe.com`. Plain HTTP requests through the safe client; no Stripe library |
 | Server settings | `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, both or neither. Optional: `STRIPE_PORTAL_CONFIGURATION`, else the account's default portal |
 | Key in the platform admin | Staff can replace the API key there; a stored one wins (D225). The test reads one of Folio's prices (`GET /v1/prices/{id}`), so the key needs to read prices and must be of the same account and mode. **Not checked with a real account yet** |
-| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons, refunds, invoices, subscriptions (with their schedules). Read: charges |
-| Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `.payment_failed`, `.finalized`, `.updated`, `.voided`, `.marked_uncollectible`, `charge.succeeded`, `.failed`, `.pending`, `.refunded`, `.updated`, `refund.created`, `.updated`, `.failed`. Others are acknowledged and dropped |
+| Rights of a restricted key | Write: customers, checkout sessions, customer portal, products, prices, coupons, refunds, invoices, subscriptions (with their schedules). Read: charges, disputes |
+| Webhook events | `checkout.session.completed`, `customer.deleted`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`, `invoice.paid`, `.payment_failed`, `.finalized`, `.updated`, `.voided`, `.marked_uncollectible`, `charge.succeeded`, `.failed`, `.pending`, `.refunded`, `.updated`, `refund.created`, `.updated`, `.failed`, `charge.dispute.created`, `.updated`, `.closed`, `.funds_withdrawn`, `.funds_reinstated`. Others are acknowledged and dropped |
 
 | Stripe says | Folio's state |
 |---|---|

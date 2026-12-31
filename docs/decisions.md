@@ -3744,7 +3744,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0090. BR-BIL-001, BR-OPS-020 and §F to §H say so. A trial of 0 days makes a new business read-only until it pays; the editor says this.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D218 · Coupons and add-ons, and how they are sold · 2026-12-26
 
@@ -3770,7 +3770,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0091. BR-BIL-005, BR-BIL-014, BR-OPS-026 and 027 say so. "Money saved" waits for the copies of invoices (M34-C10).
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D219 · Folio product homepage · 2026-12-28
 
@@ -3807,7 +3807,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0092. More webhook events, and more rights for a restricted key ([Stripe note](integrations/providers/stripe.md)). `[OPEN]`: a payment that a customer disputes at the bank is still counted as collected.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D221 · Folio public product website · 2026-12-28
 
@@ -3855,7 +3855,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0093. A restricted key needs to write subscriptions. API answers have the new value `PAUSED`; the only clients are Folio's own two sites. Answers the staff part of D218: staff change the plan of customers with add-ons.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D224 · Modules, feature flags and the one access decision · 2026-12-29
 
@@ -4049,5 +4049,25 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Alternatives.** For row 2, `billing_cycle_anchor[type]=unchanged` keeps the old renewal date, so the customer loses the paused days. Charging the full new period today would charge the rest of the paid period twice.
 
 **Consequences.** The resume dialog and the API description say both cases. When the owner accepts row 2, BR-OPS-024 gets the same wording. No migration.
+
+**Status.** Accepted by the owner on 2026-12-31.
+
+## D233 · Disputed payments · 2026-12-31
+
+**Context.** D229, row 4: a disputed payment is not revenue until the dispute is won. How Folio learns of a dispute, on which day it counts and what it blocks were open. Checked with a real Stripe test account.
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | States | `INQUIRY` (a question, no money taken), `OPEN`, `WON`, `LOST`, `CLOSED` (ended without taking money). A status that Folio does not know counts as `OPEN` |
+| 2 | Revenue | `OPEN` and `LOST` are taken off, on the day the dispute began (UTC), like a refund on its own day. `WON` takes nothing off, so that month's figure goes up again |
+| 3 | Payment | Shown as "Disputed" or "Dispute lost", before any refund status. Several disputes of one payment each count for their own amount |
+| 4 | Refund | Refused with 409 `PAYMENT_DISPUTED` while open or lost, as Stripe does. Allowed during an inquiry and after a win |
+| 5 | How it arrives | Stripe's report names the payment and no customer, so the workspace is found through the copied payment. A report that comes before its payment is dropped; the next reading of the invoices finds the dispute |
+| 6 | Answering | In Stripe's dashboard. The invoice page shows until when |
+| 7 | Erased business | Its sum stays, without a name. A dispute that is won after the erasure stays taken off |
+
+**Not built.** A notice to staff when a dispute begins, answering from Folio, Stripe's dispute fee, and any effect on the subscription: it stays active.
+
+**Consequences.** Migration 0099. The webhook endpoint needs five more events and a restricted key needs to read disputes ([Stripe note](integrations/providers/stripe.md)). API answers have new payment statuses; the only client is Folio's own admin site. Closes the open item of D220.
 
 **Status.** In review.

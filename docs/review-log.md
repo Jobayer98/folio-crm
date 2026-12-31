@@ -6791,3 +6791,33 @@ Baseline `c2c3af5`. The owner put a test key into `.env`. No migration or new de
 **Uncommitted, not from this work.** `.env.example`, `apps/admin/AGENTS.md`, `apps/web/AGENTS.md`.
 
 **Next step.** The owner approves phase 2 and D232. Then disputed payments (D229, row 4).
+
+### 2026-12-31 · M34-C10 follow-up · Disputed payments (D229, D233) · REVIEW
+
+Baseline `f7cb594`. The owner approved phase 2 (M34-C08 to C11) and D232 the same day. Migration 0099. No new dependency. Not pushed.
+
+**Built.** Folio copies disputes from Stripe. An open or lost one is taken off net revenue, marks its payment and blocks refunds; a won one undoes that. The invoice page shows each dispute and until when to answer in Stripe's dashboard.
+
+**Files.** `apps/api/src/billing` (`stripe.ts`, `provider.ts`, `payments.ts`, `money.ts`, `money-actions.ts`, `subscriptions.ts`), `apps/api/src/operator-console` (`billing.ts`, `billing-types.ts`), `apps/admin/features/billing`, `packages/database` (schema, 0099), `packages/contracts`, operator console YAML with generated files, tests, the stand-in, `stripe-account.mjs`, living documents.
+
+| Check | Result |
+|---|---|
+| `operator-billing`, `operator-access`, `billing-provider`, `billing` tests | 71 of 71 |
+| `erasure`, `erasure-runner`, `operator-overview`, `operator-subscriptions`, `operator-coupons`, `billing-notices` | 89 of 89 |
+| `operator-billing-browser` | 10 of 10; no overflow at 390, 768, 1024, 1440; billing and invoice pages read in screenshots at 390 and 1440 |
+| Database package | 7 of 7. First 1 failed: the test took `OPERATOR_DB_PASSWORD` from the local `.env`. It now switches that off itself; the assertion is unchanged |
+| `stripe-account.mjs` against the real test account, and with `--rehearse` | 12 of 12 flows each, with a dispute won and one lost |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass |
+| `api:diff HEAD` | Reports 4 breaking changes, all the same: payment status can now be `DISPUTED` or `DISPUTE_LOST`. Intended; the only client is the admin site, changed in the same step. Public API v1 unchanged |
+
+**Security.** `billing_disputes` has row security for the CRM, the erasure and staff; staff cannot read Stripe's ID; the CRM cannot delete. The billing job may now read all payments to find whose dispute it is.
+
+**Limits.** Real inquiries and several disputes on one payment were probed at Stripe but are tested in Folio only with the stand-in. A dispute won after the business was erased stays taken off.
+
+**Not run.** The full suites.
+
+**Manual test.** `pnpm db:migrate`, then pay a test checkout with card `4000 0000 0000 0259`. In the platform admin the payment is "Disputed", offers no refund, and the figures show it under "Disputed".
+
+**Uncommitted, not from this work.** `.env.example`, `apps/admin/AGENTS.md`, `apps/web/AGENTS.md`.
+
+**Next step.** The owner reviews D233 and phase 3.
