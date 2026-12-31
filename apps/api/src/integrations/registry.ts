@@ -5,7 +5,7 @@ import type { Permission } from "../tenancy/public.js";
 import { type ConnectionCapability, handOff } from "./handoff.js";
 import { ProviderThrottled, ProviderUnavailable, type ProviderAdapter } from "./ports.js";
 
-export type ProviderCategory = "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
+export type ProviderCategory = "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING";
 export type AuthKind = "OAUTH2" | "SHARED_SECRET";
 export type ProviderCapability = "discovery" | "subscriptions" | "fetch" | "backfill";
 export type { ConnectionCapability } from "./handoff.js";
@@ -44,6 +44,9 @@ export interface RegisteredProvider {
 }
 
 export const IntegrationProviderKind = defineKind<RegisteredProvider>("integration-provider", { owner: "integrations" });
+
+/** Whose deliveries a provider's notices are. */
+export const capabilityOf = (category: ProviderCategory): ConnectionCapability => (category === "MAILBOX" ? "mailbox" : category === "CALENDAR" ? "calendar" : "lead-source");
 
 const code = /^[a-z]+(-[a-z]+)*$/;
 const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -99,7 +102,7 @@ export class IntegrationProviders {
     // A per-provider intake's deliveries arrive under the provider's own ledger source, for the consumer of its kind.
     if (descriptor.intake === "PER_APP") {
       const source = `hook.${descriptor.code}`;
-      const capability = descriptor.category === "MAILBOX" ? "mailbox" : "lead-source";
+      const capability = capabilityOf(descriptor.category);
       this.participants.register(InboundSources, {
         name: source,
         impl: { source, retentionDays: readInboundPayloadDays(process.env), process: (tx, delivery) => handOff(this.participants, tx, delivery, capability) },

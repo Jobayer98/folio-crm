@@ -1,6 +1,6 @@
 import type { CreateMeetingInput, ListMeetingsQuery, MeetingOutcome, MeetingOutcomeInput, MeetingStatus, UpdateMeetingInput } from "@folio/contracts/calendar";
 import { defaultReminderMinutes, maxMeetingMinutes } from "@folio/contracts/calendar";
-import { meetingAttendees, meetings } from "@folio/database/schema/calendar";
+import { busyBlocks, meetingAttendees, meetings } from "@folio/database/schema/calendar";
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, exists, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { Response } from "express";
@@ -14,6 +14,7 @@ import { MemberDirectory, assertActiveMember, can, membersOfTeam, resolveActor, 
 import { requestCustomerMail, type CustomerMailKind } from "./events.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
 import { attendeeChanges, busyTimes, customerHears, movedReminder, outcomeStep, remindAt, seesMeeting, shownCustomer, targetColumns, targetOf, type LinkedRecord, type ToldFacts } from "./rules.js";
+import { CalendarSync } from "./sync.js";
 import type { BusyTime, Meeting } from "./types.js";
 
 /** More than any calendar shows; a longer list says it was cut. */
@@ -61,9 +62,13 @@ export class Meetings {
     @Inject(Activities) private readonly activities: Activities,
     @Inject(ReminderDelivery) private readonly reminders: ReminderDelivery,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
+    @Inject(CalendarSync) private readonly calendars: CalendarSync,
   ) {}
 
-  /** The meetings that touch `[from, to)` of the members asked about; those the caller may not see are only busy time. */
+  /**
+   * The meetings that touch `[from, to)` of the members asked about; those the caller may not see are only busy time, as
+   * is what the caller's own linked calendars hold.
+   */
   async list(actor: ActorContext, query: ListMeetingsQuery): Promise<{ data: Meeting[]; busy: BusyTime[]; truncated: boolean }> {
     const from = new Date(query.from);
     const { known, busy, truncated } = await this.run(actor, async (tx) => {
@@ -94,7 +99,10 @@ export class Meetings {
       const hidden = page.filter((one) => !this.sees(actor, one));
       return {
         known: page.filter((one) => this.sees(actor, one)),
-        busy: hidden.flatMap((one) => busyTimes({ ...one.row, attendees: one.members }, askedIds)),
+        busy: [
+          ...hidden.flatMap((one) => busyTimes({ ...one.row, attendees: one.members }, askedIds)),
+          ...(askedIds.has(actor.membershipId) ? await this.outsideBusy(tx, actor, from, new Date(query.to)) : []),
+        ],
         truncated: rows.length > LISTED,
       };
     });
@@ -155,6 +163,7 @@ export class Meetings {
         },
       });
       this.reminders.plan(row);
+      await this.calendars.requestFor(tx, row.workspaceId, members);
       return this.one(tx, caller, row);
     });
     return this.single(actor, known);
@@ -210,6 +219,7 @@ export class Meetings {
       }
       if (Object.keys(changes).length > 0) await append(tx, auditActor(caller), { action: "meeting.updated", ...entry, changes });
       if (reminder) this.reminders.plan(saved);
+      await this.calendars.requestFor(tx, row.workspaceId, [...current.members, ...added]);
       return this.one(tx, caller, saved);
     });
     return this.single(actor, known);
@@ -247,9 +257,22 @@ export class Meetings {
         await this.activities.meetingFor(tx, caller, { target, subject: row.title, description: row.notes, occurredAt: row.startsAt });
       }
       if (input.outcome === "CANCELED" && current.customer) await this.tell(tx, caller, saved, current.customer, "CANCELED", now);
+      if (input.outcome === "CANCELED") await this.calendars.requestFor(tx, row.workspaceId, current.members);
       return this.one(tx, caller, saved);
     });
     return this.single(actor, known);
+  }
+
+  /** BR-CAL-005: when the caller's own linked calendars are busy. A colleague's are not shown. */
+  private async outsideBusy(tx: Transaction, actor: ActorContext, from: Date, to: Date): Promise<BusyTime[]> {
+    const { membershipId } = actor;
+    const rows = await tx
+      .select({ startsAt: busyBlocks.startsAt, endsAt: busyBlocks.endsAt })
+      .from(busyBlocks)
+      .where(and(eq(busyBlocks.workspaceId, actor.workspaceId), eq(busyBlocks.membershipId, membershipId), lt(busyBlocks.startsAt, to), gt(busyBlocks.endsAt, from)))
+      .orderBy(asc(busyBlocks.startsAt))
+      .limit(LISTED);
+    return rows.map(({ startsAt, endsAt }) => ({ membershipId, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() }));
   }
 
   private run<T>(actor: ActorContext, work: (tx: Transaction) => Promise<T>): Promise<T> {

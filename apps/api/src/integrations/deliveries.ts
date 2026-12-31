@@ -17,6 +17,7 @@ import { Credentials } from "./credentials.js";
 import type { NormalizedNotice } from "./notices.js";
 import { handOff, IntegrationConsumers } from "./handoff.js";
 import { ConnectionHealth } from "./health.js";
+import type { ReceivedHeaders } from "./ports.js";
 import { routeKey } from "./oauth.js";
 import { IntegrationProviders, customWebhook, type ConnectionCapability } from "./registry.js";
 
@@ -91,8 +92,8 @@ export class Deliveries implements OnModuleInit {
         },
         verify: async (target, req, raw) => {
           const found = await this.providers.usable(target.id);
-          // An address check carries no body and stores nothing; anything with a body must prove itself.
-          if (raw.length === 0) return (await this.validation(target.id, req)) !== null;
+          // An address check carries no body and stores nothing; anything else must prove itself.
+          if (raw.length === 0 && !found?.adapter.verifier?.bodiless) return (await this.validation(target.id, req)) !== null;
           const secret = found?.descriptor.webhookSecretVar ? process.env[found.descriptor.webhookSecretVar] : undefined;
           return Boolean(secret && (await found?.adapter.verifier?.verify(raw, req.headers, [Buffer.from(secret)])));
         },
@@ -126,11 +127,11 @@ export class Deliveries implements OnModuleInit {
    * workspace whose connection holds the notice's account (BR-INT-005). A notice no route claims is stored and
    * REJECTED with ROUTE_NOT_FOUND. Every row is committed before the provider hears back.
    */
-  async receiveFromProvider(provider: string, raw: Buffer) {
+  async receiveFromProvider(provider: string, raw: Buffer, headers: ReceivedHeaders) {
     const parser = (await this.providers.usable(provider))?.adapter.parser;
     if (!parser) return;
     const source = `hook.${provider}`;
-    for (const notice of parser.notices(raw)) {
+    for (const notice of parser.notices(raw, headers)) {
       const body = Buffer.from(JSON.stringify(notice));
       const [route] = (
         await this.database.run({}, (tx) =>

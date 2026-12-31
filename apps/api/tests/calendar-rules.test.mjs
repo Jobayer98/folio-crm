@@ -294,7 +294,8 @@ test("TC-CAL-002 every Calendar route runs the workspace pipeline with its permi
     }
   }
   assert.deepEqual(declared.sort(), [
-    "create:meetings.write", "get:meetings.read", "list:meetings.read", "outcome:meetings.write", "readHours:meetings.read", "setHours:meetings.write", "update:meetings.write",
+    "create:meetings.write", "disconnect:meetings.read", "get:meetings.read", "list:meetings.read", "list:meetings.read", "outcome:meetings.write", "readHours:meetings.read",
+    "reauthorize:meetings.write", "setHours:meetings.write", "start:meetings.write", "update:meetings.write",
   ]);
   for (const action of ["scheduled", "rescheduled", "updated", "completed", "no-show", "canceled"]) {
     assert.doesNotThrow(() => validateEntry({ action: `meeting.${action}`, entityType: "meeting", entityId: id(1), changes: { attendeeMembershipIds: Array.from({ length: 20 }, (_, n) => id(n)) } }));

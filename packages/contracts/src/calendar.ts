@@ -225,3 +225,20 @@ export const setAvailabilityInput = z.strictObject({
     }),
 });
 export type SetAvailabilityInput = z.infer<typeof setAvailabilityInput>;
+
+/** `startCalendarConnection`: the caller's own calendar at a provider this server offers. */
+export const startCalendarConnectionInput = z.strictObject({
+  provider: z
+    .string({ error: "Choose a provider." })
+    .max(50, "Choose a provider.")
+    .regex(/^[a-z]+(-[a-z]+)*$/, "Choose a provider."),
+});
+export type StartCalendarConnectionInput = z.infer<typeof startCalendarConnectionInput>;
+
+/** `reauthorizeCalendar` and `disconnectCalendar`. */
+export const calendarVersionInput = z.strictObject({ expectedVersion: version });
+export type CalendarVersionInput = z.infer<typeof calendarVersionInput>;
+
+/** How a linked calendar is doing. `DELAYED`: the last sync failed and Folio goes on trying. */
+export const calendarHealths = ["CONNECTING", "OK", "DELAYED", "NEEDS_REAUTH", "SUSPENDED"] as const;
+export type CalendarHealth = (typeof calendarHealths)[number];

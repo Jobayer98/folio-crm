@@ -20,7 +20,7 @@ export const ProviderBadge = ({ status }: { status: Provider["status"] }) => (
     {statuses[status].label}
   </Badge>
 );
-export const categoryNames: Record<Provider["category"], string> = { LEAD_SOURCE: "Lead source", MAILBOX: "Mailbox", MESSAGING: "Messaging", PAYMENTS: "Payments", EMAIL: "Email" };
+export const categoryNames: Record<Provider["category"], string> = { LEAD_SOURCE: "Lead source", MAILBOX: "Mailbox", CALENDAR: "Calendar", MESSAGING: "Messaging", PAYMENTS: "Payments", EMAIL: "Email" };
 
 export const useProviders = () =>
   useQuery({ queryKey: ["providers"], queryFn: ({ signal }) => api<Schema["OperatorProviderListResponse"]>("GET", "providers", { signal }), select: ({ data }) => data });

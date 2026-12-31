@@ -15,7 +15,8 @@ export { SyncRuns, type SyncRunEnd, type SyncRunKind, type SyncRunRequester } fr
 // Acquisition checks the connection a capture source belongs to.
 export { connectionStates, connectionSummary, type ConnectionState } from "./connections.js";
 export { connectionAttentionEvent, type ConnectionAttentionPayloadV1 } from "./events.js";
-// Conversations keeps its mailbox accounts in step with connections, and starts and ends members' own mailboxes.
+// Conversations keeps its mailbox accounts in step with connections, and Calendar its linked calendars; both start and
+// end members' own connections.
 export { ConnectionListeners, type ConnectedConnection, type ConnectionListener } from "./listeners.js";
 export { Disconnections } from "./disconnect.js";
 export { OAuthConnections, type ConnectionScope } from "./oauth.js";

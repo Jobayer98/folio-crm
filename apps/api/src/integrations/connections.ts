@@ -196,7 +196,7 @@ export async function connectionSummary(tx: Transaction, workspaceId: string, co
   return row;
 }
 
-/** Health of some connections, for the module that shows them (Conversations' mailboxes); unknown IDs are left out. */
+/** Health of some connections, for the module that shows them (Conversations' mailboxes, Calendar's calendars); unknown IDs are left out. */
 export async function connectionStates(tx: Transaction, workspaceId: string, connectionIds: readonly string[]) {
   if (connectionIds.length === 0) return new Map<string, ConnectionState>();
   const rows = await tx
@@ -205,6 +205,7 @@ export async function connectionStates(tx: Transaction, workspaceId: string, con
       provider: connections.provider,
       status: connections.status,
       statusReason: connections.statusReason,
+      externalAccountId: connections.externalAccountId,
       lastSuccessAt: connections.lastSuccessAt,
       lastErrorCode: connections.lastErrorCode,
       version: connections.version,
@@ -218,6 +219,7 @@ export interface ConnectionState {
   provider: string;
   status: string;
   statusReason: string | null;
+  externalAccountId: string | null;
   lastSuccessAt: Date | null;
   lastErrorCode: string | null;
   version: number;

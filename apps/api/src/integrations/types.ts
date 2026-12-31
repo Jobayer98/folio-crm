@@ -7,7 +7,7 @@ const statuses = ["ACTIVE", "ERROR", "NEEDS_REAUTH", "SUSPENDED", "REVOKED"];
 export class IntegrationProvider {
   @ApiProperty({ type: String, pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 50 }) code!: string;
   @ApiProperty({ type: String }) name!: string;
-  @ApiProperty({ type: String, enum: ["LEAD_SOURCE", "MAILBOX", "MESSAGING"] }) category!: string;
+  @ApiProperty({ type: String, enum: ["LEAD_SOURCE", "MAILBOX", "CALENDAR", "MESSAGING"] }) category!: string;
   @ApiProperty({ type: String, enum: ["OAUTH2", "SHARED_SECRET"] }) authKind!: string;
   @ApiProperty({ type: String, isArray: true, enum: ["discovery", "subscriptions", "fetch", "backfill"] }) capabilities!: string[];
   @ApiProperty({ type: "integer", minimum: 0, description: "The workspace's connections to this provider that are not revoked." })

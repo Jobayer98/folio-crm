@@ -25,7 +25,7 @@ export class ProviderTestFailed extends Error {
 export interface ProviderProfile {
   code: string;
   name: string;
-  category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+  category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING" | "PAYMENTS" | "EMAIL";
   /** Server settings that count until something is stored. */
   clientIdVar: string | null;
   secretVar: string | null;

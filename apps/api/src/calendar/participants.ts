@@ -1,4 +1,4 @@
-import { availability, meetingAttendees, meetings } from "@folio/database/schema/calendar";
+import { availability, busyBlocks, calendarEvents, calendarLinks, meetingAttendees, meetings } from "@folio/database/schema/calendar";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, eq, inArray } from "drizzle-orm";
 import { MergeParticipants, columnMerge } from "../customers/public.js";
@@ -16,7 +16,7 @@ export class CalendarParticipants implements OnModuleInit {
     const name = "calendar.workspace";
     this.participants.register(ErasurePurgers, {
       name,
-      impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, [meetingAttendees, meetings, availability], workspaceId, limit) },
+      impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, [busyBlocks, calendarEvents, calendarLinks, meetingAttendees, meetings, availability], workspaceId, limit) },
     });
     // The meetings about a merged contact move to the survivor. An invited customer keeps the address they were invited at.
     const merge = columnMerge({

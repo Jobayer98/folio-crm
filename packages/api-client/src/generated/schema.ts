@@ -8372,6 +8372,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's linked calendars and the providers offered
+         * @description Workspace-scoped read for meetings.read, about the caller only: nobody sees another member's linked calendars. providers names what this server offers, and is empty when no calendar provider is set up. Disconnected calendars are left out.
+         */
+        get: operations["listCalendarConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking the caller's calendar
+         * @description Workspace-scoped command for meetings.write, about the caller only. 400 PROVIDER_NOT_AVAILABLE for a provider that is not a configured calendar provider. Returns the provider's consent address with a single-use state bound to the member and session, valid 10 minutes; limited to 10 starts per member per 10 minutes. When the member comes back, the connection and the link are made in one transaction and the member lands on Calendar, Connected calendars. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["startCalendarConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections/{connectionId}/reauthorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start giving access to a linked calendar again
+         * @description Workspace-scoped command for meetings.write. Works as startCalendarConnection, for the account of an existing link; coming back with another account changes nothing. 404 for a calendar that is not the caller's or is disconnected; 409 VERSION_CONFLICT for a stale expectedVersion. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["reauthorizeCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections/{connectionId}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink a calendar and delete its busy times
+         * @description Workspace-scoped command for meetings.read, about the caller's own calendar only, so that access can always be taken back. Stops the sync and deletes the calendar's busy times at once; access is then revoked at the provider where it supports that. Events already in the calendar stay there. 404 for a calendar that is not the caller's or is disconnected already; 409 VERSION_CONFLICT for a stale expectedVersion. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["disconnectCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8428,7 +8508,7 @@ export interface components {
         MeetingResponse: {
             data: components["schemas"]["Meeting"];
         };
-        /** @description A time at which one of the members asked for is in a meeting the caller may not see. Nothing else is told. */
+        /** @description A time at which one of the members asked for is in a meeting the caller may not see, or at which the caller's own linked calendar is busy. Nothing else is told. */
         BusyTime: {
             /** Format: uuid */
             membershipId: string;
@@ -8522,6 +8602,51 @@ export interface components {
             timeZone: string;
             /** @description The whole week. At most 4 stretches a day, which neither overlap nor touch. */
             hours: components["schemas"]["WorkingHours"][];
+        };
+        CalendarConnection: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            providerName: string;
+            /** @description The account, by its email address. */
+            address: string;
+            /**
+             * @description `DELAYED`: the last sync failed and Folio goes on trying. `SUSPENDED`: nothing syncs while the workspace is suspended.
+             * @enum {string}
+             */
+            health: "CONNECTING" | "OK" | "DELAYED" | "NEEDS_REAUTH" | "SUSPENDED";
+            /** Format: date-time */
+            lastSyncedAt: string | null;
+            /** @description Why the last sync stopped, or `EVENT_REFUSED` when the provider did not accept one of the meetings. */
+            lastErrorCode: string | null;
+            version: number;
+        };
+        CalendarProvider: {
+            code: string;
+            name: string;
+        };
+        CalendarConnectionListResponse: {
+            data: components["schemas"]["CalendarConnection"][];
+            /** @description The calendar providers this server offers; empty when none is set up. */
+            providers: components["schemas"]["CalendarProvider"][];
+        };
+        StartCalendarConnectionInput: {
+            provider: string;
+        };
+        CalendarVersionInput: {
+            expectedVersion: number;
+        };
+        CalendarConnectionStart: {
+            /**
+             * Format: uri
+             * @description Send the whole page here. Valid until expiresAt, once.
+             */
+            authorizationUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        CalendarConnectionStartResponse: {
+            data: components["schemas"]["CalendarConnectionStart"];
         };
         OperatorLoginInput: {
             /** Format: email */
@@ -12342,7 +12467,7 @@ export interface components {
             code: string;
             name: string;
             /** @enum {string} */
-            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+            category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING" | "PAYMENTS" | "EMAIL";
             /** @enum {string} */
             status: "READY" | "FAILING" | "DISABLED" | "NOT_SET_UP" | "UNKNOWN";
             connections: {
@@ -12367,7 +12492,7 @@ export interface components {
             code: string;
             name: string;
             /** @enum {string} */
-            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+            category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING" | "PAYMENTS" | "EMAIL";
             /** @enum {string} */
             status: "READY" | "FAILING" | "DISABLED" | "NOT_SET_UP" | "UNKNOWN";
             connections: {
@@ -13989,7 +14114,7 @@ export interface components {
             code: string;
             name: string;
             /** @enum {string} */
-            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
+            category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING";
             /** @enum {string} */
             authKind: "OAUTH2" | "SHARED_SECRET";
             capabilities: ("discovery" | "subscriptions" | "fetch" | "backfill")[];
@@ -35698,6 +35823,179 @@ export interface operations {
             402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCalendarConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked calendars, by address. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    startCalendarConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "provider": "google-calendar"
+                 *     }
+                 */
+                "application/json": components["schemas"]["StartCalendarConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reauthorizeCalendar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["CalendarVersionInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    disconnectCalendar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["CalendarVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The calendars still linked. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

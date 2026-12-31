@@ -398,12 +398,13 @@ export class ProviderIntakeController {
   @HttpCode(200)
   @PublicEndpoint({ name: PROVIDER_WEBHOOK_ENDPOINT, target: "provider", maxBodyBytes: MAX_PUBLIC_BODY, contentTypes: ["application/json", "text/plain"] })
   async receive(@Req() req: PublicRequest, @Res({ passthrough: true }) res: Response) {
-    if (req.rawBody.length === 0) {
-      // The guard let an empty body through only as an address check. The answer is the sender's own text, never markup.
+    const check = req.rawBody.length === 0 ? await this.deliveries.validation(req.publicTarget.id, req) : null;
+    if (check !== null) {
+      // The answer to an address check is the sender's own text, never markup.
       res.type("text/plain").setHeader("X-Content-Type-Options", "nosniff");
-      return this.deliveries.validation(req.publicTarget.id, req);
+      return check;
     }
-    await this.deliveries.receiveFromProvider(req.publicTarget.id, req.rawBody);
+    await this.deliveries.receiveFromProvider(req.publicTarget.id, req.rawBody, req.headers);
     return { received: true };
   }
 
