@@ -151,7 +151,7 @@ export function TicketFormDialog({
               error={errors.requesterContactId}
             />
           ) : (
-            <p className="m-0 text-sm text-ink-muted">The requester is the contact this conversation is linked to.</p>
+            <p className="m-0 text-sm text-ink-muted">The requester is this conversation's contact; if it has several, the one who last wrote.</p>
           )}
           <div className="grid items-start gap-5 md:grid-cols-2">
             <SelectField id="ticket-priority" label="Priority" value={priority} options={priorityOptions} disabled={pending} onValueChange={(next) => setPriority(next as TicketPriority)} />
