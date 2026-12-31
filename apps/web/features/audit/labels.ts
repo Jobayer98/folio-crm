@@ -107,6 +107,7 @@ export const actionLabel: Record<string, string> = {
   "lead.restored": "Restored a lead",
   "lead.status-changed": "Changed a lead's status",
   "lead.updated": "Changed a lead",
+  "membership.created": "Added a member",
   "membership.deactivated": "Deactivated a member",
   "membership.role-changed": "Changed a member's role",
   "option.added": "Added a pick list option",
