@@ -7036,3 +7036,7 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 | `lint`, `typecheck`, `architecture:check` | Pass |
 
 **Try it.** `docker compose run --rm demo`, then open the dashboard as the demo Owner: the sales cycle is above 0 days and the deals were created on different days.
+
+**Staging.** `2a51f8f` since 2026-12-31, after backup `folio-20261231T161854Z`; no new migration. 17 deals begun on 17 days between 10 November and 12 December, sales cycle 24 days on the dashboard. Dashboard, deals, leads and companies load at 390 and 1440 px without errors. Rollback of the app: `FOLIO_TAG=5cdb114`; of the dates: the backup.
+
+**GitHub.** With the network fix all four test parts passed once (`3d420f7`). Then the secret scan stopped on two made-up Stripe keys, now listed in `.gitleaksignore`. On `2a51f8f` two keyboard tests failed: they pressed a key before the list had reacted. Four such places now wait for the focus (26 of 26 pass locally).
