@@ -229,7 +229,8 @@ function Preview({ change, subscription: { status, interval: held } }: { change:
       )}
       {modulesLost.length > 0 && (
         <Callout tone="warning" icon={Blocks}>
-          <strong>Not part of the new plan:</strong> {modulesLost.map(module).join(", ")}
+          <strong>Not part of the new plan:</strong> {modulesLost.map(module).join(", ")}. The data is kept and hidden.{" "}
+          {now ? "It can’t be exported after the change, so let an Owner export it first." : "The Owners get an email and can export it until the renewal."}
         </Callout>
       )}
       {addonsLost.length > 0 && (

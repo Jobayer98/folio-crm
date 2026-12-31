@@ -1,8 +1,8 @@
 import { membersWithPermission } from "../tenancy/public.js";
 import { outbox, type Transaction } from "../platform/public.js";
 
-/** What Owners are told by email (BR-BIL-010). */
-export type BillingNotice = "TRIAL_ENDING" | "PAYMENT_FAILED" | "LOCK_SOON";
+/** What Owners are told by email (BR-BIL-010, BR-BIL-015). */
+export type BillingNotice = "TRIAL_ENDING" | "PAYMENT_FAILED" | "LOCK_SOON" | "MODULES_LOST";
 
 export const billingNoticeDue = { type: "billing.notice-due", version: 1 } as const;
 

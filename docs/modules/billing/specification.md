@@ -51,7 +51,7 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-012 | **Workspaces from before billing** get a trial of full length on the default plan, starting when billing is switched on |
 | BR-BIL-013 | **Switch.** Billing is off by default (`BILLING_ENABLED`). While it is off, nothing is limited by a plan or locked. In production it does not start without the provider's keys, and a live key does not start with sample plans |
 | BR-BIL-014 | **Add-ons and coupons** are written in the platform admin ([BR-OPS-026, 027](../operator-console/specification.md)) and chosen at checkout: each add-on once, one coupon. They count from the moment the provider confirms them and end with the subscription. A subscription with add-ons can be canceled in the portal, but Stripe lets nobody change its plan or seats there; staff change its plan in the platform admin (D223) |
-| BR-BIL-015 | **Modules** of the plan version decide which parts of Folio a workspace can use ([BR-OPS-029](../operator-console/specification.md)); without a subscription, those of the default plan. After a change to a plan without a module its data is kept and hidden. `[OPEN]`: whether an Owner gets an export of it first |
+| BR-BIL-015 | **Modules** of the plan version decide which parts of Folio a workspace can use ([BR-OPS-029](../operator-console/specification.md)); without a subscription, those of the default plan. After a change to a plan without a module its data is kept and hidden. **Before it**, Owners and Admins can export it (D236): the billing page names the modules that go and exports their lists (contacts, companies, leads, deals; other modules have no export), from the moment a smaller plan is planned and in "Choose a plan" before paying. Owners get one email per planned plan, and a banner stands on every page in the last 7 days. A change that applies at once (staff during a trial or a pause, the provider's portal) has no time before it; staff are told so in their dialog |
 
 **Sample plans** (not real offers; every value is `[OPEN]`):
 
@@ -129,7 +129,7 @@ Events: `billing.notice-due.v1` for the emails of BR-BIL-010 and `billing.invoic
 
 ## J. UI
 
-Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). Settings → Billing: plan, seats used, usage meters with bars, invoices, "Choose a plan" (plan, seats, add-ons and coupon code, then the provider's checkout) and "Manage payment" (the provider's portal). The tab is hidden while billing is off. Banners stand above every page: trial ending, payment failed, subscription ending, read-only.
+Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). Settings → Billing: plan, seats used, usage meters with bars, invoices, "Choose a plan" (plan, seats, add-ons and coupon code, then the provider's checkout) and "Manage payment" (the provider's portal). The tab is hidden while billing is off. Banners stand above every page: trial ending, payment failed, subscription ending, smaller plan ahead, read-only. Before a smaller plan the page also names the modules that go, with their export buttons.
 
 ## L. Tests
 
@@ -139,11 +139,12 @@ Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). 
 | TC-BIL-002 | Integration | Webhooks with a fake provider: signature, duplicates, out of order, state changes |
 | TC-BIL-003 | Integration | Entitlement port: seats, meters under concurrency, lock blocks writes and public endpoints |
 | TC-BIL-004 | Integration | Permissions, checkout and portal URLs, invoice list |
-| TC-BIL-005 | Browser | Billing page and banners, 390 and 1440 px, keyboard |
+| TC-BIL-005 | Browser | Billing page and banners, 390 and 1440 px, keyboard; the export offer |
+| TC-BIL-006 | Integration | The export offer before a smaller plan: what goes, the email, when it is not sent |
 
 ## D. Acceptance criteria
 
-[acceptance-criteria.md](acceptance-criteria.md): AC-BIL-001 to AC-BIL-018.
+[acceptance-criteria.md](acceptance-criteria.md): AC-BIL-001 to AC-BIL-021.
 
 ## M. Plan
 
@@ -151,7 +152,7 @@ Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). 
 |---|---|---|---|
 | M24-C01 | Plans, subscriptions, trial, entitlement port, meters, lock | AC-BIL-001–002, 007–010, 015–018 | M12 done; sample plans until prices are set |
 | M24-C02 | Provider adapter: checkout, portal, webhooks, invoices | AC-BIL-003–006, 011 | M24-C01; Stripe (D192) |
-| M24-C03 | Billing settings page, banners, notices, permissions | AC-BIL-012–014 | M24-C02 |
+| M24-C03 | Billing settings page, banners, notices, permissions | AC-BIL-012–014, 019–021 | M24-C02 |
 
 ## N. Readiness
 

@@ -40,9 +40,15 @@ BillingDiscount:
     amountMinor: {type: integer, minimum: 1, nullable: true}
     currency: {type: string, nullable: true}
     endsAt: {type: string, format: date-time, nullable: true}
+BillingModule:
+  type: object
+  required: [key, name]
+  properties:
+    key: {type: string}
+    name: {type: string}
 BillingPlan:
   type: object
-  required: [code, name, description, interval, priceMinor, currency, isDefault, sample, available, entitlements, addons]
+  required: [code, name, description, interval, priceMinor, currency, isDefault, sample, available, modules, entitlements, addons]
   properties:
     code: {type: string, pattern: "^[a-z][a-z0-9-]{0,39}$"}
     name: {type: string}
@@ -62,6 +68,10 @@ BillingPlan:
     available:
       type: boolean
       description: Whether checkout can sell it now.
+    modules:
+      type: array
+      items: {$ref: "#/BillingModule"}
+      description: The parts of Folio that a workspace with this plan can use now.
     entitlements:
       type: object
       additionalProperties: {type: integer, minimum: 0}
@@ -91,11 +101,25 @@ BillingMeter:
     key: {type: string, enum: [campaign_emails_month, whatsapp_conversations_month, ai_credits_month]}
     used: {type: integer, minimum: 0}
     limit: {type: integer, minimum: 0}
+BillingPlannedChange:
+  type: object
+  nullable: true
+  description: What the subscription changes to by itself at the next renewal.
+  required: [planName, interval, at, lostModules]
+  properties:
+    planName: {type: string}
+    interval: {type: string, enum: [MONTH, YEAR]}
+    at: {type: string, format: date-time}
+    lostModules:
+      type: array
+      items: {$ref: "#/BillingModule"}
+      description: What the workspace can use now and not after the change. The data is kept and hidden.
 Billing:
   type: object
-  required: [plan, addons, discount, state, seats, meters, trialEndsAt, periodEndsAt, graceEndsAt, hasPaymentAccount]
+  required: [plan, plannedChange, addons, discount, state, seats, meters, trialEndsAt, periodEndsAt, graceEndsAt, hasPaymentAccount]
   properties:
     plan: {$ref: "#/BillingPlan"}
+    plannedChange: {$ref: "#/BillingPlannedChange"}
     addons: {type: array, items: {$ref: "#/BillingHeldAddon"}}
     discount: {$ref: "#/BillingDiscount"}
     state: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED]}

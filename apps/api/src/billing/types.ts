@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, type ApiPropertyOptions } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional, getSchemaPath, type ApiPropertyOptions } from "@nestjs/swagger";
 import { MAX_ADDONS } from "@folio/contracts/billing";
 import { addonEntitlements, type AddonEntitlement, type SubscriptionState } from "@folio/database/schema/billing";
 
@@ -14,6 +14,10 @@ export class BillingAddon {
   @ApiProperty({ type: "integer", minimum: 1, description: "By how much it raises the limit." }) amount!: number;
   @ApiProperty({ ...count, description: "For the whole subscription and one interval, in the currency's smallest unit." }) priceMinor!: number;
 }
+export class BillingModule {
+  @ApiProperty({ type: String }) key!: string;
+  @ApiProperty({ type: String }) name!: string;
+}
 export class BillingPlan {
   @ApiProperty(code) code!: string;
   @ApiProperty({ type: String }) name!: string;
@@ -24,6 +28,7 @@ export class BillingPlan {
   @ApiProperty({ type: Boolean }) isDefault!: boolean;
   @ApiProperty({ type: Boolean, description: "An example, not an offer." }) sample!: boolean;
   @ApiProperty({ type: Boolean, description: "Whether checkout can sell it now." }) available!: boolean;
+  @ApiProperty({ type: [BillingModule], description: "The parts of Folio that a workspace with this plan can use now." }) modules!: BillingModule[];
   @ApiProperty({
     type: "object",
     additionalProperties: { type: "integer", minimum: 0 },
@@ -64,9 +69,25 @@ const discount: ApiPropertyOptions = {
     endsAt: { type: "string", format: "date-time", nullable: true },
   },
 };
+export interface BillingPlannedChange {
+  planName: string;
+  interval: "MONTH" | "YEAR";
+  at: string;
+  lostModules: BillingModule[];
+}
+const plannedChange: ApiPropertyOptions = {
+  type: "object", nullable: true, selfRequired: true, required: ["planName", "interval", "at", "lostModules"], description: "What the subscription changes to by itself at the next renewal.",
+  properties: {
+    planName: { type: "string" },
+    interval: { type: "string", enum: ["MONTH", "YEAR"] },
+    at: { type: "string", format: "date-time" },
+    lostModules: { type: "array", items: { $ref: getSchemaPath(BillingModule) }, description: "What the workspace can use now and not after the change. The data is kept and hidden." },
+  },
+};
 export class Billing {
   /** Its limits include the add-ons. */
   @ApiProperty({ type: BillingPlan }) plan!: BillingPlan;
+  @ApiProperty(plannedChange) plannedChange!: BillingPlannedChange | null;
   @ApiProperty({ type: [BillingHeldAddon] }) addons!: BillingHeldAddon[];
   @ApiProperty(discount) discount!: BillingDiscount | null;
   @ApiProperty({ type: String, enum: ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELING", "PAUSED", "LOCKED"] }) state!: SubscriptionState;

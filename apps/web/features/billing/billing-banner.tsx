@@ -6,11 +6,12 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { formatDay } from "../engagement/public";
 import { useMembership, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { exportsOf } from "../data-transfer/public";
 import type { Billing } from "./api";
 import { useBilling } from "./queries";
 
 const DAY = 86_400_000;
-/** How many days ahead the app speaks of the end of a trial, and of a lock (BR-BIL-010). */
+/** How many days ahead the app speaks of the end of a trial and of a smaller plan, and of a lock (BR-BIL-010, BR-BIL-015). */
 const TRIAL_DAYS = 7;
 const LOCK_DAYS = 3;
 
@@ -21,6 +22,8 @@ interface Notice {
   detail: string;
   /** What an Owner does about it. */
   action: string;
+  /** Admins can act on it as well, and the billing page has a part of its own about it. */
+  shared?: true;
 }
 
 const kept = "After that the workspace is read-only until it's paid. Nothing is deleted.";
@@ -71,6 +74,20 @@ function noticeFor(billing: Billing, workspace: { name: string; timezone: string
         detail: `It was canceled. ${kept}`,
         action: "Open billing",
       };
+    case "ACTIVE": {
+      const change = billing.plannedChange;
+      if (!change || change.lostModules.length === 0 || !near(change.at, TRIAL_DAYS)) return null;
+      const exports = exportsOf(change.lostModules.map(({ key }) => key)).nouns.length > 0;
+      const [first, ...others] = change.lostModules;
+      return {
+        tone: "warning",
+        icon: Clock,
+        title: `The plan changes to ${change.planName} on ${day(change.at)}`,
+        detail: `It doesn’t include ${first?.name}${others.length === 0 ? "" : others.length === 1 ? " and 1 other part" : ` and ${others.length} other parts`} that you have now. Nothing is deleted, but you can’t open these parts after that.${exports ? " Export what you need before then." : ""}`,
+        action: exports ? "Export your data" : "Open billing",
+        shared: true,
+      };
+    }
     default:
       return null;
   }
@@ -105,7 +122,7 @@ export function BillingBanner() {
   const page = `/w/${workspaceId}/settings/billing`;
 
   const notice = billing && settings ? noticeFor(billing, settings) : membership?.readOnly ? readOnly : null;
-  if (!notice) return null;
+  if (!notice || (notice.shared && pathname === page)) return null;
   const { box, icon } = tones[notice.tone];
   const Icon = notice.icon;
   const owner = may("billing.manage");
@@ -120,11 +137,11 @@ export function BillingBanner() {
           <span className="font-medium text-ink [overflow-wrap:anywhere]">{notice.title}</span>
           <span className="text-ink-muted">
             {notice.detail}
-            {!owner && billing?.state !== "PAUSED" && " An Owner can take care of it in Billing."}
+            {!owner && !notice.shared && billing?.state !== "PAUSED" && " An Owner can take care of it in Billing."}
           </span>
         </div>
       </div>
-      {owner && pathname !== page && (
+      {(owner || notice.shared) && pathname !== page && (
         <Button size="sm" asChild>
           <Link href={page}>{notice.action}</Link>
         </Button>

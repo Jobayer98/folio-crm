@@ -29,6 +29,8 @@ export function formatMinor(minor: number, currency: string) {
 export const interval = (plan: Pick<BillingPlan, "interval">) => (plan.interval === "YEAR" ? "a year" : "a month");
 export const seatPrice = (plan: BillingPlan) => `${formatMinor(plan.priceMinor, plan.currency)} per seat ${interval(plan)}`;
 
+export const listed = (names: readonly string[]) => new Intl.ListFormat("en-GB").format(names);
+
 const number = new Intl.NumberFormat("en-GB");
 export const count = (value: number) => (value === UNLIMITED ? "Unlimited" : number.format(value));
 

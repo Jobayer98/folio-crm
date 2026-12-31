@@ -11,17 +11,19 @@ import {
   Participants,
   failureCode,
   log,
+  moduleAvailability,
   type CountedEntitlement,
   type EntitlementKey,
   type EntitlementProvider,
   type MeteredEntitlement,
+  type ModuleKey,
   type Transaction,
 } from "../platform/public.js";
 import { WorkspaceCreatedParticipants, activeWorkspaceIds, workspaceSettings } from "../tenancy/public.js";
 import { addonsByPrice, addonsHeld, addonsOf, extraOf, raise } from "./addons.js";
 import { couponExists, redeemCoupon } from "./coupons.js";
 import { LOCK_NOTICE_DAYS, TRIAL_NOTICE_DAYS, tellOwners } from "./notices.js";
-import { currentPlan, defaultPlan, modulesHeld, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
+import { currentPlan, defaultPlan, lostModules, modulesHeld, offeredPlans, planByPrice, planOf, type Plan } from "./plans.js";
 import { changesTo, meterPeriod, nextState, type ProviderStanding, type SubscriptionChange } from "./states.js";
 
 export interface ProviderItem {
@@ -292,6 +294,9 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     if (same && minor === plannedMinor && at.getTime() === plannedAt?.getTime()) return;
     await this.store(tx, subscription, { plannedPlanCode: plan.code, plannedPlanVersionId: plan.versionId, plannedInterval: plan.interval, plannedMinor: minor, plannedAt: at });
     if (!same) await this.note(tx, workspaceId, "CHANGE_PLANNED", { to: labelOf(plan), interval: plan.interval, at: at.toISOString() });
+    // Told at once, so that Owners have the whole time until the renewal to export what they will no longer see.
+    if (plan.versionId === plannedPlanVersionId) return;
+    if (lostModules(await planHeld(tx, subscription), plan, await moduleAvailability(tx)).length > 0) await tellOwners(tx, workspaceId, "MODULES_LOST");
   }
 
   /**
@@ -351,6 +356,14 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
   async standing(tx: Transaction, workspaceId: string): Promise<{ state: SubscriptionState; locksAt: Date | null } | null> {
     const [row] = await tx.select({ state: subscriptions.state, locksAt, isOver: over }).from(subscriptions).where(eq(subscriptions.workspaceId, workspaceId));
     return row ? { state: row.isOver ? "LOCKED" : row.state, locksAt: row.isOver ? null : row.locksAt } : null;
+  }
+
+  /** The change that comes by itself at the next renewal and what can't be used after it (BR-BIL-015); null without one. */
+  async planned(tx: Transaction, workspaceId: string): Promise<{ plan: Plan; at: Date; lost: ModuleKey[] } | null> {
+    const [subscription] = await tx.select().from(subscriptions).where(eq(subscriptions.workspaceId, workspaceId));
+    if (!subscription?.plannedPlanVersionId || !subscription.plannedInterval || !subscription.plannedAt) return null;
+    const plan = await planOf(tx, subscription.plannedPlanVersionId, subscription.plannedInterval);
+    return { plan, at: subscription.plannedAt, lost: lostModules(await planHeld(tx, subscription), plan, await moduleAvailability(tx)) };
   }
 
   offered(tx: Transaction): Promise<Plan[]> {

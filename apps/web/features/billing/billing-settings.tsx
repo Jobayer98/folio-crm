@@ -17,6 +17,7 @@ import { failureMessage, failureReference, failureScope, useMembership, useWorks
 import { billingApi, type Billing } from "./api";
 import { Invoices, InvoicesSkeleton } from "./invoices";
 import { count, discountText, formatMinor, gain, includedIn, interval, meterLabel, seatPrice, stateBadge } from "./labels";
+import { LostModules } from "./lost-modules";
 import { PlanDialog } from "./plan-dialog";
 import { useBilling, useProviderPage } from "./queries";
 
@@ -102,6 +103,7 @@ export function BillingSettings() {
 
   if (membership.data && !allowed) return <HiddenPage />;
   const zone = settings.data?.timezone;
+  const change = billing.data?.plannedChange;
   const failed = [membership, settings, billing].find((query) => failureScope(query) === "load");
   return (
     <div className="grid min-w-0 max-w-record gap-6">
@@ -123,6 +125,15 @@ export function BillingSettings() {
                 ? "The payment provider hasn't confirmed the payment yet. If you paid, there is nothing more to do. The new plan shows here once it is confirmed."
                 : "Waiting for the payment provider to confirm the payment. This usually takes less than a minute."}
             </div>
+          )}
+          {change && change.lostModules.length > 0 && (
+            <LostModules
+              workspaceId={workspaceId}
+              planName={change.planName}
+              modules={change.lostModules}
+              title={`The plan changes to ${change.planName} on ${formatDay(change.at, zone)}`}
+              before="before that day"
+            />
           )}
           <div className={columns}>
             <PlanPanel
@@ -161,7 +172,7 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
   const workspaceId = useWorkspaceId();
   const [choosing, setChoosing] = useState(false);
   const portal = useProviderPage(() => billingApi.portal(workspaceId));
-  const { plan, state, hasPaymentAccount, addons, discount } = billing;
+  const { plan, state, hasPaymentAccount, addons, discount, plannedChange } = billing;
   const extraSeats = addons.reduce((sum, { entitlement, amount, quantity }) => (entitlement === "seats" ? sum + amount * quantity : sum), 0);
   // The price is per seat of the plan; seats from add-ons have their own price.
   const planSeats = billing.seats.limit === UNLIMITED ? UNLIMITED : billing.seats.limit - extraSeats;
@@ -213,6 +224,14 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
         <dl className="m-0 grid gap-0.5">
           <dt className="text-xs text-ink-subtle">{next.label}</dt>
           <dd className="m-0 text-ink tabular-nums">{formatDay(next.at, zone)}</dd>
+        </dl>
+      )}
+      {plannedChange && (
+        <dl className="m-0 grid gap-0.5">
+          <dt className="text-xs text-ink-subtle">Changes on {formatDay(plannedChange.at, zone)} to</dt>
+          <dd className="m-0 text-ink [overflow-wrap:anywhere]">
+            {plannedChange.planName}, paid {plannedChange.interval === "YEAR" ? "by the year" : "by the month"}
+          </dd>
         </dl>
       )}
       {state === "LOCKED" && (

@@ -8,7 +8,7 @@ import { Payments } from "../dist/billing/payments.js";
 import { BillingProvider } from "../dist/billing/provider.js";
 import { DAY, startBilling } from "./billing-stack.mjs";
 import { STRIPE_KEY, STRIPE_WEBHOOK_SECRET, fakeStripe } from "./fake-stripe.mjs";
-import { addAddons, writeCoupon } from "./plan-rows.mjs";
+import { BUILT_MODULES, addAddons, sellPlan, writeCoupon } from "./plan-rows.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -31,6 +31,13 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
   });
   const { app, admin, user, workspace, subscriptions, inside, of, change, pay, lock, cleanup } = await startBilling(t, "folio_billing_page_test");
   const stripe = fakeStripe();
+  const smaller = async () => {
+    await sellPlan(admin, { code: "small", name: "Small", price: 900, currency: "USD", entitlements: { seats: 5 }, modules: ["contacts", "leads"] });
+    await sellPlan(admin, { code: "manual", name: "Manual", price: 5900, currency: "USD", entitlements: { seats: 5 }, modules: BUILT_MODULES.filter((key) => key !== "automation") });
+    await sellPlan(admin, { code: "whole", name: "Whole", price: 6900, currency: "USD", entitlements: { seats: 5 } });
+    await admin.query("update billing_plan_versions set monthly_price_id = 'price_' || plan_code where plan_code in ('small', 'manual', 'whole')");
+    for (const [code, amount] of [["small", 900], ["manual", 5900], ["whole", 6900]]) stripe.prices.set(`price_${code}`, { id: `price_${code}`, unit_amount: amount, interval: "month" });
+  };
   app.get(BillingProvider).http = stripe.http;
   const owner = await user("Olga Owner");
   const adm = await user("Ada Admin");
@@ -306,6 +313,102 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
     await page.unroute("**/billing/invoices");
     await page.getByRole("button", { name: "Try again" }).click();
     await page.getByText("No invoices yet").waitFor();
+  });
+
+  await t.test("AC-BIL-021 before a smaller plan: a banner a week ahead, and the exports on the billing page", async () => {
+    await smaller();
+    const id = await company("Smaller Co");
+    await pay(id);
+    const planChange = async (code, days) =>
+      admin.query(
+        `update subscriptions set (planned_plan_code, planned_plan_version_id, planned_interval, planned_minor, planned_at) =
+          (select plan_code, id, 'MONTH', 900, now() + make_interval(days => $3) from billing_plan_versions where plan_code = $2) where workspace_id = $1`,
+        [id, code, days],
+      );
+    await planChange("small", 20);
+    const shownDay = async () => shown((await of(id)).planned_at);
+    const offer = (on = page) => on.getByRole("region", { name: /^The plan changes to Small on/ });
+    await page.goto(`${web.origin}/w/${id}/contacts`);
+    await page.getByRole("heading", { name: "Contacts", level: 1 }).waitFor();
+    assert.equal(await banner().count(), 0, "20 days are left");
+    await page.goto(billingUrl(id));
+    await offer().waitFor();
+    assert.ok((await offer().textContent()).includes(`on ${await shownDay()}`));
+    assert.match(await offer().textContent(), /Small doesn’t include:Deals & Pipelines.*Nothing is deleted.*your deals as files, export them before that day.*The other parts have no export/s);
+    assert.deepEqual(await offer().getByRole("button").allTextContents(), ["Export deals"], "leads and contacts stay");
+    await plan().getByText("Small, paid by the month").waitFor();
+    await both("billing-smaller-plan");
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}`);
+      await snap(`billing-smaller-plan-${width}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const exporting = offer().getByRole("button", { name: "Export deals" });
+    await page.route("**/exports", (route) => route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { code: "RATE_LIMITED", message: "x", requestId: "req-test-3", details: {} } }) }));
+    await exporting.click();
+    await offer().getByRole("alert").getByText("Reference: req-test-3").waitFor();
+    await page.unroute("**/exports");
+    const [download] = await Promise.all([page.waitForEvent("download"), offer().getByRole("button", { name: "Try again" }).click()]);
+    assert.match(download.suggestedFilename(), /^deals-.*\.csv$/);
+    await offer().getByText(/^deals-.*downloaded\.$/).waitFor();
+    assert.equal(await offer().getByRole("alert").count(), 0);
+    await page.route("**/exports", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ data: {} }) }) : route.continue()));
+    await tabTo(exporting);
+    await page.keyboard.press("Enter");
+    await offer().getByText(/We’re preparing your deals\. The file appears under Exports/).waitFor();
+    await offer().getByRole("link", { name: "Open Exports" }).click();
+    await page.waitForURL(`${web.origin}/w/${id}/exports`);
+    await page.unroute("**/exports");
+
+    await planChange("small", 6);
+    const as = await open(adm);
+    for (const on of [page, as]) {
+      await on.goto(`${web.origin}/w/${id}/contacts`);
+      await banner(on).getByText(`The plan changes to Small on ${await shownDay()}`).waitFor();
+      await banner(on).getByText(/doesn’t include Deals & Pipelines and 10 other parts that you have now/).waitFor();
+      assert.equal(await banner(on).getByText(/An Owner can take care/).count(), 0, "an Admin can export as well");
+      if (on === page) await both("banner-smaller-plan");
+      await banner(on).getByRole("link", { name: "Export your data" }).click();
+      await on.waitForURL(billingUrl(id));
+      await offer(on).getByRole("button", { name: "Export deals" }).waitFor();
+      assert.equal(await banner(on).count(), 0, "said once on this page");
+    }
+    await as.context().close();
+
+    await planChange("manual", 6);
+    await page.goto(billingUrl(id));
+    const other = page.getByRole("region", { name: /^The plan changes to Manual on/ });
+    await other.getByText(/They have no export\./).waitFor();
+    assert.equal(await other.getByRole("button").count(), 0);
+    await page.goto(`${web.origin}/w/${id}/contacts`);
+    await banner().getByRole("link", { name: "Open billing" }).waitFor();
+    await planChange("whole", 6);
+    await page.goto(billingUrl(id));
+    await plan().getByText("Whole, paid by the month").waitFor();
+    assert.equal(await page.getByRole("region", { name: /^The plan changes/ }).count(), 0, "nothing is lost");
+  });
+
+  await t.test("AC-BIL-021 choosing a plan with fewer parts names them and offers the export before paying", async () => {
+    const id = await company("Fewer Co");
+    await page.goto(billingUrl(id));
+    await page.getByRole("button", { name: "Choose a plan" }).click();
+    const fewer = dialog.getByRole("region", { name: "This plan has fewer parts than you have now" });
+    await dialog.getByRole("radio", { name: /Growth/ }).waitFor();
+    assert.equal(await fewer.count(), 0);
+    await dialog.getByRole("radio", { name: /Small/ }).click();
+    await fewer.getByText("Deals & Pipelines", { exact: true }).waitFor();
+    const before = stripe.sessions.size;
+    const [download] = await Promise.all([page.waitForEvent("download"), fewer.getByRole("button", { name: "Export deals" }).click()]);
+    assert.match(download.suggestedFilename(), /^deals-/);
+    assert.equal(stripe.sessions.size, before, "an export does not send the form");
+    await fewer.scrollIntoViewIfNeeded();
+    await both("billing-choose-smaller");
+    await dialog.getByRole("radio", { name: /Growth/ }).click();
+    assert.equal(await fewer.count(), 0);
+    await dialog.getByRole("radio", { name: /Small/ }).click();
+    await dialog.getByRole("button", { name: "Continue to payment" }).click();
+    await page.waitForURL(/checkout\.stripe\.com/);
   });
 
   await t.test("AC-BIL-012 an Admin only looks; a Rep learns of the lock and of nothing else", async () => {

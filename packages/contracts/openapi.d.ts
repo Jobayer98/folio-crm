@@ -10469,6 +10469,10 @@ export interface components {
         RoutingTestResponse: {
             data: components["schemas"]["RoutingTest"];
         };
+        BillingModule: {
+            key: string;
+            name: string;
+        };
         BillingAddon: {
             /** Format: uuid */
             id: string;
@@ -10495,6 +10499,8 @@ export interface components {
             sample: boolean;
             /** @description Whether checkout can sell it now. */
             available: boolean;
+            /** @description The parts of Folio that a workspace with this plan can use now. */
+            modules: components["schemas"]["BillingModule"][];
             /** @description What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited. */
             entitlements: {
                 [key: string]: number;
@@ -10527,6 +10533,16 @@ export interface components {
         };
         Billing: {
             plan: components["schemas"]["BillingPlan"];
+            /** @description What the subscription changes to by itself at the next renewal. */
+            plannedChange: {
+                planName: string;
+                /** @enum {string} */
+                interval: "MONTH" | "YEAR";
+                /** Format: date-time */
+                at: string;
+                /** @description What the workspace can use now and not after the change. The data is kept and hidden. */
+                lostModules: components["schemas"]["BillingModule"][];
+            } | null;
             addons: components["schemas"]["BillingHeldAddon"][];
             /** @description The coupon that lowers the next invoices. Either a percentage or an amount. */
             discount: {
@@ -35614,6 +35630,14 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };

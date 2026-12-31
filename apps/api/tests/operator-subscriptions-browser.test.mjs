@@ -200,7 +200,7 @@ test("TC-OPS-019 subscriptions in the platform admin", async (t) => {
     assert.match(await dialog.textContent(), /Add-ons that end.*Extra keys/);
     await dialog.getByLabel("Plan").selectOption("starter");
     await dialog.getByText("Downgrade", { exact: true }).waitFor();
-    assert.match(await dialog.textContent(), /\$19\.00 a month for 1 seat, from the renewal on.*Nothing is charged or refunded today.*Members: 2 used, 1 allowed.*Not part of the new plan:.*Automation/s);
+    assert.match(await dialog.textContent(), /\$19\.00 a month for 1 seat, from the renewal on.*Nothing is charged or refunded today.*Members: 2 used, 1 allowed.*Not part of the new plan:.*Automation.*The Owners get an email and can export it until the renewal/s);
     await everyWidth(page, "change-plan");
     // Without a reason nothing is sent, and the field says so.
     await dialog.getByRole("button", { name: "Confirm change" }).click();

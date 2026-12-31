@@ -54,7 +54,7 @@ test("TC-OPS-019 system emails in the platform admin", async (t) => {
     await reader.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "System Email Templates" }).click();
     await reader.waitForURL(/\/emails$/);
     await row(reader, "Workspace invitation").waitFor();
-    assert.equal(await reader.locator("tbody tr").count(), 11);
+    assert.equal(await reader.locator("tbody tr").count(), 12);
     assert.match(await row(reader, "Workspace invitation").textContent(), /You are invited.*Invitations.*In use.*Standard text/s);
     await everyWidth(reader, "emails");
     await row(reader, "Workspace invitation").getByRole("link").click();

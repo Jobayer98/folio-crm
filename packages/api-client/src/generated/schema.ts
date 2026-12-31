@@ -10105,6 +10105,8 @@ export interface components {
             sample: boolean;
             /** @description Whether checkout can sell it now. */
             available: boolean;
+            /** @description The parts of Folio that a workspace with this plan can use now. */
+            modules: components["schemas"]["BillingModule"][];
             /** @description What the plan includes, by entitlement key. A key that is missing is not included; 9007199254740991 is unlimited. */
             entitlements: {
                 [key: string]: number;
@@ -10128,6 +10130,7 @@ export interface components {
         };
         Billing: {
             plan: components["schemas"]["BillingPlan"];
+            plannedChange: components["schemas"]["BillingPlannedChange"];
             addons: components["schemas"]["BillingHeldAddon"][];
             discount: components["schemas"]["BillingDiscount"];
             /** @enum {string} */
@@ -13647,6 +13650,20 @@ export interface components {
             data: components["schemas"]["AuditLogEntry"][];
             nextCursor: string | null;
         };
+        BillingModule: {
+            key: string;
+            name: string;
+        };
+        /** @description What the subscription changes to by itself at the next renewal. */
+        BillingPlannedChange: {
+            planName: string;
+            /** @enum {string} */
+            interval: "MONTH" | "YEAR";
+            /** Format: date-time */
+            at: string;
+            /** @description What the workspace can use now and not after the change. The data is kept and hidden. */
+            lostModules: components["schemas"]["BillingModule"][];
+        } | null;
         /** @description Who created the connection. It keeps working if they leave or change role. */
         IntegrationCreator: {
             /** Format: uuid */
@@ -31727,6 +31744,7 @@ export interface operations {
             };
             400: components["responses"]["ApiBadRequest"];
             401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
             413: components["responses"]["ApiPayloadTooLarge"];

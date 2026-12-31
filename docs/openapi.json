@@ -35121,6 +35121,16 @@
               }
             }
           },
+          "402": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "403": {
             "description": "",
             "content": {
@@ -80301,6 +80311,21 @@
           "data"
         ]
       },
+      "BillingModule": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ]
+      },
       "BillingAddon": {
         "type": "object",
         "properties": {
@@ -80385,6 +80410,13 @@
             "type": "boolean",
             "description": "Whether checkout can sell it now."
           },
+          "modules": {
+            "description": "The parts of Folio that a workspace with this plan can use now.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingModule"
+            }
+          },
           "entitlements": {
             "type": "object",
             "additionalProperties": {
@@ -80411,6 +80443,7 @@
           "isDefault",
           "sample",
           "available",
+          "modules",
           "entitlements",
           "addons"
         ]
@@ -80513,6 +80546,40 @@
           "plan": {
             "$ref": "#/components/schemas/BillingPlan"
           },
+          "plannedChange": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "planName",
+              "interval",
+              "at",
+              "lostModules"
+            ],
+            "description": "What the subscription changes to by itself at the next renewal.",
+            "properties": {
+              "planName": {
+                "type": "string"
+              },
+              "interval": {
+                "type": "string",
+                "enum": [
+                  "MONTH",
+                  "YEAR"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "lostModules": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BillingModule"
+                },
+                "description": "What the workspace can use now and not after the change. The data is kept and hidden."
+              }
+            }
+          },
           "addons": {
             "type": "array",
             "items": {
@@ -80598,6 +80665,7 @@
         },
         "required": [
           "plan",
+          "plannedChange",
           "addons",
           "discount",
           "state",

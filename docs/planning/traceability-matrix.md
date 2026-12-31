@@ -352,7 +352,7 @@ Proposed rows (D128 to D137): every row below belongs to a specification that is
 | REQ-BIL-004 | CAP-080 | Expansion (D138) | AC-BIL-004–006 | M24-C02 | TC-BIL-002 |
 | REQ-BIL-005 | CAP-080 | Expansion (D138) | AC-BIL-007–008, 015–016 | M24-C01 | TC-BIL-003 |
 | REQ-BIL-006 | CAP-080 | Expansion (D138) | AC-BIL-009–010, 017 | M24-C01 | TC-BIL-001, 003 |
-| REQ-BIL-007 | CAP-080 | Expansion (D138) | AC-BIL-012–014 | M24-C03 | TC-BIL-004–005 |
+| REQ-BIL-007 | CAP-080 | Expansion (D138) | AC-BIL-012–014, 019–021 | M24-C03 | TC-BIL-004–006 |
 | REQ-BIL-008 | CAP-080 | Expansion (D138) | AC-BIL-010–011 | M24-C01, M24-C02 | TC-BIL-002–003 |
 
 ### Conversations, WhatsApp (expansion, proposed D141)
@@ -572,7 +572,7 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M23-C02 | REQ-IDN-014, 017 | AC-IDN-017–018 (2) | TC-IDN-012–013 |
 | M24-C01 | REQ-BIL-001–002, 005–006, 008 | AC-BIL-001–002, 007–010, 015–018 (10) | TC-BIL-001, 003 |
 | M24-C02 | REQ-BIL-003–004, 008 | AC-BIL-003–006, 011 (5) | TC-BIL-002, 004 |
-| M24-C03 | REQ-BIL-007 | AC-BIL-012–014 (3) | TC-BIL-004–005 |
+| M24-C03 | REQ-BIL-007 | AC-BIL-012–014, 019–021 (6) | TC-BIL-004–006 |
 | M25-C01 | REQ-COM-021 | AC-COM-029 (1) | TC-COM-011 |
 | M25-C02 | REQ-COM-017–019, 022 | AC-COM-023–028 (6) | TC-COM-010–011 |
 | M25-C03 | REQ-COM-019–021 | AC-COM-030–032 (3) | TC-COM-011–013 |

@@ -13,8 +13,12 @@ import {
   apiError,
   failureCode,
   log,
+  moduleAvailability,
+  moduleName,
   notFound,
+  type Availabilities,
   type InboundDelivery,
+  type ModuleKey,
   type Transaction,
 } from "../platform/public.js";
 import { activeMemberCount, can, resolveActor, type ActorContext, type Permission } from "../tenancy/public.js";
@@ -22,9 +26,9 @@ import { type Addon, addonsHeld, addonsOf, withAddons } from "./addons.js";
 import { CHECKOUT_MINUTES, releaseOverdue, releaseReservations, reserveCoupon, runningDiscount, usableCoupon } from "./coupons.js";
 import { beginReading, keepMoney, moneyIsDue, readingDue } from "./money.js";
 import { BillingProvider, BillingProviderRefused, BillingProviderUnavailable, type ProviderNews } from "./provider.js";
-import { hasSamplesOnOffer, type Plan } from "./plans.js";
+import { hasSamplesOnOffer, openModules, type Plan } from "./plans.js";
 import { Subscriptions, billingPage, type ProviderSubscription } from "./subscriptions.js";
-import type { BillingAddon, BillingInvoiceListResponse, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
+import type { BillingAddon, BillingInvoiceListResponse, BillingModule, BillingPlan, BillingPlanListResponse, BillingRedirectResponse, BillingResponse } from "./types.js";
 
 export const BILLING_WEBHOOK_SOURCE = "hook.billing";
 /** How many invoices a page shows; the provider's portal has the rest. */
@@ -106,10 +110,12 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
       const { subscription, state, plan, seats, used } = await this.subscriptions.current(tx, actor.workspaceId);
       const held = await addonsHeld(tx, actor.workspaceId, subscription.interval);
       const entitlements = withAddons(plan.entitlements, held);
+      const planned = await this.subscriptions.planned(tx, actor.workspaceId);
       return {
         data: {
           // On the workspace's own page the limits are what it has, add-ons included.
-          plan: { ...this.shown(plan, []), entitlements },
+          plan: { ...this.shown(plan, [], await moduleAvailability(tx)), entitlements },
+          plannedChange: planned && { planName: planned.plan.name, interval: planned.plan.interval, at: planned.at.toISOString(), lostModules: planned.lost.map(shownModule) },
           addons: held.map(({ id, name, entitlement, amount, quantity, priceMinor }) => ({ id, name, entitlement, amount, quantity, priceMinor: priceMinor ?? 0 })),
           discount: await runningDiscount(tx, actor.workspaceId),
           state,
@@ -129,7 +135,8 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     return this.database.run({}, async (tx) => {
       const plans = await this.subscriptions.offered(tx);
       const addons = await addonsOf(tx, plans.map(({ versionId }) => versionId));
-      return { data: plans.map((plan) => this.shown(plan, addons(plan.versionId, plan.interval))) };
+      const available = await moduleAvailability(tx);
+      return { data: plans.map((plan) => this.shown(plan, addons(plan.versionId, plan.interval), available)) };
     });
   }
 
@@ -410,9 +417,9 @@ export class Payments implements OnModuleInit, OnApplicationBootstrap {
     return this.provider.ready && plan.active && priced && !(plan.sample && this.provider.live);
   }
 
-  private shown(plan: Plan, addons: readonly Addon[]): BillingPlan {
+  private shown(plan: Plan, addons: readonly Addon[], modules: Availabilities): BillingPlan {
     const { code, name, description, interval, priceMinor, currency, isDefault, sample, entitlements } = plan;
-    return { code, name, description, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), entitlements, addons: this.sells(plan) ? addons.filter(sellable).map(shownAddon) : [] };
+    return { code, name, description, interval, priceMinor, currency, isDefault, sample, available: this.sells(plan), modules: openModules(plan.modules, modules).map(shownModule), entitlements, addons: this.sells(plan) ? addons.filter(sellable).map(shownAddon) : [] };
   }
 }
 
@@ -420,4 +427,5 @@ const readingStart = async (tx: Transaction) => (await tx.execute<{ at: string }
 
 /** Its price for the plan's interval exists at the provider. */
 export const sellable = ({ priceMinor, providerPriceId }: Addon) => priceMinor !== null && providerPriceId !== null;
+const shownModule = (key: ModuleKey): BillingModule => ({ key, name: moduleName(key) });
 const shownAddon = ({ id, name, entitlement, amount, priceMinor }: Addon): BillingAddon => ({ id, name, entitlement, amount, priceMinor: priceMinor ?? 0 });

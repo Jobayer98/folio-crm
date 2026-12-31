@@ -85,9 +85,9 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 
 | Attribute | Value |
 |---|---|
-| Producer | MOD-BIL, when a payment fails or a deadline comes near (BR-BIL-010); one event for each Owner |
+| Producer | MOD-BIL, when a payment fails, a deadline comes near (BR-BIL-010) or a plan without some of the modules is planned (BR-BIL-015); one event for each Owner |
 | Consumers | MOD-BIL delivery handler (email) |
-| Payload | `notice` (`TRIAL_ENDING`, `PAYMENT_FAILED`, `LOCK_SOON`), `membershipId` |
+| Payload | `notice` (`TRIAL_ENDING`, `PAYMENT_FAILED`, `LOCK_SOON`, `MODULES_LOST`), `membershipId` |
 | Idempotency | Consumer marker; the subscription remembers which deadline was announced |
 | Consumer re-check | The state still fits the notice, the workspace is active and the member is still an Owner |
 | Milestone | M24 (D195) |

@@ -1,10 +1,10 @@
 import { billingPlanVersions, billingPlans, subscriptions, type PlanInterval, type PlanModule } from "@folio/database/schema/billing";
 import { type SQL, type SQLWrapper, and, asc, desc, eq, or, sql } from "drizzle-orm";
-import type { Transaction } from "../platform/public.js";
+import { type Availabilities, type ModuleKey, closedModules, moduleKeys, type Transaction } from "../platform/public.js";
 
 type Version = typeof billingPlanVersions.$inferSelect;
 /** One version of a plan as it is sold for one interval. */
-export interface Plan extends Pick<Version, "name" | "description" | "entitlements" | "sample" | "trialDays" | "pricesLive"> {
+export interface Plan extends Pick<Version, "name" | "description" | "modules" | "entitlements" | "sample" | "trialDays" | "pricesLive"> {
   code: string;
   versionId: string;
   number: number;
@@ -36,9 +36,9 @@ const priceOf = ({ monthlyMinor, yearlyMinor }: Version, interval: PlanInterval)
 const sold = (version: Version): PlanInterval[] => (["MONTH", "YEAR"] as const).filter((interval) => priceOf(version, interval) !== null);
 
 function by({ plan, version }: Found, interval: PlanInterval): Plan {
-  const { id, number, name, description, entitlements, sample, trialDays, pricesLive, monthlyPriceId, yearlyPriceId } = version;
+  const { id, number, name, description, modules, entitlements, sample, trialDays, pricesLive, monthlyPriceId, yearlyPriceId } = version;
   return {
-    ...plan, versionId: id, number, name, description, entitlements, sample, trialDays, pricesLive, interval,
+    ...plan, versionId: id, number, name, description, modules, entitlements, sample, trialDays, pricesLive, interval,
     active: plan.active && version.state === "PUBLISHED",
     priceMinor: priceOf(version, interval) ?? 0,
     providerPriceId: interval === "YEAR" ? yearlyPriceId : monthlyPriceId,
@@ -73,6 +73,17 @@ export async function defaultPlan(tx: Reader): Promise<Plan> {
 export const modulesHeld = (workspaceId: SQLWrapper): SQL<PlanModule[]> => sql<PlanModule[]>`coalesce(
   (select held.modules from ${subscriptions} bought join ${billingPlanVersions} held on held.id = bought.plan_version_id where bought.workspace_id = ${workspaceId}),
   (select usual.modules from ${billingPlans} offered join ${billingPlanVersions} usual on usual.plan_code = offered.code and usual.state = 'PUBLISHED' where offered.is_default))`;
+
+/** What a workspace with these modules in its plan can use while the modules are available like this. */
+export function openModules(included: readonly PlanModule[], available: Availabilities): ModuleKey[] {
+  const closed = closedModules(available, included);
+  return moduleKeys.filter((key) => !closed.has(key));
+}
+/** What a workspace can use now and no longer after a change between these plans (BR-BIL-015). */
+export function lostModules(from: Pick<Plan, "modules">, to: Pick<Plan, "modules">, available: Availabilities): ModuleKey[] {
+  const left = new Set(openModules(to.modules, available));
+  return openModules(from.modules, available).filter((key) => !left.has(key));
+}
 
 /** The plans on offer with the modules of the version that is sold, by name. */
 export async function modulesOnSale(tx: Reader): Promise<Array<{ code: string; name: string; modules: PlanModule[] }>> {

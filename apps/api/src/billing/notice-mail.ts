@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { type InvoiceStatus, type SubscriptionState, billingInvoices as invoices } from "@folio/database/schema/billing";
 import { and, eq } from "drizzle-orm";
-import { EventHandlers, SystemEmails, defineSystemEmail, type MailMessage, type StoredEvent, type Transaction } from "../platform/public.js";
+import { EventHandlers, SystemEmails, defineSystemEmail, moduleName, type MailMessage, type ModuleKey, type StoredEvent, type Transaction } from "../platform/public.js";
 import { DeliveryAddresses, membersWithPermission, workspaceSettings } from "../tenancy/public.js";
 import { billingNoticeDue, invoiceCopyDue, type BillingNotice } from "./notices.js";
 import { Subscriptions, billingPage } from "./subscriptions.js";
@@ -53,6 +53,27 @@ ${after}
 
 ${footer}`,
 });
+export const smallerPlanEmail = defineSystemEmail({
+  key: "smaller-plan", name: "Smaller plan ahead", category: "SUBSCRIPTIONS", description: "To the Owners, when a change to a plan without some of their modules is planned.",
+  variables: {
+    "workspace.name": workspaceName,
+    "plan.name": { about: "The plan that comes.", sample: "Starter", required: true },
+    "change.date": { about: "The day on which the plan changes.", sample: "17 January 2027", required: true },
+    "module.names": { about: "What the new plan does not include.", sample: "Deals & Pipelines; Automation", required: true },
+    "export.advice": { about: "Which lists can be exported before then, or that there is no export.", sample: "If you need your deals as files, export them before that day on the billing page. The other parts have no export." },
+    "action.url": billingLink,
+  },
+  subject: "Your Folio CRM plan changes on {{change.date}}",
+  body: `The workspace "{{workspace.name}}" changes to the plan {{plan.name}} on {{change.date}}. That plan does not include: {{module.names}}.
+
+Nothing is deleted. From that day on you can't open these parts or export from them, until you have a plan that includes them again.
+
+{{export.advice}}
+
+[Open billing]({{action.url}})
+
+${footer}`,
+});
 export const invoiceEmail = defineSystemEmail({
   key: "invoice-copy", name: "Invoice copy", category: "SUBSCRIPTIONS", description: "To the Owners, when Folio's staff send an invoice again.",
   variables: {
@@ -74,7 +95,7 @@ ${footer}`,
 });
 
 /** The states in which a notice is still true when it is sent. */
-const stillTrue: Record<BillingNotice, readonly SubscriptionState[]> = {
+const stillTrue: Record<Exclude<BillingNotice, "MODULES_LOST">, readonly SubscriptionState[]> = {
   TRIAL_ENDING: ["TRIALING"],
   PAYMENT_FAILED: ["PAST_DUE"],
   LOCK_SOON: ["TRIALING", "PAST_DUE", "CANCELING"],
@@ -91,7 +112,7 @@ export class NoticeMail implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.emails.register(trialEndingEmail, paymentFailedEmail, readOnlySoonEmail, invoiceEmail);
+    this.emails.register(trialEndingEmail, paymentFailedEmail, readOnlySoonEmail, smallerPlanEmail, invoiceEmail);
     this.handlers.register({ name: "billing.notice-email", ...billingNoticeDue, prepare: (tx, event) => this.prepare(tx, event) });
     this.handlers.register({ name: "billing.invoice-email", ...invoiceCopyDue, prepare: (tx, event) => this.invoice(tx, event) });
   }
@@ -100,7 +121,9 @@ export class NoticeMail implements OnModuleInit {
   private async prepare(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const { workspaceId } = event;
     const { notice, membershipId } = (event.payload ?? {}) as { notice?: BillingNotice; membershipId?: string };
-    if (!workspaceId || !membershipId || !notice || !(notice in stillTrue)) return null;
+    if (!workspaceId || !membershipId || !notice) return null;
+    if (notice === "MODULES_LOST") return this.modulesLost(tx, workspaceId, membershipId);
+    if (!(notice in stillTrue)) return null;
     const settings = await workspaceSettings(tx, workspaceId);
     const standing = await this.subscriptions.standing(tx, workspaceId);
     if (settings.status !== "ACTIVE" || !standing?.locksAt || !stillTrue[notice].includes(standing.state)) return null;
@@ -112,6 +135,22 @@ export class NoticeMail implements OnModuleInit {
     if (notice === "TRIAL_ENDING") return { to, ...(await this.emails.compose(tx, trialEndingEmail, values)) };
     if (notice === "PAYMENT_FAILED") return { to, ...(await this.emails.compose(tx, paymentFailedEmail, values)) };
     return { to, ...(await this.emails.compose(tx, readOnlySoonEmail, { ...values, ...endOf(standing.state) })) };
+  }
+
+  /** Null when the change was removed or made meanwhile, or nothing is lost by it any more; else as in `prepare`. */
+  private async modulesLost(tx: Transaction, workspaceId: string, membershipId: string): Promise<MailMessage | null> {
+    const settings = await workspaceSettings(tx, workspaceId);
+    const planned = await this.subscriptions.planned(tx, workspaceId);
+    if (settings.status !== "ACTIVE" || !planned || planned.lost.length === 0 || planned.at.getTime() <= Date.now()) return null;
+    if (!(await membersWithPermission(tx, workspaceId, "billing.manage")).includes(membershipId)) return null;
+    const to = await this.addresses.deliveryAddress(tx, workspaceId, membershipId);
+    if (!to) return null;
+    const day = new Intl.DateTimeFormat("en-GB", { timeZone: settings.timezone, day: "numeric", month: "long", year: "numeric" }).format(planned.at);
+    const values = {
+      "workspace.name": settings.name, "plan.name": planned.plan.name, "change.date": day, "module.names": planned.lost.map(moduleName).join("; "),
+      "export.advice": exportAdvice(planned.lost), "action.url": billingPage(workspaceId),
+    };
+    return { to, ...(await this.emails.compose(tx, smallerPlanEmail, values)) };
   }
 
   /** Null when the workspace waits for erasure or the member is no longer an Owner. */
@@ -128,6 +167,15 @@ export class NoticeMail implements OnModuleInit {
     const values = invoiceValues({ workspace: settings.name, number: invoice.number, issued, total: amount(invoice.totalMinor, invoice.currency), due: amount(invoice.dueMinor, invoice.currency), status: invoice.status, url: billingPage(workspaceId) });
     return { to, ...(await this.emails.compose(tx, invoiceEmail, values)) };
   }
+}
+
+const listed = (names: readonly string[]) => new Intl.ListFormat("en-GB").format(names);
+/** The lists that can be exported, by the module they belong to. */
+const exported: Partial<Record<ModuleKey, readonly string[]>> = { contacts: ["contacts", "companies"], leads: ["leads"], deals: ["deals"] };
+export function exportAdvice(lost: readonly ModuleKey[]): string {
+  const lists = lost.flatMap((key) => exported[key] ?? []);
+  if (lists.length === 0) return "These parts have no export.";
+  return `If you need your ${listed(lists)} as files, export them before that day on the billing page.${lost.every((key) => exported[key]) ? "" : " The other parts have no export."}`;
 }
 
 export function amount(minor: number, currency: string): string {

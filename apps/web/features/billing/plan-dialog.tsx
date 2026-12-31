@@ -14,6 +14,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { ApiFailure, failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
 import { billingApi, type Billing, type BillingPlan } from "./api";
 import { count, formatMinor, gain, includedIn, interval, seatPrice } from "./labels";
+import { LostModules } from "./lost-modules";
 import { usePlans, useProviderPage } from "./queries";
 
 /** The same plan is on offer twice when it is sold by the month and by the year. */
@@ -70,6 +71,7 @@ function PlanForm({ plans, billing }: { plans: readonly BillingPlan[]; billing: 
   const wantedSeats = seats.trim() === "" ? undefined : Number(seats);
   // Another plan has other add-ons; what it doesn't have is not bought.
   const addons = plan?.addons.filter(({ id }) => picked.includes(id)) ?? [];
+  const lost = plan ? billing.plan.modules.filter(({ key }) => !plan.modules.some((each) => each.key === key)) : [];
   const parsed = createCheckoutInput.safeParse({
     planCode: plan?.code,
     interval: plan?.interval,
@@ -110,6 +112,9 @@ function PlanForm({ plans, billing }: { plans: readonly BillingPlan[]; billing: 
         options={plans.map((each) => ({ value: offerOf(each), label: each.name, description: `${seatPrice(each)}, up to ${count(seatsIn(each))} seats. ${each.description}` }))}
         hint={plans.some((each) => each.sample) ? "These are sample plans. Pricing isn't decided yet, and no real card is charged." : undefined}
       />
+      {plan && lost.length > 0 && (
+        <LostModules key={offer} workspaceId={workspaceId} planName={plan.name} modules={lost} title="This plan has fewer parts than you have now" before="before you pay" />
+      )}
       <FormField
         id="billing-seats"
         label="Seats"

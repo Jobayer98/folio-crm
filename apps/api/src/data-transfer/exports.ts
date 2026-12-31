@@ -29,7 +29,7 @@ import {
   type Transaction,
   Signals,
 } from "../platform/public.js";
-import { MemberDirectory, can, memberActor, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, assertOpen, can, memberActor, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { exportLayout, isoInZone } from "./export-format.js";
 import type { ExportJobView, ExportListResponse } from "./types.js";
@@ -45,6 +45,7 @@ class ExporterGone extends Error {}
 type JobRow = typeof exportJobs.$inferSelect;
 const plural: Record<ExportEntity, string> = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals" };
 const readPermission = { LEAD: "leads.read", CONTACT: "contacts.read", COMPANY: "companies.read", DEAL: "deals.read" } as const;
+const moduleOf = { LEAD: "leads", CONTACT: "contacts", COMPANY: "contacts", DEAL: "deals" } as const;
 
 /** What `create` answers: the file itself for a small list, or the job that will store it. */
 export type CreatedExport = { kind: "stream"; fileName: string; lines: AsyncIterable<string> } | { kind: "job"; job: ExportJobView };
@@ -76,12 +77,13 @@ export class Exports implements OnModuleInit {
   }
 
   /**
-   * Starts an export of the list `input` describes. Throws 400 `COLUMN_NOT_ALLOWED` for a field the member may not show,
+   * Starts an export of the list `input` describes. Throws 402 or 404 when the list's module is closed, 400 `COLUMN_NOT_ALLOWED` for a field the member may not show,
    * the owner's 400 for a filter it refuses, 400 `EXPORT_TOO_LARGE` past the row limit, and 429 past the hourly limit.
    * Audited as `export.created` with the query, columns and row count, never the cells.
    */
   async create(actor: ActorContext, input: CreateExportInput, res: Response): Promise<CreatedExport> {
     const caller = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => member(tx, actor));
+    assertOpen(caller, moduleOf[input.entity]);
     if (!can(caller, readPermission[input.entity])) throw apiError(403, "FORBIDDEN", "You can't read this list.");
     const participant = this.participant(input.entity);
     const fields = await participant.fields(caller);

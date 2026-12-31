@@ -225,7 +225,7 @@ export class ExportsController {
     content: { "text/csv": { schema: { type: "string" } } },
   })
   @ApiAcceptedResponse({ type: ExportJobResponse, description: "More than 5,000 rows: the file is prepared in the background." })
-  @errors(400, 401, 403, 404, 413, 429, 503)
+  @errors(400, 401, 402, 403, 404, 413, 429, 503)
   async create(@Req() req: Request, @Res() res: Response): Promise<void> {
     noQuery(req);
     const input = createExportInput.safeParse(req.body);
