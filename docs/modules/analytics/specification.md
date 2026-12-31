@@ -214,7 +214,21 @@ A Manager opens **Reports → Team** and sees, for each rep and period, how many
 
 ### API
 
-`getTeamReport` GET `/{workspaceId}/reports/team?from&to&teamId` (`reports.read`) → rows per member with the metrics above. CSV export through Data transfer's export.
+`getTeamReport` GET `/{workspaceId}/reports/team?from&to&teamId` (`leads.read` or `deals.read`; the permission catalogue has no `reports.read`) → rows per member with the metrics above; a part the viewer may not read is `null`. Unknown team 404; the period and rate rules are BR-ANL-008 and BR-ANL-013.
+
+CSV through Data transfer's `createExport` with `entity: TEAM_REPORT` and `report: {from, to, teamId?}` in place of a list's query (`data.export`, audited as `export.created`). Rates are percentages; the columns are those the member may read.
+
+### Settled while building
+
+| Topic | Rule |
+|---|---|
+| Leads assigned | Counted from `lead_assignments`, a Leads table that records each new owner of a lead. A lead counts once per member and period. Assignments from before the table come from the audit log |
+| Conversion rate `[OPEN]` | Of the leads assigned in the period, the share the member has converted by now, as in the dashboard's cohort definition; never above 100% |
+| Activities `[OPEN]` | By the date they happened, not the date they were typed in. Archived ones and notes written by an automation rule do not count |
+| Tasks overdue | Open past their due time at the period's end, or now while the period is still going on. By current assignee |
+| First response `[OPEN]` | Median time from a conversation's first incoming message to the first sent answer, in elapsed (not working) hours, for first answers in the period. An answer sent from a personal mailbox outside Folio is its owner's |
+| Records counted | Archived leads and deals never count (BR-ANL-010). A Rep and a custom role count what they can see, like a Manager |
+| Rows | Every active member in reach; a deactivated one only with figures in the period |
 
 ### UI
 
@@ -224,7 +238,7 @@ Mockup: [reports-team.html](../../../design/mockups/reports-team.html).
 
 | ID | Level | Covers |
 |---|---|---|
-| TC-ANL-009 | Integration and browser | Metric definitions on fixtures, scope per role, period edges, page states |
+| TC-ANL-009 | Unit, integration and browser | Metric definitions on fixtures, scope per role, period edges, page states |
 
 Criteria: AC-ANL-036 to AC-ANL-039 in [acceptance criteria](acceptance-criteria.md#expansion-staff-performance-report-proposed-d146).
 
