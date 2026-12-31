@@ -2,7 +2,7 @@ import { request, type Schema } from "../tenancy/public";
 
 export type OptionSet = Schema["OptionSetView"];
 export type Option = Schema["OptionView"];
-export type OptionSetPurpose = "LEAD_SOURCE" | "LIFECYCLE_STAGE";
+export type OptionSetPurpose = "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY";
 export type CustomField = Schema["CustomFieldView"];
 export type CustomFieldEntity = CustomField["entity"];
 export type CustomFieldType = CustomField["type"];

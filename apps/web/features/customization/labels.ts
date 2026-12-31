@@ -13,6 +13,11 @@ export const setCopy: Record<OptionSetPurpose, { title: string; singular: string
     singular: "stage",
     description: "Tells prospects from customers on contacts and companies. Nothing changes a stage automatically.",
   },
+  TICKET_CATEGORY: {
+    title: "Ticket categories",
+    singular: "category",
+    description: "What a support ticket is about. Keys never change, so tickets stay correct when you rename.",
+  },
 };
 
 const messages: Record<string, string> = {
