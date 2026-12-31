@@ -77,8 +77,8 @@ over the last eight weeks, and tasks that are overdue, due today and upcoming. S
 - On a server with a real email provider no invitations are sent (they would go to invented addresses), and the Owner
   holds every record.
 - Everything goes through the API, so the audit log, deal history, reports and background jobs show it like any other
-  work. All records are created at the moment you load them: activities and due dates are spread over weeks, but
-  "created" dates are today and the average sales cycle shows 0 days.
+  work. Afterwards the dates of deals, leads, companies and contacts are spread over the past weeks. Deal history can't
+  be changed by anyone, so on a deal's page its entries keep the day of loading.
 - Every name, address, email domain (`.example`) and phone number (the UK drama range 020 7946 0xxx) is invented.
 - **"Try the demo" button.** Set `DEMO_VISITOR_EMAIL` to an address nobody uses (for example
   `visitor@fernhillwren.example`), run the command above, then `docker compose up -d --wait`. The home page and the

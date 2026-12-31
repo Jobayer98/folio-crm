@@ -7025,3 +7025,14 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 **Staging.** `5cdb114` since 2026-12-31, ordered by the owner. Backed up first (`folio-20261231T151613Z`), no migration. From outside: the button opens the demo at 390 and 1440 px, eight pages load without errors, four attempted changes answer 403 `DEMO_READ_ONLY`, no error in the API and worker logs. Rollback: `FOLIO_TAG=a51448d`; to switch only the demo off, empty `DEMO_VISITOR_EMAIL` and run `docker compose up -d`.
 
 **GitHub, different tests failing on each run: cause found.** Every test file starts its own containers on a Docker network of its own. Adding or removing one changes the machine's addresses, and Chromium then drops each connection it is opening (`ERR_NETWORK_CHANGED`) in the test beside it. Shown in a Linux container by changing the network during a connection. Test stacks now use Docker's default network (`docker-compose.test.yml`) and the test jobs switch IPv6 off for new interfaces, so nothing changes. Also: a made-up key ended in `d9999`, which a random id can contain.
+
+### 2026-12-31 · M10-C05 follow-up, demo dates (D239) · REVIEW
+
+**Built.** `packages/database/src/demo-dates.ts`, run by the `demo` job after the records are loaded. No migration, API change or new dependency.
+
+| Check (local) | Result |
+|---|---|
+| `demo-dates.test.mjs` | 4 of 4: refusals, deal dates, nothing younger than its deal, history and other workspaces unchanged, second run changes nothing |
+| `lint`, `typecheck`, `architecture:check` | Pass |
+
+**Try it.** `docker compose run --rm demo`, then open the dashboard as the demo Owner: the sales cycle is above 0 days and the deals were created on different days.

@@ -16,7 +16,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## In flight
 
-**M10-C05 · REVIEW** — "Try the demo" on the home and sign-in pages opens the demo company with a read-only account (D238). Off unless `DEMO_VISITOR_EMAIL` is set. Live on staging since 2026-12-31.
+**M10-C05 · REVIEW** — "Try the demo" on the home and sign-in pages opens the demo company with a read-only account (D238). Off unless `DEMO_VISITOR_EMAIL` is set. Live on staging since 2026-12-31. The demo command now also spreads the dates of its deals over the past weeks (D239); staging gets it with the next image.
 
 **M10-C01 follow-up · REVIEW** — The release stack can run the [platform admin](../infrastructure/release/README.md#platform-admin) on an address of its own (D231). It runs on staging since 2026-12-31 (D237).
 
