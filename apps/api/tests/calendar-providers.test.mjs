@@ -204,6 +204,16 @@ test("TC-CAL-003 Outlook: an event is made once per key, with nobody invited", a
   assert.equal(JSON.parse(last().body).location.displayName, "", "a place that was taken away is cleared");
 });
 
+test("TC-CAL-003 Outlook: an attempt repeated after a lost answer changes the event it made", async () => {
+  const found = [{ id: "other", transactionId: null }, { id: "made=", transactionId: meeting.key }];
+  const repeat = (value) => setUp(MicrosoftCalendar, ({ method }) => (method === "POST" ? { status: 409 } : { json: method === "GET" ? { value } : {} }));
+  const { adapter, http } = repeat(found);
+  assert.equal(await adapter.write("t", null, meeting, null), "made=");
+  assert.deepEqual(http.requests.map(({ method }) => method), ["POST", "GET", "PATCH"]);
+  assert.equal(http.requests[1].url.searchParams.get("$select"), "id,transactionId", "no title is asked for");
+  await assert.rejects(repeat(found.slice(0, 1)).adapter.write("t", null, meeting, null), EventMissing, "made again under a new key");
+});
+
 test("TC-CAL-003 Outlook: what a refused write means", async () => {
   for (const [id, status, expected] of [["e", 404, EventMissing], ["e", 400, EventRefused], [null, 400, EventRefused], [null, 404, ProviderUnavailable], ["e", 429, ProviderThrottled], ["e", 403, GrantRefused], ["e", 500, ProviderUnavailable]]) {
     const { adapter } = setUp(MicrosoftCalendar, () => ({ status }));

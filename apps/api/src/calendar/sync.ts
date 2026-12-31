@@ -11,7 +11,7 @@ import {
   ProviderUnavailable,
   deliveryReceived,
 } from "../integrations/public.js";
-import { Database, Entitlements, EventHandlers, JobQueues, Jobs, Participants, Purges, RedisConnection, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
+import { Database, Entitlements, EventHandlers, JobQueues, Jobs, Participants, Purges, RedisConnection, RunLater, failureCode, log, type StoredEvent, type Transaction } from "../platform/public.js";
 import { CalendarAdapters, CalendarMissing, EventMissing, EventRefused, type CalendarAdapter, type OutsideEvent } from "./providers.js";
 import { REFRESH_SECONDS, busyWindow, retryDelayMs, watchDue } from "./sync-rules.js";
 import { SyncStore, type Link } from "./sync-store.js";
@@ -74,8 +74,9 @@ export class CalendarSync implements OnModuleInit {
     if (membershipIds.length === 0) return;
     const found = await this.store.linksOf(tx, workspaceId, membershipIds);
     if (found.length === 0) return;
-    this.database.afterCommit(async () => {
-      for (const { id } of found) await this.request(workspaceId, id);
+    // Not awaited: with Redis away each request takes seconds to give up, and the member's save would wait for all of them.
+    this.database.afterCommit(() => {
+      for (const { id } of found) void this.request(workspaceId, id);
     });
   }
 
@@ -109,7 +110,10 @@ export class CalendarSync implements OnModuleInit {
   async sync(request: SyncRequest) {
     const lock = `calendar:sync:${request.linkId}`;
     const holder = randomUUID();
-    if ((await this.redis.client.set(lock, holder, "PX", LOCK_MS, "NX")) !== "OK") return this.queue(request, new Date(Date.now() + MINUTE / 2));
+    if ((await this.redis.client.set(lock, holder, "PX", LOCK_MS, "NX")) !== "OK") {
+      // This job waits itself: both job IDs may be taken by the two that run now, and a new request would be dropped.
+      throw new RunLater(30);
+    }
     try {
       await this.run(request);
     } finally {
@@ -130,11 +134,12 @@ export class CalendarSync implements OnModuleInit {
     try {
       const token = await this.tokens.access(workspaceId, link.connectionId);
       if (watchDue(link.watchExpiresAt, new Date())) await this.watch(link, adapter, token, connection.externalAccountId ?? "");
-      const finished = await this.push(link, adapter, token);
+      const pushed = await this.push(link, adapter, token);
+      if (pushed === "stopped") return;
       const window = busyWindow(new Date());
       const spans = await adapter.busy(token, { ...window, timeZone });
       await this.store.saveBusy(link, window, spans);
-      if (!finished) await this.queue(request, new Date(Date.now() + 5_000));
+      if (pushed === "more") await this.queue(request, new Date(Date.now() + 5_000));
     } catch (error) {
       if (error instanceof GrantRefused) {
         await this.tokens.refused(workspaceId, link.connectionId);
@@ -167,20 +172,20 @@ export class CalendarSync implements OnModuleInit {
     }
   }
 
-  /** Writes what the calendar lacks. Returns false when some is left for the next run. */
-  private async push(link: Link, adapter: CalendarAdapter, token: string): Promise<boolean> {
+  /** Writes what the calendar lacks. `more`: some is left for the next run. `stopped`: the calendar may not be used any more. */
+  private async push(link: Link, adapter: CalendarAdapter, token: string): Promise<"done" | "more" | "stopped"> {
     const started = Date.now();
     const state = { calendarId: link.externalCalendarId, remade: false };
     for (let done = 0; ; ) {
       const due = await this.store.due(link);
-      if (due.length === 0) return true;
+      if (due.length === 0) return "done";
       for (const meetingId of due) {
-        if (done >= EVENTS || Date.now() - started > RUN_MS) return false;
+        if (done >= EVENTS || Date.now() - started > RUN_MS) return "more";
         done += 1;
-        if (!(await this.pushOne(link, adapter, token, meetingId, state))) return true;
+        if (!(await this.pushOne(link, adapter, token, meetingId, state))) return "stopped";
       }
       // Staff may switch the provider off, or the workspace be held, while a long run goes on.
-      if ((await this.entitlements.isHeld(link.workspaceId, undefined, "calendar")) || !(await this.providers.isOn(link.provider))) return true;
+      if ((await this.entitlements.isHeld(link.workspaceId, undefined, "calendar")) || !(await this.providers.isOn(link.provider))) return "stopped";
     }
   }
 
@@ -207,7 +212,12 @@ export class CalendarSync implements OnModuleInit {
     } catch (error) {
       // Its owner deleted it there: it comes back while the meeting is still ahead.
       if (error instanceof EventMissing) return this.store.forget(row);
-      if (error instanceof EventRefused) return step === "clear" ? this.store.forget(row) : this.store.mark(row, { externalId: null, meetingVersion: meeting.version });
+      if (error instanceof EventRefused) {
+        if (step === "clear") return this.store.forget(row);
+        // What the calendar still shows is out of date, and nothing would remove it once its ID is dropped.
+        if (row.externalId) await adapter.remove(token, state.calendarId, row.externalId);
+        return this.store.refused(row, meeting.version);
+      }
       if (error instanceof CalendarMissing) {
         if (state.remade) throw new ProviderUnavailable("The calendar just made is missing.");
         state.calendarId = null;

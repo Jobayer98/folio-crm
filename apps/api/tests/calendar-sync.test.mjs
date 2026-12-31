@@ -5,7 +5,7 @@ import { CalendarAdapters, CalendarMissing, EventMissing, EventRefused } from ".
 import { pushStep } from "../dist/calendar/sync-rules.js";
 import { CalendarSync, outsideEvent } from "../dist/calendar/sync.js";
 import { GrantRefused, ProviderThrottled, ProviderUnavailable, deliveryReceived } from "../dist/integrations/public.js";
-import { Participants, apiError } from "../dist/platform/public.js";
+import { Participants, RunLater, apiError } from "../dist/platform/public.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -13,7 +13,7 @@ const request = { workspaceId: "w-1", linkId: "link-1" };
 const planned = (id, changes = {}) => ({ id, workspaceId: "w-1", title: `Meeting ${id}`, startsAt: new Date(Date.now() + HOUR), endsAt: new Date(Date.now() + 2 * HOUR), location: null, notes: "Ask about the merger", status: "SCHEDULED", version: 1, attends: true, ...changes });
 
 /** The sync with a store in memory that keeps the rules of the real one, a provider that keeps events, and a recording queue. */
-function setUp({ meetings = [], provider = {}, held = false, on = () => true, status = "ACTIVE", token = async () => "token", link: fields = {}, queueDown = false } = {}) {
+function setUp({ meetings = [], provider = {}, held = false, on = () => true, status = "ACTIVE", token = async () => "token", link: fields = {}, queueDown = false, queueHangs = false } = {}) {
   const link = { id: "link-1", workspaceId: "w-1", membershipId: "m-1", connectionId: "c-1", provider: "fake-calendar", status: "ACTIVE", externalCalendarId: null, watchExpiresAt: null, failures: 0, ...fields };
   const all = new Map(meetings.map((meeting) => [meeting.id, meeting]));
   const rows = new Map();
@@ -36,6 +36,7 @@ function setUp({ meetings = [], provider = {}, held = false, on = () => true, st
     },
     forget: async (row) => rows.delete(row.meetingId) || true,
     mark: async (row, values) => Boolean(Object.assign(rows.get(row.meetingId), values)),
+    refused: async (row, meetingVersion) => Boolean(Object.assign(rows.get(row.meetingId), { id: `row-${++made}`, externalId: null, meetingVersion })),
     change: async (_link, values) => Object.assign(link, values),
     calendarGone: async () => {
       rows.clear();
@@ -89,6 +90,7 @@ function setUp({ meetings = [], provider = {}, held = false, on = () => true, st
   };
   const queues = {
     restore: async (job) => {
+      if (queueHangs) await new Promise(() => {});
       if (queueDown) throw new Error("redis is away");
       if (state.active.has(job.jobId)) return false;
       state.queued.push(job);
@@ -192,9 +194,9 @@ test("TC-CAL-003 a change during a sync gets a sync after it", async () => {
 test("TC-CAL-003 two syncs of one calendar never run together, and the lock is given back after a failure", async () => {
   const { sync, state, locks } = setUp({ meetings: [planned("a")], provider: { busy: async () => { throw new TypeError("a mistake"); } } });
   locks.set("calendar:sync:link-1", "someone");
-  await sync.sync(request);
+  // Both job IDs may be running, so a new request would be dropped: the job itself has to wait.
+  await assert.rejects(sync.sync(request), (error) => error instanceof RunLater && error.seconds === 30);
   assert.deepEqual(state.calls, []);
-  assert.equal(state.queued.length, 1);
   assert.equal(locks.get("calendar:sync:link-1"), "someone");
   locks.clear();
   await assert.rejects(sync.sync(request), TypeError);
@@ -244,6 +246,42 @@ test("TC-CAL-003 a calendar disconnected during a sync gets no more events and n
   await sync.sync(request);
   assert.equal(state.outside.size, 1);
   assert.equal(state.saved, null);
+  assert.ok(!state.calls.includes("busy"), "busy times are not even asked for");
+  assert.deepEqual(state.health, []);
+});
+
+test("TC-CAL-003 a provider switched off during a sync is not called again", async () => {
+  const { sync, state } = setUp({ meetings: [planned("a")], on: () => false });
+  await sync.sync(request);
+  assert.ok(!state.calls.includes("busy"));
+  assert.equal(state.saved, null);
+});
+
+test("TC-CAL-003 AC-CAL-014 a queue that does not answer never holds up the meeting that asks", async () => {
+  const { sync, state } = setUp({ queueHangs: true });
+  await sync.requestFor({}, "w-1", ["m-1"]);
+  assert.equal(await Promise.race([Promise.resolve(state.after[0]()).then(() => "saved"), new Promise((resolve) => setTimeout(resolve, 50, "waiting"))]), "saved");
+});
+
+test("TC-CAL-003 a change the provider refuses takes the outdated event away, and canceling leaves nothing", async () => {
+  const { sync, state, adapter } = setUp({ meetings: [planned("a")] });
+  await sync.sync(request);
+  const { write } = adapter;
+  adapter.write = async () => {
+    throw new EventRefused();
+  };
+  const [name] = [state.rows.get("a").id];
+  state.all.get("a").version = 2;
+  await sync.sync(request);
+  assert.equal(state.outside.size, 0);
+  assert.notEqual(state.rows.get("a").id, name, "the next attempt has a new name");
+  adapter.write = write;
+  state.all.get("a").version = 3;
+  await sync.sync(request);
+  assert.equal(state.outside.size, 1);
+  Object.assign(state.all.get("a"), { status: "CANCELED", version: 4 });
+  await sync.sync(request);
+  assert.deepEqual([state.outside.size, state.rows.size], [0, 0]);
 });
 
 test("TC-CAL-003 an event deleted outside comes back with the meeting's next change", async () => {

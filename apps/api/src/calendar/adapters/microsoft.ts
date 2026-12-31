@@ -33,6 +33,7 @@ interface GraphEvent {
   showAs?: string;
   isAllDay?: boolean;
   isCancelled?: boolean;
+  transactionId?: string | null;
 }
 
 /**
@@ -140,7 +141,14 @@ export class MicrosoftCalendar implements CalendarAdapter, OnModuleInit {
         return externalId;
       }
       // With the same transaction ID, Microsoft makes no second event for a repeated attempt.
-      const { id } = await this.api<{ id?: string }>(accessToken, "POST", "/me/events", { ...body, transactionId: event.key });
+      const { id } = await this.api<{ id?: string }>(accessToken, "POST", "/me/events", { ...body, transactionId: event.key }).catch(async (error: unknown) => {
+        if (!(error instanceof Refusal) || error.status !== 409) throw error;
+        // An earlier attempt made it and its answer was lost. One that cannot be found is made again under a new key.
+        const made = await this.madeBefore(accessToken, event);
+        if (!made) throw new EventMissing();
+        await this.api(accessToken, "PATCH", `/me/events/${encodeURIComponent(made)}`, body);
+        return { id: made };
+      });
       if (!id) throw new ProviderUnavailable("Microsoft named no event.");
       return id;
     } catch (error) {
@@ -161,28 +169,38 @@ export class MicrosoftCalendar implements CalendarAdapter, OnModuleInit {
 
   async busy(accessToken: string, { from, to, timeZone }: { from: Date; to: Date; timeZone: string }): Promise<BusySpan[]> {
     // An all-day event has no zone: its days begin up to a day earlier or later than in UTC.
-    const query = new URLSearchParams({
-      startDateTime: new Date(from.getTime() - DAY_MS).toISOString(),
-      endDateTime: new Date(to.getTime() + DAY_MS).toISOString(),
-      $select: "id,start,end,showAs,isAllDay,isCancelled",
-      $top: String(PAGE),
-    });
-    const spans: BusySpan[] = [];
-    let path: string | undefined = `/me/calendarView?${query}`;
     try {
-      for (let page = 0; path; page++) {
-        // A calendar read in part would show its owner free where they are not.
-        if (page === MAX_PAGES) throw new ProviderUnavailable("The calendar has too many events to read.");
-        const answer: { value?: GraphEvent[]; "@odata.nextLink"?: string } = await this.api(accessToken, "GET", path);
-        for (const event of answer.value ?? []) spans.push(...spanOf(event, timeZone));
-        const next: string | undefined = answer["@odata.nextLink"];
-        if (next && !next.startsWith(`${API}/`)) throw new ProviderUnavailable("Microsoft named an unexpected next page.");
-        path = next?.slice(API.length);
-      }
+      return (await this.around(accessToken, from, to, "id,start,end,showAs,isAllDay,isCancelled")).flatMap((event) => spanOf(event, timeZone));
     } catch (error) {
       throw unexpected(error);
     }
-    return spans;
+  }
+
+  /** The event an earlier attempt made under the same key. Graph can't filter by it, so the days around it are read. */
+  private async madeBefore(accessToken: string, { key, startsAt, endsAt }: OutsideEvent): Promise<string | undefined> {
+    return (await this.around(accessToken, startsAt, endsAt, "id,transactionId")).find((event) => event.transactionId === key)?.id;
+  }
+
+  /** The chosen fields of every event between the two times and a day to either side. */
+  private async around(accessToken: string, from: Date, to: Date, $select: string): Promise<GraphEvent[]> {
+    const query = new URLSearchParams({
+      startDateTime: new Date(from.getTime() - DAY_MS).toISOString(),
+      endDateTime: new Date(to.getTime() + DAY_MS).toISOString(),
+      $select,
+      $top: String(PAGE),
+    });
+    const events: GraphEvent[] = [];
+    let path: string | undefined = `/me/calendarView?${query}`;
+    for (let page = 0; path; page++) {
+      // A calendar read in part would show its owner free where they are not.
+      if (page === MAX_PAGES) throw new ProviderUnavailable("The calendar has too many events to read.");
+      const answer: { value?: GraphEvent[]; "@odata.nextLink"?: string } = await this.api(accessToken, "GET", path);
+      events.push(...(answer.value ?? []));
+      const next: string | undefined = answer["@odata.nextLink"];
+      if (next && !next.startsWith(`${API}/`)) throw new ProviderUnavailable("Microsoft named an unexpected next page.");
+      path = next?.slice(API.length);
+    }
+    return events;
   }
 
   async watch(accessToken: string): Promise<Date | null> {
@@ -246,7 +264,7 @@ export class MicrosoftCalendar implements CalendarAdapter, OnModuleInit {
     if (status >= 200 && status < 300) return parsed<T>(answer) ?? ({} as T);
     if (status === 429) throw new ProviderThrottled("Microsoft's limit is reached.");
     if (status === 401 || status === 403) throw new GrantRefused("Microsoft refused the grant.");
-    if ([400, 404, 413].includes(status)) throw new Refusal(status);
+    if ([400, 404, 409, 413].includes(status)) throw new Refusal(status);
     throw new ProviderUnavailable(`Microsoft Graph answered ${status}.`);
   }
 

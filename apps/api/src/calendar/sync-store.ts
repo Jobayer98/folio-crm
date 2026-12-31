@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { availability, busyBlocks, calendarEvents as events, calendarLinks as links, meetingAttendees, meetings } from "@folio/database/schema/calendar";
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, exists, gt, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
@@ -109,8 +110,16 @@ export class SyncStore {
     return true;
   }
 
-  async mark(row: Pushed, values: { externalId: string | null; meetingVersion: number }): Promise<true> {
+  async mark(row: Pushed, values: { externalId: string; meetingVersion: number }): Promise<true> {
     await this.database.run({ workspaceId: row.workspaceId }, (tx) => tx.update(events).set(values).where(and(eq(events.workspaceId, row.workspaceId), eq(events.id, row.id))));
+    return true;
+  }
+
+  /** The calendar holds no event for this version of the meeting. The next attempt gets a new name: the old one may be spent. */
+  async refused(row: Pushed, meetingVersion: number): Promise<true> {
+    await this.database.run({ workspaceId: row.workspaceId }, (tx) =>
+      tx.update(events).set({ id: randomUUID(), externalId: null, meetingVersion }).where(and(eq(events.workspaceId, row.workspaceId), eq(events.id, row.id))),
+    );
     return true;
   }
 
@@ -134,7 +143,9 @@ export class SyncStore {
       const [refused] = await tx
         .select({ id: events.id })
         .from(events)
-        .where(and(eq(events.workspaceId, workspaceId), eq(events.linkId, link.id), isNull(events.externalId), gt(events.meetingVersion, 0)))
+        .innerJoin(meetings, and(eq(meetings.workspaceId, events.workspaceId), eq(meetings.id, events.meetingId)))
+        // Once the meeting is over, its missing event is no longer worth a warning.
+        .where(and(eq(events.workspaceId, workspaceId), eq(events.linkId, link.id), isNull(events.externalId), gt(events.meetingVersion, 0), gt(meetings.endsAt, window.from)))
         .limit(1);
       await tx
         .update(links)
