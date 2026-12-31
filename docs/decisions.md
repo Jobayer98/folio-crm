@@ -4016,3 +4016,20 @@ The owner chose the existing Hostinger VPS, `crm.jocode.live`, and staging with 
 The server runs its clean clone at `fa6cb78`. This avoids pushing local changes (D229) and leaves the newer reliability fixes for a later release. The two images were built sequentially on the single CPU. Mailpit accepts local access through an SSH tunnel. The web application is public and is for test data only.
 
 **Status.** In review.
+
+## D231 · Platform admin in the release stack · 2026-12-31
+
+**Context.** The owner looked for the admin sign-in on staging. D207 left its address, container and Caddy entry to hosting; the owner has now ordered them.
+
+**Choice.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Switching on | An extra Compose file, `compose.admin.yaml`. A server without it runs exactly as before |
+| 2 | Address | A host name of its own, `ADMIN_DOMAIN`, never a path of the CRM |
+| 3 | Who reaches it | Only `ADMIN_ALLOWED_IPS`, judged by the connection's own address; others get 403. Compose refuses to start without the list, because 8 wrong passwords lock an account and the console's own list comes with M34-C18 |
+| 4 | Client address | The admin site has a fixed address among the trusted proxies, so sign-in limits and the log see each administrator |
+
+**Trade-off.** An administrator whose address changes is shut out until `.env` is updated over SSH. Other containers of the stack can open the console's port; it still asks for sign-in.
+
+**Status.** In review.

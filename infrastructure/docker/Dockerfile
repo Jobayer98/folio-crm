@@ -3,6 +3,7 @@
 # runtime. Build from the repository root:
 #   docker build -f infrastructure/docker/Dockerfile --target server -t folio-server:<sha> .
 #   docker build -f infrastructure/docker/Dockerfile --target web    -t folio-web:<sha> .
+#   docker build -f infrastructure/docker/Dockerfile --target admin  -t folio-admin:<sha> .
 # `server` runs the API (default), the worker (`node apps/worker/dist/main.js`), the migration job
 # (`node packages/database/dist/migrate.js`) and operator commands (`node apps/api/dist/auth/operator-command.js ...`), so the
 # single small server keeps one copy of the shared dependencies.
@@ -77,3 +78,14 @@ EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "apps/web/server.js"]
+
+FROM runtime AS admin
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3003 NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+COPY --from=build /repo/apps/admin/.next/standalone ./
+COPY --from=build /repo/apps/admin/.next/static apps/admin/.next/static
+USER node
+EXPOSE 3003
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3003/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["node", "apps/admin/server.js"]

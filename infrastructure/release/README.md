@@ -33,13 +33,32 @@ Then open **https://localhost**, register, and confirm the email from the mail c
   ```
 - Stop with `docker compose down` (data is kept). `docker compose down --volumes` deletes all data.
 
-## Private admin setup
+## Platform admin
 
-The release stack serves the CRM. It does not include the admin website. Only enable the console when you have [a separately protected admin site](../../docs/architecture/deployment.md#41-operator-console). Keep port 3004 private.
+The console for your own staff is a site of its own and off by default. It has no default password: the first Super Admin is invited by email.
 
-On a fresh staging or production host, uncomment the generated `OPERATOR_DB_PASSWORD` in `.env`. Set `ADMIN_ORIGIN` to the private site’s HTTPS origin and `OPERATOR_BOOTSTRAP_EMAIL` to the first administrator’s address. For an existing database, also follow the operator role instructions below.
+1. Point a DNS A record, for example `admin.example.com`, at the server. Locally `admin.localhost` needs none.
+2. In `.env`, set:
 
-At API startup an empty console queues one invitation. Read it in staging Mailpit or the production inbox. Choose a password and enrol an authenticator within 72 hours. Remove `OPERATOR_BOOTSTRAP_EMAIL` after setup. Without that address, release builds never choose a recipient.
+   | Setting | Value |
+   |---|---|
+   | `COMPOSE_FILE` | Add `:compose.admin.yaml` at the end |
+   | `OPERATOR_DB_PASSWORD` | A new random secret; `init-env.mjs` writes one, commented out |
+   | `ADMIN_DOMAIN` | The host name, never the CRM's |
+   | `ADMIN_ORIGIN` | Only when the HTTPS port is not 443: the exact URL, with the port |
+   | `ADMIN_ALLOWED_IPS` | Addresses or ranges administrators work from, separated by spaces, in quotes. Everybody else gets 403 |
+   | `OPERATOR_BOOTSTRAP_EMAIL` | The first administrator's address |
+   | `OPERATOR_EMAIL_DOMAINS` | Domains more administrators may be invited from. Empty allows none |
+
+3. Only on an existing database, give the console's role its password:
+   ```sh
+   docker compose up -d --wait postgres
+   docker compose exec postgres sh -c 'psql -U postgres -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/40-operator-role.sql'
+   ```
+4. `docker compose up -d --build --wait`. The first administrator gets one invitation, valid for 72 hours. On local and staging it is in Mailpit.
+5. Open the link, choose a password and enrol an authenticator. Then remove `OPERATOR_BOOTSTRAP_EMAIL`.
+
+When your address changes, update `ADMIN_ALLOWED_IPS` and run `docker compose up -d caddy`. On your own machine Docker shows every visitor as a private address, so the list protects nothing there. To switch the site off, remove `:compose.admin.yaml`, `OPERATOR_DB_PASSWORD` and `OPERATOR_BOOTSTRAP_EMAIL` (the API refuses to start with the last one alone), then run `docker compose up -d --remove-orphans`. Background: [deployment §4.1](../../docs/architecture/deployment.md#41-operator-console).
 
 ## Demo data
 
@@ -87,6 +106,7 @@ To build somewhere else instead of on the server, build the images there, then m
 ```sh
 docker build -f infrastructure/docker/Dockerfile --target server -t folio-server:<tag> .   # from the repository root
 docker build -f infrastructure/docker/Dockerfile --target web    -t folio-web:<tag> .
+docker build -f infrastructure/docker/Dockerfile --target admin  -t folio-admin:<tag> .    # only with the platform admin
 ```
 
 ## Settings
@@ -106,7 +126,7 @@ with missing or invalid values; `docker compose logs <service>` says which.
 | `CLAMAV_HOST`, `FILE_MAX_MIB`, `FILE_WORKSPACE_MIB` | Optional. The malware scanner (`clamav`, in this stack), the largest file (25) and the files of one workspace (5120), both in MiB. Files are not offered when `CLAMAV_HOST` is set and empty |
 | `FLAG_ENVIRONMENT` | `production` or `staging`: which switches of a feature flag count on this server. `init-env.mjs` writes it; `production` when not set |
 | `BILLING_ENABLED`, `BILLING_TRIAL_DAYS`, `BILLING_GRACE_DAYS`, `STRIPE_*` | Optional; billing is off when not set. Before switching it on, write the plans (below) and set the Stripe keys ([note](../../docs/integrations/providers/stripe.md)) |
-| `COMPOSE_FILE` | Which Compose files run. On your machine it adds `compose.local.yaml` (the mail catcher) |
+| `COMPOSE_FILE` | Which Compose files run. On local and staging it adds `compose.local.yaml` (the mail catcher); `compose.admin.yaml` adds the [platform admin](#platform-admin) |
 
 ## Releasing a new version
 

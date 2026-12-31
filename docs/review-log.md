@@ -6737,3 +6737,30 @@ The owner unlocked the SSH key. Deployed the clean VPS checkout `fa6cb78` from `
 **Manual check.** Open `https://crm.jocode.live/register` with fictional credentials. With the SSH tunnel open, use `http://127.0.0.1:8026` on the owner's PC to verify the address. Sign in and create a workspace. Only Caddy publishes public ports. Mailpit binds to server loopback port 8025. Billing and the private operator site remain off.
 
 **Next step.** Owner review of staging. Backup is local and unscheduled. Encrypted off-site copies, alerts, production SMTP, Identity decisions and approval remain open before M10-C04. Existing untracked `.claude/`, `apps/admin/AGENTS.md` and `apps/web/AGENTS.md` were left alone.
+
+### 2026-12-31 · M10-C01 follow-up · Platform admin in the release stack (D231) · REVIEW
+
+Baseline `a573328`. Ordered by the owner. No migration, contract change or new dependency. Not pushed; staging unchanged.
+
+**Files.** Created `infrastructure/release/compose.admin.yaml`, `admin.caddy`. Updated `Caddyfile`, `init-env.mjs`, the release README, `infrastructure/docker/Dockerfile` (target `admin`), `tests/release-env.test.mjs`, `README.md`, deployment §4.1 and the living documents.
+
+| Check | Result |
+|---|---|
+| `release-env` (4, one new) | Pass. Off by default; refuses a missing password, address or allow list; publishes no port; the admin container holds no secret |
+| `caddy validate`, with and without the admin site | Valid |
+| Images `server`, `web`, `admin` | Built |
+| Isolated stack on this computer: CRM only, then admin switched on over the existing database | Healthy. One invitation in Mailpit; password, authenticator and sign-in in Chromium; no browser errors; no overflow at 390 px |
+| Routes | Console API: 404 on the CRM's address, 200 on the admin's. CRM API: 404 on the admin's |
+| Allow list set to another network | Page and API 403, also with a forged `X-Forwarded-For`; CRM 200 |
+| Log | Operator log and sessions hold the connection's address, not a proxy's. Search words are not in Caddy's log |
+| Switched off again | First failed: `OPERATOR_BOOTSTRAP_EMAIL` was still set. The README now says to remove it; then healthy |
+| `lint`, `architecture:check`, `docs:check` | Pass |
+| `workspace.test.mjs`, `architecture.test.mjs` | Architecture passes. Workspace: 4 of 7 pass in this checkout, 7 of 7 with the committed `.env.example`. The owner's uncommitted edit of that file sets `BILLING_ENABLED=true`, and the local database lacks the later migrations. Neither was changed |
+
+**Not run.** Full server and browser suites, `typecheck` (no application code changed; the images ran `pnpm build`). Not verified: a real certificate, and telling two real client addresses apart (Docker Desktop shows one).
+
+**Open.** CI builds and scans the server and web images only; adding `folio-admin` there needs the owner's word. The admin image needs about 50 MiB at rest.
+
+**Manual test.** [Platform admin](../infrastructure/release/README.md#platform-admin).
+
+**Next step.** Staging: a DNS record, the owner's address and the first administrator's email, then the owner's approval to push and deploy.

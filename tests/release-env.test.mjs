@@ -9,7 +9,7 @@ import { parseEnv } from "node:util";
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), "folio-release-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const file of ["init-env.mjs", "compose.yaml", "compose.local.yaml"]) {
+  for (const file of ["init-env.mjs", "compose.yaml", "compose.local.yaml", "compose.admin.yaml"]) {
     copyFileSync(new URL(`../infrastructure/release/${file}`, import.meta.url), join(cwd, file));
   }
   const path = join(cwd, ".env");
@@ -95,4 +95,39 @@ test("original commands still work and re-running setup preserves existing setti
   const server = fixture(t);
   assert.equal(server.init("--domain", "crm.example.test").status, 0);
   assert.equal(server.settings().SMTP_HOST, "");
+});
+
+test("the platform admin site is off by default, and on only with a password, an address and allowed networks", (t) => {
+  const { init, render } = fixture(t);
+  assert.equal(init("--env", "staging", "--domain", "crm.example.test").status, 0);
+  const off = JSON.parse(render().stdout).services;
+  assert.equal(off.admin, undefined);
+  assert.equal(off.api.environment.TRUSTED_PROXIES, "172.29.10.10,172.29.10.11");
+
+  const settings = {
+    COMPOSE_FILE: "compose.yaml:compose.local.yaml:compose.admin.yaml", COMPOSE_PATH_SEPARATOR: ":",
+    OPERATOR_DB_PASSWORD: "test-only", ADMIN_DOMAIN: "admin.example.test", ADMIN_ALLOWED_IPS: "203.0.113.7 2001:db8::/48",
+  };
+  for (const name of ["OPERATOR_DB_PASSWORD", "ADMIN_DOMAIN", "ADMIN_ALLOWED_IPS"]) {
+    const refused = render({ ...settings, [name]: "" });
+    assert.notEqual(refused.status, 0, `${name} is required`);
+    assert.match(refused.stderr, new RegExp(name));
+  }
+
+  const result = render(settings);
+  assert.equal(result.status, 0, result.stderr);
+  const { admin, api, worker, caddy } = JSON.parse(result.stdout).services;
+  assert.equal(admin.ports, undefined);
+  assert.equal(api.ports, undefined);
+  assert.equal(admin.read_only, true);
+  assert.deepEqual(admin.cap_drop, ["ALL"]);
+  assert.equal(admin.environment.OPERATOR_API_URL, "http://api:3004");
+  // It passes requests on and needs no secret.
+  assert.ok(!JSON.stringify(admin.environment).includes("test-only"));
+  assert.ok(api.environment.TRUSTED_PROXIES.split(",").includes(admin.networks.internal.ipv4_address));
+  for (const service of [api, worker]) assert.equal(service.environment.ADMIN_ORIGIN, "https://admin.example.test");
+  assert.equal(caddy.environment.ADMIN_ALLOWED_IPS, settings.ADMIN_ALLOWED_IPS);
+  assert.ok(caddy.volumes.some(({ target }) => target === "/etc/caddy/sites/admin.caddy"));
+  const port = JSON.parse(render({ ...settings, ADMIN_ORIGIN: "https://admin.example.test:8443" }).stdout).services;
+  assert.equal(port.api.environment.ADMIN_ORIGIN, "https://admin.example.test:8443");
 });

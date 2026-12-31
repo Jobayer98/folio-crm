@@ -8,7 +8,7 @@ A CRM for small businesses such as agencies, retailers and small B2B teams. A sa
 
 ## Where we are
 
-The [first Super Admin setup](../README.md#first-super-admin) now runs at API startup for an empty, configured console (D216, in review).
+The [first Super Admin setup](../README.md#first-super-admin) now runs at API startup for an empty, configured console (D216, in review). The release stack can now run the [platform admin](../infrastructure/release/README.md#platform-admin) too (D231, in review); staging does not yet.
 
 | | |
 |---|---|

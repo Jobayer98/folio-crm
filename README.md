@@ -73,7 +73,7 @@ pnpm --filter @folio/admin start       # Platform admin  http://127.0.0.1:3003  
 
 To change the initial address before first start, set `OPERATOR_BOOTSTRAP_EMAIL` in `.env`. Leave its value empty to disable setup. The console itself needs `OPERATOR_DB_PASSWORD` and the `folio_operator` role.
 
-For an expired first invitation, set `OPERATOR_EMAIL` and `OPERATOR_NAME` and run `node --env-file=../../.env dist/operator-console/super-admin-command.js invite-first` from `apps/api`. Keep the replacement link private. For staging and production, see [private admin setup](infrastructure/release/README.md#private-admin-setup).
+For an expired first invitation, set `OPERATOR_EMAIL` and `OPERATOR_NAME` and run `node --env-file=../../.env dist/operator-console/super-admin-command.js invite-first` from `apps/api`. Keep the replacement link private. For staging and production, see [platform admin](infrastructure/release/README.md#platform-admin).
 
 ## Commands
 

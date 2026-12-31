@@ -1,0 +1,42 @@
+# The platform admin site; compose.admin.yaml mounts it. Only the listed networks get past this proxy: anybody else could
+# lock an administrator out with wrong passwords. Certificates are still issued, as Caddy answers those checks itself.
+{$ADMIN_DOMAIN} {
+	{$CADDY_TLS}
+
+	encode zstd gzip
+
+	header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "no-referrer"
+	header ?X-Robots-Tag "noindex, nofollow"
+	header Strict-Transport-Security "{$FOLIO_HSTS}"
+	header {
+		-Server
+		-X-Powered-By
+	}
+
+	# The connection's own address, never one a header claims.
+	@allowed remote_ip {$ADMIN_ALLOWED_IPS}
+	handle @allowed {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy admin:3003
+	}
+	handle {
+		respond 403
+	}
+
+	# Searches carry customer data in the query string.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\?.*" ""
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}

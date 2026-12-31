@@ -51,7 +51,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `RELAY_DB_PASSWORD` | Worker relay | Role `folio_relay`, created by `infrastructure/postgres/relay-role.sql` (D86) |
 | `ERASURE_DB_PASSWORD` | Worker | Role `folio_erasure`, created by `infrastructure/postgres/erasure-role.sql` (Platform §10) |
 | `OPERATOR_DB_PASSWORD` | API, worker | Optional. Role `folio_operator`, created by `infrastructure/postgres/operator-role.sql`. Empty: the operator console is off (D206) |
-| `OPERATOR_BOOTSTRAP_EMAIL`, `OPERATOR_BOOTSTRAP_NAME` | API | First invitation on an empty console only (D216). Name defaults to Platform Admin. Empty email disables it. Only loopback development with Mailpit defaults to `admin@folio.test` when omitted. Release hosts require an explicit address and the private admin site in §4.1 |
+| `OPERATOR_BOOTSTRAP_EMAIL`, `OPERATOR_BOOTSTRAP_NAME` | API | First invitation on an empty console only (D216). Name defaults to Platform Admin. Empty email disables it. Only loopback development with Mailpit defaults to `admin@folio.test` when omitted. Release hosts require an explicit address and the admin site in §4.1 |
 | `ADMIN_ORIGIN`, `OPERATOR_API_PORT` | API (console), worker (links in emails) | `http://127.0.0.1:3003` and `3004` by default. HTTPS in production, never the same as `WEB_ORIGIN`. The console answers on this port only; the public port answers 404 for it |
 | `OPERATOR_EMAIL_DOMAINS` | API (console) | Domains administrators may be invited from, joined by commas; a subdomain is a domain of its own. Empty: any address in development, none in production (D208) |
 | `SUPPORT_EMAIL` | API | Optional. Address a member of a suspended workspace is told to write to. Empty: the page names none (D210) |
@@ -60,7 +60,7 @@ All configuration comes from environment variables validated at start-up by `pac
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | API, worker | Optional. The trace collector's address; without it no trace is recorded |
 | `REDIS_PASSWORD` | API, worker | Existing |
 | `WEB_ORIGIN` | API (CSRF and Origin checks), worker (links in emails) | Existing; HTTPS in production |
-| `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. The fixed addresses of Caddy and the web server. Staging `172.30.0.10,172.30.0.11`; release `172.29.10.10,172.29.10.11`. Where the operator console runs, the fixed address of the admin site belongs here too; see §4.1 |
+| `TRUSTED_PROXIES` | API | D23 (accepted, D48): IPs or CIDR ranges of at least /8, comma-separated; empty list refused in production. The fixed addresses of Caddy and the web server. Staging `172.30.0.10,172.30.0.11`; release `172.29.10.10,172.29.10.11`, and `172.29.10.12` for the admin site; see §4.1 |
 | `API_HOST` | API | `127.0.0.1` locally; `0.0.0.0` in the container behind Caddy |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD`, `SMOKE_NAME` | Operator command (D48) | Smoke-test account on staging, created once over SSH |
 | `DB_POOL_MAX` per service | API, worker | Sum rule in §5 |
@@ -109,13 +109,13 @@ Secrets live in a root-only environment file on the server (mode 600), never in 
 
 ### 4.1 Operator console
 
-Neither release stack contains the admin site yet. Before it runs on a server:
+The release stack runs the admin site when `compose.admin.yaml` is in `COMPOSE_FILE` (D231, [setup](../../infrastructure/release/README.md#platform-admin)). The older staging stack does not contain it. The rules it keeps:
 
 | Rule | Why |
 |---|---|
 | The admin site has a fixed address, and `TRUSTED_PROXIES` lists it | Otherwise all administrators share its address: ten sign-in attempts in 15 minutes by anybody keep everyone out, and the log names no real address |
 | It is reached only through a proxy that replaces `X-Forwarded-For`, as Caddy does | The admin site passes the header on as it comes, so a visitor could otherwise choose their address |
-| `OPERATOR_API_PORT` is reached by the admin site alone | The console answers on it |
+| `OPERATOR_API_PORT` is not published and Caddy has no route to it | The console answers on it. Other containers of the stack can still open it; signing in is required there too |
 | The proxy lets in only the networks administrators work from | The console's own list of allowed networks comes with M34-C18 (AC-OPS-098). Until then, whoever knows an administrator's email can lock the account with 8 wrong passwords |
 
 ## 5. Database operations

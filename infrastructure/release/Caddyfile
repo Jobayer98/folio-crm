@@ -79,3 +79,6 @@
 		}
 	}
 }
+
+# Optional sites: admin.caddy when compose.admin.yaml is in use, otherwise none.
+import /etc/caddy/sites/*.caddy

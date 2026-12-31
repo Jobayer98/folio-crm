@@ -1,0 +1,53 @@
+# The platform admin site, on an address of its own. Off unless COMPOSE_FILE in .env lists this file:
+#   COMPOSE_FILE=compose.yaml:compose.admin.yaml
+# README.md, "Platform admin", has the settings and the one step an existing database needs first.
+services:
+  api:
+    environment:
+      OPERATOR_DB_PASSWORD: ${OPERATOR_DB_PASSWORD:?set OPERATOR_DB_PASSWORD}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-https://${ADMIN_DOMAIN:?set ADMIN_DOMAIN}}
+      # Caddy, the web server and the admin site. Without the last one, all administrators would share one address and
+      # its sign-in limit.
+      TRUSTED_PROXIES: 172.29.10.10,172.29.10.11,172.29.10.12
+
+  worker:
+    environment:
+      OPERATOR_DB_PASSWORD: ${OPERATOR_DB_PASSWORD:?set OPERATOR_DB_PASSWORD}
+      ADMIN_ORIGIN: ${ADMIN_ORIGIN:-https://${ADMIN_DOMAIN:?set ADMIN_DOMAIN}}
+
+  admin:
+    image: folio-admin:${FOLIO_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile
+      target: admin
+    restart: unless-stopped
+    read_only: true
+    # Next.js writes its caches here; everything else is read-only.
+    tmpfs:
+      - /tmp
+      - "/app/apps/admin/.next/cache:uid=1000,gid=1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # The console's own port of the API. It is not published, and Caddy does not route to it.
+      OPERATOR_API_URL: http://api:3004
+      NODE_OPTIONS: --max-old-space-size=192
+    depends_on:
+      api: { condition: service_healthy }
+    networks:
+      internal:
+        ipv4_address: 172.29.10.12
+    mem_limit: 320m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    environment:
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN}
+      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:?set ADMIN_ALLOWED_IPS to the addresses administrators work from}
+    volumes:
+      - ./admin.caddy:/etc/caddy/sites/admin.caddy:ro
+    depends_on:
+      admin: { condition: service_healthy }
