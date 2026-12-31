@@ -210,6 +210,35 @@ test("TC-OPS-009 notices to administrators", async (t) => {
     await admin.query("update operators set status = 'SUSPENDED' where id = $1", [ben.id]);
   });
 
+  await t.test("AC-OPS-044 two days before the last day a dispute that waits is told once more, unless it was answered or is news itself", async () => {
+    await admin.query("update billing_disputes set state = 'CLOSED', respond_by = null");
+    const { rows: [payment] } = await admin.query("insert into billing_payments (workspace_id, provider_charge_id, status, currency, amount_minor, occurred_at) values ($1, 'ch_due', 'SUCCEEDED', 'USD', 1200, now()) returning id", [north.id]);
+    const { rows: [{ id }] } = await admin.query("insert into billing_disputes (workspace_id, payment_id, provider_dispute_id, state, currency, amount_minor, respond_by, opened_at) values ($1, $2, 'du_due', 'OPEN', 'USD', 1200, now() + interval '49 hours', now()) returning id", [north.id, payment.id]);
+    const last = (hours) => admin.query("update billing_disputes set respond_by = now() + make_interval(hours => $2) where id = $1", [id, hours]);
+    const reminded = () => told("DISPUTE_DUE", `${id} %`);
+    await notices.round();
+    assert.deepEqual([await told("DISPUTE", `${id} %`), await reminded()], [only(mina, billing), []], "an hour too early");
+    await last(47);
+    await notices.round();
+    assert.deepEqual(await reminded(), [], "the first notice came within the two days");
+    await admin.query("update operator_notifications set created_at = now() - interval '5 days' where kind = 'DISPUTE'");
+    await last(null);
+    await notices.round();
+    await last(-1);
+    await notices.round();
+    assert.deepEqual(await reminded(), [], "answered, or too late");
+    await last(47);
+    await Promise.all([notices.round(), app.get(Notices).round()]);
+    await notices.round();
+    assert.deepEqual(await reminded(), only(mina, billing));
+    const { items } = await read(billing);
+    assert.deepEqual([items[0].kind, items[0].label, items[0].target], ["DISPUTE_DUE", "Northwind Studio", null], "a payment without an invoice");
+    await relay.relayOnce();
+    const letter = await until("the reminder", async () => (await mail.messages(billing.email)).find(({ Subject }) => Subject.startsWith("Reminder: Disputed payment: answer by ")));
+    assert.match(letter.Text, /\$12\.00/);
+    assert.ok(letter.Text.includes("/billing?status=DISPUTED"), letter.Text);
+  });
+
   await t.test("AC-OPS-044 reading one lowers the count, reading all clears it, and what arrives meanwhile stays unread", async () => {
     const before = await read(mina);
     assert.equal(before.unread, before.items.filter(({ readAt }) => readAt === null).length);

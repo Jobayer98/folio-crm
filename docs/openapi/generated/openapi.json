@@ -56084,7 +56084,8 @@
               "DEAD_JOB",
               "WEEKLY_SUMMARY",
               "UNASSIGNED_TICKET",
-              "DISPUTE"
+              "DISPUTE",
+              "DISPUTE_DUE"
             ]
           },
           "target": {

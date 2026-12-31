@@ -5,7 +5,7 @@ import { EventHandlers, HealthRecords, OperatorDatabase, SystemEmails, mailBody,
 import { amountText } from "../billing/public.js";
 import { latestText, samplesOf, systemEmailTestDue } from "./email-templates.js";
 import { adminOrigin } from "./http.js";
-import { awaitedDispute, noticeEmailDue, noticeFor } from "./notices.js";
+import { awaitedDispute, isDispute, noticeEmailDue, noticeFor } from "./notices.js";
 import { Overview } from "./overview.js";
 import { rangeOf } from "./periods.js";
 import { issueToken } from "./sign-in.js";
@@ -49,7 +49,7 @@ export class OperatorMail implements OnModuleInit {
     if (typeof noticeId !== "string") return null;
     const { notice, title, dispute } = await this.database.run(async (tx) => {
       const notice = await noticeFor(tx, noticeId);
-      return { notice, dispute: notice?.kind === "DISPUTE" ? await awaitedDispute(tx, notice.subject) : undefined, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
+      return { notice, dispute: notice && isDispute(notice.kind) ? await awaitedDispute(tx, notice.subject) : undefined, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
     });
     const choice = "You chose to get this by email. Change that under Account settings.";
     if (notice?.kind === "INCIDENT" && title) {
@@ -59,7 +59,7 @@ export class OperatorMail implements OnModuleInit {
         ...mailBody([`${title}. Two checks in a row failed.`, { label: "Open the incident", url: `${adminOrigin()}/health?incident=${notice.subject}` }, choice]),
       };
     }
-    if (notice?.kind === "DISPUTE" && dispute?.respondBy) {
+    if (notice && dispute?.respondBy) {
       const { state, amountMinor, currency, respondBy, invoiceId } = dispute;
       const day = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "long" }).format(respondBy);
       const time = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", timeStyle: "short" }).format(respondBy);
@@ -69,7 +69,7 @@ export class OperatorMail implements OnModuleInit {
           : ["Disputed payment", "A customer objected at the bank to a payment", "Without an answer the money is lost."];
       return {
         to: notice.email,
-        subject: `${subject}: answer by ${day}`,
+        subject: `${notice.kind === "DISPUTE_DUE" ? "Reminder: " : ""}${subject}: answer by ${day}`,
         ...mailBody([
           `${what}. Amount: ${amountText(amountMinor, currency)}.`,
           `Answer in Stripe's dashboard by ${day}, ${time} UTC. ${otherwise}`,

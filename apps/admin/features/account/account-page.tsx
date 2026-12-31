@@ -205,7 +205,7 @@ function Sessions() {
 
 const notices = [
   { name: "incidents", label: "Incidents", detail: "When an incident opens or ends" },
-  { name: "disputes", label: "Disputed payments", detail: "When the bank waits for an answer. Only for those who may see billing" },
+  { name: "disputes", label: "Disputed payments", detail: "When the bank waits for an answer, and 2 days before the last day. Only for those who may see billing" },
   { name: "accessDecisions", label: "Support access decisions", detail: "When an owner approves or denies my request" },
   { name: "weeklySummary", label: "Weekly summary", detail: "Every Monday morning" },
 ] as const;

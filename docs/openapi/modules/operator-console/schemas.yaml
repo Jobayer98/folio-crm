@@ -1185,7 +1185,7 @@ OperatorNotice:
   required: [id, kind, target, label, createdAt, readAt]
   properties:
     id: {type: string, format: uuid}
-    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET, DISPUTE]}
+    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET, DISPUTE, DISPUTE_DUE]}
     target: {type: string, format: uuid, nullable: true}
     label: {type: string, nullable: true}
     createdAt: {type: string, format: date-time}

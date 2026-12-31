@@ -188,7 +188,7 @@ export const subscriptionStatistics = pgTable("subscription_statistics", {
   check("subscription_statistics_counts", sql`least(${t.trialing}, ${t.active}, ${t.pastDue}, ${t.mrrMinor}) >= 0`),
 ]);
 
-export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE"] as const;
+export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE", "DISPUTE_DUE"] as const;
 export type OperatorNoticeKind = (typeof operatorNoticeKinds)[number];
 
 /**

@@ -209,11 +209,13 @@ test("TC-OPS-009 overview and notifications in the platform admin", async (t) =>
     const { rows: [bill] } = await admin.query("select id from billing_invoices where provider_invoice_id = 'in_unpaid'");
     const { rows: [paid] } = await admin.query("insert into billing_payments (workspace_id, provider_charge_id, invoice_id, status, currency, amount_minor, occurred_at) values ($1, 'ch_disputed', $2, 'SUCCEEDED', 'USD', 118800, now() - interval '400 days') returning id", [made[2].id, bill.id]);
     const { rows: [dispute] } = await admin.query("insert into billing_disputes (workspace_id, payment_id, provider_dispute_id, state, currency, amount_minor, respond_by, opened_at) values ($1, $2, 'du_open', 'OPEN', 'USD', 118800, now() + interval '7 days', now()) returning id", [made[2].id, paid.id]);
-    await tell(bea, "DISPUTE", `${dispute.id} OPEN`, made[2].id, 0);
+    await tell(bea, "DISPUTE", `${dispute.id} OPEN`, made[2].id, 1);
+    await tell(bea, "DISPUTE_DUE", `${dispute.id} OPEN`, made[2].id, 0);
     await money.reload();
-    await money.getByRole("button", { name: "Notifications, 1 unread" }).click();
+    await money.getByRole("button", { name: "Notifications, 2 unread" }).click();
     await settled(notices(money));
     await shot(money, "notifications-dispute", {});
+    assert.equal(await notices(money).getByRole("link", { name: /Dispute still unanswered/ }).getAttribute("href"), `/billing/invoices/${bill.id}`);
     await notices(money).getByRole("link", { name: /Disputed payment, answer needed.*Contoso Field Services/s }).click();
     await money.waitForURL(`${adminOrigin}/billing/invoices/${bill.id}`);
     await money.getByText(/Without an answer the money is lost/).waitFor();

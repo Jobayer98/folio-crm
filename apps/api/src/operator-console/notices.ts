@@ -3,7 +3,7 @@ import {
   type OperatorNoticeKind, operatorBusinessLives as lives, operatorBusinesses as businesses, operatorDisputes as disputes, operatorNoticeKinds, operatorNotifications as notifications, operatorPayments as payments, operatorRoles, operatorSubscriptions as subscriptions, operators, supportRequests as tickets,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { EventHandlers, HealthRecords, JobBoard, Jobs, OperatorDatabase, Purges, failureCode, log, outbox, type StoredEvent, type Transaction } from "../platform/public.js";
 import { workspaceReactivatedEvent, workspaceSuspendedEvent } from "../tenancy/public.js";
 import type { OperatorContext } from "./sign-in.js";
@@ -15,6 +15,8 @@ const SHOWN = 30;
 const KEPT_DAYS = 90;
 const BATCH = 200;
 const DAY_MS = 86_400_000;
+/** So long before the last day for an answer to a dispute, staff are reminded. */
+const REMINDER_DAYS = 2;
 /** The summary of a week comes on Monday from this hour on, in UTC. */
 const SUMMARY_HOUR = 7;
 
@@ -29,9 +31,10 @@ const permissionFor: Record<OperatorNoticeKind, OperatorPermission> = {
   WEEKLY_SUMMARY: "businesses.view",
   UNASSIGNED_TICKET: "support.view",
   DISPUTE: "billing.view",
+  DISPUTE_DUE: "billing.view",
 };
 /** The kinds that can also come by email, and the choice behind each. */
-const preferenceFor: Partial<Record<OperatorNoticeKind, keyof OperatorPreferences>> = { INCIDENT: "incidents", DISPUTE: "disputes", WEEKLY_SUMMARY: "weeklySummary" };
+const preferenceFor: Partial<Record<OperatorNoticeKind, keyof OperatorPreferences>> = { INCIDENT: "incidents", DISPUTE: "disputes", DISPUTE_DUE: "disputes", WEEKLY_SUMMARY: "weeklySummary" };
 export const noticeEmailDue = { type: "operator-console.notice-email-due", version: 1 } as const;
 
 const kindsOf = ({ permissions }: Pick<OperatorContext, "permissions">) => operatorNoticeKinds.filter((kind) => permissions.has(permissionFor[kind]));
@@ -80,6 +83,7 @@ export class Notices implements OnModuleInit {
       businesses: () => this.console.run((tx) => newBusinesses(tx, since)),
       payments: () => this.console.run(failedPayments),
       disputes: () => this.console.run((tx) => awaitedAnswers(tx, now)),
+      reminders: () => this.console.run((tx) => answersDue(tx, now)),
       incidents: async () => {
         const { rows } = await this.console.run((tx) => this.records.incidents(tx, { offset: 0, limit: BATCH }));
         return rows.filter((row) => !row.resolvedAt || row.startedAt > since.toISOString()).map(({ id }) => ({ kind: "INCIDENT", subject: id }));
@@ -106,7 +110,7 @@ export class Notices implements OnModuleInit {
       const ids = rows.flatMap(({ businessId }) => businessId ?? []);
       const names = new Map(ids.length ? (await tx.select({ id: businesses.id, name: businesses.name }).from(businesses).where(inArray(businesses.id, ids))).map(({ id, name }) => [id, name]) : []);
       const titles = await this.records.titles(tx, rows.filter(({ kind }) => kind === "INCIDENT").map(({ subject }) => subject));
-      const disputed = rows.filter(({ kind }) => kind === "DISPUTE").map(({ subject }) => disputeOf(subject));
+      const disputed = rows.filter(({ kind }) => isDispute(kind)).map(({ subject }) => disputeOf(subject));
       const invoices = new Map(disputed.length ? (await tx.select({ id: disputes.id, invoiceId: disputes.invoiceId }).from(disputes).where(inArray(disputes.id, disputed))).map(({ id, invoiceId }) => [id, invoiceId]) : []);
       return {
         data: {
@@ -114,7 +118,7 @@ export class Notices implements OnModuleInit {
           items: rows.map(({ id, kind, subject, businessId, createdAt, readAt }) => ({
             id,
             kind,
-            target: kind === "UNASSIGNED_TICKET" ? subject : kind === "DISPUTE" ? (invoices.get(disputeOf(subject)) ?? null) : businessId ?? (kind === "INCIDENT" ? subject : null),
+            target: kind === "UNASSIGNED_TICKET" ? subject : isDispute(kind) ? (invoices.get(disputeOf(subject)) ?? null) : businessId ?? (kind === "INCIDENT" ? subject : null),
             // Null once the business was erased.
             label: businessId ? (names.get(businessId) ?? null) : kind === "INCIDENT" ? (titles.get(subject) ?? null) : kind === "DEAD_JOB" ? (subject.split(" ")[1] ?? null) : subject,
             createdAt: createdAt.toISOString(),
@@ -199,16 +203,25 @@ async function failedPayments(tx: Transaction): Promise<Fact[]> {
  * The state is part of the subject, so a question that becomes a dispute is told again.
  */
 async function awaitedAnswers(tx: Transaction, now: Date): Promise<Fact[]> {
-  const subject = sql<string>`${disputes.id}::text || ' ' || ${disputes.state}`;
-  const rows = await tx
-    .select({ businessId: payments.businessId, subject })
+  return (await waiting(tx, now, untold("DISPUTE", disputeSubject))).map((row) => ({ kind: "DISPUTE", ...row }));
+}
+/** Those whose last day is near. Whoever heard of one only within these days needs no second notice. */
+async function answersDue(tx: Transaction, now: Date): Promise<Fact[]> {
+  const lead = sql`make_interval(days => ${REMINDER_DAYS})`;
+  const toldBefore = sql`exists (select 1 from ${notifications} where ${notifications.kind} = 'DISPUTE' and ${notifications.subject} = ${disputeSubject} and ${notifications.createdAt} < ${disputes.respondBy} - ${lead})`;
+  const near = sql`${disputes.respondBy} <= ${now.toISOString()}::timestamptz + ${lead}`;
+  return (await waiting(tx, now, and(near, toldBefore, untold("DISPUTE_DUE", disputeSubject)))).map((row) => ({ kind: "DISPUTE_DUE", ...row }));
+}
+const disputeSubject = sql<string>`${disputes.id}::text || ' ' || ${disputes.state}`;
+const waiting = (tx: Transaction, now: Date, which: SQL | undefined) =>
+  tx
+    .select({ businessId: payments.businessId, subject: disputeSubject })
     .from(disputes)
     .innerJoin(payments, eq(payments.id, disputes.paymentId))
-    .where(and(inArray(disputes.state, ["OPEN", "INQUIRY"]), gt(disputes.respondBy, now), untold("DISPUTE", subject)))
+    .where(and(inArray(disputes.state, ["OPEN", "INQUIRY"]), gt(disputes.respondBy, now), which))
     .orderBy(asc(disputes.respondBy), asc(disputes.id))
     .limit(BATCH);
-  return rows.map((row) => ({ kind: "DISPUTE", ...row }));
-}
+export const isDispute = (kind: OperatorNoticeKind) => kind === "DISPUTE" || kind === "DISPUTE_DUE";
 const disputeOf = (subject: string) => subject.split(" ")[0] ?? "";
 
 /** The dispute behind a notice, as long as it is in the state that was told and still waits for an answer. */
