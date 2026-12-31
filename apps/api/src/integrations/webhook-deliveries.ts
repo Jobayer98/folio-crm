@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import type { ListWebhookDeliveriesQuery, WebhookEvent } from "@folio/contracts/integrations";
 import { webhookDeliveries as deliveries, webhookSubscriptions as subscriptions } from "@folio/database/schema/integrations";
-import { and, asc, desc, eq, inArray, lt, lte, notExists, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, lt, lte, notExists, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
@@ -14,6 +14,7 @@ import {
   Participants,
   Purges,
   RateLimiter,
+  RunLater,
   SafeHttp,
   SafeHttpError,
   SealedSecretHolders,
@@ -39,6 +40,13 @@ const CLAIM_SECONDS = 60;
 const TIMEOUT_MS = 10_000;
 /** How long one job sends for one webhook before others get its place. */
 const RUN_MS = 30_000;
+/**
+ * How many of a worker's few job slots webhooks may hold, and one workspace's: receivers decide how long a job takes,
+ * and reminders and other customers' webhooks must not wait for slow ones.
+ */
+const SLOTS = 3;
+const WORKSPACE_SLOTS = 2;
+const TURN_SECONDS = 2;
 const SWEEP_SECONDS = 15;
 const SWEEP_BATCH = 500;
 /** An earlier event of the record is still on its way through the outbox. */
@@ -83,6 +91,9 @@ const soon = (seconds: number) => sql`statement_timestamp() + make_interval(secs
  */
 @Injectable()
 export class WebhookDeliveries implements OnModuleInit {
+  /** The workspaces of the jobs this process runs now, one entry for each job. */
+  private readonly running: string[] = [];
+
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(SafeHttp) private readonly http: SafeHttp,
@@ -96,7 +107,7 @@ export class WebhookDeliveries implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.jobs.handle({ name: WEBHOOK_JOB, run: (data) => this.deliver(data as WebhookJob) });
+    this.jobs.handle({ name: WEBHOOK_JOB, run: (data) => this.runJob(data as WebhookJob) });
     this.jobs.every({ name: "integrations.webhook-sweep", everySeconds: SWEEP_SECONDS, run: () => this.sweep() });
     this.purges.register({ name: "integrations.webhook-deliveries", purgeExpired: (limit) => this.purgeExpired(limit) });
     this.participants.register(SealedSecretHolders, {
@@ -129,6 +140,18 @@ export class WebhookDeliveries implements OnModuleInit {
       // A full batch with held workspaces in it may hide other webhooks behind them.
       if (waiting.size === 0 || due.length < SWEEP_BATCH) return;
       for (const workspaceId of waiting) held.add(workspaceId);
+    }
+  }
+
+  /** `deliver` when a slot is free; otherwise the job gives up its place and comes back. */
+  private async runJob(job: WebhookJob) {
+    const { workspaceId } = job;
+    if (this.running.length >= SLOTS || this.running.filter((one) => one === workspaceId).length >= WORKSPACE_SLOTS) throw new RunLater(TURN_SECONDS);
+    this.running.push(workspaceId);
+    try {
+      await this.deliver(job);
+    } finally {
+      this.running.splice(this.running.indexOf(workspaceId), 1);
     }
   }
 
@@ -208,6 +231,19 @@ export class WebhookDeliveries implements OnModuleInit {
    */
   private claim({ workspaceId, subscriptionId }: WebhookJob): Promise<Claim | "NOTHING_DUE" | "NOT_YET"> {
     const earlier = alias(deliveries, "earlier");
+    const undelivered = (tx: Transaction) =>
+      tx
+        .select({ one: sql`1` })
+        .from(earlier)
+        .where(
+          and(
+            eq(earlier.workspaceId, deliveries.workspaceId),
+            eq(earlier.subscriptionId, deliveries.subscriptionId),
+            eq(earlier.recordId, deliveries.recordId),
+            eq(earlier.status, "PENDING"),
+            sql`(${earlier.occurredAt}, ${earlier.eventId}) < (${deliveries.occurredAt}, ${deliveries.eventId})`,
+          ),
+        );
     return this.database.run({ workspaceId }, async (tx) => {
       const [webhook] = await tx
         .select({ url: subscriptions.url, status: subscriptions.status, ...sealedColumns })
@@ -224,27 +260,18 @@ export class WebhookDeliveries implements OnModuleInit {
             eq(deliveries.subscriptionId, subscriptionId),
             eq(deliveries.status, "PENDING"),
             lte(deliveries.nextAttemptAt, now),
-            notExists(
-              tx
-                .select({ one: sql`1` })
-                .from(earlier)
-                .where(
-                  and(
-                    eq(earlier.workspaceId, deliveries.workspaceId),
-                    eq(earlier.subscriptionId, deliveries.subscriptionId),
-                    eq(earlier.recordId, deliveries.recordId),
-                    eq(earlier.status, "PENDING"),
-                    sql`(${earlier.occurredAt}, ${earlier.eventId}) < (${deliveries.occurredAt}, ${deliveries.eventId})`,
-                  ),
-                ),
-            ),
+            notExists(undelivered(tx)),
           ),
         )
         .orderBy(asc(deliveries.occurredAt), asc(deliveries.eventId))
         .limit(1)
         .for("update", { of: deliveries, skipLocked: true });
       if (!delivery?.recordId || !delivery.recordType) return "NOTHING_DUE";
-      const early = await earlierEventWaits(tx, workspaceId, { id: delivery.eventId, recordId: delivery.recordId }, this.sources.handlersOf(delivery.recordType));
+      // The outbox first, then the deliveries once more: an earlier event that left the outbox after the search above has
+      // its delivery by now, and would be in neither.
+      const early =
+        (await earlierEventWaits(tx, workspaceId, { id: delivery.eventId, recordId: delivery.recordId }, this.sources.handlersOf(delivery.recordType))) ||
+        (await tx.select({ id: deliveries.id }).from(deliveries).where(and(this.pending(workspaceId, delivery.id), exists(undelivered(tx))))).length > 0;
       await tx
         .update(deliveries)
         .set({ nextAttemptAt: soon(early ? ORDER_WAIT_SECONDS : CLAIM_SECONDS) })

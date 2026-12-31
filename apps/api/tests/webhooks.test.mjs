@@ -14,7 +14,7 @@ import { FAILING_LIMIT_MS, MAX_FAILURES, RETRY_DELAYS_MS, afterFailure, answerEr
 import { ConnectionSubjects } from "../dist/integrations/subjects.js";
 import { WebhookSources } from "../dist/integrations/webhook-sources.js";
 import { MAX_WEBHOOKS, WebhookSubscriptions } from "../dist/integrations/webhook-subscriptions.js";
-import { NotificationSubjects, Participants, SafeHttp, SafeHttpError, earlierEventWaits } from "../dist/platform/public.js";
+import { NotificationSubjects, Participants, SafeHttp, RunLater, SafeHttpError, earlierEventWaits, isDeniedAddress } from "../dist/platform/public.js";
 import { NotificationFanout } from "../dist/notifications/fanout.js";
 import { RecordWebhooks } from "../dist/public-api/webhooks.js";
 import { publicDeal } from "../dist/public-api/views.js";
@@ -322,10 +322,11 @@ function deliverer(answers, { request, held = false, events, read } = {}) {
   };
   const entitlements = { isHeld: async () => held, heldAmong: async (ids) => new Set(held ? ids : []) };
   const jobs = [];
+  const handled = [];
   const service = new WebhookDeliveries(
-    script.database, http, vault, entitlements, { limit: async () => undefined }, { handle: () => undefined, every: (job) => jobs.push(job) }, { register: () => undefined }, new Participants(), parts.sources,
+    script.database, http, vault, entitlements, { limit: async () => undefined }, { handle: (one) => handled.push(one), every: (job) => jobs.push(job) }, { register: () => undefined }, new Participants(), parts.sources,
   );
-  return { script, sent, service, ...parts };
+  return { script, sent, service, handled, ...parts };
 }
 const claimable = (row = pendingRow(), subscription = "ACTIVE") => [
   [/select "url", "status", "key_version"/, [[address, subscription, ...sealedRow]]],
@@ -414,6 +415,56 @@ test("TC-INT-013 AC-INT-032 the 50th failure pauses once, with an audit entry an
   const already = deliverer([locked(50, "PAUSED"), ...claimable()], { request: answer(500) });
   await already.service.deliver(job);
   assert.equal(already.script.all(/insert into "(audit_logs|outbox_events)"/).length, 0, "an attempt that ended after the pause tells nobody again");
+});
+
+test("TC-INT-013 AC-INT-031 an earlier event that left the outbox during the claim is not overtaken", async () => {
+  // Neither pending at the first look nor in the outbox at the second: its delivery was written in between.
+  const between = [/select "id" from "webhook_deliveries" where .* exists \(select 1 from "webhook_deliveries" "earlier"/s, [[delivery]], true];
+  const { script, sent, service } = deliverer([between, locked(), ...claimable()], { request: answer(200) });
+  await service.deliver(job);
+  assert.equal(sent.length, 0);
+  const order = script.asked.map(({ sql }) => sql);
+  const outbox = order.findIndex((sql) => /from "outbox_events" o/.test(sql));
+  const again = order.findIndex((sql) => /^select "id" from "webhook_deliveries" where/.test(sql));
+  assert.ok(outbox >= 0 && again > outbox, "the outbox is asked first, or the gap stays open");
+  assert.match(order[again], /\("earlier"\."occurred_at", "earlier"\."event_id"\) < \("webhook_deliveries"\."occurred_at", "webhook_deliveries"\."event_id"\)/);
+  const [moved] = script.all(/update "webhook_deliveries" set "next_attempt_at"/);
+  assert.ok(moved.params.includes(5), "it is looked at again in seconds");
+});
+
+test("TC-INT-013 slow webhooks never hold every job slot, nor one workspace all of the webhooks'", async () => {
+  const { service, handled } = deliverer([], {});
+  service.onModuleInit();
+  const [{ run }] = handled;
+  const ends = [];
+  service.deliver = () => new Promise((resolve, reject) => ends.push({ resolve, reject }));
+  const of = (workspaceId, n) => run({ workspaceId, subscriptionId: id(n) });
+  const later = (error) => error instanceof RunLater && error.seconds > 0;
+  const [first, second] = [of(workspace, 60), of(workspace, 61)];
+  await assert.rejects(of(workspace, 62), later, "a third of one workspace");
+  const other = of(id(70), 63);
+  await assert.rejects(of(id(71), 64), later, "a fourth in all, of five slots");
+  assert.equal(ends.length, 3);
+  ends[0].reject(new Error("failed"));
+  await assert.rejects(first, /failed/);
+  const next = of(workspace, 62);
+  assert.equal(ends.length, 4, "a job that failed gives its slot back");
+  for (const { resolve } of ends) resolve();
+  await Promise.all([second, other, next]);
+});
+
+test("TC-INT-013 AC-INT-029 a name that is slow to resolve ends within the limit, and tunnelled private addresses are denied", async () => {
+  const slow = new SafeHttp({ client: {} }, { resolve: () => new Promise(() => undefined) });
+  const alive = setTimeout(() => undefined, 5000);
+  try {
+    await assert.rejects(slow.assertAllowed({ ...webhookEndpoint("w", address), timeoutMs: 20 }, address), (error) => error instanceof SafeHttpError && error.code === "TIMEOUT");
+  } finally {
+    clearTimeout(alive);
+  }
+  for (const bad of ["2002:7f00:1::", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "64:ff9b:1::a00:1", "fec0::1", "::ffff:10.0.0.1", "64:ff9b::a9fe:a9fe"]) assert.equal(isDeniedAddress(bad), true, bad);
+  for (const good of ["2606:4700::1111", "2001:4860:4860::8888", "93.184.216.34"]) assert.equal(isDeniedAddress(good), false, good);
+  const { service } = manager([], { resolve: async () => { throw new SafeHttpError("TIMEOUT"); } });
+  await assert.rejects(service.create(actor, {}, input, randomUUID()), refused(400, "INVALID_INPUT"));
 });
 
 test("TC-INT-013 what is not sent is not an attempt", async () => {

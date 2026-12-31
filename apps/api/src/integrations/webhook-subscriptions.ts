@@ -171,7 +171,7 @@ export class WebhookSubscriptions {
       await this.http.assertAllowed(webhookEndpoint("webhook-check", url), url);
     } catch (error) {
       if (!(error instanceof SafeHttpError)) throw error;
-      throw badUrl(error.code === "UPSTREAM_ERROR" ? "This address could not be found. Check its spelling." : "Use a public address that Folio can reach.");
+      throw badUrl(error.code === "UPSTREAM_ERROR" || error.code === "TIMEOUT" ? "This address could not be found. Check its spelling." : "Use a public address that Folio can reach.");
     }
   }
 

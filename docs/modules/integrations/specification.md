@@ -474,6 +474,7 @@ An Admin gives Folio a web address and picks events ("lead created", "deal won")
 | Not an attempt | A `Retry-After` (429, 503) or an open circuit moves the event's time; it does not count as another failure |
 | Test | `webhook.test` works on a paused webhook, is logged and counts for nothing; 10 in 10 minutes for each member |
 | Secret | `whsec_` and 256 random bits, once in the creation answer; the HMAC key is that text. No rotation: delete and create again |
+| Fair share | Webhooks use at most 3 of a worker's 5 job slots, and one workspace 2 of them, so that slow receivers delay neither reminders nor other workspaces |
 | Address | HTTPS, a domain name, the standard port, no user name or fragment. Audit log, notifications and server log show the host only, because the path often gives access |
 | Limit | The plan's `api_keys` number, counted for webhooks apart from keys; 10 without a plan (409 `WEBHOOK_LIMIT`) |
 | Held workspace | Nothing is sent while the workspace is suspended, locked or without the API module; it waits. Delete works while locked |
