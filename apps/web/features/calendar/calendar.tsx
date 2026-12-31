@@ -19,6 +19,7 @@ import { failureMessage, failureReference, failureScope, useMembers, useMembersh
 import { calendarApi, type Meeting } from "./api";
 import { CalendarGrid, type CalendarData } from "./calendar-grid";
 import { CalendarSkeleton, CalendarToolbarSkeleton } from "./calendar-skeleton";
+import { ConnectedCalendars } from "./connected-calendars";
 import { calendarPage, meetingFailure, targetPath } from "./labels";
 import { MeetingDetails, OutcomeButtons } from "./meeting-details";
 import { MeetingDialog, type Colleague } from "./meeting-dialog";
@@ -32,7 +33,7 @@ const OUTCOME_DAYS = 43;
 /** How many of them are listed at a time; the rest follow as these are done. */
 const OUTCOMES_LISTED = 5;
 
-/** Meetings by day, week and month, of the reader, a colleague or a team; and the reader's own working hours. */
+/** Meetings by day, week and month, of the reader, a colleague or a team; the reader's own working hours; and the calendars they linked. */
 export function Calendar() {
   const workspaceId = useWorkspaceId();
   const { identity } = useSession();
@@ -51,7 +52,8 @@ export function Calendar() {
   const zone = settings.data?.timezone;
   const nowWall = zone ? toZonedInput(now, zone) : null;
   const today = nowWall?.slice(0, 10) ?? null;
-  const tab = params.get("tab") === "hours" ? "hours" : "calendar";
+  const asks = params.get("tab");
+  const tab = asks === "hours" || asks === "connected" ? asks : "calendar";
   const view = readView(params.get("view"));
   const day = today && readDay(params.get("date"), today);
   const who = params.get("who") ?? "";
@@ -71,6 +73,13 @@ export function Calendar() {
   const [canceling, setCanceling] = useState<Meeting | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
+
+  // Takes only the provider's answer out of the address, so the tab stays.
+  const returned = useCallback(() => {
+    const next = new URLSearchParams(window.location.search);
+    next.delete("connected");
+    setUrl(`${pathname}?${next}`, "replace");
+  }, [pathname]);
 
   if (me && !allowed) return <HiddenPage />;
 
@@ -117,7 +126,7 @@ export function Calendar() {
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader title={calendarPage.title} description={calendarPage.description} actions={canWrite && zone && newMeeting} />
-      <Tabs idPrefix="calendar" label="Calendar sections" tabs={calendarPage.tabs} value={tab} onChange={(next) => go({ tab: next === "hours" ? "hours" : null })} />
+      <Tabs idPrefix="calendar" label="Calendar sections" tabs={calendarPage.tabs} value={tab} onChange={(next) => go({ tab: next === "calendar" ? null : next, connected: null, error: null })} />
 
       {tab === "hours" ? (
         <div role="tabpanel" id="calendar-panel-hours" aria-labelledby="calendar-tab-hours">
@@ -125,6 +134,14 @@ export function Calendar() {
             <ErrorState message={failureMessage(blocking.error)} requestId={failureReference(blocking.error)} onRetry={() => void blocking.refetch()} />
           ) : (
             <WorkingHours workspaceId={workspaceId} canWrite={canWrite} onSaved={setToast} />
+          )}
+        </div>
+      ) : tab === "connected" ? (
+        <div role="tabpanel" id="calendar-panel-connected" aria-labelledby="calendar-tab-connected">
+          {blocking ? (
+            <ErrorState message={failureMessage(blocking.error)} requestId={failureReference(blocking.error)} onRetry={() => void blocking.refetch()} />
+          ) : (
+            <ConnectedCalendars workspaceId={workspaceId} zone={me && zone} canWrite={canWrite} justConnected={params.has("connected")} onReturned={returned} onDone={setToast} />
           )}
         </div>
       ) : (

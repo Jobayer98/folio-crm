@@ -99,6 +99,23 @@ export function WorkingHoursSkeleton() {
   );
 }
 
+export function ConnectedCalendarsSkeleton() {
+  return (
+    <div aria-hidden="true" className={cn(card, "grid max-w-work overflow-hidden")}>
+      {times(2).map((row) => (
+        <div key={row} className="flex items-center gap-4 border-t border-border-subtle px-4 py-3 first:border-t-0">
+          <Skeleton className="size-8" />
+          <div className="grid min-w-0 flex-1">
+            <TextSkeleton className="w-48 max-w-full" />
+            <TextSkeleton line="h-4" className="w-32" />
+          </div>
+          <ControlSkeleton className="w-24" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** What replaces the page area at once when the link is followed. */
 export function CalendarPageSkeleton() {
   return (

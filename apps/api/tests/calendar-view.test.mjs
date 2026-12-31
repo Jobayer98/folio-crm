@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
+import { calendarHealths } from "@folio/contracts/calendar";
 
 // The web app's calendar arithmetic. These files import nothing, so they run here without a browser or a build.
 const load = async (path) => {
@@ -11,6 +12,7 @@ const load = async (path) => {
 const { addDays, addMinutes, daysOf, endWall, hoursShown, lanes, rangeTitle, readDay, readView, readWhose, step, stretchOn, suggestedStart, timeEdited, weekdayOf } = await load("calendar/range.ts");
 const { fromZonedInput, toZonedInput } = await load("engagement/time.ts");
 const { webAddress } = await load("calendar/web-address.ts");
+const { linkState } = await load("calendar/link-state.ts");
 
 test("TC-CAL-005 AC-CAL-013 the views show whole weeks from Monday", () => {
   assert.equal(weekdayOf("2026-12-14"), 1);
@@ -108,4 +110,17 @@ test("TC-CAL-005 a meeting keeps its instant when only other fields are edited",
 test("TC-CAL-005 only web addresses become links", () => {
   assert.equal(webAddress("https://meet.example.test/abc"), "https://meet.example.test/abc");
   for (const text of ["javascript:alert(1)", "data:text/html,x", "12 Mill Lane", "https://", "see https://x.test", "https://a.test b", "//evil.test"]) assert.equal(webAddress(text), null, text);
+});
+
+test("TC-CAL-003 AC-CAL-014 a linked calendar says how it is doing, and what the member can do", () => {
+  const state = (health, lastErrorCode = null) => linkState({ health, lastErrorCode });
+  const labels = calendarHealths.map((health) => state(health).label);
+  assert.equal(new Set(labels).size, calendarHealths.length, "every state has words of its own");
+  assert.equal(state("OK").detail, null);
+  assert.match(state("DELAYED", "PROVIDER_UNAVAILABLE").detail, /keeps trying/);
+  assert.match(state("DELAYED", "PROVIDER_DISABLED").detail, /switched this provider off/);
+  assert.match(state("NEEDS_REAUTH", "GRANT_REFUSED").detail, /Reconnect/);
+  assert.equal(state("OK", "EVENT_REFUSED").label, "Partly synced");
+  assert.equal(state("NEEDS_REAUTH", "EVENT_REFUSED").label, "Reconnect needed", "the larger problem comes first");
+  assert.equal(state("LATER").label, "Unknown", "a state this page does not know yet breaks nothing");
 });

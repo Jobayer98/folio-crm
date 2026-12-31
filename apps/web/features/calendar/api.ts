@@ -7,10 +7,14 @@ export type MeetingList = Schema["MeetingListResponse"];
 export type Availability = Schema["Availability"];
 export type CreateMeetingBody = Omit<Schema["CreateMeetingInput"], "reminderMinutes" | "inviteCustomer"> & Partial<Pick<Schema["CreateMeetingInput"], "reminderMinutes" | "inviteCustomer">>;
 export type MeetingChanges = Omit<Schema["UpdateMeetingInput"], "expectedVersion">;
+export type CalendarConnection = Schema["CalendarConnection"];
+export type CalendarProvider = Schema["CalendarProvider"];
+export type CalendarConnections = Schema["CalendarConnectionListResponse"];
 export type Outcome = Schema["MeetingOutcomeInput"]["outcome"];
 
 const base = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/meetings`;
 const hours = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/members/me/availability`;
+const linked = (workspaceId: string) => `/api/v1/workspaces/${workspaceId}/calendar-connections`;
 
 /** Meetings and the member's own working hours through the shared workspace transport. */
 export const calendarApi = {
@@ -30,4 +34,11 @@ export const calendarApi = {
   hours: (workspaceId: string, signal?: AbortSignal) => request<Schema["AvailabilityResponse"]>(hours(workspaceId), { signal }).then((r) => r.data),
   setHours: (workspaceId: string, body: Schema["SetAvailabilityInput"]) =>
     request<Schema["AvailabilityResponse"]>(hours(workspaceId), { method: "PUT", body }).then((r) => r.data),
+  connections: (workspaceId: string, signal?: AbortSignal) => request<CalendarConnections>(linked(workspaceId), { signal }),
+  connectCalendar: (workspaceId: string, provider: string) =>
+    request<Schema["CalendarConnectionStartResponse"]>(`${linked(workspaceId)}/connect`, { method: "POST", body: { provider } }).then((r) => r.data),
+  reauthorizeCalendar: (workspaceId: string, { id, version }: CalendarConnection) =>
+    request<Schema["CalendarConnectionStartResponse"]>(`${linked(workspaceId)}/${id}/reauthorize`, { method: "POST", body: { expectedVersion: version } }).then((r) => r.data),
+  disconnectCalendar: (workspaceId: string, { id, version }: CalendarConnection) =>
+    request<CalendarConnections>(`${linked(workspaceId)}/${id}/disconnect`, { method: "POST", body: { expectedVersion: version } }),
 };

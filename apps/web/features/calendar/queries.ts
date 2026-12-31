@@ -1,12 +1,13 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../tenancy/public";
-import { calendarApi, type Availability, type Meeting } from "./api";
+import { calendarApi, type Availability, type CalendarConnection, type Meeting } from "./api";
 import type { Whose } from "./range";
 
 // Keys start with the identity and the workspace, like Tenancy's, so a workspace or identity change drops them.
 const meetingsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "meetings"] as const;
 const hoursKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "availability"] as const;
+const linkedKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "calendar-connections"] as const;
 
 /** The meetings of a stretch of time. Read again on every visit: others schedule and move them too. */
 export function useMeetings(workspaceId: string, range: { from: string; to: string; whose: Whose } | null, enabled: boolean) {
@@ -51,5 +52,29 @@ export function useSaveWorkingHours(workspaceId: string) {
   return useMutation({
     mutationFn: (hours: Availability) => calendarApi.setHours(workspaceId, hours),
     onSuccess: (saved) => client.setQueryData(hoursKey(identity.id, workspaceId), saved),
+  });
+}
+
+/** The reader's linked calendars. Read every few seconds only while a new one waits for its first sync. */
+export function useCalendarConnections(workspaceId: string) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: linkedKey(identity.id, workspaceId),
+    queryFn: ({ signal }) => calendarApi.connections(workspaceId, signal),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) => (state.data?.data.some((one) => one.health === "CONNECTING") ? 5_000 : false),
+  });
+}
+
+/** Also after a refusal the list is read again: the calendar may have changed in another tab. Its busy times go too. */
+export function useDisconnectCalendar(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (calendar: CalendarConnection) => calendarApi.disconnectCalendar(workspaceId, calendar),
+    onSuccess: (left) => client.setQueryData(linkedKey(identity.id, workspaceId), left),
+    onSettled: () =>
+      Promise.all([client.invalidateQueries({ queryKey: linkedKey(identity.id, workspaceId) }), client.invalidateQueries({ queryKey: meetingsKey(identity.id, workspaceId) })]),
   });
 }

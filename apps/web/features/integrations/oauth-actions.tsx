@@ -54,7 +54,10 @@ export function ReturnBanner() {
         aria-label="Dismiss"
         onClick={() => {
           setCode(null);
-          router.replace(pathname);
+          // Where the page keeps its tab in the address, it stays on it.
+          const rest = new URLSearchParams(window.location.search);
+          rest.delete("error");
+          router.replace(rest.size > 0 ? `${pathname}?${rest}` : pathname);
         }}
       >
         <X aria-hidden="true" />

@@ -8,6 +8,7 @@ export const calendarPage = {
   tabs: [
     { id: "calendar", label: "Calendar" },
     { id: "hours", label: "Working hours" },
+    { id: "connected", label: "Connected calendars" },
   ],
   views: [
     { value: "day", label: "Day" },
