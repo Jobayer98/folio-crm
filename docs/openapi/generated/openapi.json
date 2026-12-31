@@ -29955,6 +29955,607 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "listWebhooks",
+        "summary": "List the workspace's webhooks, newest first",
+        "description": "Workspace-scoped read for integrations.manage (Owner and Admin): an address often gives access by itself. Not paged, because a workspace has at most limit webhooks. availableEvents are the events this server can send now. Never returns a signing secret.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The webhooks.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscriptionListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "createWebhook",
+        "summary": "Create a webhook; its signing secret is shown once",
+        "description": "Workspace-scoped command for integrations.manage (Owner and Admin). url is a public https address on the standard port, by domain name, without a user name, password or fragment; a name that leads to a private system or nowhere is 400 INVALID_INPUT. events holds at least one of availableEvents. A workspace has at most 10 webhooks (409 WEBHOOK_LIMIT), or its plan's number (402 PLAN_LIMIT). Folio sends events that happen from now on, each signed with the secret in Folio-Signature: t=unix seconds,v1=hex HMAC-SHA256 of \"t.body\". A repeat with the same Idempotency-Key returns the webhook with signingSecret null. Audited as webhook.created with the host only. Requires the configured Origin and CSRF proof. JSON only, no query parameters.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookSubscriptionInput"
+              },
+              "example": {
+                "url": "https://hooks.example.com/folio",
+                "events": [
+                  "lead.created",
+                  "deal.won"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The webhook, and its signing secret once.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscriptionCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}": {
+      "patch": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "updateWebhook",
+        "summary": "Change a webhook's address or events",
+        "description": "Workspace-scoped command for integrations.manage (Owner and Admin). Send url, events or both, under the rules of createWebhook; events is the whole new list. What still waits goes to the new address. The secret does not change. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.updated. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebhookSubscriptionInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "events": [
+                  "deal.won"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed webhook.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "deleteWebhook",
+        "summary": "Delete a webhook with its log; it stops at once",
+        "description": "Workspace-scoped command for integrations.manage (Owner and Admin). Removes the webhook, its secret, its log and what still waits; it cannot be undone. Also possible while the workspace is locked. Audited as webhook.deleted. Requires the configured Origin and CSRF proof. No body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/test": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "testWebhook",
+        "summary": "Send a signed test message now and return how it went",
+        "description": "Workspace-scoped command for integrations.manage (Owner and Admin). Sends one webhook.test message about no record, also to a paused webhook, and waits for the answer. A refusal by the address is a 200 with delivered false. It is in the log and does not count as a failure. 10 tests in 10 minutes for each member. Requires the configured Origin and CSRF proof. No body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How the test went.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/resume": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "resumeWebhook",
+        "summary": "Start a paused webhook again, from its oldest undelivered event",
+        "description": "Workspace-scoped command for integrations.manage (Owner and Admin). Everything undelivered of the last 30 days is sent now, each record's events in order. A webhook that is not paused is 409 WEBHOOK_NOT_PAUSED; a stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.resumed. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookVersionInput"
+              },
+              "example": {
+                "expectedVersion": 3
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The active webhook.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "operationId": "listWebhookAttempts",
+        "summary": "List a webhook's delivery attempts of the last 30 days, newest first",
+        "description": "Workspace-scoped read for integrations.manage (Owner and Admin). One entry for each attempt, and a PENDING one for the next attempt of an event. Never the message itself. A record's name is the current one and only for a reader who can see the record. nextCursor continues the same filter and is null on the last page; a cursor of another workspace, webhook or filter is 400. A webhook of another workspace is 404.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/WebhookId"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "DELIVERED",
+                "FAILED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of attempts.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookDeliveryListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/integrations/providers": {
       "get": {
         "tags": [
@@ -64064,6 +64665,436 @@
           }
         }
       },
+      "WebhookSubscription": {
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "events",
+          "status",
+          "failureCount",
+          "pausedAt",
+          "lastAttemptAt",
+          "lastStatusCode",
+          "lastErrorCode",
+          "createdBy",
+          "createdAt",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "lead.created",
+                "lead.converted",
+                "contact.created",
+                "deal.created",
+                "deal.stage-changed",
+                "deal.won",
+                "deal.lost",
+                "ticket.created",
+                "meeting.booked",
+                "invoice.paid"
+              ]
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ],
+            "description": "PAUSED after a day of failures or 50 in a row, until it is resumed."
+          },
+          "failureCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Failed attempts in a row since the last success."
+          },
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The last attempt to deliver an event; tests do not count."
+          },
+          "lastStatusCode": {
+            "type": "integer",
+            "nullable": true,
+            "description": "What the address answered then; null when it did not answer."
+          },
+          "lastErrorCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why that attempt failed; null when it was delivered."
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/IntegrationCreator"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "WebhookSubscriptionListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "limit",
+          "availableEvents"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookSubscription"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many webhooks the workspace can have."
+          },
+          "availableEvents": {
+            "type": "array",
+            "description": "The events this server can send now.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "lead.created",
+                "lead.converted",
+                "contact.created",
+                "deal.created",
+                "deal.stage-changed",
+                "deal.won",
+                "deal.lost",
+                "ticket.created",
+                "meeting.booked",
+                "invoice.paid"
+              ]
+            }
+          }
+        }
+      },
+      "CreateWebhookSubscriptionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "events"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "A public https address on the standard port, by domain name."
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "lead.created",
+                "lead.converted",
+                "contact.created",
+                "deal.created",
+                "deal.stage-changed",
+                "deal.won",
+                "deal.lost",
+                "ticket.created",
+                "meeting.booked",
+                "invoice.paid"
+              ]
+            }
+          }
+        }
+      },
+      "WebhookSubscriptionCreated": {
+        "type": "object",
+        "required": [
+          "webhook",
+          "signingSecret"
+        ],
+        "properties": {
+          "webhook": {
+            "$ref": "#/components/schemas/WebhookSubscription"
+          },
+          "signingSecret": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable."
+          }
+        }
+      },
+      "WebhookSubscriptionCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookSubscriptionCreated"
+          }
+        }
+      },
+      "UpdateWebhookSubscriptionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "description": "Send url, events or both.",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "A public https address on the standard port, by domain name."
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "lead.created",
+                "lead.converted",
+                "contact.created",
+                "deal.created",
+                "deal.stage-changed",
+                "deal.won",
+                "deal.lost",
+                "ticket.created",
+                "meeting.booked",
+                "invoice.paid"
+              ]
+            }
+          }
+        }
+      },
+      "WebhookSubscriptionResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookSubscription"
+          }
+        }
+      },
+      "WebhookTestResult": {
+        "type": "object",
+        "required": [
+          "delivered",
+          "statusCode",
+          "errorCode",
+          "durationMs"
+        ],
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "type": "integer",
+            "nullable": true
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT."
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "WebhookTestResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WebhookTestResult"
+          }
+        }
+      },
+      "WebhookVersionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "required": [
+          "id",
+          "eventId",
+          "event",
+          "record",
+          "attempt",
+          "status",
+          "statusCode",
+          "errorCode",
+          "durationMs",
+          "occurredAt",
+          "attemptedAt",
+          "nextAttemptAt"
+        ],
+        "description": "One attempt, or the next one while it waits. Never the message.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The message's id, the same at every attempt."
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "lead.created",
+              "lead.converted",
+              "contact.created",
+              "deal.created",
+              "deal.stage-changed",
+              "deal.won",
+              "deal.lost",
+              "ticket.created",
+              "meeting.booked",
+              "invoice.paid",
+              "webhook.test"
+            ]
+          },
+          "record": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "type",
+              "id",
+              "name"
+            ],
+            "description": "The record the event is about, with its name now (null when it is gone). Null for a test.",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "DELIVERED",
+              "FAILED"
+            ],
+            "description": "PENDING: the next attempt, not made yet."
+          },
+          "statusCode": {
+            "type": "integer",
+            "nullable": true
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT."
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the event happened."
+          },
+          "attemptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "For PENDING: not before then."
+          }
+        }
+      },
+      "WebhookDeliveryListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "nextCursor"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookDelivery"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "IntegrationProvider": {
         "type": "object",
         "required": [
@@ -67824,7 +68855,8 @@
               "conversation",
               "automation-step",
               "automation-rule",
-              "quote"
+              "quote",
+              "webhook"
             ]
           },
           "id": {
@@ -71203,6 +72235,15 @@
       },
       "ApiKeyId": {
         "name": "apiKeyId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WebhookId": {
+        "name": "webhookId",
         "in": "path",
         "required": true,
         "schema": {

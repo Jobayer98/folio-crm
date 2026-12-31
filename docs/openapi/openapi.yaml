@@ -635,6 +635,16 @@ paths:
     $ref: "./modules/integrations/paths.yaml#/apiKeys"
   "/api/v1/workspaces/{workspaceId}/api-keys/{apiKeyId}/revoke":
     $ref: "./modules/integrations/paths.yaml#/revokeApiKey"
+  "/api/v1/workspaces/{workspaceId}/webhooks":
+    $ref: "./modules/integrations/paths.yaml#/webhooks"
+  "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}":
+    $ref: "./modules/integrations/paths.yaml#/webhook"
+  "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/test":
+    $ref: "./modules/integrations/paths.yaml#/testWebhook"
+  "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/resume":
+    $ref: "./modules/integrations/paths.yaml#/resumeWebhook"
+  "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries":
+    $ref: "./modules/integrations/paths.yaml#/webhookDeliveries"
   "/api/v1/workspaces/{workspaceId}/integrations/providers":
     $ref: "./modules/integrations/paths.yaml#/providers"
   "/api/v1/workspaces/{workspaceId}/integrations/connections":

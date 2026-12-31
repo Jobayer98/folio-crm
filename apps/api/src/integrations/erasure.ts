@@ -6,6 +6,8 @@ import {
   integrationCredentials as credentialRows,
   integrationOauthStates as states,
   integrationSyncRuns as runs,
+  webhookDeliveries,
+  webhookSubscriptions,
 } from "@folio/database/schema/integrations";
 import { eq, sql } from "drizzle-orm";
 import { Database, ErasurePurgers, Participants, failureCode, log, type Transaction } from "../platform/public.js";
@@ -15,7 +17,7 @@ import { IntegrationProviders } from "./registry.js";
 export const INTEGRATIONS_ERASURE = "integrations.workspace";
 
 /** Children before parents: every table here references the connections table or the workspace only. */
-const tables = [apiKeys, runs, states, credentialRows, routes, connections] as const;
+const tables = [webhookDeliveries, webhookSubscriptions, apiKeys, runs, states, credentialRows, routes, connections] as const;
 
 /**
  * Integrations' part of a workspace's erasure (BR-INT-011, AC-INT-020). First, outside any transaction, each

@@ -8,7 +8,10 @@ import { RedisConnection } from "./redis.js";
 /** One provider's API, declared in code by the adapter that calls it. */
 export interface ProviderEndpoint {
   provider: string;
-  /** Exact hosts; a leading `*.` matches exactly one subdomain level. Never from user input (BR-PLT-009). */
+  /**
+   * Exact hosts; a leading `*.` matches exactly one subdomain level. Never from user input (BR-PLT-009), except a
+   * webhook's own address (BR-INT-021): there the check of the resolved address is what keeps private systems out.
+   */
   allowedHosts: readonly string[];
   /** Default 1 MiB, at most 25 MiB. */
   maxResponseBytes?: number;
@@ -17,6 +20,8 @@ export interface ProviderEndpoint {
   followSameHostRedirects?: boolean;
   /** Token bucket per connection: requests per minute. Without it, only a provider's Retry-After pauses calls. */
   ratePerMinute?: number;
+  /** The path itself gives access, as in many webhook addresses: the log names the host only. */
+  privatePath?: boolean;
 }
 
 export interface SafeRequest {
@@ -120,6 +125,8 @@ function loggedPath(url: URL) {
     .join("/");
 }
 
+const routeOf = (endpoint: ProviderEndpoint, url: URL) => `${url.host}${endpoint.privatePath ? "" : loggedPath(url)}`;
+
 /**
  * The only way the server calls another system (B4, BR-PLT-009). It checks scheme and host against the endpoint's
  * list, refuses any denied address, connects to the checked address only (no DNS rebinding), follows no redirect to
@@ -147,10 +154,10 @@ export class SafeHttp {
       } catch (error) {
         const code = error instanceof SafeHttpError ? error.code : "UPSTREAM_ERROR";
         if (code === "TIMEOUT" || code === "UPSTREAM_ERROR") await this.failed(endpoint.provider);
-        log.warn("Outbound request failed.", { handler: endpoint.provider, method: input.method, route: `${url.host}${loggedPath(url)}`, errorCode: code, durationMs: Date.now() - started });
+        log.warn("Outbound request failed.", { handler: endpoint.provider, method: input.method, route: routeOf(endpoint, url), errorCode: code, durationMs: Date.now() - started });
         throw error instanceof SafeHttpError ? error : new SafeHttpError("UPSTREAM_ERROR");
       }
-      log.info("Outbound request.", { handler: endpoint.provider, method: input.method, route: `${url.host}${loggedPath(url)}`, status: response.status, durationMs: Date.now() - started });
+      log.info("Outbound request.", { handler: endpoint.provider, method: input.method, route: routeOf(endpoint, url), status: response.status, durationMs: Date.now() - started });
       if (response.status >= 500) await this.failed(endpoint.provider);
       else await this.succeeded(endpoint.provider);
       if (response.status === 429 || response.status === 503) await this.pause(scope, response.headers["retry-after"]);
@@ -165,6 +172,14 @@ export class SafeHttp {
       }
       return response;
     }
+  }
+
+  /**
+   * The checks of a request without sending one: throws what `request` would for an address it refuses, and
+   * `UPSTREAM_ERROR` for a name that leads nowhere. A pass says nothing about later, so every request checks again.
+   */
+  async assertAllowed(endpoint: ProviderEndpoint, url: string): Promise<void> {
+    await this.pin(this.check(endpoint, url).hostname);
   }
 
   private check(endpoint: ProviderEndpoint, raw: string): URL {

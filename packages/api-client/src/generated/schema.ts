@@ -5864,6 +5864,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's webhooks, newest first
+         * @description Workspace-scoped read for integrations.manage (Owner and Admin): an address often gives access by itself. Not paged, because a workspace has at most limit webhooks. availableEvents are the events this server can send now. Never returns a signing secret.
+         */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Create a webhook; its signing secret is shown once
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). url is a public https address on the standard port, by domain name, without a user name, password or fragment; a name that leads to a private system or nowhere is 400 INVALID_INPUT. events holds at least one of availableEvents. A workspace has at most 10 webhooks (409 WEBHOOK_LIMIT), or its plan's number (402 PLAN_LIMIT). Folio sends events that happen from now on, each signed with the secret in Folio-Signature: t=unix seconds,v1=hex HMAC-SHA256 of "t.body". A repeat with the same Idempotency-Key returns the webhook with signingSecret null. Audited as webhook.created with the host only. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook with its log; it stops at once
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Removes the webhook, its secret, its log and what still waits; it cannot be undone. Also possible while the workspace is locked. Audited as webhook.deleted. Requires the configured Origin and CSRF proof. No body.
+         */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a webhook's address or events
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Send url, events or both, under the rules of createWebhook; events is the whole new list. What still waits goes to the new address. The secret does not change. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.updated. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateWebhook"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a signed test message now and return how it went
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Sends one webhook.test message about no record, also to a paused webhook, and waits for the answer. A refusal by the address is a 200 with delivered false. It is in the log and does not count as a failure. 10 tests in 10 minutes for each member. Requires the configured Origin and CSRF proof. No body.
+         */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a paused webhook again, from its oldest undelivered event
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Everything undelivered of the last 30 days is sent now, each record's events in order. A webhook that is not paused is 409 WEBHOOK_NOT_PAUSED; a stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.resumed. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["resumeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a webhook's delivery attempts of the last 30 days, newest first
+         * @description Workspace-scoped read for integrations.manage (Owner and Admin). One entry for each attempt, and a PENDING one for the next attempt of an event. Never the message itself. A record's name is the current one and only for a reader who can see the record. nextCursor continues the same filter and is null on the last page; a cursor of another workspace, webhook or filter is 400. A webhook of another workspace is 404.
+         */
+        get: operations["listWebhookAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/integrations/providers": {
         parameters: {
             query?: never;
@@ -13803,6 +13911,129 @@ export interface components {
         ApiKeyResponse: {
             data: components["schemas"]["ApiKey"];
         };
+        WebhookSubscription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uri */
+            url: string;
+            events: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+            /**
+             * @description PAUSED after a day of failures or 50 in a row, until it is resumed.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "PAUSED";
+            /** @description Failed attempts in a row since the last success. */
+            failureCount: number;
+            /** Format: date-time */
+            pausedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The last attempt to deliver an event; tests do not count.
+             */
+            lastAttemptAt: string | null;
+            /** @description What the address answered then; null when it did not answer. */
+            lastStatusCode: number | null;
+            /** @description Why that attempt failed; null when it was delivered. */
+            lastErrorCode: string | null;
+            createdBy: components["schemas"]["IntegrationCreator"];
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        WebhookSubscriptionListResponse: {
+            data: components["schemas"]["WebhookSubscription"][];
+            /** @description How many webhooks the workspace can have. */
+            limit: number;
+            /** @description The events this server can send now. */
+            availableEvents: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+        };
+        CreateWebhookSubscriptionInput: {
+            /**
+             * Format: uri
+             * @description A public https address on the standard port, by domain name.
+             */
+            url: string;
+            events: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+        };
+        WebhookSubscriptionCreated: {
+            webhook: components["schemas"]["WebhookSubscription"];
+            /** @description Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable. */
+            signingSecret: string | null;
+        };
+        WebhookSubscriptionCreatedResponse: {
+            data: components["schemas"]["WebhookSubscriptionCreated"];
+        };
+        /** @description Send url, events or both. */
+        UpdateWebhookSubscriptionInput: {
+            expectedVersion: number;
+            /**
+             * Format: uri
+             * @description A public https address on the standard port, by domain name.
+             */
+            url?: string;
+            events?: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+        };
+        WebhookSubscriptionResponse: {
+            data: components["schemas"]["WebhookSubscription"];
+        };
+        WebhookTestResult: {
+            delivered: boolean;
+            statusCode: number | null;
+            /** @description Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT. */
+            errorCode: string | null;
+            durationMs: number;
+        };
+        WebhookTestResponse: {
+            data: components["schemas"]["WebhookTestResult"];
+        };
+        WebhookVersionInput: {
+            expectedVersion: number;
+        };
+        /** @description One attempt, or the next one while it waits. Never the message. */
+        WebhookDelivery: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The message's id, the same at every attempt.
+             */
+            eventId: string;
+            /** @enum {string} */
+            event: "lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid" | "webhook.test";
+            /** @description The record the event is about, with its name now (null when it is gone). Null for a test. */
+            record: {
+                type: string;
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            } | null;
+            attempt: number;
+            /**
+             * @description PENDING: the next attempt, not made yet.
+             * @enum {string}
+             */
+            status: "PENDING" | "DELIVERED" | "FAILED";
+            statusCode: number | null;
+            /** @description Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT. */
+            errorCode: string | null;
+            durationMs: number | null;
+            /**
+             * Format: date-time
+             * @description When the event happened.
+             */
+            occurredAt: string;
+            /** Format: date-time */
+            attemptedAt: string | null;
+            /**
+             * Format: date-time
+             * @description For PENDING: not before then.
+             */
+            nextAttemptAt: string | null;
+        };
+        WebhookDeliveryListResponse: {
+            data: components["schemas"]["WebhookDelivery"][];
+            nextCursor: string | null;
+        };
         IntegrationProvider: {
             code: string;
             name: string;
@@ -14805,7 +15036,7 @@ export interface components {
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "webhook";
             /** Format: uuid */
             id: string;
             title: string;
@@ -16069,6 +16300,7 @@ export interface components {
         TaskId: string;
         ReminderId: string;
         ApiKeyId: string;
+        WebhookId: string;
         ConnectionId: string;
         DeliveryId: string;
         OptionSetId: string;
@@ -29474,6 +29706,297 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKeyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "url": "https://hooks.example.com/folio",
+                 *       "events": [
+                 *         "lead.created",
+                 *         "deal.won"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateWebhookSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description The webhook, and its signing secret once. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionCreatedResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "events": [
+                 *         "deal.won"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateWebhookSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description The changed webhook. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How the test went. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resumeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3
+                 *     }
+                 */
+                "application/json": components["schemas"]["WebhookVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The active webhook. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listWebhookAttempts: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "DELIVERED" | "FAILED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of attempts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryListResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

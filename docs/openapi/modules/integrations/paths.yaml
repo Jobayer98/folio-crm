@@ -714,3 +714,335 @@ revokeApiKey:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhooks:
+  get:
+    tags: [integrations]
+    operationId: listWebhooks
+    summary: List the workspace's webhooks, newest first
+    description: >-
+      Workspace-scoped read for integrations.manage (Owner and Admin): an address often gives access by itself. Not
+      paged, because a workspace has at most limit webhooks. availableEvents are the events this server can send now.
+      Never returns a signing secret.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The webhooks.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WebhookSubscriptionListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  post:
+    tags: [integrations]
+    operationId: createWebhook
+    summary: Create a webhook; its signing secret is shown once
+    description: >-
+      Workspace-scoped command for integrations.manage (Owner and Admin). url is a public https address on the
+      standard port, by domain name, without a user name, password or fragment; a name that leads to a private system
+      or nowhere is 400 INVALID_INPUT. events holds at least one of availableEvents. A workspace has at most 10
+      webhooks (409 WEBHOOK_LIMIT), or its plan's number (402 PLAN_LIMIT). Folio sends events that happen from now on,
+      each signed with the secret in Folio-Signature: t=unix seconds,v1=hex HMAC-SHA256 of "t.body". A repeat with the
+      same Idempotency-Key returns the webhook with signingSecret null. Audited as webhook.created with the host only.
+      Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/IdempotencyKey"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/CreateWebhookSubscriptionInput"}
+          example: {url: "https://hooks.example.com/folio", events: ["lead.created", "deal.won"]}
+    responses:
+      "201":
+        description: The webhook, and its signing secret once.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WebhookSubscriptionCreatedResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhook:
+  patch:
+    tags: [integrations]
+    operationId: updateWebhook
+    summary: Change a webhook's address or events
+    description: >-
+      Workspace-scoped command for integrations.manage (Owner and Admin). Send url, events or both, under the rules of
+      createWebhook; events is the whole new list. What still waits goes to the new address. The secret does not
+      change. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.updated. Requires the configured
+      Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/WebhookId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/UpdateWebhookSubscriptionInput"}
+          example: {expectedVersion: 1, events: ["deal.won"]}
+    responses:
+      "200":
+        description: The changed webhook.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WebhookSubscriptionResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  delete:
+    tags: [integrations]
+    operationId: deleteWebhook
+    summary: Delete a webhook with its log; it stops at once
+    description: >-
+      Workspace-scoped command for integrations.manage (Owner and Admin). Removes the webhook, its secret, its log and
+      what still waits; it cannot be undone. Also possible while the workspace is locked. Audited as webhook.deleted.
+      Requires the configured Origin and CSRF proof. No body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/WebhookId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "204":
+        description: Deleted.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+testWebhook:
+  post:
+    tags: [integrations]
+    operationId: testWebhook
+    summary: Send a signed test message now and return how it went
+    description: >-
+      Workspace-scoped command for integrations.manage (Owner and Admin). Sends one webhook.test message about no
+      record, also to a paused webhook, and waits for the answer. A refusal by the address is a 200 with delivered
+      false. It is in the log and does not count as a failure. 10 tests in 10 minutes for each member. Requires the
+      configured Origin and CSRF proof. No body.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/WebhookId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    responses:
+      "200":
+        description: How the test went.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WebhookTestResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+resumeWebhook:
+  post:
+    tags: [integrations]
+    operationId: resumeWebhook
+    summary: Start a paused webhook again, from its oldest undelivered event
+    description: >-
+      Workspace-scoped command for integrations.manage (Owner and Admin). Everything undelivered of the last 30 days
+      is sent now, each record's events in order. A webhook that is not paused is 409 WEBHOOK_NOT_PAUSED; a stale
+      expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.resumed. Requires the configured Origin and CSRF
+      proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/WebhookId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/WebhookVersionInput"}
+          example: {expectedVersion: 3}
+    responses:
+      "200":
+        description: The active webhook.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WebhookSubscriptionResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+webhookDeliveries:
+  get:
+    tags: [integrations]
+    operationId: listWebhookAttempts
+    summary: List a webhook's delivery attempts of the last 30 days, newest first
+    description: >-
+      Workspace-scoped read for integrations.manage (Owner and Admin). One entry for each attempt, and a PENDING one
+      for the next attempt of an event. Never the message itself. A record's name is the current one and only for a
+      reader who can see the record. nextCursor continues the same filter and is null on the last page; a cursor of
+      another workspace, webhook or filter is 400. A webhook of another workspace is 404.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/WebhookId"
+      - name: status
+        in: query
+        required: false
+        schema: {type: string, enum: [PENDING, DELIVERED, FAILED]}
+      - name: cursor
+        in: query
+        required: false
+        schema: {type: string, maxLength: 1024}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    responses:
+      "200":
+        description: A page of attempts.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/WebhookDeliveryListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

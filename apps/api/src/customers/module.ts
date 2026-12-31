@@ -16,13 +16,14 @@ import { CustomerTagUsage } from "./tag-usage.js";
 import { CompanyMergeController, ContactMergeController, MergesController } from "./merge-controller.js";
 import { CustomerMergeParticipants } from "./merge-participants.js";
 import { Merges } from "./merges.js";
+import { ContactSubjects } from "./subjects.js";
 
 /** Customers: companies and contacts. */
 @Module({
   imports: [AuthModule, CustomizationModule, TenancyModule],
   // The merge routes come first, so `/contacts/merge` is never read as a contact ID.
   controllers: [ContactMergeController, CompanyMergeController, MergesController, CompaniesController, ContactsController],
-  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign, CustomerShares, Merges, CustomerMergeParticipants, CustomersErasure],
+  providers: [Companies, Contacts, CustomerQueries, CustomerTagUsage, CustomerListViews, CustomerImport, CustomerExport, CustomerReassign, CustomerShares, Merges, CustomerMergeParticipants, ContactSubjects, CustomersErasure],
   exports: [CustomerQueries, Companies, Contacts],
 })
 export class CustomersModule {}

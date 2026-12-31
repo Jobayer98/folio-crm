@@ -1,5 +1,6 @@
 import type { CompanyView, ContactView } from "../customers/public.js";
 import type { LeadView } from "../leads/public.js";
+import type { DealView } from "../sales/public.js";
 
 // What v1 answers with. Written out field by field, so a field added to the internal views is never published by
 // accident; v1 only ever gains fields.
@@ -16,3 +17,12 @@ export const publicContact = (view: ContactView) =>
 
 export const publicCompany = (view: CompanyView) =>
   pick(view, ["id", "name", "domain", "website", "industry", "phone", "address", "lifecycleStage", "customFields", "tagIds", "ownerMembershipId", "archivedAt", "mergedIntoId", "version", "createdAt", "updatedAt"]);
+
+/** What a webhook sends of a deal. v1 has no deals yet; when it does, this is their shape. */
+export const publicDeal = (view: DealView) => ({
+  ...pick(view, ["id", "title", "amount", "closingAmount", "ownerMembershipId", "expectedCloseDate", "customFields", "tagIds", "closedAt", "lostReason", "archivedAt", "version", "createdAt", "updatedAt"]),
+  pipeline: pick(view.pipeline, ["id", "name"]),
+  stage: pick(view.stage, ["id", "name", "category"]),
+  companyId: view.company?.id ?? null,
+  contacts: view.contacts.map((contact) => pick(contact, ["contactId", "isPrimary"])),
+});

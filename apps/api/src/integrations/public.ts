@@ -14,7 +14,7 @@ export { ConnectionHealth } from "./health.js";
 export { SyncRuns, type SyncRunEnd, type SyncRunKind, type SyncRunRequester } from "./sync-runs.js";
 // Acquisition checks the connection a capture source belongs to.
 export { connectionStates, connectionSummary, type ConnectionState } from "./connections.js";
-export { connectionAttentionEvent, type ConnectionAttentionPayloadV1 } from "./events.js";
+export { connectionAttentionEvent, webhookPausedEvent, type ConnectionAttentionPayloadV1, type WebhookPausedPayloadV1 } from "./events.js";
 // Conversations keeps its mailbox accounts in step with connections, and starts and ends members' own mailboxes.
 export { ConnectionListeners, type ConnectedConnection, type ConnectionListener } from "./listeners.js";
 export { Disconnections } from "./disconnect.js";
@@ -23,3 +23,5 @@ export { OAuthConnections, type ConnectionScope } from "./oauth.js";
 export { API_KEY_RESOLVER, ApiKeys } from "./api-keys.js";
 // The platform's console counts what a business has, never what it is.
 export { activeKeyCount } from "./api-keys.js";
+// The module that has an event and its record's public shape registers it for outbound webhooks.
+export { WebhookSources, type WebhookSource } from "./webhook-sources.js";
