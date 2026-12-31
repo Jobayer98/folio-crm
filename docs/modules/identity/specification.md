@@ -176,7 +176,7 @@ Existing: `apps/api/tests/{password,registration,health}.test.mjs` with helpers 
 
 ## Expansion: multi-factor authentication, proposed (D139)
 
-Status: **Proposed 2026-12-21 (D139, expansion batch D138). Accepted 2026-12-21 (D150).** Built in M23-C01: everything but the workspace policy (REQ-IDN-017, BR-IDN-011), which is M23-C02. Unit tests only so far; TC-IDN-012 and 013 are still to be written.
+Status: **Proposed 2026-12-21 (D139, expansion batch D138). Accepted 2026-12-21 (D150).** Built in M23-C01 and, for the workspace policy (REQ-IDN-017, BR-IDN-011), M23-C02. Unit tests only so far; TC-IDN-012 and 013 are still to be written.
 
 ### In plain terms
 
@@ -211,11 +211,20 @@ A user turns on two-step sign-in with an authenticator app (Google Authenticator
 - Set-up, confirm, disable and new codes check, after locking the account, that the caller's session is still open. One that a password reset or an operator just ended gets 401 and changes nothing.
 - Turning it on asks for no password and ends no other session. `[OPEN]`: whether it should.
 
+**The workspace policy as built.**
+
+- The check is part of `resolveActor`, so it runs on every request, again inside each command, and for the live signal stream. `cancelErasure`, which has no pipeline, checks it itself. No route is excepted. It comes after the membership (a stranger still gets 404) and before the suspension.
+- It applies to people signing in. API keys, integrations, automations and background jobs go on, also those a blocked member made.
+- Turning it on needs the Owner's own two-step sign-in: else 409 `OWNER_MFA_NEEDED`. An Owner who turns their own off later is asked to set it up again, like any member.
+- **Demo account.** It can never have two-step sign-in. So the policy can't be turned on while it is a member (409 `DEMO_MEMBER`), and the demo set-up command refuses a workspace that has the policy. There is no exception in the check itself. `[OPEN]`: whether an Owner should be able to require it and leave the demo account out.
+- Accepting an invitation needs no two-step sign-in; opening the workspace afterwards does.
+- Members are not told by email when it is turned on. `[OPEN]`: whether they should be, or get some days' notice.
+
 Rate limits: challenge attempts share the sign-in limiter. The signed-in commands have one of their own, 10 per account per 15 minutes. Audited (Tenancy audit for the policy): `workspace.mfa-required-changed`. Identity logs `MFA_ENABLED`, `MFA_DISABLED`, `MFA_RECOVERY_USED` and `MFA_CODES_REPLACED` in its security log.
 
 ### Database
 
-Migration `0102_two_step_sign_in.sql`; global tables like the others here. `user_mfa` (`user_id` PK, the sealed key in `secret_key_version`, `secret_wrapped_key`, `secret_nonce` and `secret_ciphertext`, `enabled_at`, `last_step`), `mfa_recovery_codes` (`user_id`, `code_hash`, `used_at`), `mfa_challenges` (`token_hash` PK, `user_id`, `expires_at`, `attempts`). The daily purge removes challenges 30 days after they expired, and the vault's rotation re-wraps the keys. M23-C02: Tenancy: `workspaces.require_mfa boolean default false`.
+Migration `0102_two_step_sign_in.sql`; global tables like the others here. `user_mfa` (`user_id` PK, the sealed key in `secret_key_version`, `secret_wrapped_key`, `secret_nonce` and `secret_ciphertext`, `enabled_at`, `last_step`), `mfa_recovery_codes` (`user_id`, `code_hash`, `used_at`), `mfa_challenges` (`token_hash` PK, `user_id`, `expires_at`, `attempts`). The daily purge removes challenges 30 days after they expired, and the vault's rotation re-wraps the keys. Migration `0103_require_two_step_sign_in.sql`: Tenancy's `workspaces.require_mfa boolean default false`.
 
 ### API
 
@@ -227,7 +236,8 @@ Migration `0102_two_step_sign_in.sql`; global tables like the others here. `user
 | `confirmMfaSetup` | POST `/auth/mfa/confirm` | `{code}` → recovery codes, shown once. Wrong code: 403 `INVALID_CODE` |
 | `verifyMfaChallenge` | POST `/auth/mfa/challenge` | `{challengeToken, code or recoveryCode}` → session cookies. Wrong code: 401 `INVALID_CODE` with `attemptsLeft`; unknown, expired or used up: 401 `MFA_CHALLENGE_OVER` |
 | `disableMfa`, `regenerateRecoveryCodes` | POST `/auth/mfa/disable`, `/auth/mfa/recovery-codes` | Need a current code, else 403 `INVALID_CODE` |
-| `setWorkspaceMfaPolicy` | PATCH `/{workspaceId}/settings` `{requireMfa}` | Owner |
+| `getWorkspaceMfaPolicy` | GET `/{workspaceId}/settings` | Owner. On or off, whether the caller has it, and up to 20 names of members without it |
+| `setWorkspaceMfaPolicy` | PATCH `/{workspaceId}/settings` `{requireMfa}` | Owner. 409 `OWNER_MFA_NEEDED` or `DEMO_MEMBER` |
 
 ### Security
 
@@ -240,7 +250,7 @@ Migration `0102_two_step_sign_in.sql`; global tables like the others here. `user
 
 ### UI
 
-Mockup: [account-security.html](../../../design/mockups/account-security.html) (set up with QR, recovery codes, sign-in code step, workspace policy). Built at `/w/{workspaceId}/security` (user menu → Security) and as the second step of `/login`.
+Mockup: [account-security.html](../../../design/mockups/account-security.html) (set up with QR, recovery codes, sign-in code step, workspace policy). Built at `/w/{workspaceId}/security` (user menu → Security) and as the second step of `/login`. The policy is under Settings → General, for Owners. A member it blocks gets the set-up in place of the whole workspace. `/workspaces/security` is the same page without a workspace, for an Owner who has to set it up before cancelling an erasure.
 
 ### Tests
 

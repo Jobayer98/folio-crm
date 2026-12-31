@@ -26,6 +26,7 @@ Status: Proposed conventions. Implemented operations: health, identity, Tenancy 
 | Identity | `POST /auth/forgot-password` | Emails a reset link. Always answers the same, so attackers can't probe which emails exist | M02 |
 | Identity | `POST /auth/reset-password` | Sets a new password and signs out every session | M02 |
 | Identity | `GET /auth/mfa`, `POST /auth/mfa/setup`, `/confirm`, `/challenge`, `/disable`, `/recovery-codes` | Two-step sign-in. With it on, `POST /auth/login` answers 202 with a challenge and no session | M23 |
+| Tenancy | `GET /workspaces/{workspaceId}/settings`, `PATCH` | Whether every member needs two-step sign-in (Owner). While it is on, a member without it gets 403 `MFA_SETUP_REQUIRED` from every route of the workspace | M23 |
 | Customers | `GET /workspaces/{id}/companies` and `POST` | Lists visible companies (filters, sort, numbered or cursor pages, total of visible matches, D57); creates one | M04 |
 | Customers | `GET`, `PATCH`, `DELETE /workspaces/{id}/companies/{companyId}` | Reads, edits or reassigns, archives (expectedVersion as query, D54) | M04 |
 | Customers | `POST /workspaces/{id}/companies/{companyId}/restore` | Restores an archived company | M04 |
