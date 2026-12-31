@@ -8,6 +8,7 @@ import { failureText } from "../../lib/api";
 import { relative } from "../../lib/format";
 import { Page, useSession, useTicketOverview } from "../shell/public";
 import { type Ticket, useTicketChange } from "./data";
+import { SupportTabs } from "./support-tabs";
 
 const config: TableConfig<Ticket> = {
   label: "Tickets",
@@ -70,6 +71,7 @@ function Tickets() {
   return (
     <>
       <PageHeader title="Customer Support" description="Questions from members of the businesses, and the answers they got." />
+      <SupportTabs current="/support" />
       {overview.isError && <RefreshFailure what="The counts" error={overview.error} onRetry={() => overview.refetch()} retrying={overview.isFetching} />}
       <Metrics
         label="Tickets now"

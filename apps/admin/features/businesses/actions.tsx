@@ -6,6 +6,7 @@ import { ConfirmDialog, type MenuEntry, useToast } from "../../components/overla
 import { ApiFailure, type Schema, api } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useSession } from "../shell/public";
+import { useRequestAccess } from "../support/public";
 import { categories, useRefresh } from "./data";
 
 /** A business as the list or its own page knows it. */
@@ -15,6 +16,7 @@ const isSuspended = ({ status, suspension }: Subject) => status === "SUSPENDED" 
 /** What may be done to a business now, as menu entries, and the dialog of what was chosen. */
 export function useBusinessActions() {
   const { can } = useSession();
+  const access = useRequestAccess();
   const [chosen, setChosen] = useState<{ action: "suspend" | "reactivate"; business: Subject }>();
   const entries = (business: Subject): Array<Exclude<MenuEntry, "separator">> => {
     if (!can("businesses.suspend")) return [];
@@ -25,16 +27,18 @@ export function useBusinessActions() {
   };
   const menu = (business: Subject): MenuEntry[] => {
     const own = entries(business);
+    const ask = access.entry({ business });
     return [
       { label: "View details", icon: ArrowRight, href: `/businesses/${business.id}` },
       { label: "Review activity", icon: History, href: `/businesses/${business.id}/activity` },
       ...(business.subscription && can("subscriptions.view") ? [{ label: "Manage subscription", icon: Repeat, href: `/subscriptions/${business.id}` }] : []),
+      ...(ask ? [ask] : []),
       ...(own.length ? (["separator", ...own] as const) : []),
     ];
   };
   const close = () => setChosen(undefined);
   const dialog = !chosen ? null : chosen.action === "suspend" ? <SuspendDialog business={chosen.business} close={close} /> : <ReactivateDialog business={chosen.business} close={close} />;
-  return { entries, menu, dialog };
+  return { entries, askForAccess: access.entry, menu, dialog: dialog ?? access.dialog };
 }
 
 /** Sends the change. After a conflict the new state is fetched before the refusal shows, so the next try does not repeat it. */

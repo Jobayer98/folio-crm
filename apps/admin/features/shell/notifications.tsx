@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Ban, Bell, Building2, CalendarRange, CircleCheck, CreditCard, Cpu, LifeBuoy, Scale, TriangleAlert } from "lucide-react";
+import { Ban, Bell, Building2, CalendarRange, CircleCheck, CreditCard, Cpu, KeyRound, LifeBuoy, Scale, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { Popover } from "radix-ui";
 import { useState } from "react";
@@ -26,6 +26,7 @@ const kinds: Record<Notice["kind"], { title: string; icon: LucideIcon; tone?: "d
   UNASSIGNED_TICKET: { title: "New ticket, not assigned yet", icon: LifeBuoy },
   DISPUTE: { title: "Disputed payment, answer needed", icon: Scale, tone: "warning" },
   DISPUTE_DUE: { title: "Dispute still unanswered, little time left", icon: Scale, tone: "danger" },
+  ACCESS_DECISION: { title: "An Owner answered your access request", icon: KeyRound },
 };
 
 /** What the notice is about and where that can be seen; without an address there is nothing left to see, or no right to. */
@@ -37,6 +38,7 @@ function about({ kind, target, label }: Notice, can: Session["can"]): { text: st
     return { text: `${date(label)} to ${date(last)}`, href: `/overview?date=custom&from=${label}&to=${last}` };
   }
   if (kind === "UNASSIGNED_TICKET") return { text: label ?? "A business that was erased since", ...(label && target && { href: `/support/${target}` }) };
+  if (kind === "ACCESS_DECISION") return { text: label ?? "A business that was erased since", ...(label && target && { href: `/support/access/${target}` }) };
   if (kind === "DISPUTE" || kind === "DISPUTE_DUE") return { text: label ?? "A business that was erased since", ...(label && { href: target ? `/billing/invoices/${target}` : "/billing?status=DISPUTED" }) };
   return { text: label ?? "A business that was erased since", ...(label && target && can("businesses.view") && { href: `/businesses/${target}` }) };
 }
