@@ -18,6 +18,7 @@ test("TC-OPS-007 users: list, disable, unlock, sessions and security events", as
   const { app, admin, count, operator, entries, user, workspace, redisCommand, mail, liftLimits, cleanup } = await startConsole(t, "folio_operator_users_test", { mail: true });
   const base = await app.getUrl();
   const crm = await client(base);
+  process.env.WORKER_HEALTH_PORT = "0";
   const worker = await startWorker({ relayIntervalMs: 50, retryBaseMs: 100 });
   cleanup.push(() => worker.close());
 

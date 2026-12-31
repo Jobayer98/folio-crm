@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
-import { focusWithin } from "./ui-ready.mjs";
+import { focusWithin, settled } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { chosenIn, optionsOf, pick } from "./controls.mjs";
 import { freePort } from "./free-port.mjs";
@@ -212,6 +212,8 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
     () => page.mouse.click(5, 5),
     () => draft.getByRole("button", { name: "Close", exact: true }).click(),
   ]) {
+    // The form listens for a click outside only once it has finished opening, or taken over from the question.
+    await settled(draft);
     await dismiss();
     await ask.getByRole("button", { name: "Keep editing" }).click();
     await ask.waitFor({ state: "detached" });

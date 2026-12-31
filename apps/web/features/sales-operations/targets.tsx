@@ -42,7 +42,7 @@ export function Targets() {
 
   const today = settings.data ? zonedDay(new Date(), settings.data.timezone) : null;
   const period = today && readTargetPeriod(params.get("period"), today);
-  const targets = useTargets(workspaceId, period ?? "", Boolean(period) && allowed);
+  const targets = useTargets(workspaceId, period ?? "", Boolean(period) && allowed && Boolean(me?.modules.includes("sales_operations")));
   const currency = settings.data?.currency ?? "";
 
   const [setting, setSetting] = useState(false);

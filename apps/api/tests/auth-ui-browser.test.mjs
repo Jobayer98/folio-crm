@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
+import { settled } from "./ui-ready.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -54,6 +55,8 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     await page.getByRole("heading", { level: 1, name: "Sign in to your account" }).waitFor();
     await snap("login-1440");
     // "Forgot password?" sits on the password label's row, at its end.
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    await settled(page.locator("main"));
     const label = await page.locator("label[for=password]").boundingBox();
     const forgot = page.getByRole("link", { name: "Forgot password?" });
     const link = await forgot.boundingBox();

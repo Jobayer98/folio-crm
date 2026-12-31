@@ -91,10 +91,9 @@ test("TC-CUS-010 merge contacts and companies, in Chromium", async (t) => {
     await dialog.getByText("Moves to Kwame Mensah: 1 activity and 1 task.").waitFor();
     // Email differs: keep the duplicate's address. A radio group moves with the arrow keys.
     const email = dialog.getByRole("radiogroup", { name: "Email" });
-    const keepNew = email.getByRole("radio", { name: "k.mensah@atlas.test" });
     await tabTo(page, email.getByRole("radio", { name: "kwame@atlas.test" }));
     await page.keyboard.press("ArrowRight");
-    assert.equal(await keepNew.getAttribute("aria-checked"), "true");
+    await email.getByRole("radio", { name: "k.mensah@atlas.test", checked: true }).waitFor();
     await snap(page, "merge-dialog-1440");
     const submit = dialog.getByRole("button", { name: "Merge contacts" });
     await tabTo(page, submit);

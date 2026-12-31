@@ -89,7 +89,8 @@ test("TC-CFG-007 tags in Settings, forms, record pages and filters in Chromium",
       await page.keyboard.press("ArrowRight");
       await page.waitForFunction((label) => document.activeElement?.id === `tag-color-${label.toUpperCase()}`, name);
     }
-    assert.equal(await dialog.getByRole("radio", { name: "Amber" }).getAttribute("data-state"), "checked");
+    // The choice follows the focus, a moment later.
+    await dialog.getByRole("radio", { name: "Amber", checked: true }).waitFor();
     await snap(page, "tags-new-1440");
     await dialog.getByRole("button", { name: "Create tag" }).click();
     await page.getByText("Tag “Sample requested” created.").waitFor();
