@@ -72,7 +72,7 @@ export class OperatorUserSessionListResponse {
 }
 export class OperatorUserSecurityEvent {
   @ApiProperty(uuid) id!: string;
-  @ApiProperty({ type: String, enum: ["SIGNED_IN", "SIGN_IN_FAILED", "SIGN_IN_REFUSED", "LOCKED", "UNLOCKED", "SIGNED_OUT", "SESSION_REPLAYED", "SESSION_ENDED", "SESSIONS_ENDED", "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET", "EMAIL_VERIFIED", "DISABLED", "ENABLED"] }) kind!: string;
+  @ApiProperty({ type: String, enum: ["SIGNED_IN", "SIGN_IN_FAILED", "SIGN_IN_REFUSED", "LOCKED", "UNLOCKED", "SIGNED_OUT", "SESSION_REPLAYED", "SESSION_ENDED", "SESSIONS_ENDED", "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET", "EMAIL_VERIFIED", "DISABLED", "ENABLED", "MFA_ENABLED", "MFA_DISABLED", "MFA_RECOVERY_USED", "MFA_CODES_REPLACED"] }) kind!: string;
   @ApiProperty(text) ip!: string | null;
   @ApiProperty(text) device!: string | null;
   @ApiProperty(dateTime) occurredAt!: string;

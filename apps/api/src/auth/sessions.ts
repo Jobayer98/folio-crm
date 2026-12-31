@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { readDemoVisitor } from "@folio/config/env";
-import { authSessions as sessions, users } from "@folio/database/schema/auth";
-import { type SQL, and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
+import { authSessions as sessions, mfaChallenges, userMfa, users } from "@folio/database/schema/auth";
+import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { Database, notFound, type Transaction } from "../platform/public.js";
 import { authError, unavailable } from "./http.js";
+import { CHALLENGE_LASTS_MS, mfaState } from "./mfa-rules.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { recordEvent, type RequestSource } from "./security-events.js";
 
@@ -14,16 +15,17 @@ const LOCK_AFTER = 8;
 /** How long a sign-in lasts at most (BR-IDN-005), and one to the demo (BR-IDN-012). */
 const LASTS = { account: sql`now() + interval '30 days'`, demo: sql`now() + interval '1 day'` };
 
-const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
-const denied = () => authError(401, "UNAUTHORIZED", "Unable to authenticate with these credentials.");
+export const denied = () => authError(401, "UNAUTHORIZED", "Unable to authenticate with these credentials.");
 const identity = {
   id: users.id,
   email: users.normalizedEmail,
   name: users.name,
 };
 
-async function databaseCall<T>(operation: () => Promise<T>) {
+/** Answers 503 for a failure that is not an answer of its own. */
+export async function databaseCall<T>(operation: () => Promise<T>) {
   try {
     return await operation();
   } catch (error) {
@@ -40,6 +42,12 @@ export interface SignedIn {
   demo?: true;
 }
 
+/** The password was right; the session starts once the token comes back with a code (BR-IDN-008). */
+export interface CodeRequired {
+  challengeToken: string;
+  challengeExpiresAt: Date;
+}
+
 @Injectable()
 export class Sessions {
   private readonly demoVisitor = readDemoVisitor(process.env);
@@ -52,7 +60,7 @@ export class Sessions {
 
   /**
    * Wrong password, unknown address, unverified, locked and disabled all get the same refusal. The account's security
-   * events tell them apart.
+   * events tell them apart. An account with two-step sign-in gets a challenge in place of a session.
    */
   async login(email: string, password: string, source: RequestSource) {
     return databaseCall(async () => {
@@ -81,7 +89,7 @@ export class Sessions {
           )
           .for("no key update");
         if (!data) return recordEvent(tx, account.id, "SIGN_IN_REFUSED", source);
-        return this.start(tx, data, LASTS.account, source);
+        return (await this.challenge(tx, data.id)) ?? this.start(tx, data, "account", source);
       });
       if (!result) throw denied();
       return result;
@@ -103,13 +111,23 @@ export class Sessions {
           .where(and(eq(users.normalizedEmail, demoVisitor), isNotNull(users.verifiedAt), isNull(users.disabledAt)))
           .for("no key update");
         if (!data) throw notFound();
-        return this.start(tx, data, LASTS.demo, source);
+        return this.start(tx, data, "demo", source);
       }),
     );
   }
 
-  /** A new session family for an account the caller has checked and locked. */
-  private async start(tx: Transaction, account: SignedIn, expiresAt: SQL, source: RequestSource) {
+  /** Undefined without two-step sign-in. The count of failures stays: a right password alone is no sign-in. */
+  private async challenge(tx: Transaction, userId: string): Promise<CodeRequired | undefined> {
+    const [mfa] = await tx.select({ enabledAt: userMfa.enabledAt }).from(userMfa).where(eq(userMfa.userId, userId));
+    if (mfaState(mfa) !== "ON") return undefined;
+    const challengeToken = secret();
+    const challengeExpiresAt = new Date(Date.now() + CHALLENGE_LASTS_MS);
+    await tx.insert(mfaChallenges).values({ tokenHash: digest(challengeToken), userId, expiresAt: challengeExpiresAt });
+    return { challengeToken, challengeExpiresAt };
+  }
+
+  /** A new session family for an account whose every proof the caller has checked, and whose row it has locked. */
+  async start(tx: Transaction, account: SignedIn, lasts: keyof typeof LASTS, source: RequestSource) {
     const access = secret();
     const refresh = secret();
     const [row] = await tx
@@ -119,7 +137,7 @@ export class Sessions {
         familyId: randomUUID(),
         accessHash: digest(access),
         refreshHash: digest(refresh),
-        expiresAt,
+        expiresAt: LASTS[lasts],
         ip: source.ip,
         userAgent: source.device,
       })
@@ -134,15 +152,20 @@ export class Sessions {
     return account.email === this.demoVisitor ? { ...account, demo: true } : account;
   }
 
-  /** Only an account that could sign in is counted: nobody gains by guessing at the others. */
-  private async countFailure(tx: Transaction, userId: string, source: RequestSource): Promise<void> {
+  /**
+   * Counts a wrong password or code, and answers whether it locked the account. Only an account that could sign in is
+   * counted: nobody gains by guessing at the others.
+   */
+  async countFailure(tx: Transaction, userId: string, source: RequestSource): Promise<boolean> {
     const [counted] = await tx
       .update(users)
       .set({ failedCount: sql`${users.failedCount} + 1`, lockedAt: sql`case when ${users.failedCount} + 1 >= ${LOCK_AFTER} then clock_timestamp() end` })
       .where(and(eq(users.id, userId), isNotNull(users.verifiedAt), isNull(users.disabledAt), isNull(users.lockedAt)))
       .returning({ lockedAt: users.lockedAt });
     await recordEvent(tx, userId, "SIGN_IN_FAILED", source);
-    if (counted?.lockedAt) await recordEvent(tx, userId, "LOCKED", source);
+    if (!counted?.lockedAt) return false;
+    await recordEvent(tx, userId, "LOCKED", source);
+    return true;
   }
 
   async current(access?: string) {

@@ -64,6 +64,17 @@ AuthConflict:
           code: "REGISTRATION_CONFLICT"
           message: "Unable to register with these details."
           requestId: "00000000-0000-4000-8000-000000000001"
+AuthMfaConflict:
+  description: "Two-step sign-in is already on (MFA_ALREADY_ON), not on (MFA_NOT_ON), or its set-up was not started (MFA_NOT_STARTED)."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "MFA_NOT_ON"
+          message: "Two-step sign-in is off."
+          requestId: "00000000-0000-4000-8000-000000000001"
 AuthPayloadTooLarge:
   description: "Body exceeds 256 KiB."
   content:

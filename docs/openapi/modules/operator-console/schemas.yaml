@@ -989,7 +989,7 @@ OperatorUserSecurityEvent:
   required: [id, kind, ip, device, occurredAt]
   properties:
     id: {type: string, format: uuid}
-    kind: {type: string, enum: [SIGNED_IN, SIGN_IN_FAILED, SIGN_IN_REFUSED, LOCKED, UNLOCKED, SIGNED_OUT, SESSION_REPLAYED, SESSION_ENDED, SESSIONS_ENDED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET, EMAIL_VERIFIED, DISABLED, ENABLED]}
+    kind: {type: string, enum: [SIGNED_IN, SIGN_IN_FAILED, SIGN_IN_REFUSED, LOCKED, UNLOCKED, SIGNED_OUT, SESSION_REPLAYED, SESSION_ENDED, SESSIONS_ENDED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET, EMAIL_VERIFIED, DISABLED, ENABLED, MFA_ENABLED, MFA_DISABLED, MFA_RECOVERY_USED, MFA_CODES_REPLACED]}
     ip: {type: string, nullable: true}
     device: {type: string, nullable: true}
     occurredAt: {type: string, format: date-time}

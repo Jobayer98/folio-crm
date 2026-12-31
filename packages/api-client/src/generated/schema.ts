@@ -3383,7 +3383,7 @@ export interface paths {
         put?: never;
         /**
          * Authenticate a verified account
-         * @description Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. Reject query parameters.
+         * @description Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. With two-step sign-in on, the right password answers 202 with a challenge for verifyMfaChallenge and sets no session cookie. Reject query parameters.
          */
         post: operations["login"];
         delete?: never;
@@ -3506,6 +3506,126 @@ export interface paths {
          * @description Public global command. Require a valid unused recovery secret. Preserve password whitespace and count Unicode code points. Concurrent submissions can succeed only once. Success invalidates outstanding links and all account sessions. Expired, unknown and consumed credentials return 400. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
          */
         post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether two-step sign-in is on
+         * @description Read of the signed-in account. Says how many recovery codes are left, never the codes or the key. Reject query parameters.
+         */
+        get: operations["getMfaStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a key for an authenticator app
+         * @description Makes a new key and replaces one that was not confirmed. Two-step sign-in stays off until confirmMfaSetup. 409 MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["startMfaSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn two-step sign-in on with a first code
+         * @description Accepts a current code of the new key, turns two-step sign-in on and answers 10 recovery codes, which are never shown again. A wrong code is 403 INVALID_CODE. 409 MFA_NOT_STARTED without a key, MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["confirmMfaSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a sign-in with a code
+         * @description Public global command, the second step after login answered 202. Send exactly one of code and recoveryCode. Success starts a session like login. A wrong code is 401 INVALID_CODE with details.attemptsLeft; the fifth ends the challenge. An unknown, expired or ended challenge is 401 MFA_CHALLENGE_OVER, and signing in starts again with the password. Wrong codes count as failed sign-ins. A recovery code works once, and its use is told to the account by email. Shares the limits of login. Requires configured Origin and CSRF proof. Reject query parameters.
+         */
+        post: operations["verifyMfaChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn two-step sign-in off
+         * @description Needs a current code from the authenticator; anything else is 403 INVALID_CODE. Removes the key and the recovery codes and ends every other session of the account. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["disableMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the recovery codes
+         * @description Needs a current code from the authenticator; anything else is 403 INVALID_CODE. The earlier recovery codes stop working and every other session of the account ends. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["regenerateRecoveryCodes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10310,6 +10430,52 @@ export interface components {
             /** Format: password */
             password: string;
         };
+        MfaChallenge: {
+            /** @enum {string} */
+            status: "MFA_REQUIRED";
+            /** @description Secret for POST /auth/mfa/challenge. It is not a session and opens nothing else. */
+            challengeToken: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        MfaChallengeResponse: {
+            data: components["schemas"]["MfaChallenge"];
+        };
+        /** @description Exactly one of code and recoveryCode. */
+        VerifyMfaChallengeInput: {
+            challengeToken: string;
+            code?: string;
+            /** @description 10 characters. Case, spaces and hyphens do not matter. */
+            recoveryCode?: string;
+        };
+        MfaCodeInput: {
+            code: string;
+        };
+        MfaStatus: {
+            enabled: boolean;
+            /** Format: date-time */
+            enabledAt: string | null;
+            recoveryCodesLeft: number;
+        };
+        MfaStatusResponse: {
+            data: components["schemas"]["MfaStatus"];
+        };
+        MfaSetup: {
+            /** @description The key in Base32, to type where the code cannot be scanned. */
+            secret: string;
+            /** @description otpauth:// address for a QR code. */
+            uri: string;
+        };
+        MfaSetupResponse: {
+            data: components["schemas"]["MfaSetup"];
+        };
+        MfaRecoveryCodes: {
+            /** @description Shown only in this answer. */
+            recoveryCodes: string[];
+        };
+        MfaRecoveryCodesResponse: {
+            data: components["schemas"]["MfaRecoveryCodes"];
+        };
         ApiErrorDetail: {
             code: string;
             message: string;
@@ -11647,7 +11813,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "SIGNED_IN" | "SIGN_IN_FAILED" | "SIGN_IN_REFUSED" | "LOCKED" | "UNLOCKED" | "SIGNED_OUT" | "SESSION_REPLAYED" | "SESSION_ENDED" | "SESSIONS_ENDED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "EMAIL_VERIFIED" | "DISABLED" | "ENABLED";
+            kind: "SIGNED_IN" | "SIGN_IN_FAILED" | "SIGN_IN_REFUSED" | "LOCKED" | "UNLOCKED" | "SIGNED_OUT" | "SESSION_REPLAYED" | "SESSION_ENDED" | "SESSIONS_ENDED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "EMAIL_VERIFIED" | "DISABLED" | "ENABLED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_RECOVERY_USED" | "MFA_CODES_REPLACED";
             ip: string | null;
             device: string | null;
             /** Format: date-time */
@@ -15905,6 +16071,24 @@ export interface components {
                  *       "error": {
                  *         "code": "NOT_FOUND",
                  *         "message": "Not found.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["AuthError"];
+            };
+        };
+        /** @description Two-step sign-in is already on (MFA_ALREADY_ON), not on (MFA_NOT_ON), or its set-up was not started (MFA_NOT_STARTED). */
+        AuthMfaConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "MFA_NOT_ON",
+                 *         "message": "Two-step sign-in is off.",
                  *         "requestId": "00000000-0000-4000-8000-000000000001"
                  *       }
                  *     }
@@ -22436,6 +22620,16 @@ export interface operations {
                     "application/json": components["schemas"]["IdentityResponse"];
                 };
             };
+            /** @description The password is right and a code is needed. No session yet. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaChallengeResponse"];
+                };
+            };
             400: components["responses"]["AuthBadRequest"];
             401: components["responses"]["AuthUnauthorized"];
             403: components["responses"]["AuthForbidden"];
@@ -22656,6 +22850,237 @@ export interface operations {
             };
             400: components["responses"]["AuthBadRequest"];
             403: components["responses"]["AuthForbidden"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    getMfaStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of two-step sign-in. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaStatusResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    startMfaSetup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": components["schemas"]["SessionCommand"];
+            };
+        };
+        responses: {
+            /** @description The key, shown only in this answer. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaSetupResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    confirmMfaSetup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Two-step sign-in is on. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaRecoveryCodesResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    verifyMfaChallenge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "challengeToken": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["VerifyMfaChallengeInput"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    disableMfa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Two-step sign-in is off. Empty response body. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description The new codes, shown only in this answer. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaRecoveryCodesResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
             413: components["responses"]["AuthPayloadTooLarge"];
             429: components["responses"]["AuthRateLimited"];
             503: components["responses"]["AuthUnavailable"];

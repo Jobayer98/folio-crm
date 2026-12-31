@@ -42,15 +42,16 @@ import {
   IdentityResponse,
   AuthError,
   CsrfResponse,
+  MfaChallengeResponse,
   RegisterInput,
   RegisterResponse,
   VerifyInput,
   VerifyResponse,
 } from "./types.js";
 
-const mutationDocs = (refresh = false) =>
+export const mutationDocs = (session?: "accessCookie" | "refreshCookie") =>
   applyDecorators(
-    ApiSecurity(refresh ? { csrfCookie: [], refreshCookie: [] } : { csrfCookie: [] }),
+    ApiSecurity(session ? { csrfCookie: [], [session]: [] } : { csrfCookie: [] }),
     ApiHeader({
       name: "Origin",
       required: true,
@@ -186,6 +187,7 @@ export class AuthController {
   })
   @ApiBody({ type: LoginInput })
   @ApiOkResponse({ type: IdentityResponse })
+  @ApiAcceptedResponse({ type: MfaChallengeResponse, description: "The password is right and a code is needed. No session yet." })
   @ApiUnauthorizedResponse({ type: AuthError })
   async login(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
     await this.requests.check(req, res, "login");
@@ -193,6 +195,10 @@ export class AuthController {
     if (!input.success) throw authError(400, "INVALID_INPUT", "Check the email and password.");
     await this.requests.loginAccount(res, input.data.email);
     const result = await this.sessions.login(input.data.email, input.data.password, sourceOf(req));
+    if ("challengeToken" in result) {
+      res.status(202);
+      return { data: { status: "MFA_REQUIRED", challengeToken: result.challengeToken, expiresAt: result.challengeExpiresAt.toISOString() } };
+    }
     setCookies(res, result);
     return { data: result.data };
   }
@@ -214,7 +220,7 @@ export class AuthController {
 
   @Post("refresh")
   @HttpCode(200)
-  @mutationDocs(true)
+  @mutationDocs("refreshCookie")
   @ApiOperation({ operationId: "refresh", summary: "Rotate a session" })
   @ApiBody({ type: SessionCommand })
   @ApiOkResponse({ type: IdentityResponse })
@@ -230,7 +236,7 @@ export class AuthController {
 
   @Post("logout")
   @HttpCode(204)
-  @mutationDocs(true)
+  @mutationDocs("refreshCookie")
   @ApiOperation({ operationId: "logout", summary: "Revoke a session family" })
   @ApiBody({ type: SessionCommand })
   @ApiNoContentResponse()
@@ -261,11 +267,11 @@ export class AuthController {
   }
 }
 
-function validateCommand(body: unknown) {
+export function validateCommand(body: unknown) {
   if (!sessionCommand.safeParse(body).success)
     throw authError(400, "INVALID_INPUT", "Send an empty JSON object.");
 }
-function setCookies(res: Response, session: { access: string; refresh: string; expiresAt: Date }) {
+export function setCookies(res: Response, session: { access: string; refresh: string; expiresAt: Date }) {
   res.cookie(cookieName("access"), session.access, {
     ...cookieOptions(),
     expires: new Date(Math.min(Date.now() + 900_000, session.expiresAt.getTime())),

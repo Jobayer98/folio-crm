@@ -15685,7 +15685,7 @@
         ],
         "operationId": "login",
         "summary": "Authenticate a verified account",
-        "description": "Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. Reject query parameters.",
+        "description": "Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. With two-step sign-in on, the right password answers 202 with a challenge for verifyMfaChallenge and sets no session cookie. Reject query parameters.",
         "security": [
           {
             "csrfCookie": []
@@ -15736,6 +15736,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IdentityResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The password is right and a code is needed. No session yet.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaChallengeResponse"
                 }
               }
             }
@@ -16165,6 +16185,449 @@
           },
           "403": {
             "$ref": "#/components/responses/AuthForbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getMfaStatus",
+        "summary": "Read whether two-step sign-in is on",
+        "description": "Read of the signed-in account. Says how many recovery codes are left, never the codes or the key. Reject query parameters.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state of two-step sign-in.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthUnauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/setup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "startMfaSetup",
+        "summary": "Make a key for an authenticator app",
+        "description": "Makes a new key and replaces one that was not confirmed. Two-step sign-in stays off until confirmMfaSetup. 409 MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.",
+        "security": [
+          {
+            "accessCookie": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCommand"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The key, shown only in this answer.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaSetupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/AuthMfaConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/confirm": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "confirmMfaSetup",
+        "summary": "Turn two-step sign-in on with a first code",
+        "description": "Accepts a current code of the new key, turns two-step sign-in on and answers 10 recovery codes, which are never shown again. A wrong code is 403 INVALID_CODE. 409 MFA_NOT_STARTED without a key, MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.",
+        "security": [
+          {
+            "accessCookie": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaCodeInput"
+              },
+              "example": {
+                "code": "123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Two-step sign-in is on.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaRecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/AuthMfaConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/challenge": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "verifyMfaChallenge",
+        "summary": "Finish a sign-in with a code",
+        "description": "Public global command, the second step after login answered 202. Send exactly one of code and recoveryCode. Success starts a session like login. A wrong code is 401 INVALID_CODE with details.attemptsLeft; the fifth ends the challenge. An unknown, expired or ended challenge is 401 MFA_CHALLENGE_OVER, and signing in starts again with the password. Wrong codes count as failed sign-ins. A recovery code works once, and its use is told to the account by email. Shares the limits of login. Requires configured Origin and CSRF proof. Reject query parameters.",
+        "security": [
+          {
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyMfaChallengeInput"
+              },
+              "example": {
+                "challengeToken": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "code": "123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "disableMfa",
+        "summary": "Turn two-step sign-in off",
+        "description": "Needs a current code from the authenticator; anything else is 403 INVALID_CODE. Removes the key and the recovery codes and ends every other session of the account. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.",
+        "security": [
+          {
+            "accessCookie": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaCodeInput"
+              },
+              "example": {
+                "code": "123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Two-step sign-in is off. Empty response body.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/AuthMfaConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "regenerateRecoveryCodes",
+        "summary": "Replace the recovery codes",
+        "description": "Needs a current code from the authenticator; anything else is 403 INVALID_CODE. The earlier recovery codes stop working and every other session of the account ends. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.",
+        "security": [
+          {
+            "accessCookie": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaCodeInput"
+              },
+              "example": {
+                "code": "123456"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new codes, shown only in this answer.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaRecoveryCodesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/AuthMfaConflict"
           },
           "413": {
             "$ref": "#/components/responses/AuthPayloadTooLarge"
@@ -50571,6 +51034,180 @@
           }
         }
       },
+      "MfaChallenge": {
+        "type": "object",
+        "required": [
+          "status",
+          "challengeToken",
+          "expiresAt"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "MFA_REQUIRED"
+            ]
+          },
+          "challengeToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "minLength": 43,
+            "maxLength": 43,
+            "description": "Secret for POST /auth/mfa/challenge. It is not a session and opens nothing else."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MfaChallengeResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MfaChallenge"
+          }
+        }
+      },
+      "VerifyMfaChallengeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "challengeToken"
+        ],
+        "description": "Exactly one of code and recoveryCode.",
+        "properties": {
+          "challengeToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "minLength": 43,
+            "maxLength": 43
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "minLength": 6,
+            "maxLength": 6,
+            "writeOnly": true
+          },
+          "recoveryCode": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 20,
+            "writeOnly": true,
+            "description": "10 characters. Case, spaces and hyphens do not matter."
+          }
+        }
+      },
+      "MfaCodeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "minLength": 6,
+            "maxLength": 6,
+            "writeOnly": true
+          }
+        }
+      },
+      "MfaStatus": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "enabledAt",
+          "recoveryCodesLeft"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabledAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "recoveryCodesLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          }
+        }
+      },
+      "MfaStatusResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MfaStatus"
+          }
+        }
+      },
+      "MfaSetup": {
+        "type": "object",
+        "required": [
+          "secret",
+          "uri"
+        ],
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "The key in Base32, to type where the code cannot be scanned."
+          },
+          "uri": {
+            "type": "string",
+            "description": "otpauth:// address for a QR code."
+          }
+        }
+      },
+      "MfaSetupResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MfaSetup"
+          }
+        }
+      },
+      "MfaRecoveryCodes": {
+        "type": "object",
+        "required": [
+          "recoveryCodes"
+        ],
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "minItems": 10,
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            },
+            "description": "Shown only in this answer."
+          }
+        }
+      },
+      "MfaRecoveryCodesResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MfaRecoveryCodes"
+          }
+        }
+      },
       "ApiErrorDetail": {
         "type": "object",
         "properties": {
@@ -55463,7 +56100,11 @@
               "PASSWORD_RESET",
               "EMAIL_VERIFIED",
               "DISABLED",
-              "ENABLED"
+              "ENABLED",
+              "MFA_ENABLED",
+              "MFA_DISABLED",
+              "MFA_RECOVERY_USED",
+              "MFA_CODES_REPLACED"
             ]
           },
           "ip": {
@@ -71527,6 +72168,23 @@
               "error": {
                 "code": "NOT_FOUND",
                 "message": "Not found.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        }
+      },
+      "AuthMfaConflict": {
+        "description": "Two-step sign-in is already on (MFA_ALREADY_ON), not on (MFA_NOT_ON), or its set-up was not started (MFA_NOT_STARTED).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "MFA_NOT_ON",
+                "message": "Two-step sign-in is off.",
                 "requestId": "00000000-0000-4000-8000-000000000001"
               }
             }
