@@ -1,0 +1,10 @@
+# Made-up keys in two test files, checked one by one. They stay in the Git history, so they are listed here.
+# Add a line only for a value that is proven not to be a secret.
+fd609dc2e792d5913060791506d8067eeae23c9d:apps/api/tests/operator-providers.test.mjs:stripe-access-token:298
+fd609dc2e792d5913060791506d8067eeae23c9d:apps/api/tests/operator-providers.test.mjs:stripe-access-token:299
+fc8a6622638c6dd021b9e9564f11da957bd6d8f8:apps/api/tests/billing-rules.test.mjs:generic-api-key:97
+fc8a6622638c6dd021b9e9564f11da957bd6d8f8:apps/api/tests/billing-rules.test.mjs:generic-api-key:100
+fc8a6622638c6dd021b9e9564f11da957bd6d8f8:apps/api/tests/billing-rules.test.mjs:generic-api-key:101
+fc8a6622638c6dd021b9e9564f11da957bd6d8f8:apps/api/tests/billing-rules.test.mjs:generic-api-key:104
+fc8a6622638c6dd021b9e9564f11da957bd6d8f8:apps/api/tests/billing-rules.test.mjs:generic-api-key:107
+fc8a6622638c6dd021b9e9564f11da957bd6d8f8:apps/api/tests/billing-rules.test.mjs:generic-api-key:108
