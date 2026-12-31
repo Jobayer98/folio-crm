@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldCheck,
   Target,
   UsersRound,
   type LucideIcon,
@@ -144,7 +145,7 @@ const navigation: readonly NavGroup[] = [
 const items = navigation.flatMap((group) => group.items);
 
 /** Pages reached from the header rather than the sidebar, named in the breadcrumb. */
-const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox", "/support": "Support" };
+const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox", "/security": "Security", "/support": "Support" };
 
 /** Modules of pages that no navigation item owns, by the first step of their address. */
 const modulesOutsideNavigation: Record<string, ModuleKey> = { mailbox: "conversations", imports: "imports" };
@@ -311,7 +312,7 @@ function UserMenu() {
         >
           <Avatar name={identity.name} />
         </DropdownMenuTrigger>
-        {/* Only account actions that exist are offered: profile and security pages are not built. */}
+        {/* Only account actions that exist are offered: there is no profile page. The demo account cannot change its sign-in. */}
         <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
           <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
             <Avatar name={identity.name} size="md" />
@@ -326,6 +327,14 @@ function UserMenu() {
               <Link href={`/w/${workspaceId}/mailbox`}>
                 <Mail aria-hidden="true" />
                 My mailbox
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {!identity.demo && (
+            <DropdownMenuItem asChild>
+              <Link href={`/w/${workspaceId}/security`}>
+                <ShieldCheck aria-hidden="true" />
+                Security
               </Link>
             </DropdownMenuItem>
           )}

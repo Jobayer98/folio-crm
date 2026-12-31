@@ -11,9 +11,10 @@ import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
 import { AuthCard } from "../../features/auth/auth-card";
 import { AuthFooter } from "../../features/auth/auth-layout";
+import { type CodeProof, CodeStep } from "../../features/auth/code-step";
 import { fieldChecker, rules } from "../../features/auth/field-check";
-import { type SessionAction, announceSessionChange, knownIdentity, loadSession, subscribeSession } from "../../features/auth/session";
-import { authMessage, authReference } from "../../features/auth/transport";
+import { CodeRequired, type SessionAction, announceSessionChange, knownIdentity, loadSession, subscribeSession } from "../../features/auth/session";
+import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
 import { signedInPath } from "../../features/tenancy/entry";
 
 /**
@@ -26,7 +27,9 @@ export function Login({ demo }: { demo: boolean }) {
   const [signedIn, setSignedIn] = useState(false);
   // The failure of the session check (offers a retry) or of signing in; a 401 on the check is "signed out", not one.
   const [failure, setFailure] = useState<{ cause: unknown; retry: boolean } | null>(null);
-  const [submitting, setSubmitting] = useState<"login" | "demo" | null>(null);
+  const [submitting, setSubmitting] = useState<"login" | "demo" | "code" | null>(null);
+  // Set while the password was right and the code is still to come. In memory only: a reload starts again.
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
   // Came for the demo from another page. It waits for the session check: somebody signed in goes to their own work.
   const wantsDemo = useRef(false);
   // An invitee sent here from /invitations/accept carries the link secret in the fragment, never in the query.
@@ -43,11 +46,12 @@ export function Login({ demo }: { demo: boolean }) {
   const {
     handleSubmit,
     setError,
+    resetField,
     formState: { errors },
   } = form;
   const checked = fieldChecker(form);
 
-  const enter = useCallback(async (action: SessionAction & { kind: "login" | "demo" }) => {
+  const enter = useCallback(async (action: SessionAction & { kind: "login" | "demo" | "code" }) => {
     if (signingIn.current) return;
     check.current?.abort();
     check.current = null;
@@ -66,9 +70,16 @@ export function Login({ demo }: { demo: boolean }) {
       if (controller.signal.aborted) return;
       signingIn.current = null;
       setSubmitting(null);
+      if (cause instanceof CodeRequired) return setChallengeToken(cause.challengeToken);
+      // The last wrong code or too much time: the password is asked again, and the form says why.
+      const over = cause instanceof AuthFailure && (cause.code === "MFA_CHALLENGE_OVER" || (cause.code === "INVALID_CODE" && !cause.attemptsLeft));
+      if (over) {
+        setChallengeToken(null);
+        resetField("password");
+      }
       setFailure({ cause, retry: false });
     }
-  }, []);
+  }, [resetField]);
 
   // `quiet` checks (back in the tab, a change in another tab) report nothing when they fail: the form still works.
   const revalidate = useCallback(async ({ quiet }: { quiet: boolean }) => {
@@ -136,6 +147,22 @@ export function Login({ demo }: { demo: boolean }) {
     });
     return () => controller.abort();
   }, [signedIn, invitation, router]);
+  if (challengeToken) {
+    return (
+      <AuthCard mode="login" eyebrow="Two-step sign-in" title="Enter your code" description="Open your authenticator app and enter the 6-digit code for Folio.">
+        <CodeStep
+          pending={submitting !== null}
+          failure={failure}
+          onSubmit={(proof: CodeProof) => void enter({ kind: "code", input: { challengeToken, ...proof } })}
+          onStartAgain={() => {
+            setChallengeToken(null);
+            setFailure(null);
+            resetField("password");
+          }}
+        />
+      </AuthCard>
+    );
+  }
   return (
     <AuthCard
       mode="login"

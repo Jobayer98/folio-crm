@@ -10,6 +10,8 @@ const messages = new Map([
   ["RATE_LIMITED", "Too many attempts. Please wait before trying again."],
   ["UNAVAILABLE", "The service is temporarily unavailable. Please try again."],
   ["INVALID_INPUT", "Check your details and try again."],
+  ["INVALID_CODE", "Too many wrong codes. Sign in again with your password."],
+  ["MFA_CHALLENGE_OVER", "That took too long or had too many wrong codes. Sign in again with your password."],
   ["NOT_FOUND", "The demo isn't available right now."],
 ]);
 
@@ -21,6 +23,8 @@ const selfExplanatory = new Set([
   "UNAUTHORIZED",
   "RATE_LIMITED",
   "INVALID_INPUT",
+  "INVALID_CODE",
+  "MFA_CHALLENGE_OVER",
   "NOT_FOUND",
 ]);
 
@@ -30,6 +34,8 @@ export class AuthFailure extends Error {
     readonly requestId?: string,
     /** Seconds from the server's Retry-After header on a 429. */
     readonly retryAfter?: number,
+    /** Codes that may still be tried after a wrong one, on `INVALID_CODE`. */
+    readonly attemptsLeft?: number,
   ) {
     super(messages.get(code) ?? "Could not complete the request. Please try again.");
   }
@@ -55,8 +61,8 @@ export function authReference(error: unknown) {
   return error instanceof AuthFailure && !selfExplanatory.has(error.code) ? error.requestId : undefined;
 }
 export async function submitAuth(
-  route: "login" | "demo" | "refresh" | "logout" | "register" | "verify" | "forgot-password" | "reset-password",
-  input: Schema["LoginInput"] | Schema["RegisterInput"] | Schema["VerifyInput"] | Schema["SessionCommand"]
+  route: "login" | "mfa/challenge" | "demo" | "refresh" | "logout" | "register" | "verify" | "forgot-password" | "reset-password",
+  input: Schema["LoginInput"] | Schema["VerifyMfaChallengeInput"] | Schema["RegisterInput"] | Schema["VerifyInput"] | Schema["SessionCommand"]
     | Schema["ForgotPasswordInput"] | Schema["ResetPasswordInput"],
   signal: AbortSignal,
 ) {
@@ -86,5 +92,6 @@ export async function checkResponse(response: Response) {
     body?.error?.code ?? "UNKNOWN",
     typeof body?.error?.requestId === "string" ? body.error.requestId : undefined,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+    body?.error?.details?.attemptsLeft === undefined ? undefined : Number(body.error.details.attemptsLeft),
   );
 }

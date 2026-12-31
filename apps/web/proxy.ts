@@ -68,6 +68,7 @@ export const config = {
     "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
     "/api/v1/auth/me",
+    "/api/v1/auth/mfa/:path*",
     "/api/v1/workspaces",
     "/api/v1/workspaces/:path*",
     "/api/v1/oauth/:path*",
