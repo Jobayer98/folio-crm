@@ -86,10 +86,11 @@ test("TC-CFG-007 tags in Settings, forms, record pages and filters in Chromium",
     await dialog.getByRole("radio", { name: "Blue" }).focus();
     // Radix moves focus on a timer, so each step waits for the radio it lands on.
     for (const name of ["Teal", "Green", "Amber"]) {
-      await page.keyboard.press("ArrowRight");
+      // Held until the focus has moved, as a finger does: a key let go before that moves the focus and not the choice.
+      await page.keyboard.down("ArrowRight");
       await page.waitForFunction((label) => document.activeElement?.id === `tag-color-${label.toUpperCase()}`, name);
+      await page.keyboard.up("ArrowRight");
     }
-    // The choice follows the focus, a moment later.
     await dialog.getByRole("radio", { name: "Amber", checked: true }).waitFor();
     await snap(page, "tags-new-1440");
     await dialog.getByRole("button", { name: "Create tag" }).click();
