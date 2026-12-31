@@ -8412,10 +8412,10 @@ export interface components {
             organizerMembershipId: string;
             organizerName: string;
             attendees: components["schemas"]["MeetingAttendee"][];
-            /** @description The customer who was emailed an invitation, at the address it went to. */
+            /** @description The customer who was emailed an invitation, at the address it went to. For a deal, name and email are null unless the caller can see a contact with that address. */
             customer: {
                 name: string | null;
-                email: string;
+                email: string | null;
             } | null;
             /** @enum {integer} */
             reminderMinutes: 0 | 5 | 15 | 30 | 60;

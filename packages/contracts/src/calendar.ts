@@ -60,9 +60,13 @@ const controlExceptNewline = (value: string) =>
 
 /** 1 January 2000 as it begins in the zone furthest ahead, as for activities: a completed meeting becomes one. */
 const earliestMs = Date.parse("2000-01-01T00:00:00+14:00");
+/** An offset can carry a time out of the four-digit years, which the database does not read. */
+const earliestReadableMs = Date.parse("1000-01-01T00:00:00Z");
+const latestReadableMs = Date.parse("9999-12-31T00:00:00Z");
 const instant = z.iso
   .datetime({ offset: true, error: meetingTimeMessage })
-  .refine((value) => !(Date.parse(value) < earliestMs), tooEarlyMessage);
+  .refine((value) => !(Date.parse(value) < earliestMs), tooEarlyMessage)
+  .refine((value) => !(Date.parse(value) >= latestReadableMs), meetingTimeMessage);
 const timeZone = z.string({ error: "Choose a time zone." }).max(64, "Choose a valid time zone.").refine(isTimeZone, "Choose a valid time zone.");
 const title = requiredText(200, "a title");
 /** An address or a link, one line. */
@@ -148,7 +152,9 @@ export const meetingOutcomeInput = z.strictObject({
 });
 export type MeetingOutcomeInput = z.infer<typeof meetingOutcomeInput>;
 
-const rangeInstant = z.iso.datetime({ offset: true, error: meetingTimeMessage });
+const rangeInstant = z.iso
+  .datetime({ offset: true, error: meetingTimeMessage })
+  .refine((value) => !(Date.parse(value) < earliestReadableMs || Date.parse(value) >= latestReadableMs), meetingTimeMessage);
 
 /**
  * `listMeetings` query string: the meetings that touch `[from, to)` of the caller, of up to 20 members (IDs separated by

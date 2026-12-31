@@ -49,10 +49,10 @@ export class Meeting {
     type: "object",
     nullable: true,
     required: ["name", "email"],
-    properties: { name: { type: "string", nullable: true, maxLength: 401 }, email: { type: "string", maxLength: 254 } },
+    properties: { name: { type: "string", nullable: true, maxLength: 401 }, email: { type: "string", nullable: true, maxLength: 254 } },
     selfRequired: true,
   } as never)
-  customer!: { name: string | null; email: string } | null;
+  customer!: { name: string | null; email: string | null } | null;
   @ApiProperty(minutes) reminderMinutes!: number;
   @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
   @ApiProperty(instant) createdAt!: string;

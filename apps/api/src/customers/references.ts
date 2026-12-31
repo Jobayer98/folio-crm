@@ -123,6 +123,18 @@ export async function contactAddress(tx: Transaction, actor: ActorContext, id: s
   return row ? { name: contactName(row) || null, email: row.email } : null;
 }
 
+/** Which of these addresses belong to a contact the actor can see, in any case; each comes back as it was given. */
+export async function visibleAddresses(tx: Transaction, actor: ActorContext, emails: readonly string[]): Promise<Set<string>> {
+  if (emails.length === 0) return new Set();
+  const scope = await recordScope(tx, actor, "contacts.read");
+  const rows = await tx
+    .selectDistinct({ email: contacts.normalizedEmail })
+    .from(contacts)
+    .where(and(eq(contacts.workspaceId, actor.workspaceId), inArray(contacts.normalizedEmail, [...new Set(emails.map((email) => email.toLowerCase()))]), scope.condition(contacts.ownerMembershipId, contacts.id)));
+  const seen = new Set(rows.map(({ email }) => email));
+  return new Set(emails.filter((email) => seen.has(email.toLowerCase())));
+}
+
 /** What a rule needs to know of one contact the caller can see: how it is called, whose it is, and what an update starts from. */
 export async function contactFacts(tx: Transaction, caller: Caller, id: string) {
   const scope = await principalScope(tx, caller, "contacts.read");

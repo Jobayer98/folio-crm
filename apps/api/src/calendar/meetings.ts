@@ -5,7 +5,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, exists, gt, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
-import { contactAddress } from "../customers/public.js";
+import { contactAddress, visibleAddresses } from "../customers/public.js";
 import { Activities, assertTargetVisible, describeTargets, type TargetNames } from "../engagement/public.js";
 import { leadAddress } from "../leads/public.js";
 import { Database, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
@@ -13,7 +13,7 @@ import { primaryContactOf } from "../sales/public.js";
 import { MemberDirectory, assertActiveMember, can, membersOfTeam, resolveActor, teamExists, type ActorContext } from "../tenancy/public.js";
 import { requestCustomerMail, type CustomerMailKind } from "./events.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
-import { attendeeChanges, busyTimes, customerHears, movedReminder, outcomeStep, remindAt, seesMeeting, targetColumns, targetOf, type LinkedRecord, type ToldFacts } from "./rules.js";
+import { attendeeChanges, busyTimes, customerHears, movedReminder, outcomeStep, remindAt, seesMeeting, shownCustomer, targetColumns, targetOf, type LinkedRecord, type ToldFacts } from "./rules.js";
 import type { BusyTime, Meeting } from "./types.js";
 
 /** More than any calendar shows; a longer list says it was cut. */
@@ -35,6 +35,8 @@ interface Attended {
 interface Known extends Attended {
   row: Row;
   names: TargetNames;
+  /** Of the invited customers' addresses, those of contacts the actor can see. */
+  addresses: ReadonlySet<string>;
 }
 
 const invalidField = (field: string, message: string) => apiError(400, "INVALID_INPUT", message, { [field]: message });
@@ -290,7 +292,9 @@ export class Meetings {
       }
     }
     const names = await describeTargets(tx, actor, rows.flatMap((row) => targetOf(row) ?? []));
-    return rows.map((row) => ({ row, names, ...(attended.get(row.id) ?? { members: [], customer: null }) }));
+    const invited = rows.flatMap((row) => (row.dealId ? (attended.get(row.id)?.customer?.email ?? []) : []));
+    const addresses = await visibleAddresses(tx, actor, invited);
+    return rows.map((row) => ({ row, names, addresses, ...(attended.get(row.id) ?? { members: [], customer: null }) }));
   }
 
   private async one(tx: Transaction, actor: ActorContext, row: Row): Promise<Known> {
@@ -390,7 +394,7 @@ export class Meetings {
   private async views(actor: ActorContext, known: readonly Known[]): Promise<Meeting[]> {
     const people = await this.directory.describeMembers(actor, [...new Set(known.flatMap(({ row, members }) => [row.organizerMembershipId, ...members]))]);
     const nameOf = (id: string) => people.get(id)?.name ?? "Unknown";
-    return known.map(({ row, members, customer, names }): Meeting => {
+    return known.map(({ row, members, customer, names, addresses }): Meeting => {
       const target = targetOf(row);
       const targetName = target && names.nameOf(target);
       return {
@@ -409,7 +413,7 @@ export class Meetings {
         attendees: members
           .map((membershipId) => ({ membershipId, name: nameOf(membershipId) }))
           .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.membershipId.localeCompare(b.membershipId)),
-        customer: customer && targetName !== null ? { name: customer.name, email: customer.email } : null,
+        customer: shownCustomer(customer, target, { seesRecord: targetName !== null, addresses }),
         reminderMinutes: row.reminderMinutes,
         version: row.version,
         createdAt: row.createdAt.toISOString(),

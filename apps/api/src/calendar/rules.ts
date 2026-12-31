@@ -35,6 +35,21 @@ export function seesMeeting(membershipId: string, meeting: { organizerMembership
 }
 
 /**
+ * BR-CAL-002: the invited customer as one reader may know them. Nothing without the record. Seeing a deal is not seeing
+ * its contacts, so there the reader learns that someone is invited, and who only when they can see a contact with that
+ * address.
+ */
+export function shownCustomer(
+  customer: { name: string | null; email: string } | null,
+  target: LinkedRecord | null,
+  reader: { seesRecord: boolean; addresses: ReadonlySet<string> },
+): { name: string | null; email: string | null } | null {
+  if (!customer || !target || !reader.seesRecord) return null;
+  if (target.type === "deal" && !reader.addresses.has(customer.email)) return { name: null, email: null };
+  return { name: customer.name, email: customer.email };
+}
+
+/**
  * BR-CAL-002: a hidden meeting as busy time of the members asked about, and nothing else. A canceled one takes no time.
  * Naming the other attendees would tell who meets whom, so only the members asked about appear.
  */

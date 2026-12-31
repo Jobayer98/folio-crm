@@ -24,6 +24,7 @@ import {
   remindAt,
   reminderStep,
   seesMeeting,
+  shownCustomer,
   targetColumns,
   targetOf,
 } from "../dist/calendar/rules.js";
@@ -131,6 +132,30 @@ test("TC-CAL-002 AC-CAL-002 attendees, the organizer and who sees the record see
   assert.equal(busyTimes(hidden, new Set([id(2), id(3)])).length, 2);
   assert.deepEqual(busyTimes(hidden, new Set([id(9)])), [], "who else attends is not told");
   assert.deepEqual(busyTimes({ ...hidden, status: "CANCELED" }, new Set([id(2)])), []);
+});
+
+test("TC-CAL-002 AC-CAL-002 the invited customer is told only to who sees the record and, for a deal, the contact", () => {
+  const customer = { id: id(4), name: "Dana Reyes", email: "dana@customer.test", sequence: 2 };
+  const full = { name: "Dana Reyes", email: "dana@customer.test" };
+  const nobody = new Set();
+  const known = new Set([customer.email]);
+  for (const type of ["lead", "contact"]) {
+    assert.deepEqual(shownCustomer(customer, { type, id: id(5) }, { seesRecord: true, addresses: nobody }), full, `${type}: the record is the customer`);
+    assert.equal(shownCustomer(customer, { type, id: id(5) }, { seesRecord: false, addresses: nobody }), null, type);
+  }
+  const deal = { type: "deal", id: id(5) };
+  assert.deepEqual(shownCustomer(customer, deal, { seesRecord: true, addresses: known }), full);
+  assert.deepEqual(shownCustomer(customer, deal, { seesRecord: true, addresses: nobody }), { name: null, email: null }, "the deal's contact is hidden from this reader");
+  assert.equal(shownCustomer(customer, deal, { seesRecord: false, addresses: known }), null, "an attendee who cannot see the deal");
+  assert.equal(shownCustomer(null, deal, { seesRecord: true, addresses: known }), null);
+});
+
+test("TC-CAL-002 a time outside the years the database reads is refused, not an error of the server", () => {
+  assert.deepEqual(create({ startsAt: "9999-12-31T23:00:00-12:00", endsAt: "9999-12-31T23:30:00-12:00" }), ["endsAt", "startsAt"]);
+  const list = (from, to) => refused(listMeetingsQuery, { from, to });
+  assert.deepEqual(list("0000-01-01T00:00:00Z", "0000-01-02T00:00:00Z"), ["from", "to"]);
+  assert.deepEqual(list("9999-12-30T00:00:00Z", "9999-12-31T23:59:00-12:00"), ["to"]);
+  assert.equal(list("1999-12-27T00:00:00Z", "2000-02-07T00:00:00Z"), null, "the month view of January 2000");
 });
 
 test("TC-CAL-002 a meeting holds one record, or none", () => {

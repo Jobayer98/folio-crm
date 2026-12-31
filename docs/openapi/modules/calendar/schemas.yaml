@@ -49,11 +49,11 @@ Meeting:
     customer:
       type: object
       nullable: true
-      description: "The customer who was emailed an invitation, at the address it went to."
+      description: "The customer who was emailed an invitation, at the address it went to. For a deal, name and email are null unless the caller can see a contact with that address."
       required: [name, email]
       properties:
         name: {type: string, nullable: true, maxLength: 401}
-        email: {type: string, maxLength: 254}
+        email: {type: string, nullable: true, maxLength: 254}
     reminderMinutes: {type: integer, enum: [0, 5, 15, 30, 60]}
     version: {type: integer, minimum: 1}
     createdAt: {type: string, format: date-time}

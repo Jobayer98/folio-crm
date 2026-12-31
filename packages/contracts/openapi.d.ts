@@ -11047,7 +11047,7 @@ export interface components {
             attendees: components["schemas"]["MeetingAttendee"][];
             customer: {
                 name: string | null;
-                email: string;
+                email: string | null;
             } | null;
             /** @enum {integer} */
             reminderMinutes: 0 | 5 | 15 | 30 | 60;
