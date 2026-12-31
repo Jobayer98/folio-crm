@@ -22,7 +22,7 @@ Problem statement, segments, personas, objectives and success measures are draft
 | ID | Requirement and acceptance | Milestone | Status |
 |---|---|---|---|
 | **Accounts and access** | | | |
-| R01 | Register, verify email, log in, refresh session, log out, reset password. Expired or reused tokens are rejected. | M02 | Built, in review |
+| R01 | Register, verify email, log in, refresh session, log out, reset password. Expired or reused tokens are rejected. | M02 | Done (D44) |
 | R02 | Create a workspace together with its owner. Switch between workspaces the user belongs to. Invite by email; an invitation is accepted once. Deactivate members. The last active owner can never be removed. | M03 | Not started |
 | R03 | Fixed Owner/Admin/Manager/Rep roles with explicit managed teams. Everything is denied unless allowed. Owner manages the workspace. Owner/Admin manage membership, pipelines and audit. Managers manage their teams' records. Reps create and edit only their own records. | M03 | Not started |
 | **Customers and leads** | | | |

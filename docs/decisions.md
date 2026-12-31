@@ -187,13 +187,13 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Amendment (Phase 3, 2026-12-04).** Adds `WF-nn` (workflows, numbered as in the design brief) and `WF-nn.ACn` (workflow acceptance criteria).
 
-**Status.** In review (applied).
+**Status.** Accepted by the owner on 2026-12-31 (applied).
 
 ## D19 · Decision status vocabulary · 2026-12-04
 
 **Choice.** Statuses are Proposed, In review, Accepted, Rejected, Superseded and Blocked. The brief's "Approved" is written "Accepted", matching existing usage. Owner-stated facts, such as the Build now / Build later lists, are recorded as confirmed requirements rather than as decisions.
 
-**Status.** In review (applied).
+**Status.** Accepted by the owner on 2026-12-31 (applied).
 
 ## D20 · MVP target customer segments · 2026-12-04
 
@@ -211,7 +211,7 @@ Context for all of these: the owner's design brief of 2026-12-04 asks for a full
 
 **Trade-offs.** A multi-department organization must model departments as teams in the MVP.
 
-**Affected modules.** Tenancy, plus every record-owning module's visibility policy. **Migration impact.** Additive later. **Status.** In review.
+**Affected modules.** Tenancy, plus every record-owning module's visibility policy. **Migration impact.** Additive later. **Status.** Accepted by the owner on 2026-12-31.
 
 ## D22 · One database pool and transaction runner per process · 2026-12-04
 
@@ -3708,7 +3708,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Trade-off.** Keeping one environment per Docker host avoids switching secrets for backups and restores. Running all three together would require different ports and subnets. Existing installations keep their settings and volumes. The Azure rehearsal in D49 remains separate.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D216 · Create the first Super Admin at API startup · 2026-12-26
 
@@ -3718,7 +3718,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Trade-off.** The worker and mail delivery must be running. This avoids a shared default password or a setup link in process logs. Even a pending or suspended account prevents another automatic invitation. Only an explicit server command can replace the first invitation.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D217 · Plans with versions, and how they are built · 2026-12-26
 
@@ -3782,7 +3782,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Only the public entry layout changes. The owner’s instruction revises D99 for this page alone. The Identity §J and UI/UX §4 descriptions of the entry card should be reconciled at review. R01 and the existing M02 acceptance criteria remain unchanged. This does not authorize deployment.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D220 · Invoices, payments, refunds and retries · 2026-12-28
 
@@ -3819,7 +3819,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** R01, M02 acceptance criteria and account screens remain unchanged. The site explains billing and account controls. `[OPEN]` Owner-approved prices, privacy policy and terms of service are needed for publication of those details. No new data collection, external service or deployment.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D222 · Public website motion · 2026-12-28
 
@@ -3829,7 +3829,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** No route delay, scroll interception, animation dependency or change to Identity, the authenticated application or R01. Review the public exception with D221 before reconciling the UI/UX motion guidance.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D223 · Subscriptions, their actions and pause · 2026-12-29
 
@@ -4015,7 +4015,7 @@ The owner chose the existing Hostinger VPS, `crm.jocode.live`, and staging with 
 
 The server runs its clean clone at `fa6cb78`. This avoids pushing local changes (D229) and leaves the newer reliability fixes for a later release. The two images were built sequentially on the single CPU. Mailpit accepts local access through an SSH tunnel. The web application is public and is for test data only.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D231 · Platform admin in the release stack · 2026-12-31
 
@@ -4032,7 +4032,7 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 **Trade-off.** An administrator whose address changes is shut out until `.env` is updated over SSH. Other containers of the stack can open the console's port; it still asks for sign-in.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D232 · Pause and resume as Stripe really does them · 2026-12-31
 

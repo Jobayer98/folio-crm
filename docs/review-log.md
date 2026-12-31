@@ -6962,3 +6962,15 @@ Baseline `8c83736`. Ordered by the owner; closes the two points left open above.
 **Known.** A waiting check or import can't be cancelled, as any that is running (BR-DAT-002).
 
 **Next step.** The owner reviews the import fixes.
+
+### 2026-12-31 · Approval by the owner of everything in review
+
+The owner asked to set all work in review to done. Documents only; no code changed and no tests run beyond `docs:check`.
+
+**Chores set to DONE (22).** M10-C02, M11-C02, M17-C02, M18-C07, M19-C01 to C05, M20-C01 to C04, M21-C01 to C04, M22-C01, M22-C02, M24-C01 to C03. Also the import fixes for plans without leads.
+
+**Decisions accepted.** D18, D19, D21, D215, D216, D219, D221, D222, D230, D231.
+
+**Still open, not changed by this approval.** The alert channel and off-site backups (M10-C02); two missed speed targets (readiness items 31, 32); sample plans; items 25, 26, 28 to 30; privacy policy and terms (item 9a). Decisions marked Proposed keep that status.
+
+**Not started.** M10-C04, M11-C03, M22-C03, M23, M25 to M33, M34-C17 to C20, and the lead ads adapters.

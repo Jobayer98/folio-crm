@@ -96,8 +96,8 @@ From each specification's section N. A module is **Ready** when every box its ne
 | M18 conversations | D133 accepted; M17; provider verification notes for M18-C04 and C05 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M19 capture and API | D134 accepted; M13, M18 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M20 automation | D135 accepted; M19 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
-| M21 sales operations | C01 to C04 built (D196 to D198, D201), in review | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
-| M22 release readiness | C01 (D202) and C02 (D204) in review; D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M21 sales operations | C01 to C04 done (D196 to D198, D201), approved 2026-12-31 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
+| M22 release readiness | C01 (D202) and C02 (D204) done, approved 2026-12-31; D137 accepted; M14 to M21 | See [consistency review §5](../planning/post-mvp-consistency-review.md#5-still-open) |
 | M23 MFA | D139 accepted; M22 (or M12, by the owner's choice) | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M24 billing (built right after M12, D149) | Built (D191, D194, D195); a trial run: Stripe test keys; real charging: prices, tax, country | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
 | M25 WhatsApp | D141 accepted; M23; verification note | See [consistency review §7](../planning/post-mvp-consistency-review.md#7-expansion-batch-d138) |
