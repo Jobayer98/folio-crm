@@ -43,7 +43,7 @@ The MVP is capabilities CAP-001 to CAP-023 in the [product scope](product/scope.
 | 31 | E3 Service and growth | [M31 AI assistant](#m31--ai-assistant) | Accepted (D147, D150) |
 | 32 | E3 Service and growth | [M32 Website builder](#m32--website-builder) | Accepted (D148, D150) |
 | 33 | E3 Service and growth | [M33 Expansion release readiness](#m33--expansion-release-readiness) | Accepted (D138, D150) |
-| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Phase 1 done (2026-12-26). Phase 2: C08 (D217), C09 (D218), C10 (D220) and C11 (D223) done (2026-12-31); disputed payments (D233) and the notices about them (D234, D235) done. Phase 3: C12 (D224), C13 (D225), C14 (D226) and C15 (D227) done (2026-12-31). Phase 4: C16 (D228) built, in review |
+| 34 | Operator console | [M34 Operator console](#m34--operator-console) | Phase 1 done (2026-12-26). Phase 2: C08 (D217), C09 (D218), C10 (D220) and C11 (D223) done (2026-12-31); disputed payments (D233) and the notices about them (D234, D235) done. Phase 3: C12 (D224), C13 (D225), C14 (D226) and C15 (D227) done (2026-12-31). Phase 4: C16 (D228) done (2026-12-31) |
 
 Release to real customers needs M10, M11 and M24 (billing), plus the legal answers (W10). Releasing after each wave or only after W4 is the owner's choice at each wave's end (D137).
 

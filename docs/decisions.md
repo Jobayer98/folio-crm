@@ -3986,7 +3986,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0098. Event `operator-console.ticket-replied.v1`, IDs only. The email holds the answer's text, so support answers also lie in the requester's mailbox. No attachments and no answering by email.
 
-**Status.** In review.
+**Status.** Accepted by the owner on 2026-12-31.
 
 ## D229 · Launch before more features, and the open questions of phase 2 · 2026-12-29
 

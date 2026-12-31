@@ -6875,3 +6875,9 @@ Approved: D235, and M34-C12 to C15 (D224 to D227). Documents only; no code chang
 **Still open from D224.** Whether an Owner is offered an export of a module's data before a plan without it takes effect (readiness item 33).
 
 **Next step.** The owner reviews M34-C16, support tickets (D228).
+
+### 2026-12-31 · Approvals by the owner · M34-C16 and the reliability fixes
+
+Approved: M34-C16, support tickets (D228), with members writing to support while their workspace is read-only and the limits of 10 requests and 60 answers an hour; and the three reliability fixes of 2026-12-29. Documents only; no code changed and no tests run beyond `docs:check`.
+
+**Next step.** The export offer before a smaller plan, the open part of D224, as the owner ordered.
