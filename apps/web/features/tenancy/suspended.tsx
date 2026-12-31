@@ -15,7 +15,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** What an Owner may still open while the workspace is suspended (BR-OPS-014); the server decides the same. */
-const ownerPages = ["/settings/billing", "/exports", "/settings/erase", "/support"];
+const ownerPages = ["/settings/billing", "/exports", "/settings/erase", "/settings/support-access", "/support"];
 const isOwnerPage = (path: string) => ownerPages.includes(path) || path.startsWith("/support/");
 
 /**
@@ -91,7 +91,7 @@ export function SuspendedWorkspace({ workspaceId, children }: { workspaceId: str
       </ul>
       {data.role === "OWNER" && (
         <p className="mt-4 mb-0 text-sm text-ink-muted">
-          You can also <Link href={`/w/${workspaceId}/settings/erase`}>erase this workspace</Link>.
+          You can also see <Link href={`/w/${workspaceId}/settings/support-access`}>who at Folio has access</Link>, or <Link href={`/w/${workspaceId}/settings/erase`}>erase this workspace</Link>.
         </p>
       )}
       <div className="mt-6 -ml-3">

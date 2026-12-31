@@ -133,6 +133,7 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
       ["billing.read", "See the plan and invoices"],
       ["billing.manage", "Change the plan and payment"],
       ["workspace.mfa.manage", "Require two-step sign-in"],
+      ["support.access.decide", "Decide on support access"],
       ["workspace.erase", "Erase the workspace"],
     ],
   },

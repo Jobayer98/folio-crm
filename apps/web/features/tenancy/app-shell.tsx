@@ -135,6 +135,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage", module: "conversations" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },
+          { href: "/support-access", label: "Support access", permission: "support.access.decide" },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
         ],
       },

@@ -19,6 +19,7 @@ export function ConfirmDialog({
   error,
   onConfirm,
   returnFocusTo,
+  tone = "danger",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -31,6 +32,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   /** Where focus goes on close when the opener no longer exists, such as a menu item. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** `primary` for a step that gives something and takes nothing away. */
+  tone?: "danger" | "primary";
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -51,7 +54,7 @@ export function ConfirmDialog({
               Cancel
             </Button>
           </DialogClose>
-          <Button variant="danger" pending={pending} pendingLabel={pendingLabel} onClick={onConfirm}>
+          <Button variant={tone} pending={pending} pendingLabel={pendingLabel} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DialogFooter>

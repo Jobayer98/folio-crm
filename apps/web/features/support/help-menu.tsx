@@ -1,16 +1,17 @@
 "use client";
-import { CircleHelp, LifeBuoy, ListChecks } from "lucide-react";
+import { CircleHelp, LifeBuoy, ListChecks, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
-import { useWorkspaceId } from "../tenancy/public";
+import { useMembership, useWorkspaceId } from "../tenancy/public";
 import { RequestDialog } from "./request-dialog";
 
 /** Help from every page: a member writes to Folio's support without leaving what they were doing. */
 export function HelpMenu() {
   const workspaceId = useWorkspaceId();
+  const decides = useMembership(workspaceId).data?.permissions.includes("support.access.decide");
   const [writing, setWriting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
@@ -33,6 +34,14 @@ export function HelpMenu() {
               Your requests
             </Link>
           </DropdownMenuItem>
+          {decides && (
+            <DropdownMenuItem asChild>
+              <Link href={`/w/${workspaceId}/settings/support-access`}>
+                <ShieldCheck aria-hidden="true" />
+                Support access
+              </Link>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {writing && <RequestDialog onClose={() => setWriting(false)} onSent={({ number }) => setToast(`Sent as ${number}. Find it under Help, Your requests.`)} />}

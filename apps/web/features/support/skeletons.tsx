@@ -40,3 +40,23 @@ export const RequestSkeleton = () => (
     </div>
   </div>
 );
+
+/** The panel with who has access now, and the table of earlier requests. */
+export const AccessSkeleton = () => (
+  <div aria-hidden="true" className="grid gap-6">
+    <div className="grid gap-3 rounded-surface border border-border-subtle bg-surface p-4">
+      <TextSkeleton className="w-48" />
+      {times(4).map((row) => (
+        <TextSkeleton key={row} className={widthAt(row)} />
+      ))}
+      <TextSkeleton className="w-40" />
+    </div>
+    <div className="rounded-surface border border-border-subtle bg-surface">
+      {times(3).map((row) => (
+        <div key={row} className="border-t border-border-subtle px-4 py-3 first:border-t-0">
+          <TextSkeleton className={widthAt(row)} />
+        </div>
+      ))}
+    </div>
+  </div>
+);
