@@ -452,18 +452,36 @@ An Admin gives Folio a web address and picks events ("lead created", "deal won")
 
 | ID | Rule |
 |---|---|
-| BR-INT-019 | **Events** (closed list, each a catalogue event with Integrations as consumer): `lead.created`, `lead.converted`, `contact.created`, `deal.created`, `deal.stage-changed`, `deal.won`, `deal.lost`, `ticket.created`, `meeting.booked`, `invoice.paid`. Payload: event ID, type, time, and the record in its public API v1 shape, read when delivering with a `SYSTEM` principal of workspace visibility |
+| BR-INT-019 | **Events** (closed list, each a catalogue event with Integrations as consumer): `lead.created`, `lead.converted`, `contact.created`, `deal.created`, `deal.stage-changed`, `deal.won`, `deal.lost`, `ticket.created`, `meeting.booked`, `invoice.paid`. Payload: event ID, type, time, and the record in its public API v1 shape, read when delivering with a read-only delegated principal of workspace visibility |
 | BR-INT-020 | **Signature**: header `Folio-Signature: t=<unix>,v1=<HMAC-SHA256(secret, t + "." + body)>`; receivers should reject over 5 minutes old |
 | BR-INT-021 | **Delivery** through safe HTTP (B4: no private addresses, 10 s timeout, no redirects); 2xx is success; retries at 1 min, 5 min, 30 min, 2 h, 6 h, 12 h; after 24 h of failure or 50 failures in a row the subscription is `PAUSED`. Delivery log kept 30 days (proposed) |
 | BR-INT-022 | **Limits**: `api_keys` entitlement also caps subscriptions (proposed 10 per workspace) |
 
 ### Database
 
-`webhook_subscriptions` (`id`, `workspace_id`, `url`, `events` text[], `secret_encrypted`, `status`, `failure_count`, `version`), `webhook_deliveries` (`subscription_id`, `event_id`, `attempt`, `status_code`, `duration_ms`, `next_attempt_at`, `delivered_at`).
+`webhook_subscriptions` (`id`, `workspace_id`, `url`, `events` text[], the sealed secret (`key_version`, `wrapped_key`, `nonce`, `ciphertext`), `status`, `failure_count`, `paused_at`, `last_attempt_at`, `last_status_code`, `last_error_code`, `created_by_membership_id`, `version`), `webhook_deliveries` (`subscription_id`, `event_id`, `event`, `record_type`, `record_id`, `occurred_at`, `attempt`, `retry`, `failing_since`, `status`, `status_code`, `error_code`, `duration_ms`, `next_attempt_at`, `attempted_at`, `delivered_at`). One row per attempt; the next attempt of an event is its one `PENDING` row.
+
+### Rules settled while building
+
+| Topic | Rule |
+|---|---|
+| Events offered | A server offers the events whose module it has (`availableEvents`); any other is 400. `ticket.created`, `meeting.booked` and `invoice.paid` wait for their modules, which register them through `WebhookSources` |
+| Message | `{"id", "type", "occurredAt", "data"}`. `id` is the event's, the same at every attempt: delivery is at least once, and a receiver drops repeats by it. `data` is the record as it is when sent, or `null` when it is gone. Deals have no public v1 shape yet; the webhook's is `publicDeal` |
+| Start | A webhook gets events that happen after it was created |
+| Order | An event waits for earlier undelivered events of its record, also those still in the outbox. An outbox event that gave up, or is over a day old, is not waited for |
+| Last retry | After the 12 h retry the next one is at 24 h from the first failure; if it fails, the webhook pauses |
+| Pause and resume | Events keep collecting while paused. Resume makes all of them due at once with a fresh day of retries. What is over 30 days old is purged undelivered |
+| Not an attempt | A `Retry-After` (429, 503) or an open circuit moves the event's time; it does not count as another failure |
+| Test | `webhook.test` works on a paused webhook, is logged and counts for nothing; 10 in 10 minutes for each member |
+| Secret | `whsec_` and 256 random bits, once in the creation answer; the HMAC key is that text. No rotation: delete and create again |
+| Address | HTTPS, a domain name, the standard port, no user name or fragment. Audit log, notifications and server log show the host only, because the path often gives access |
+| Limit | The plan's `api_keys` number, counted for webhooks apart from keys; 10 without a plan (409 `WEBHOOK_LIMIT`) |
+| Held workspace | Nothing is sent while the workspace is suspended, locked or without the API module; it waits. Delete works while locked |
+| Notification | `integrations.webhook-paused` → `INTEGRATION_ATTENTION` with subject `webhook`, to everyone with `integrations.manage` |
 
 ### API
 
-`listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`, `resumeWebhook`, `listWebhookDeliveries` under `/{workspaceId}/webhooks…` (`integrations.manage`).
+`listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`, `resumeWebhook`, `listWebhookAttempts` under `/{workspaceId}/webhooks…` (`integrations.manage`).
 
 ### Security
 
