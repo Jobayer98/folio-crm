@@ -10,6 +10,7 @@ const messages = new Map([
   ["RATE_LIMITED", "Too many attempts. Please wait before trying again."],
   ["UNAVAILABLE", "The service is temporarily unavailable. Please try again."],
   ["INVALID_INPUT", "Check your details and try again."],
+  ["NOT_FOUND", "The demo isn't available right now."],
 ]);
 
 // Codes the user can act on from the message alone; other failures also show the request reference for support.
@@ -20,6 +21,7 @@ const selfExplanatory = new Set([
   "UNAUTHORIZED",
   "RATE_LIMITED",
   "INVALID_INPUT",
+  "NOT_FOUND",
 ]);
 
 export class AuthFailure extends Error {
@@ -53,7 +55,7 @@ export function authReference(error: unknown) {
   return error instanceof AuthFailure && !selfExplanatory.has(error.code) ? error.requestId : undefined;
 }
 export async function submitAuth(
-  route: "login" | "refresh" | "logout" | "register" | "verify" | "forgot-password" | "reset-password",
+  route: "login" | "demo" | "refresh" | "logout" | "register" | "verify" | "forgot-password" | "reset-password",
   input: Schema["LoginInput"] | Schema["RegisterInput"] | Schema["VerifyInput"] | Schema["SessionCommand"]
     | Schema["ForgotPasswordInput"] | Schema["ResetPasswordInput"],
   signal: AbortSignal,

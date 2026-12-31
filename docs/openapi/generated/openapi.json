@@ -15761,6 +15761,86 @@
         }
       }
     },
+    "/api/v1/auth/demo": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "startDemo",
+        "summary": "Sign in to the shared, read-only demo account",
+        "description": "Public global command without a password (BR-IDN-012). Starts a new family with 15-minute access and 1-day absolute refresh cookies for the account named by DEMO_VISITOR_EMAIL. Every change that account asks for answers 403 DEMO_READ_ONLY. Limit 20 attempts per IP per 15 minutes. Reject query parameters.",
+        "security": [
+          {
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCommand"
+              },
+              "example": {}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in to the demo.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "Set-Cookie": {
+                "description": "HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/AuthBadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/AuthNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/AuthPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/AuthRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/AuthUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -50433,6 +50513,13 @@
             "type": "string",
             "format": "email",
             "maxLength": 254
+          },
+          "demo": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Present for the shared demo account, which can change nothing."
           }
         }
       },
@@ -71425,6 +71512,23 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/AuthError"
+            }
+          }
+        }
+      },
+      "AuthNotFound": {
+        "description": "This server does not offer it.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuthError"
+            },
+            "example": {
+              "error": {
+                "code": "NOT_FOUND",
+                "message": "Not found.",
+                "requestId": "00000000-0000-4000-8000-000000000001"
+              }
             }
           }
         }

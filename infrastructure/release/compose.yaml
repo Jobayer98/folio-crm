@@ -138,12 +138,13 @@ services:
     mem_limit: 192m
 
   # Fictional demo workspace, never started by `up`: docker compose run --rm demo
-  # Creates the verified demo Owner (DEMO_EMAIL, DEMO_PASSWORD), then loads the records through the API.
+  # Creates the verified demo Owner (DEMO_EMAIL, DEMO_PASSWORD), then loads the records through the API. With
+  # DEMO_VISITOR_EMAIL it also makes the read-only account of "Try the demo".
   demo:
     <<: [*app, *server-image]
     profiles: [tools]
     restart: "no"
-    entrypoint: ["sh", "-c", "node apps/api/dist/auth/operator-command.js create-demo-account && node /tools/demo-data.mjs"]
+    entrypoint: ["sh", "-c", "node apps/api/dist/auth/operator-command.js create-demo-account && node /tools/demo-data.mjs && { [ -z \"$$DEMO_VISITOR_EMAIL\" ] || node apps/api/dist/tenancy/demo-visitor-command.js; }"]
     environment:
       <<: [*database, *redis]
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
@@ -153,6 +154,8 @@ services:
       DEMO_NAME: ${DEMO_NAME:-Alex Morgan}
       DEMO_EMAIL: ${DEMO_EMAIL:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      DEMO_VISITOR_EMAIL: ${DEMO_VISITOR_EMAIL:-}
+      DEMO_VISITOR_NAME: ${DEMO_VISITOR_NAME:-Demo Visitor}
     volumes:
       - ./demo-data.mjs:/tools/demo-data.mjs:ro
     depends_on:
@@ -169,6 +172,8 @@ services:
       API_PORT: "3001"
       OPERATOR_DB_PASSWORD: ${OPERATOR_DB_PASSWORD:-}
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:-}
+      # Lets anyone look around the demo workspace as this account; empty turns it off. The web server must agree.
+      DEMO_VISITOR_EMAIL: ${DEMO_VISITOR_EMAIL:-}
       OPERATOR_BOOTSTRAP_EMAIL: ${OPERATOR_BOOTSTRAP_EMAIL:-}
       OPERATOR_BOOTSTRAP_NAME: ${OPERATOR_BOOTSTRAP_NAME:-Platform Admin}
       OPERATOR_EMAIL_DOMAINS: ${OPERATOR_EMAIL_DOMAINS:-}
@@ -324,6 +329,7 @@ services:
     environment:
       # The web server reads public forms from the API itself, for their pages.
       API_URL: http://api:3001
+      DEMO_VISITOR_EMAIL: ${DEMO_VISITOR_EMAIL:-}
       NODE_OPTIONS: --max-old-space-size=256
     # Next.js writes its image and fetch caches here; everything else is read-only.
     tmpfs:

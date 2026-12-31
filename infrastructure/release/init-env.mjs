@@ -123,6 +123,9 @@ const lines = [
   'DEMO_NAME="Alex Morgan"',
   "DEMO_EMAIL=alex.morgan@fernhillwren.example",
   `DEMO_PASSWORD=${randomBytes(15).toString("base64url")}`,
+  '# "Try the demo" on the public site: anyone may look around the demo workspace as this account and change nothing.',
+  "# An address of its own that nobody uses. Uncomment, run the demo command (again), then docker compose up -d.",
+  "# DEMO_VISITOR_EMAIL=visitor@fernhillwren.example",
   "",
 ];
 

@@ -186,6 +186,7 @@ Each line gives the chore, what to build, the specification sections that define
 | M10-C02 | Backups, restore drill, alerts, runbooks | Deployment §6, §7, §10 | Restore within the RTO, recorded | — |
 | M10-C03 | Fictional demo data, README and documentation | Release checklist | Demo walkthrough works | — |
 | M10-C04 | Owner-approved production deployment | Deployment §4 | Live smoke and restore evidence | Owner approval; Identity I-1 and I-2 decided |
+| M10-C05 | "Try the demo" with a read-only account | Identity BR-IDN-012, D238 | AC-IDN-019–026 | M10-C03 |
 
 ### M11 — Customer readiness
 

@@ -1,14 +1,18 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
+import { readDemoVisitor } from "@folio/config/env";
 import { authSessions as sessions, users } from "@folio/database/schema/auth";
-import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { Database, type Transaction } from "../platform/public.js";
+import { type SQL, and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
+import { Database, notFound, type Transaction } from "../platform/public.js";
 import { authError, unavailable } from "./http.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { recordEvent, type RequestSource } from "./security-events.js";
 
 /** Failed sign-ins in a row that lock an account (BR-OPS-017). */
 const LOCK_AFTER = 8;
+
+/** How long a sign-in lasts at most (BR-IDN-005), and one to the demo (BR-IDN-012). */
+const LASTS = { account: sql`now() + interval '30 days'`, demo: sql`now() + interval '1 day'` };
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
@@ -28,8 +32,17 @@ async function databaseCall<T>(operation: () => Promise<T>) {
   }
 }
 
+export interface SignedIn {
+  id: string;
+  email: string;
+  name: string;
+  /** Present for the shared demo account only, which may read and change nothing (BR-IDN-012). */
+  demo?: true;
+}
+
 @Injectable()
 export class Sessions {
+  private readonly demoVisitor = readDemoVisitor(process.env);
   private dummyHash?: Promise<string>;
   constructor(@Inject(Database) private readonly database: Database) {}
   // Identity's tables are global (no tenant context), so plain statements use the shared pool directly.
@@ -43,7 +56,8 @@ export class Sessions {
    */
   async login(email: string, password: string, source: RequestSource) {
     return databaseCall(async () => {
-      const [account] = await this.db.select().from(users).where(eq(users.normalizedEmail, email));
+      // Nobody signs in to the demo account by password: wrong ones would lock it for every visitor.
+      const [account] = email === this.demoVisitor ? [] : await this.db.select().from(users).where(eq(users.normalizedEmail, email));
       this.dummyHash ??= hashPassword(secret());
       const matches = await verifyPassword(account?.passwordHash ?? (await this.dummyHash), password);
       if (!account) throw denied();
@@ -52,8 +66,6 @@ export class Sessions {
         await this.database.run({}, (tx) => this.countFailure(tx, account.id, source));
         throw denied();
       }
-      const access = secret();
-      const refresh = secret();
       const result = await this.database.run({}, async (tx) => {
         const [data] = await tx
           .select(identity)
@@ -69,26 +81,57 @@ export class Sessions {
           )
           .for("no key update");
         if (!data) return recordEvent(tx, account.id, "SIGN_IN_REFUSED", source);
-        const [row] = await tx
-          .insert(sessions)
-          .values({
-            userId: data.id,
-            familyId: randomUUID(),
-            accessHash: digest(access),
-            refreshHash: digest(refresh),
-            expiresAt: sql`now() + interval '30 days'`,
-            ip: source.ip,
-            userAgent: source.device,
-          })
-          .returning({ expiresAt: sessions.expiresAt });
-        if (!row) throw unavailable();
-        await tx.update(users).set({ failedCount: 0, lastActiveAt: sql`now()` }).where(eq(users.id, data.id));
-        await recordEvent(tx, data.id, "SIGNED_IN", source);
-        return { access, refresh, data, expiresAt: row.expiresAt };
+        return this.start(tx, data, LASTS.account, source);
       });
       if (!result) throw denied();
       return result;
     });
+  }
+
+  /**
+   * Signs a visitor in to the shared demo account, without a password (BR-IDN-012). 404 when this server has none, or
+   * when it was disabled.
+   */
+  async demo(source: RequestSource) {
+    const { demoVisitor } = this;
+    if (!demoVisitor) throw notFound();
+    return databaseCall(() =>
+      this.database.run({}, async (tx) => {
+        const [data] = await tx
+          .select(identity)
+          .from(users)
+          .where(and(eq(users.normalizedEmail, demoVisitor), isNotNull(users.verifiedAt), isNull(users.disabledAt)))
+          .for("no key update");
+        if (!data) throw notFound();
+        return this.start(tx, data, LASTS.demo, source);
+      }),
+    );
+  }
+
+  /** A new session family for an account the caller has checked and locked. */
+  private async start(tx: Transaction, account: SignedIn, expiresAt: SQL, source: RequestSource) {
+    const access = secret();
+    const refresh = secret();
+    const [row] = await tx
+      .insert(sessions)
+      .values({
+        userId: account.id,
+        familyId: randomUUID(),
+        accessHash: digest(access),
+        refreshHash: digest(refresh),
+        expiresAt,
+        ip: source.ip,
+        userAgent: source.device,
+      })
+      .returning({ expiresAt: sessions.expiresAt });
+    if (!row) throw unavailable();
+    await tx.update(users).set({ failedCount: 0, lastActiveAt: sql`now()` }).where(eq(users.id, account.id));
+    await recordEvent(tx, account.id, "SIGNED_IN", source);
+    return { access, refresh, data: this.described(account), expiresAt: row.expiresAt };
+  }
+
+  private described(account: SignedIn): SignedIn {
+    return account.email === this.demoVisitor ? { ...account, demo: true } : account;
   }
 
   /** Only an account that could sign in is counted: nobody gains by guessing at the others. */
@@ -121,7 +164,7 @@ export class Sessions {
         ),
     );
     if (!data) throw denied();
-    return { data };
+    return { data: this.described(data) };
   }
 
   /**
@@ -200,7 +243,7 @@ export class Sessions {
           .set({ revokedAt: sql`clock_timestamp()`, replacedBy: id })
           .where(eq(sessions.id, row.id));
         await tx.update(users).set({ lastActiveAt: sql`now()` }).where(eq(users.id, row.userId));
-        return { access, refresh: nextRefresh, expiresAt: row.expiresAt, data };
+        return { access, refresh: nextRefresh, expiresAt: row.expiresAt, data: this.described(data) };
       }),
     );
     // Replay revocation must commit before returning the authentication failure.

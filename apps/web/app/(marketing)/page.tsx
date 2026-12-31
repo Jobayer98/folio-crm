@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "../../components/ui/button";
 import { Folders, Network, PaperFlight } from "../../features/marketing/artwork";
+import { hasDemo } from "../../lib/demo";
 import styles from "../../features/marketing/home.module.css";
 
 const description = "Folio CRM helps small sales teams track leads, deals and follow-ups in one shared workspace.";
@@ -62,6 +63,13 @@ export default function Home() {
                 Get started
               </Link>
             </Button>
+            {hasDemo() && (
+              <Button asChild className={styles.cta}>
+                <Link href="/login#demo" prefetch={false}>
+                  Try the demo
+                </Link>
+              </Button>
+            )}
             <a href="#workflow">How it works <ArrowDown aria-hidden="true" size={18} /></a>
           </div>
         </div>

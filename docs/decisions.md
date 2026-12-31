@@ -4139,3 +4139,19 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Consequences.** Mail to the demo's invented addresses bounces to the Gmail account. The owner's provider changes the address; outside the range the admin site answers 403 until `ADMIN_ALLOWED_IPS` is updated.
 
 **Status.** Ordered by the owner on 2026-12-31. Items 4 and 5 are proposed.
+
+## D238 · "Try the demo" with a read-only account · 2026-12-31
+
+**Context.** Folio is a portfolio showcase. A visitor should see it filled with data without registering. D237 item 5 kept the demo sign-in private, because its password also opens the Owner's account.
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Entry | One button on the home and sign-in pages; no password exists to publish |
+| 2 | Rights | A custom role with read permissions only, and the server refuses every change of this account on every route |
+| 3 | Session | At most 1 day; request limits per address |
+| 4 | Switch | `DEMO_VISITOR_EMAIL`; empty, the default, means no demo |
+| 5 | Not chosen | A demo that visitors can edit, reset every day: more to build, and visitors would see each other's text |
+
+**Consequences.** Visitors share one account, so they also share its personal settings, which nobody can change. Settings only an Owner or Admin sees stay out of the demo.
+
+**Status.** Items 1 and 2 ordered by the owner on 2026-12-31 ("try demo button with limited account"). Items 3 to 5 are proposed.

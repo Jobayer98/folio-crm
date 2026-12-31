@@ -67,6 +67,7 @@ const WHILE_SUSPENDED = "folio:while-suspended";
 const COMMAND_QUERY = "folio:command-query";
 const MULTIPART = "folio:multipart";
 const WORKS_WHEN_LOCKED = "folio:works-when-locked";
+const READS_ONLY = "folio:reads-only";
 const PART_OF = "folio:part-of";
 const SAFE = new Set(["GET", "HEAD"]);
 
@@ -144,7 +145,7 @@ export class WorkspacePipeline implements CanActivate {
       const multipart = this.reflector.get<boolean | undefined>(MULTIPART, context.getHandler()) === true;
       this.auth.assertBrowserCommand(req, allowedQuery, multipart ? "multipart" : "json");
     }
-    const { userId } = await this.auth.authenticate(req);
+    const { userId } = await this.auth.authenticate(req, { reads: readsOnly(context.getHandler()) });
     const id = workspaceId.toLowerCase();
     const changes = !SAFE.has(req.method) && !worksWhenLocked(context.getHandler());
     const part = partOf(context.getClass(), context.getHandler());
@@ -221,6 +222,16 @@ export function AcceptsMultipart() {
  */
 export function WorksWhenLocked() {
   return SetMetadata(WORKS_WHEN_LOCKED, true);
+}
+
+/** Says that a route changes nothing although its method could: a search or a filter sent as a body. */
+export function ReadsOnly() {
+  return SetMetadata(READS_ONLY, true);
+}
+
+/** Whether the route was declared to change nothing. */
+export function readsOnly(handler: object): boolean {
+  return Reflect.getMetadata(READS_ONLY, handler) === true;
 }
 
 /** Whether the route runs while the workspace is locked. */

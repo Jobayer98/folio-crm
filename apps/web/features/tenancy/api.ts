@@ -26,6 +26,7 @@ const messages: Record<string, string> = {
   INVALID_INPUT: "Check the highlighted fields and try again.",
   UNAUTHORIZED: "Your session has ended. Sign in again to continue.",
   FORBIDDEN: "You do not have permission to do this.",
+  DEMO_READ_ONLY: "The demo can't be changed. Create your own account to try this.",
   WORKSPACE_SUSPENDED: "Folio suspended this workspace. Its Owner can sort this out with Folio.",
   WORKSPACE_LOCKED: "This workspace is read-only until its subscription is paid. Nothing is lost, and you can still read and export.",
   MODULE_NOT_INCLUDED: "Your plan does not include this. An Owner can change the plan under Settings → Billing.",

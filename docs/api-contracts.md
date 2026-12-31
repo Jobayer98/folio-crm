@@ -19,6 +19,7 @@ Status: Proposed conventions. Implemented operations: health, identity, Tenancy 
 | Identity | `POST /auth/register` | Creates an unverified account and emails a link | M02 |
 | Identity | `POST /auth/verify` | Confirms the email link | M02 |
 | Identity | `POST /auth/login` | Signs in and sets session cookies | M02 |
+| Identity | `POST /auth/demo` | Signs in to the shared read-only demo, when the server has one; its changes answer 403 `DEMO_READ_ONLY` | M10 |
 | Identity | `POST /auth/refresh` | Renews the session | M02 |
 | Identity | `POST /auth/logout` | Signs out | M02 |
 | Identity | `GET /auth/me` | Returns the signed-in account | M02 |

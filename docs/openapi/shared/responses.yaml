@@ -42,6 +42,17 @@ AuthForbidden:
           code: "FORBIDDEN"
           message: "Refresh the page and try again."
           requestId: "00000000-0000-4000-8000-000000000001"
+AuthNotFound:
+  description: "This server does not offer it."
+  content:
+    application/json:
+      schema:
+        $ref: "./schemas.yaml#/AuthError"
+      example:
+        error:
+          code: "NOT_FOUND"
+          message: "Not found."
+          requestId: "00000000-0000-4000-8000-000000000001"
 AuthConflict:
   description: "Conflicting registration details."
   content:

@@ -41,6 +41,7 @@ All have parent R01. Priority: Must.
 | REQ-IDN-010 | Rate-limit auth operations; fail closed when Redis is unavailable | Built |
 | REQ-IDN-011 | Offer `authenticate(accessToken)` to the request pipeline, returning a user ID or failing (D27) | Planned M03-C03 |
 | REQ-IDN-012 | Offer `findUserByEmail` and `describeUsers(ids)` to Tenancy | Planned M03-C04 |
+| REQ-IDN-018 | Let a visitor look around a shared, read-only demo account in one click (D238) | Built M10-C05 |
 | REQ-IDN-013 | Send verification and reset email through events, minting the secret at send time (D26) | Built M07-C03 (D88) |
 
 ## C. User stories
@@ -83,6 +84,7 @@ Planned criteria for REQ-IDN-011 to 013 are written in the chores that build the
 | BR-IDN-004 | Passwords are 12–128 Unicode code points, never trimmed or truncated, hashed with Argon2id (64 MiB) |
 | BR-IDN-005 | Only verified users can sign in. Access tokens last 15 minutes; a session family lasts at most 30 days from sign-in |
 | BR-IDN-006 | Recovery responses never reveal whether an address has an account |
+| BR-IDN-012 | **Demo account** (off unless `DEMO_VISITOR_EMAIL` is set): anyone enters it without a password, for at most 1 day. The server refuses each of its changes with 403 `DEMO_READ_ONLY`, on every route. It has no password sign-in, no lock and no recovery mail. Request limits count per address, not per account |
 
 Locked and disabled accounts, and what operators may do to them: [BR-OPS-017 and 018](../operator-console/specification.md) (D211). Both get the same 401 as a wrong password.
 
@@ -235,6 +237,9 @@ Mockup: [account-security.html](../../../design/mockups/account-security.html) (
 | TC-IDN-011 | Unit | TOTP against RFC 6238 vectors, window, replay, recovery code hashing |
 | TC-IDN-012 | Integration | Setup, challenge, disable, regenerate, limits, session revocation, workspace policy |
 | TC-IDN-013 | Browser | Setup with QR, code step, recovery codes, policy prompt; 390 and 1440 px; keyboard |
+
+| TC-IDN-014 | Integration | Demo account: off, entry, reads, every documented change refused, limits, set-up command |
+| TC-IDN-015 | Browser | Demo from the home and sign-in pages, banner, leaving for an own account; 390 and 1440 px; keyboard |
 
 Criteria: AC-IDN-011 to AC-IDN-018 in [acceptance criteria](acceptance-criteria.md#expansion-multi-factor-authentication-proposed-d139).
 

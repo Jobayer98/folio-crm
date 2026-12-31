@@ -100,6 +100,7 @@ IdentityData:
     id: {type: string, format: uuid}
     name: {type: string, maxLength: 200}
     email: {type: string, format: email, maxLength: 254}
+    demo: {type: boolean, enum: [true], description: "Present for the shared demo account, which can change nothing."}
 IdentityResponse:
   type: object
   required: [data]

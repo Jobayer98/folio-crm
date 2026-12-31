@@ -91,6 +91,8 @@ class IdentityData {
   @ApiProperty({ type: String, maxLength: 200 }) name!: string;
   @ApiProperty({ type: String, format: "email", maxLength: 254 })
   email!: string;
+  @ApiPropertyOptional({ type: Boolean, enum: [true], description: "Present for the shared demo account, which can change nothing." })
+  demo?: true;
 }
 export class IdentityResponse {
   @ApiProperty({ type: IdentityData }) data!: IdentityData;

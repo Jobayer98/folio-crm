@@ -7004,3 +7004,20 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 **Rollback.** Set `FOLIO_TAG=fa6cb78` and run `docker compose up -d --no-build --wait`. That version has no admin image: take `compose.admin.yaml` out of `COMPOSE_FILE` first.
 
 **Next step.** The owner accepts the invitation; then `OPERATOR_BOOTSTRAP_EMAIL` is removed from the server.
+
+### 2026-12-31 · M10-C05 "Try the demo" with a read-only account (D238), and the GitHub test failures · REVIEW
+
+**Built.** `POST /auth/demo`; the read-only rule in request authentication, so every route has it; the set-up command `demo-visitor-command.js`, run by `docker compose run --rm demo`; the button on the home and sign-in pages; a banner in the workspace. No migration, no new dependency.
+
+| Check (local) | Result |
+|---|---|
+| `demo-visitor.test.mjs` | 14 of 14. It sends every documented change that takes a session and expects 403 `DEMO_READ_ONLY` |
+| `demo-visitor-browser.test.mjs` | 8 of 8, twice. Pages looked at in 390 and 1440 px |
+| `registration`, `auth-ui-browser`, `members`, `feature-access-browser`, `release-env` | Pass |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass. `api:diff`: no breaking change |
+
+**GitHub test failures.** `.env.example` had billing switched on, and a fresh database has no plans, so the API did not start: commented out again. The user test took a port in use. Four browser tests measured or clicked before the page had settled. The targets page asked for targets the plan leaves out.
+
+**Not explained.** Two failures seen only on GitHub: a message missing in `automation-browser`, and "Access denied" in `operator-tickets-browser`.
+
+**Try it.** Set `DEMO_VISITOR_EMAIL` for the API and the web server, run the command after the demo data, open the home page and choose "Try the demo". The company opens with a banner and no add or edit buttons.

@@ -3,7 +3,7 @@ import { checkResponse, submitAuth } from "./transport";
 
 type Schema = components["schemas"];
 type Identity = Schema["IdentityData"];
-export type SessionAction = { kind: "restore" | "logout" } | { kind: "login"; input: Schema["LoginInput"] };
+export type SessionAction = { kind: "restore" | "logout" | "demo" } | { kind: "login"; input: Schema["LoginInput"] };
 
 /*
  * What this tab knows about its session, in memory only (never stored): `undefined` until a check answers, then the
@@ -38,7 +38,7 @@ async function call(action: SessionAction, signal: AbortSignal): Promise<Identit
     }
     // 401 on a check means signed out; on sign out it means the session had already ended, the outcome asked for.
     // Every other failure (network, server, rate limit) throws, so callers never mistake it for signed out.
-    if (response.status === 401 && action.kind !== "login") return null;
+    if (response.status === 401 && action.kind !== "login" && action.kind !== "demo") return null;
     await checkResponse(response);
     if (action.kind === "logout") return null;
     const body: Schema["IdentityResponse"] = await response.json();

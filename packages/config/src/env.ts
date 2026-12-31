@@ -253,6 +253,17 @@ export function readSupportEmail(env: Environment): string | null {
 }
 
 /**
+ * The account that "Try the demo" signs visitors in to, without a password and without the right to change anything;
+ * null when it is not set, and then nobody can enter that way.
+ */
+export function readDemoVisitor(env: Environment): string | null {
+  const address = env.DEMO_VISITOR_EMAIL?.trim().toLowerCase();
+  if (!address) return null;
+  if (address.length > 254 || !/^[^\s@<>,;"?&]+@[^\s@<>,;"?&]+$/.test(address)) throw new Error("DEMO_VISITOR_EMAIL must be one email address");
+  return address;
+}
+
+/**
  * Days between an Owner's erasure request and the start of erasure. The default is provisional
  * until the owner sets the waiting period.
  */

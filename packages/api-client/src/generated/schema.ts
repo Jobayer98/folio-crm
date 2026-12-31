@@ -3392,6 +3392,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in to the shared, read-only demo account
+         * @description Public global command without a password (BR-IDN-012). Starts a new family with 15-minute access and 1-day absolute refresh cookies for the account named by DEMO_VISITOR_EMAIL. Every change that account asks for answers 403 DEMO_READ_ONLY. Limit 20 attempts per IP per 15 minutes. Reject query parameters.
+         */
+        post: operations["startDemo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -10272,6 +10292,11 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+            /**
+             * @description Present for the shared demo account, which can change nothing.
+             * @enum {boolean}
+             */
+            demo?: true;
         };
         IdentityResponse: {
             data: components["schemas"]["IdentityData"];
@@ -15866,6 +15891,24 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                "application/json": components["schemas"]["AuthError"];
+            };
+        };
+        /** @description This server does not offer it. */
+        AuthNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "NOT_FOUND",
+                 *         "message": "Not found.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["AuthError"];
             };
         };
@@ -22396,6 +22439,45 @@ export interface operations {
             400: components["responses"]["AuthBadRequest"];
             401: components["responses"]["AuthUnauthorized"];
             403: components["responses"]["AuthForbidden"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    startDemo: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": components["schemas"]["SessionCommand"];
+            };
+        };
+        responses: {
+            /** @description Signed in to the demo. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            403: components["responses"]["AuthForbidden"];
+            404: components["responses"]["AuthNotFound"];
             413: components["responses"]["AuthPayloadTooLarge"];
             429: components["responses"]["AuthRateLimited"];
             503: components["responses"]["AuthUnavailable"];

@@ -80,6 +80,10 @@ over the last eight weeks, and tasks that are overdue, due today and upcoming. S
   work. All records are created at the moment you load them: activities and due dates are spread over weeks, but
   "created" dates are today and the average sales cycle shows 0 days.
 - Every name, address, email domain (`.example`) and phone number (the UK drama range 020 7946 0xxx) is invented.
+- **"Try the demo" button.** Set `DEMO_VISITOR_EMAIL` to an address nobody uses (for example
+  `visitor@fernhillwren.example`), run the command above, then `docker compose up -d --wait`. The home page and the
+  sign-in page then let anyone look around the demo workspace without an account; the server refuses every change. Empty
+  the setting and run `up` again to turn it off.
 - Running it again changes nothing once the workspace exists. To start over on a demo-only stack:
   `docker compose down --volumes`, `docker compose up -d --wait`, then run the demo again.
 - Keep demo data off an instance that real customers use.

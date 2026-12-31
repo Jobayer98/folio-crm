@@ -18,6 +18,7 @@ import {
   ApiSecurity,
   ApiUnauthorizedResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
@@ -30,7 +31,7 @@ import {
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { forgotInput, resetInput, loginInput, registration, sessionCommand, verification } from "@folio/contracts/auth";
-import { AuthRequests, authError, cookieName, cookieOptions, issueCsrf, sessionCookie as cookie } from "./http.js";
+import { AuthRequests, authError, clientAddress, cookieName, cookieOptions, issueCsrf, sessionCookie as cookie } from "./http.js";
 import { sourceOf } from "./security-events.js";
 import { Sessions } from "./sessions.js";
 import { Registration } from "./registration.js";
@@ -196,6 +197,21 @@ export class AuthController {
     return { data: result.data };
   }
 
+  @Post("demo")
+  @HttpCode(200)
+  @mutationDocs()
+  @ApiOperation({ operationId: "startDemo", summary: "Sign in to the shared, read-only demo account" })
+  @ApiBody({ type: SessionCommand })
+  @ApiOkResponse({ type: IdentityResponse })
+  @ApiNotFoundResponse({ type: AuthError, description: "This server has no demo." })
+  async demo(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() body: unknown) {
+    await this.requests.check(req, res, "demo");
+    validateCommand(body);
+    const result = await this.sessions.demo(sourceOf(req));
+    setCookies(res, result);
+    return { data: result.data };
+  }
+
   @Post("refresh")
   @HttpCode(200)
   @mutationDocs(true)
@@ -240,7 +256,7 @@ export class AuthController {
   async me(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     if (Object.keys(req.query).length) throw authError(400, "INVALID_INPUT", "Unexpected query parameters.");
     const result = await this.sessions.current(cookie(req, "access"));
-    await this.requests.identity(res, result.data.id);
+    await this.requests.identity(res, result.data.demo ? `demo:${clientAddress(req)}` : result.data.id);
     return result;
   }
 }

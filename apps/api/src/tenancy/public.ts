@@ -39,6 +39,7 @@ export {
   AcceptsMultipart,
   PartOf,
   RequirePermission,
+  ReadsOnly,
   WorksWhenLocked,
   WorksWhileSuspended,
   actorOf,

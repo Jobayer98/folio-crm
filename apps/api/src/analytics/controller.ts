@@ -7,7 +7,7 @@ import { CompanyListResponse, ContactListResponse, CustomerQueries } from "../cu
 import { LeadListResponse, LeadQueries } from "../leads/public.js";
 import { apiError, commandOperation, errors, noQuery, notFound, readOperation, uuidParam } from "../platform/public.js";
 import { DealListResponse, SalesQueries } from "../sales/public.js";
-import { RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "../tenancy/public.js";
+import { ReadsOnly, RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "../tenancy/public.js";
 import { FieldDescriptorsResponse, FilterInnerGroup, FilterLeaf, FilterMiddleGroup, RecordQueryInput, SearchInput, SearchResponse } from "./types.js";
 
 /**
@@ -51,6 +51,7 @@ export class AnalyticsController {
 
   @Post("leads/query")
   @WorksWhenLocked()
+  @ReadsOnly()
   @RequirePermission("leads.read")
   @HttpCode(200)
   @commandOperation()
@@ -66,6 +67,7 @@ export class AnalyticsController {
 
   @Post("contacts/query")
   @WorksWhenLocked()
+  @ReadsOnly()
   @RequirePermission("contacts.read")
   @HttpCode(200)
   @commandOperation()
@@ -81,6 +83,7 @@ export class AnalyticsController {
 
   @Post("companies/query")
   @WorksWhenLocked()
+  @ReadsOnly()
   @RequirePermission("companies.read")
   @HttpCode(200)
   @commandOperation()
@@ -96,6 +99,7 @@ export class AnalyticsController {
 
   @Post("deals/query")
   @WorksWhenLocked()
+  @ReadsOnly()
   @RequirePermission("deals.read")
   @HttpCode(200)
   @commandOperation()
@@ -111,6 +115,7 @@ export class AnalyticsController {
 
   @Post("search")
   @WorksWhenLocked()
+  @ReadsOnly()
   @RequirePermission("leads.read", "contacts.read", "companies.read", "deals.read")
   @HttpCode(200)
   @commandOperation()

@@ -174,7 +174,7 @@ export class InvitationAcceptanceController {
   /** The signed-in user, or null: the preview answers without a session too. Other failures still fail. */
   private async signedIn(req: Request) {
     try {
-      return (await this.auth.authenticate(req)).userId;
+      return (await this.auth.authenticate(req, { reads: true })).userId;
     } catch (error) {
       if (error instanceof HttpException && error.getStatus() === 401) return null;
       throw error;

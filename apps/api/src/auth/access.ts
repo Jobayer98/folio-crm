@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { readApiRateLimit } from "@folio/config/env";
-import { RateLimiter, describeRequest } from "../platform/public.js";
-import { assertBrowserCommand, sessionCookie } from "./http.js";
+import { RateLimiter, apiError, describeRequest } from "../platform/public.js";
+import { assertBrowserCommand, clientAddress, sessionCookie } from "./http.js";
 import { Sessions } from "./sessions.js";
+
+const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Identity's `authenticate` capability for other contexts. */
 @Injectable()
@@ -20,13 +22,18 @@ export class RequestAuthentication {
    * Resolves the verified user behind the access cookie, or throws 401 UNAUTHORIZED. Also counts the request against
    * the user's general limit, over all their sessions and workspaces: 429 with Retry-After once it is used up. Without
    * Redis the limit counts in this process, so signed-in work continues.
+   *
+   * The demo account is refused every change with 403 DEMO_READ_ONLY, here, so that no route can forget it
+   * (BR-IDN-012). `reads` marks a request that changes nothing although its method could.
    */
-  async authenticate(req: Request): Promise<{ userId: string }> {
+  async authenticate(req: Request, { reads = false } = {}): Promise<{ userId: string }> {
     const { data } = await this.sessions.current(sessionCookie(req, "access"));
     describeRequest({ userId: data.id });
+    if (data.demo && !reads && !SAFE.has(req.method)) throw apiError(403, "DEMO_READ_ONLY", "The demo can't be changed. Create an account to try this.");
     await this.limiter.limit(req.res as Response, {
       name: "api-user",
-      key: `api:user:${data.id}`,
+      // Visitors of the demo share an account, not a limit.
+      key: data.demo ? `api:demo:${clientAddress(req)}` : `api:user:${data.id}`,
       max: this.perMinute,
       windowSeconds: 60,
       failClosed: false,

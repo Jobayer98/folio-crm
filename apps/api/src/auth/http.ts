@@ -47,14 +47,14 @@ export function cookieName(kind: CookieKind) {
 export const sessionCookie = (req: Request, kind: CookieKind) => secretCookie(req, cookieName(kind));
 
 /** The client address: the socket peer, or the forwarded client when the peer is a trusted proxy (`trust proxy`). */
-function clientAddress(req: Request) {
+export function clientAddress(req: Request) {
   return req.ip ?? req.socket.remoteAddress ?? "unknown";
 }
 
 @Injectable()
 export class AuthRequests {
   constructor(@Inject(RateLimiter) private readonly limiter: RateLimiter) {}
-  async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset") {
+  async check(req: Request, res: Response, action: "register" | "verify" | "login" | "refresh" | "logout" | "forgot" | "reset" | "demo") {
     assertBrowserCommand(req);
     if (action === "forgot" || action === "reset") {
       await this.limit(res, `${action}-address`, `auth:public:${action}:${clientAddress(req)}`, 5, 3600);
@@ -69,8 +69,9 @@ export class AuthRequests {
     const key = createHash("sha256").update(account).digest("hex");
     await this.limit(res, `${action}-account`, `auth:${action}:account:${key}`, 5, 3600);
   }
-  async identity(res: Response, id: string) {
-    await this.limit(res, "identity", `auth:identity:${id}`, 120, 60);
+  /** `who` is the account, or the address where many people share one. */
+  async identity(res: Response, who: string) {
+    await this.limit(res, "identity", `auth:identity:${who}`, 120, 60);
   }
   /** Identity limits on the shared limiter: fail closed; Retry-After is the remaining window. */
   private async limit(res: Response, name: string, key: string, max: number, windowSeconds = 900) {

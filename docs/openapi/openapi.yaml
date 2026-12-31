@@ -403,6 +403,8 @@ paths:
     $ref: "./modules/auth/paths.yaml#/verifyEmail"
   "/api/v1/auth/login":
     $ref: "./modules/auth/paths.yaml#/login"
+  "/api/v1/auth/demo":
+    $ref: "./modules/auth/paths.yaml#/demo"
   "/api/v1/auth/refresh":
     $ref: "./modules/auth/paths.yaml#/refresh"
   "/api/v1/auth/logout":

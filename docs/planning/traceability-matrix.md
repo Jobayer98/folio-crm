@@ -341,6 +341,7 @@ Proposed rows (D128 to D137): every row below belongs to a specification that is
 | REQ-IDN-015 | CAP-044 | Expansion (D138) | AC-IDN-012–015 | M23-C01 | TC-IDN-011–012 |
 | REQ-IDN-016 | CAP-044 | Expansion (D138) | AC-IDN-016 | M23-C01 | TC-IDN-012 |
 | REQ-IDN-017 | CAP-044 | Expansion (D138) | AC-IDN-017–018 | M23-C02 | TC-IDN-012–013 |
+| REQ-IDN-018 | R15 | Demo (D238) | AC-IDN-019–026 | M10-C05 | TC-IDN-014–015 |
 
 ### Billing (expansion, proposed D140)
 
@@ -568,6 +569,7 @@ The reverse view, one row per chore that owns criteria. Identity criteria (AC-ID
 | M21-C02 | REQ-SOP-002–004, 006 | AC-SOP-003–007, 015 (6) | TC-SOP-001, 003, 006 |
 | M21-C03 | REQ-SOP-004–005 | AC-SOP-008–010 (3) | TC-SOP-004 |
 | M21-C04 | REQ-SOP-007–009 | AC-SOP-011–013, 016 (4) | TC-SOP-005–006 |
+| M10-C05 | REQ-IDN-018 | AC-IDN-019–026 (8) | TC-IDN-014–015 |
 | M23-C01 | REQ-IDN-014–016 | AC-IDN-011–016 (6) | TC-IDN-011–012 |
 | M23-C02 | REQ-IDN-014, 017 | AC-IDN-017–018 (2) | TC-IDN-012–013 |
 | M24-C01 | REQ-BIL-001–002, 005–006, 008 | AC-BIL-001–002, 007–010, 015–018 (10) | TC-BIL-001, 003 |

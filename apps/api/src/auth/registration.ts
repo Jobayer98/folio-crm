@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { authSessions, emailVerificationTokens as tokens, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
-import { mailReady } from "@folio/config/env";
+import { mailReady, readDemoVisitor } from "@folio/config/env";
 import { Database } from "../platform/public.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";
@@ -27,6 +27,8 @@ export class Registration {
   /** Answers the same whether or not the account exists; only a verified, open one gets an email, sent by the worker. */
   async forgot(email: string, source: RequestSource) {
     if (!mailReady(process.env)) throw unavailable();
+    // The demo account has no reader: a visitor could only make the server send mail to nobody.
+    if (email === readDemoVisitor(process.env)) return;
     try {
       await this.database.run({}, async (tx) => {
         const [account] = await tx.select({ id: users.id }).from(users)

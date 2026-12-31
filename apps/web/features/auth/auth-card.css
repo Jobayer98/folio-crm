@@ -60,6 +60,9 @@
 .auth-card-screen :is(button, input) { font-family: inherit; }
 .auth-card-screen label { font-size: 0.875rem; font-weight: 700; }
 .auth-card .password-rule--met { color: var(--action); }
+.auth-demo { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+.auth-demo .secondary-action { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 3rem; border-radius: 9px; font-size: 1rem; }
+.auth-demo p { margin: 0; color: var(--ink-muted); font-size: 0.875rem; text-align: center; text-wrap: balance; }
 .auth-card .auth-footer { border-top: 0; font-size: 0.9375rem; color: var(--ink); }
 .auth-card .auth-footer a { font-weight: 700; }
 .auth-card--register .auth-footer { margin-top: var(--space-6); border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }

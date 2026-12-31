@@ -16,7 +16,8 @@ import { ApiFailure, type Identity } from "./api";
 
 interface SessionValue {
   identity: Identity;
-  signOut: () => Promise<void>;
+  /** Ends the session and opens `to`, the sign-in page unless it says otherwise. */
+  signOut: (to?: "/login" | "/register") => Promise<void>;
 }
 const SessionContext = createContext<SessionValue | null>(null);
 
@@ -102,7 +103,7 @@ export function SignedIn({ children, fallback }: { children: ReactNode; fallback
     };
   }, [client, restore]);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback<SessionValue["signOut"]>(async (to = "/login") => {
     if (leaving.current) return;
     leaving.current = true;
     setSigningOut(true);
@@ -116,8 +117,8 @@ export function SignedIn({ children, fallback }: { children: ReactNode; fallback
     }
     await client.cancelQueries();
     announceSessionChange();
-    // The page stays inert and "Signing out…" stays shown until /login replaces it; leaving clears the cache.
-    router.replace("/login");
+    // The page stays inert and "Signing out…" stays shown until the next page replaces it; leaving clears the cache.
+    router.replace(to);
   }, [client, router]);
 
   if (!identity) {
