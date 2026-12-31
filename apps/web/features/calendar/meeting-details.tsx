@@ -141,7 +141,7 @@ export function MeetingDetails({
               {meeting.customer && (
                 <Fact label="Customer invited by email">
                   {meeting.customer.name && `${meeting.customer.name}, `}
-                  {meeting.customer.email}
+                  {meeting.customer.email ?? <span className="text-ink-muted">A contact you don't have access to</span>}
                 </Fact>
               )}
               {meeting.status === "SCHEDULED" && !over && <Fact label="Reminder">{reminderLabel(meeting.reminderMinutes)}</Fact>}

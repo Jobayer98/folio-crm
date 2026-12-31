@@ -35,7 +35,8 @@ function entriesOn(day: string, { meetings, busy, toWall, nameOf }: CalendarData
     if (stretch) entries.push({ key, startWall, endWall, meeting, busyName, ...stretch });
   };
   for (const meeting of meetings) add(meeting.id, meeting.startsAt, meeting.endsAt, meeting, "");
-  for (const time of busy) add(`${time.membershipId}-${time.startsAt}-${time.endsAt}`, time.startsAt, time.endsAt, null, nameOf(time.membershipId) ?? "");
+  // Two hidden meetings of one member can take the same time.
+  for (const [place, time] of busy.entries()) add(`${time.membershipId}-${time.startsAt}-${time.endsAt}-${place}`, time.startsAt, time.endsAt, null, nameOf(time.membershipId) ?? "");
   return entries.sort((a, b) => a.startWall.localeCompare(b.startWall) || a.key.localeCompare(b.key));
 }
 

@@ -15,7 +15,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
 import { formatDueFull, fromZonedInput, toZonedInput, useNow, zoneAbbreviation } from "../engagement/public";
-import { failureMessage, failureReference, failureScope, useMembers, useMembership, useTeams, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useMembers, useMembership, useTeams, useSession, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { calendarApi, type Meeting } from "./api";
 import { CalendarGrid, type CalendarData } from "./calendar-grid";
 import { CalendarSkeleton, CalendarToolbarSkeleton } from "./calendar-skeleton";
@@ -35,6 +35,7 @@ const OUTCOMES_LISTED = 5;
 /** Meetings by day, week and month, of the reader, a colleague or a team; and the reader's own working hours. */
 export function Calendar() {
   const workspaceId = useWorkspaceId();
+  const { identity } = useSession();
   const pathname = usePathname();
   const params = useSearchParams();
   const now = useNow();
@@ -87,7 +88,9 @@ export function Calendar() {
 
   const active = (members.data?.pages ?? []).flatMap((page) => page.data).filter((one) => one.status === "ACTIVE");
   const colleagues: Colleague[] = active.map((one) => ({ id: one.membershipId, name: one.name })).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
-  const myself = colleagues.find((one) => one.id === me?.membershipId);
+  // The list has only the first members, and none for a role that may not read it; the reader is known either way.
+  const myself = me && (colleagues.find((one) => one.id === me.membershipId) ?? { id: me.membershipId, name: identity.name });
+  if (myself && !colleagues.includes(myself)) colleagues.push(myself);
   const whose = [
     ...(can("teams.read") ? (teams.data ?? []).map((team) => ({ value: `team:${team.teamId}`, label: `${team.name} (team)` })) : []),
     ...(can("members.read") ? colleagues.filter((one) => one.id !== me?.membershipId).map((one) => ({ value: `member:${one.id}`, label: one.name })) : []),
@@ -279,7 +282,7 @@ function CancelMeeting({ workspaceId, meeting, onClose, onCanceled }: { workspac
       open
       onOpenChange={(open) => !open && onClose()}
       title="Cancel this meeting?"
-      description={`"${latest.title}" stays in the calendar as canceled and can't be planned again. ${tellsCustomer ? `${latest.customer?.email} gets an email about it.` : "Nobody is reminded of it."}`}
+      description={`"${latest.title}" stays in the calendar as canceled and can't be planned again. ${tellsCustomer ? `${latest.customer?.email ?? "The customer"} gets an email about it.` : "Nobody is reminded of it."}`}
       cancelLabel="Keep meeting"
       confirmLabel="Cancel meeting"
       pendingLabel="Canceling…"

@@ -138,6 +138,19 @@ export function addMinutes(time: string, minutes: number): string {
 /** The end as a time on the clock: one that is not after the start is on the next day. */
 export const endWall = (date: string, start: string, end: string) => `${end > start ? date : addDays(date, 1)}T${end}`;
 
+/** What the meeting form says of the time. */
+export interface TimeFields {
+  date: string;
+  start: string;
+  end: string;
+  timeZone: string;
+}
+/**
+ * Whether someone changed the time in the form. Read back from the clock, an untouched time can be another instant: the
+ * form shows no seconds, and an hour that clocks repeat has two.
+ */
+export const timeEdited = (before: TimeFields, after: TimeFields) => (["date", "start", "end", "timeZone"] as const).some((field) => before[field] !== after[field]);
+
 /** Whose calendar the address asks for. */
 export type Whose = { kind: "me" } | { kind: "member" | "team"; id: string };
 export function readWhose(value: string | null): Whose {

@@ -30,7 +30,7 @@ import { ApiFailure, timeZones, useSession } from "../tenancy/public";
 import { calendarApi, type CreateMeetingBody, type Meeting, type MeetingChanges } from "./api";
 import { meetingFailure, reminderLabel, targetNoun } from "./labels";
 import { useMeetingCommand } from "./queries";
-import { addMinutes, endWall, suggestedStart } from "./range";
+import { addMinutes, endWall, suggestedStart, timeEdited } from "./range";
 
 export interface Colleague {
   id: string;
@@ -142,8 +142,9 @@ export function MeetingDialog({
     if (!notes.success) found.notes = notes.error.issues[0]?.message ?? "Use up to 5,000 characters.";
     if (!start) found.start = "Enter a time, such as 9:00 AM.";
     if (!end) found.end = "Enter a time, such as 9:30 AM.";
-    const startsAt = start && fromZonedInput(`${fields.date}T${start}`, fields.timeZone);
-    const endsAt = start && end && startsAt ? fromZonedInput(end === start ? `${fields.date}T${end}` : endWall(fields.date, start, end), fields.timeZone) : null;
+    const kept = meeting && !timeEdited(initial, fields) ? meeting : null;
+    const startsAt = kept ? kept.startsAt : start && fromZonedInput(`${fields.date}T${start}`, fields.timeZone);
+    const endsAt = kept ? kept.endsAt : start && end && startsAt ? fromZonedInput(end === start ? `${fields.date}T${end}` : endWall(fields.date, start, end), fields.timeZone) : null;
     if (start && !startsAt) found.date = meetingTimeMessage;
     else if (fields.date < earliestDate) found.date = "Choose a date from 2000 on.";
     if (startsAt && endsAt) {
@@ -172,7 +173,7 @@ export function MeetingDialog({
       create.mutate(body, { onSuccess: (saved) => onSaved("Meeting scheduled.", saved), onError });
       return;
     }
-    const moved = startsAt !== new Date(meeting.startsAt).toISOString() || endsAt !== new Date(meeting.endsAt).toISOString();
+    const moved = Date.parse(startsAt) !== Date.parse(meeting.startsAt) || Date.parse(endsAt) !== Date.parse(meeting.endsAt);
     const changes: MeetingChanges = {
       ...(title.data !== meeting.title ? { title: title.data } : {}),
       ...(moved ? { startsAt, endsAt } : {}),
@@ -247,7 +248,7 @@ export function MeetingDialog({
               />
             )}
             {meeting?.customer ? (
-              <p className="m-0 text-sm text-ink-muted [overflow-wrap:anywhere]">{meeting.customer.email} is invited, and gets an email when the title, time or location changes.</p>
+              <p className="m-0 text-sm text-ink-muted [overflow-wrap:anywhere]">{meeting.customer.email ?? "The customer"} is invited, and gets an email when the title, time or location changes.</p>
             ) : (
               target &&
               meeting?.targetName !== null && (

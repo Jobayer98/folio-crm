@@ -8,7 +8,7 @@ const load = async (path) => {
   const source = await readFile(new URL(`../../web/features/${path}`, import.meta.url), "utf8");
   return import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString("base64")}`);
 };
-const { addDays, addMinutes, daysOf, endWall, hoursShown, lanes, rangeTitle, readDay, readView, readWhose, step, stretchOn, suggestedStart, weekdayOf } = await load("calendar/range.ts");
+const { addDays, addMinutes, daysOf, endWall, hoursShown, lanes, rangeTitle, readDay, readView, readWhose, step, stretchOn, suggestedStart, timeEdited, weekdayOf } = await load("calendar/range.ts");
 const { fromZonedInput, toZonedInput } = await load("engagement/time.ts");
 const { webAddress } = await load("calendar/web-address.ts");
 
@@ -92,6 +92,17 @@ test("TC-CAL-005 a new meeting starts at the next hour today and at 9:00 on a la
   assert.equal(addMinutes("23:45", 30), "00:15");
   assert.equal(endWall("2026-12-31", "23:00", "01:00"), "2027-01-01T01:00");
   assert.equal(endWall("2026-12-31", "09:00", "09:30"), "2026-12-31T09:30");
+});
+
+test("TC-CAL-005 a meeting keeps its instant when only other fields are edited", () => {
+  // Clocks go back in New York on 1 November 2026, so 1:30 AM comes twice; the form shows both the same.
+  const second = "2026-11-01T06:30:00.000Z";
+  const wall = toZonedInput(new Date(second), "America/New_York");
+  assert.equal(wall, "2026-11-01T01:30");
+  assert.notEqual(fromZonedInput(wall, "America/New_York"), second, "reading the form back would move it");
+  const fields = { title: "Visit", date: "2026-11-01", start: "1:30 AM", end: "2:00 AM", timeZone: "America/New_York" };
+  assert.equal(timeEdited(fields, { ...fields, title: "Call" }), false);
+  for (const change of [{ date: "2026-11-02" }, { start: "1:45 AM" }, { end: "2:15 AM" }, { timeZone: "Europe/London" }]) assert.equal(timeEdited(fields, { ...fields, ...change }), true, Object.keys(change)[0]);
 });
 
 test("TC-CAL-005 only web addresses become links", () => {
