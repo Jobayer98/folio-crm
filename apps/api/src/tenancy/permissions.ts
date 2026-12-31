@@ -107,6 +107,9 @@ const matrix = {
   "products.manage": OWNER_ADMIN,
   // BR-SOP-011: a Manager only for the teams they manage and their members (enforced by the operation).
   "targets.manage": NOT_REP,
+  // Calendar (BR-CAL-009); which meetings a member sees and changes is the owning operation's (BR-CAL-002).
+  "meetings.read": ALL,
+  "meetings.write": ALL,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;
@@ -134,6 +137,7 @@ const moduleOf: Partial<Record<Permission, ModuleKey>> = {
   ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage"),
   ...inModule("automation", "automation.read", "automation.manage", "routing.manage", "scoring.manage"),
   ...inModule("sales_operations", "products.manage", "targets.manage"),
+  ...inModule("calendar", "meetings.read", "meetings.write"),
 };
 function inModule(module: ModuleKey, ...held: Permission[]) {
   return Object.fromEntries(held.map((permission) => [permission, module]));

@@ -18,7 +18,7 @@ const store = new AsyncLocalStorage<RequestContext>();
 
 const modules: Record<string, string> = {
   companies: "customers", contacts: "customers", leads: "leads", pipelines: "sales", deals: "sales", activities: "engagement",
-  timeline: "engagement", tasks: "engagement", reports: "analytics", search: "analytics", queries: "analytics", audit: "audit", metadata: "analytics",
+  timeline: "engagement", tasks: "engagement", meetings: "calendar", reports: "analytics", search: "analytics", queries: "analytics", audit: "audit", metadata: "analytics",
 };
 function moduleOf(path: string) {
   if (path.startsWith("/public/api/")) return "public-api";

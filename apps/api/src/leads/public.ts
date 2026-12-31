@@ -33,6 +33,8 @@ export {
   type LeadStatusChangedPayloadV1,
 } from "./events.js";
 export { leadFacts } from "./references.js";
+// Calendar emails a lead the invitation to a meeting.
+export { leadAddress } from "./references.js";
 // Files lets a member attach a file to a lead as they may change it.
 export { leadAccess } from "./references.js";
 // The platform's console counts what a business has, never what it is.

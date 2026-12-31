@@ -135,6 +135,16 @@ export async function contactIdsOfDeal(tx: Transaction, actor: ActorContext, dea
   return rows.map((row) => row.contactId);
 }
 
+/** The primary contact of a deal the actor can see (404 otherwise), or null; whether they see that contact is its owner's to say. */
+export async function primaryContactOf(tx: Transaction, actor: ActorContext, dealId: string): Promise<string | null> {
+  await assertVisible(tx, actor, [dealId]);
+  const [row] = await tx
+    .select({ contactId: dealContacts.contactId })
+    .from(dealContacts)
+    .where(and(eq(dealContacts.workspaceId, actor.workspaceId), eq(dealContacts.dealId, dealId), eq(dealContacts.isPrimary, true)));
+  return row?.contactId ?? null;
+}
+
 /** What a rule needs to know of one deal the caller can see: how it is called, whose it is, and what an update starts from. */
 export async function dealFacts(tx: Transaction, caller: Caller, id: string) {
   const scope = await principalScope(tx, caller, "deals.read");

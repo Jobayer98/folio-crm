@@ -11,6 +11,8 @@ export { dealIdsFor, type DealRelation } from "./references.js";
 export { assertEditable, dealCompanyId, dealOwners } from "./references.js";
 /** `contactIdsOfDeal`: Conversations shows a deal the emails of its contacts. */
 export { contactIdsOfDeal } from "./references.js";
+/** `primaryContactOf`: Calendar invites a deal's primary contact to a meeting. */
+export { primaryContactOf } from "./references.js";
 /** `summaries`: Engagement names a task's deal. */
 export { summaries, type DealSummary } from "./references.js";
 /** `wonDeal`: what Engagement needs for the onboarding task of a close. */

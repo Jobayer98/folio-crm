@@ -242,9 +242,23 @@ export class Activities {
     return (await this.insert(tx, principal, { type: "NOTE", ...note }, authorMembershipId)).id;
   }
 
+  /**
+   * `logActivity` for a meeting that took place, in the unit of work that marks it completed: a MEETING on the record it
+   * is about, by the member who marked it. That member may take part without seeing the record, so the caller vouches
+   * for the target, which was checked when the meeting was linked to it.
+   */
+  async meetingFor(tx: Transaction, actor: ActorContext, meeting: { target: ActivityTarget; subject: string; description: string | null; occurredAt: Date }): Promise<string> {
+    const { target, subject, description, occurredAt: when } = meeting;
+    return (await this.write(tx, actor, { type: "MEETING", target, subject, description }, actor.membershipId, when)).id;
+  }
+
   private async insert(tx: Transaction, caller: Caller, input: LogActivityInput, authorMembershipId: string): Promise<ActivityRow> {
     const when = input.occurredAt === undefined ? undefined : occurredAt(input.occurredAt);
     await assertTargetVisible(tx, caller, input.target);
+    return this.write(tx, caller, input, authorMembershipId, when);
+  }
+
+  private async write(tx: Transaction, caller: Caller, input: Omit<LogActivityInput, "occurredAt">, authorMembershipId: string, when: Date | undefined): Promise<ActivityRow> {
     const [created] = (await tx
       .insert(activities)
       .values({

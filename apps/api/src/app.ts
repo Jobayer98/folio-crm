@@ -7,6 +7,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { HealthModule } from "./health/module.js";
 import { AuthModule } from "./auth/module.js";
 import { BillingModule } from "./billing/module.js";
+import { CalendarModule } from "./calendar/module.js";
 import { CommunicationModule } from "./communication/module.js";
 import { PlatformModule } from "./platform/module.js";
 import { TenancyModule } from "./tenancy/module.js";
@@ -29,7 +30,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, dropIdleConnections, errorReference, frameworkLog, guardBodies, keepIdleConnections, observeRequests, separatePorts } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule, OperatorConsoleModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule, CalendarModule, OperatorConsoleModule],
 })
 export class ApiModule implements BeforeApplicationShutdown {
   constructor(@Inject(HttpAdapterHost) private readonly host: HttpAdapterHost) {}
@@ -103,6 +104,7 @@ export function openapi(app: INestApplication) {
     .addTag("billing", "Billing: the workspace's plan, usage and invoices, and the way to the payment provider.")
     .addTag("files", "Files: what members attach to leads, contacts, companies and deals, checked for malware.")
     .addTag("sales-operations", "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets.")
+    .addTag("calendar", "Calendar: meetings with customers, who attends them and how they ended, and each member's working hours.")
     .addTag("operator-console", "Operator console: Folio's own staff, on their own address and port.")
     .addCookieAuth(
       "folio_csrf",
@@ -137,6 +139,7 @@ export function openapi(app: INestApplication) {
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "CreateQuoteLinkInput", "SetTargetInput", "UpdateTargetInput",
+    "MeetingTarget", "CreateMeetingInput", "UpdateMeetingInput", "MeetingOutcomeInput", "WorkingHours", "SetAvailabilityInput",
     "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
     "OperatorProfileInput", "OperatorPasswordInput", "OperatorPreferencesInput",
     "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput", "OperatorUserChangeInput", "OperatorNoticesReadInput",
@@ -147,7 +150,7 @@ export function openapi(app: INestApplication) {
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput", "UpdateSavedViewInput", "UpdateProductInput", "UpdateQuoteInput"]) {
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput", "UpdateSavedViewInput", "UpdateProductInput", "UpdateQuoteInput", "UpdateMeetingInput"]) {
     const recordUpdate = document.components?.schemas?.[name];
     if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
   }
