@@ -4123,3 +4123,19 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Consequences.** No migration. `getBilling` has `plannedChange`, and plans list their modules. Every planned change now shows on the billing page, also one that loses nothing.
 
 **Status.** Accepted by the owner on 2026-12-31.
+
+## D237 · Staging sends real email and runs the platform admin · 2026-12-31
+
+**Context.** D230 put staging on Hostinger with Mailpit. The project is now a portfolio showcase: visitors must be able to sign up. The owner supplied a Gmail account, Stripe test keys and the platform admin's address, and ordered the update.
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Email | Gmail over SMTP instead of Mailpit. A staging choice; D11 stays open for production |
+| 2 | Demo company | Loaded while Mailpit still caught mail, so that its three invented teammates could join |
+| 3 | Platform admin | On its own address, open only to the owner's network range |
+| 4 | Payments | Off, although the test keys are set: a workspace whose trial ends unpaid becomes read-only, the demo too |
+| 5 | Demo sign-in | Not published: all four accounts share one password, which includes the Owner's |
+
+**Consequences.** Mail to the demo's invented addresses bounces to the Gmail account. The owner's provider changes the address; outside the range the admin site answers 403 until `ADMIN_ALLOWED_IPS` is updated.
+
+**Status.** Ordered by the owner on 2026-12-31. Items 4 and 5 are proposed.

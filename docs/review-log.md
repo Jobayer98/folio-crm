@@ -6974,3 +6974,33 @@ The owner asked to set all work in review to done. Documents only; no code chang
 **Still open, not changed by this approval.** The alert channel and off-site backups (M10-C02); two missed speed targets (readiness items 31, 32); sample plans; items 25, 26, 28 to 30; privacy policy and terms (item 9a). Decisions marked Proposed keep that status.
 
 **Not started.** M10-C04, M11-C03, M22-C03, M23, M25 to M33, M34-C17 to C20, and the lead ads adapters.
+
+### 2026-12-31 · Staging update to `a51448d`, and the two GitHub checks (D237) · REVIEW
+
+**Staging.** Pushed `dev`, backed up, built the three images on the server, migrated while the old version served, then switched (about 45 seconds).
+
+| Check | Result |
+|---|---|
+| Migrations | 102 (99 before) |
+| `smoke.mjs` against the live address | All checks passed |
+| `docker compose run --rm demo` | Workspace made, three teammates joined |
+| Email through Gmail | A sign-up answered 201 and its email was accepted on the first attempt; so was the Super Admin's invitation |
+| Platform admin | 200 from the owner's network, 403 from the server's own address |
+| Failed or waiting events | None |
+
+**Settings corrected on the server.** `ADMIN_ORIGIN` lacked `https://`; the console's database role had no password; the Gmail password held spaces; `BILLING_PLANS_FILE` was `true` instead of a path.
+
+**GitHub checks.**
+
+| Check | Cause | Fix |
+|---|---|---|
+| Secret scan | 10 findings on 8 lines of two test files, all made-up keys | `.gitleaksignore` with exactly these fingerprints |
+| Staging rehearsal | `infrastructure/staging` never got `SECRET_KEYS`, `SECRET_KEY_CURRENT` and `BLOB_DIR`, which production needs since 2026-12-22 | Added to the API and the worker, with a volume for files. A failed start now prints its logs |
+
+Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `REHEARSAL PASSED`, the image scan finds nothing in either image, `lint` and `release-env` (4 of 4) pass.
+
+**Not verified.** That the emails reached the inbox; the invitation link and enrolment; Stripe on staging (payments are off); the new backups were not restored.
+
+**Rollback.** Set `FOLIO_TAG=fa6cb78` and run `docker compose up -d --no-build --wait`. That version has no admin image: take `compose.admin.yaml` out of `COMPOSE_FILE` first.
+
+**Next step.** The owner accepts the invitation; then `OPERATOR_BOOTSTRAP_EMAIL` is removed from the server.
