@@ -3883,7 +3883,7 @@ As built, in the worker's limit of 448 MiB (`scripts/spike-pdf.mjs`, 10 rounds):
 
 **Consequences.** Migration 0094. **Plans now switch modules on and off.** Plans from the plan file have every built module, so nobody loses anything by the update. Reads can answer 402. No feature of this release is behind a flag; the first one that needs it adds its key.
 
-**Status.** Accepted by the owner on 2026-12-31, except the open part of item 6.
+**Status.** Accepted by the owner on 2026-12-31. The open part of item 6 is decided in D236.
 
 ## D225 · Integration providers in the platform admin · 2026-12-29
 
@@ -4103,3 +4103,23 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Consequences.** Migration 0101: one more kind of notice.
 
 **Status.** Accepted by the owner on 2026-12-31.
+
+## D236 · Export before a plan without some modules · 2026-12-31
+
+**Context.** D224 left open whether a business can export a module's data before a plan without it begins. The owner ordered the export offer.
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Where | Settings → Billing names the modules that go and the day, with a button for each list that can be exported. "Choose a plan" shows the same before paying |
+| 2 | Who | Owners and Admins, as they may export. Only Owners get the email |
+| 3 | Email | One per planned plan, as soon as it is planned; not for another date or interval. Not sent if the change was removed or made meanwhile. Staff can edit its text ("Smaller plan ahead") |
+| 4 | Banner | On every page in the last 7 days, as before the end of a trial (proposed) |
+| 5 | What can be exported | Contacts, companies, leads and deals, the exports that exist. For other modules the page and the email say that there is none |
+| 6 | Changes that apply at once | No time before them: staff during a trial or a pause, and a change in Stripe's portal that the portal does not schedule. The staff dialog says to let an Owner export first |
+| 7 | After the change | As D224: kept, hidden, no export until a plan includes the module again. The export now answers 402 `MODULE_NOT_INCLUDED` as BR-OPS-029 says; it answered 403 |
+
+**Alternatives.** Export after the change for some days: a new rule and number, and a second way past the one access decision. Files made by Folio for everyone: personal data stored that nobody asked for.
+
+**Consequences.** No migration. `getBilling` has `plannedChange`, and plans list their modules. Every planned change now shows on the billing page, also one that loses nothing.
+
+**Status.** In review.

@@ -6881,3 +6881,34 @@ Approved: D235, and M34-C12 to C15 (D224 to D227). Documents only; no code chang
 Approved: M34-C16, support tickets (D228), with members writing to support while their workspace is read-only and the limits of 10 requests and 60 answers an hour; and the three reliability fixes of 2026-12-29. Documents only; no code changed and no tests run beyond `docs:check`.
 
 **Next step.** The export offer before a smaller plan, the open part of D224, as the owner ordered.
+
+### 2026-12-31 · M24-C03 follow-up · Export before a plan without some modules (D236) · REVIEW
+
+Baseline `e681877`. Ordered by the owner; closes the open part of D224. No migration, no new dependency. Not pushed.
+
+**Built.** When a plan without some modules is planned, Owners get one email, and Settings → Billing names the modules and the day, with an export button for each list that has an export. In the last 7 days a banner leads there. "Choose a plan" shows the same before paying. The staff dialog says what happens to the data.
+
+**Found and fixed.** Exporting a list of a closed module answered 403 "You can't read this list". It is now 402 `MODULE_NOT_INCLUDED`, or 404 for a module nobody has, as BR-OPS-029 says. The contract had no 402 for it.
+
+**Files.** `apps/api/src/billing`, `apps/api/src/data-transfer` (`exports.ts`, `controller.ts`), `apps/web/features` (`billing`, `data-transfer`), `apps/admin/features/subscriptions/change-plan.tsx`, billing and data transfer YAML with generated files, tests, living documents.
+
+| Check | Result |
+|---|---|
+| `billing-export-offer` (new) | 8 of 8 |
+| `billing-page-browser`, with 2 new cases | 11 of 11; read in screenshots at 390, 1024 and 1440 px, no sideways scrolling at 768 |
+| `billing`, `billing-lock`, `billing-rules`, `billing-provider`, `billing-notices`, `billing-browser` | 67 of 67 |
+| `operator-subscriptions`, `-plans`, `-coupons`, `-billing`, `-features`, `-system-emails` | 122 of 122 |
+| `operator-subscriptions-browser`, `operator-system-emails-browser` | 22 of 22 |
+| `data-transfer-export`, its browser test, `workspace-suspended-browser`, `feature-access`, `automation-contract` | 31 of 31 |
+| `build`, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check` | Pass |
+| `api:diff HEAD` | No breaking changes |
+
+**Changed in existing tests.** The list and the number of system emails (12 instead of 11, one is new) and the staff dialog's text.
+
+**Not run.** The full suites; the email about a change planned at the real Stripe test account.
+
+**Not covered.** An import of a closed module's records answers 403 where BR-OPS-029 says 402; read in the code, not changed.
+
+**Manual test.** In the platform admin, change a paying business to a plan without Deals. Mailpit holds "Your Folio CRM plan changes on …" for its Owner. Settings → Billing shows the panel; "Export deals" downloads a CSV file.
+
+**Next step.** The owner reviews D236.
