@@ -6,7 +6,7 @@ import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { EventHandlers, HealthRecords, JobBoard, Jobs, OperatorDatabase, Purges, failureCode, log, outbox, type StoredEvent, type Transaction } from "../platform/public.js";
 import { workspaceReactivatedEvent, workspaceSuspendedEvent } from "../tenancy/public.js";
-import { decisionOf, decisionSubject } from "./access-rules.js";
+import { decisionOf, decisionSubject, stateAt } from "./access-rules.js";
 import type { OperatorContext } from "./sign-in.js";
 import { accessDecided } from "./support-access.js";
 
@@ -246,16 +246,17 @@ export async function awaitedDispute(tx: Transaction, subject: string) {
   return found && subject.endsWith(` ${found.state}`) ? found : undefined;
 }
 
-/** The request behind a notice of its decision; undefined once the business was erased. */
+/** The request behind a notice of its decision; undefined once the business was erased, or when the approved access is over again. */
 export async function decidedAccess(tx: Transaction, subject: string) {
   const decided = decisionOf(subject);
   if (!decided) return undefined;
   const [found] = await tx
-    .select({ id: accessRequests.id, number: accessRequests.number, businessName: businesses.name })
+    .select({ id: accessRequests.id, number: accessRequests.number, state: accessRequests.state, expiresAt: accessRequests.expiresAt, businessName: businesses.name })
     .from(accessRequests)
     .innerJoin(businesses, eq(businesses.id, accessRequests.workspaceId))
     .where(eq(accessRequests.id, decided.requestId));
-  return found && { ...found, decision: decided.decision };
+  if (!found || stateAt(found, new Date()) !== decided.decision) return undefined;
+  return { id: found.id, number: found.number, businessName: found.businessName, decision: decided.decision };
 }
 
 /** Gives each active operator who may see it one notice of each fact that nobody was told about yet. */

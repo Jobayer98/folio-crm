@@ -656,7 +656,10 @@ export const operatorTicketUpdate = z
 export type OperatorTicketUpdate = z.output<typeof operatorTicketUpdate>;
 
 const accessScope = z.enum(accessScopes, "Choose what to open.");
-/** The Owner reads the reason, in the CRM and in an email. The scopes come once each and in the usual order. */
+/**
+ * The Owner reads the reason, in the CRM and in an email. Its least length counts an emoji as one character, as the
+ * database does. The scopes come once each and in the usual order.
+ */
 export const operatorAccessRequest = z.strictObject({
   businessId: z.uuid("Choose a business."),
   scopes: z.array(accessScope, "Choose at least one.").min(1, "Choose at least one.").max(accessScopes.length).refine((chosen) => new Set(chosen).size === chosen.length, "Name each only once.").transform((chosen) => accessScopes.filter((scope) => chosen.includes(scope))),
@@ -664,7 +667,7 @@ export const operatorAccessRequest = z.strictObject({
   reason: z
     .string("Say why you need access.")
     .transform((value) => value.replace(/\r\n?/g, "\n").replace(/\t/g, " ").trim())
-    .pipe(z.string().min(accessLimits.reasonMin, "Write at least 15 characters.").max(accessLimits.reason, "Use up to 400 characters.").refine((value) => !/(?!\n)[\p{Cc}\p{Cs}]/u.test(value), "Leave out control characters.")),
+    .pipe(z.string().refine((value) => Array.from(value).length >= accessLimits.reasonMin, "Write at least 15 characters.").max(accessLimits.reason, "Use up to 400 characters.").refine((value) => !/(?!\n)[\p{Cc}\p{Cs}]/u.test(value), "Leave out control characters.")),
   ticketId: z.uuid("Choose a ticket.").optional(),
 });
 export type OperatorAccessRequest = z.output<typeof operatorAccessRequest>;

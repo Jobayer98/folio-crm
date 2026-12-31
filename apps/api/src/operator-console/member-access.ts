@@ -86,7 +86,9 @@ export class MemberAccess {
       const now = new Date();
       assertStep(step, row, now);
       const values = change(row, owner, now);
-      await tx.update(requests).set({ ...values, version: sql`${requests.version} + 1` }).where(which);
+      // The table's policy looks at the role once more. Without a row nothing was decided, so nothing may say that it was.
+      const [stored] = await tx.update(requests).set({ ...values, version: sql`${requests.version} + 1` }).where(which).returning({ id: requests.id });
+      if (!stored) throw notFound();
       await append(tx, { type: "MEMBER", workspaceId: owner.workspaceId, membershipId: owner.membershipId }, {
         action: audited[step],
         entityType: "support-access",
@@ -105,13 +107,14 @@ export class MemberAccess {
     const linked = rows.flatMap(({ supportRequestId }) => supportRequestId ?? []);
     const names = await this.members.describeMembers(reader, rows.flatMap(({ decidedBy, endedByMembershipId }) => [decidedBy, endedByMembershipId]).filter((id) => id !== null));
     const numbers = new Map(linked.length ? (await tx.select({ id: tickets.id, number: tickets.number }).from(tickets).where(and(eq(tickets.workspaceId, reader.workspaceId), inArray(tickets.id, linked)))).map(({ id, number }) => [id, number]) : []);
-    const place = sql<number>`row_number() over (partition by ${views.requestId} order by ${views.viewedAt} desc, ${views.id} desc)`.as("place");
+    // Counted for each part by itself, so that opening one part often cannot hide that another was opened.
+    const place = sql<number>`row_number() over (partition by ${views.requestId}, ${views.scope} order by ${views.viewedAt} desc, ${views.id} desc)`.as("place");
     const counted = tx
       .select({ requestId: views.requestId, scope: views.scope, viewedAt: views.viewedAt, place, total: sql<number>`(count(*) over (partition by ${views.requestId}))::int`.as("total") })
       .from(views)
       .where(and(eq(views.workspaceId, reader.workspaceId), inArray(views.requestId, ids)))
       .as("counted");
-    const seen = ids.length ? await tx.select().from(counted).where(sql`${counted.place} <= ${VIEWS_SHOWN}`).orderBy(counted.place) : [];
+    const seen = ids.length ? await tx.select().from(counted).where(sql`${counted.place} <= ${VIEWS_SHOWN}`).orderBy(desc(counted.viewedAt), counted.scope, counted.place) : [];
     const nameOf = (id: string | null) => (id ? (names.get(id)?.name ?? "Unknown member") : null);
     return (row) => {
       const own = seen.filter(({ requestId }) => requestId === row.id);

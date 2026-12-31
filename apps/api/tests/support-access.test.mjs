@@ -13,7 +13,7 @@ import { REQUIREMENT } from "../dist/operator-console/access.js";
 import { OperatorLog } from "../dist/operator-console/log.js";
 import { MemberAccess, MemberAccessController } from "../dist/operator-console/member-access.js";
 import { MemberSupport } from "../dist/operator-console/member-support.js";
-import { raise } from "../dist/operator-console/notices.js";
+import { decidedAccess, raise } from "../dist/operator-console/notices.js";
 import { SupportAccessRequests, accessRequestEmail, accessRequestMail } from "../dist/operator-console/support-access.js";
 import { DeliveryLog } from "../dist/platform/delivery-log.js";
 import { declaredPermissions, worksWhenLocked, worksWhileSuspended } from "../dist/tenancy/pipeline.js";
@@ -92,7 +92,8 @@ test("TC-OPS-017 a request names a business, closed scopes, one of three duratio
   assert.deepEqual(operatorAccessRequest.parse(good).scopes, ["CONFIGURATION", "JOBS"], "in the usual order");
   assert.equal(operatorAccessRequest.parse({ ...good, reason: "  first line\r\nsecond line " }).reason, "first line\nsecond line");
   assert.ok(passes({ reason: "x".repeat(400) }));
-  for (const reason of ["x".repeat(14), `${" ".repeat(20)}short`, "x".repeat(401), `${"x".repeat(20)}\u0000`, 5, undefined]) assert.equal(passes({ reason }), false, String(reason));
+  assert.ok(passes({ reason: "\u{1F600}".repeat(15) }));
+  for (const reason of ["\u{1F600}".repeat(14), "x".repeat(14), `${" ".repeat(20)}short`, "x".repeat(401), `${"x".repeat(20)}\u0000`, 5, undefined]) assert.equal(passes({ reason }), false, String(reason));
   for (const scopes of [[], ["LEADS"], ["JOBS", "JOBS"], ["jobs"], "JOBS", undefined, [...accessScopes, "JOBS"]]) assert.equal(passes({ scopes }), false, String(scopes));
   for (const hours of [1, 4, 24]) assert.ok(passes({ hours }));
   for (const hours of [0, 2, 25, "4", -1, null, undefined]) assert.equal(passes({ hours }), false, String(hours));
@@ -170,9 +171,10 @@ const active = (change = {}) => stored({ state: "ACTIVE", decided_by: membership
 // ---- The Owner's side ----
 
 /** `roles` are what each read of the membership finds, so that somebody can lose the role between two of them. */
-function ownerSide({ request = stored(), roles = ["OWNER"], listed = [], seen = [] } = {}) {
+function ownerSide({ request = stored(), roles = ["OWNER"], listed = [], seen = [], refusedByPolicy = false } = {}) {
   let read = 0;
-  const made = standIn(({ table, sql }) => {
+  const made = standIn(({ kind, table, sql }) => {
+    if (kind === "update") return refusedByPolicy ? [] : [{ id: requestId }];
     if (table === "workspace_memberships" || table === "workspaces") {
       const role = roles[Math.min(read, roles.length - 1)];
       read += 1;
@@ -225,6 +227,22 @@ test("AC-OPS-089 nobody but an Owner decides, also not one who lost the role mea
     }
   const gone = ownerSide({ roles: [undefined] });
   await assert.rejects(gone.access.approve(gone.actor, requestId), refusal(404, "NOT_FOUND"));
+});
+
+test("AC-OPS-089 a decision that the table's policy lets change nothing is neither audited nor told", async () => {
+  for (const [step, request] of [["approve", stored()], ["deny", stored()], ["end", active()]]) {
+    const side = ownerSide({ request, refusedByPolicy: true });
+    await assert.rejects(side.access[step](side.actor, requestId, {}), refusal(404, "NOT_FOUND"), step);
+    assert.deepEqual(side.written(), ["update support_access_requests"], step);
+  }
+});
+
+test("AC-OPS-094 opening one part often cannot push another part out of the Owner's list", async () => {
+  const side = ownerSide({ listed: [[active()], []] });
+  await side.access.list(side.actor, {});
+  const { sql } = side.statements.find(({ sql }) => /row_number/.test(sql));
+  assert.match(sql, /row_number\(\) over \(partition by [^)]*"request_id", [^)]*"scope" order by/);
+  assert.match(sql, /count\(\*\) over \(partition by [^,)]*"request_id"\)/, "all are counted together");
 });
 
 test("AC-OPS-092 a step that finds the request decided, withdrawn or over is refused and changes nothing", async () => {
@@ -339,6 +357,9 @@ test("AC-OPS-089 AC-OPS-090 AC-OPS-091 a view that is not allowed reads nothing,
     assert.deepEqual(side.written(), ["insert operator_audit_logs"], code);
     assert.deepEqual(resultOf(side), ["DENIED"], code);
   }
+  const erased = consoleSide({ request: active({ scopes: ["JOBS"] }), business: { id: workspaceId, name: "Harbor & Pine", status: "ERASING" } });
+  await assert.rejects(erased.access.view(requestId, "JOBS", devon, source), refusal(409, "BUSINESS_NOT_FOUND"));
+  assert.deepEqual(erased.reads, []);
   const missing = consoleSide({ request: null });
   await assert.rejects(missing.access.view(requestId, "JOBS", devon, source), refusal(404, "NOT_FOUND"));
 });
@@ -439,6 +460,14 @@ test("TC-OPS-017 only the operator who asked is told of the decision, and by ema
   assert.ok(params.includes(devon.id));
   assert.ok(told.written().includes("insert outbox_events"));
   assert.ok(!(await tell({ accessDecisions: false })).written().includes("insert outbox_events"));
+});
+
+test("TC-OPS-017 no email says that access is open once it has ended again", async () => {
+  const past = new Date(Date.now() - 1).toISOString();
+  const read = (request, decision) => decidedAccess(standIn(() => [{ support_access_requests: request, operator_businesses: { name: "Harbor & Pine" } }]).tx, decisionSubject(requestId, decision));
+  assert.deepEqual(await read(active(), "ACTIVE"), { id: requestId, number: 1007, businessName: "Harbor & Pine", decision: "ACTIVE" });
+  assert.equal((await read(stored({ state: "DENIED" }), "DENIED")).decision, "DENIED");
+  for (const over of [active({ state: "REVOKED", ended_at: past }), active({ expires_at: past })]) assert.equal(await read(over, "ACTIVE"), undefined);
 });
 
 // ---- Routes, erasure and the table's own rules ----
