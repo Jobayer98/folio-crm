@@ -191,6 +191,7 @@ export const entityLabel: Record<string, string> = {
   "scoring-model": "Lead scoring rules",
   "automation-rule": "Automation rule",
   subscription: "Subscription",
+  "support-access": "Support access",
   "routing-rule": "Lead routing",
   "automation-run": "Automation run",
   company: "Company",

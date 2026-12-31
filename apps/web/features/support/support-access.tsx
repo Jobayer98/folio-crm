@@ -83,7 +83,11 @@ export function SupportAccessSettings() {
         <AccessDialog
           {...asking}
           returnFocusTo={focusTarget}
-          onClose={() => setAsking(undefined)}
+          onClose={() => {
+            // After a refusal the panel with the button may be gone, and the focus would be lost with it.
+            if (!open.some(({ id, state }) => id === asking.access.id && state === asking.access.state)) focusTarget.current = content.current;
+            setAsking(undefined);
+          }}
           onDone={(message) => {
             focusTarget.current = content.current;
             setAsking(undefined);

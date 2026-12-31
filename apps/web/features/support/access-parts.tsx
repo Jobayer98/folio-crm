@@ -68,7 +68,7 @@ export const Views = ({ access: { views, viewCount }, zone }: { access: SupportA
     </ul>
     {viewCount > views.length && (
       <p className="mt-2 mb-0 text-ink-muted">
-        These are the latest {views.length} of {viewCount}.
+        Showing {views.length} of {viewCount}: the latest of each part.
       </p>
     )}
   </>
