@@ -19,9 +19,9 @@ Identity lets a person create one Folio account, prove their email, sign in and 
 | Release | MVP, CAP-001. Built in M02 |
 | Actors | Visitor, user (all personas) |
 | In scope | Registration, email verification, sign-in, session refresh and rotation, sign-out, current identity, password recovery, CSRF tokens, auth rate limits; planned: request authentication for the pipeline (D27), user lookup for Tenancy, event-based email at M07 (D26) |
-| Out of scope | Profile editing, email change, password change while signed in, account deletion (`[OPEN]`, domain model §8), MFA, SSO (CAP-122), API keys (CAP-062) |
+| Out of scope | Profile editing, email change, password change while signed in, account deletion (`[OPEN]`, domain model §8), SSO (CAP-122), API keys (CAP-062) |
 | Depends on | PLT (database, Redis, mail delivery) |
-| Owned data | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events` |
+| Owned data | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events`, `user_mfa`, `mfa_recovery_codes`, `mfa_challenges` |
 
 ## B. Functional requirements
 
@@ -176,7 +176,7 @@ Existing: `apps/api/tests/{password,registration,health}.test.mjs` with helpers 
 
 ## Expansion: multi-factor authentication, proposed (D139)
 
-Status: **Proposed 2026-12-21 (D139, expansion batch D138). Accepted 2026-12-21 (D150).** Everything above is unchanged except "MFA" leaves the out-of-scope list once accepted.
+Status: **Proposed 2026-12-21 (D139, expansion batch D138). Accepted 2026-12-21 (D150).** Built in M23-C01: everything but the workspace policy (REQ-IDN-017, BR-IDN-011), which is M23-C02. Unit tests only so far; TC-IDN-012 and 013 are still to be written.
 
 ### In plain terms
 
@@ -201,20 +201,31 @@ A user turns on two-step sign-in with an authenticator app (Google Authenticator
 | BR-IDN-010 | **Lost access** (no device, no codes): not self-service. Operator recovery after identity checks is `[OPEN]` (operator console, CAP-037) |
 | BR-IDN-011 | **Workspace policy** lives in Tenancy (`require_mfa`, Owner only); the pipeline returns 403 `MFA_SETUP_REQUIRED` for members without MFA; turning it on never locks out the Owner who set it (they must have MFA first) |
 
-Rate limits: challenge attempts share the sign-in limiter. Audited (Tenancy audit for the policy): `workspace.mfa-required-changed`. Identity logs `mfa.enabled`, `mfa.disabled`, `mfa.recovery-used` in its security log.
+**Details fixed while building.**
+
+- A wrong code also counts as a failed sign-in, so eight failures in a row, passwords and codes together, lock the account (BR-OPS-017).
+- "A current code" is a code of the authenticator app. A recovery code signs in, but does not turn two-step sign-in off or make new codes. So somebody who lost the phone keeps access only as long as recovery codes last; whether a recovery code should be enough is `[OPEN]`.
+- Recovery codes use letters and digits that are not mistaken for one another (no 0, 1, i, l, o). They are stored as an Argon2id digest with the account as salt, because 50 bits are too few for a fast hash. Case, spaces and hyphens do not matter.
+- A password reset ends sign-ins that wait for a code. It does not turn two-step sign-in off.
+- The demo account (BR-IDN-012) is refused every change here with 403 `DEMO_READ_ONLY`, and its own entry never asks for a code.
+- Turning it on asks for no password and ends no other session. `[OPEN]`: whether it should.
+
+Rate limits: challenge attempts share the sign-in limiter. The signed-in commands have one of their own, 10 per account per 15 minutes. Audited (Tenancy audit for the policy): `workspace.mfa-required-changed`. Identity logs `MFA_ENABLED`, `MFA_DISABLED`, `MFA_RECOVERY_USED` and `MFA_CODES_REPLACED` in its security log.
 
 ### Database
 
-`user_mfa` (`user_id` PK, `secret_encrypted`, `enabled_at`, `last_step`), `mfa_recovery_codes` (`user_id`, `code_hash`, `used_at`), `mfa_challenges` (`token_hash`, `user_id`, `expires_at`, `attempts`). Tenancy: `workspaces.require_mfa boolean default false`.
+Migration `0102_two_step_sign_in.sql`; global tables like the others here. `user_mfa` (`user_id` PK, the sealed key in `secret_key_version`, `secret_wrapped_key`, `secret_nonce` and `secret_ciphertext`, `enabled_at`, `last_step`), `mfa_recovery_codes` (`user_id`, `code_hash`, `used_at`), `mfa_challenges` (`token_hash` PK, `user_id`, `expires_at`, `attempts`). The daily purge removes challenges 30 days after they expired, and the vault's rotation re-wraps the keys. M23-C02: Tenancy: `workspaces.require_mfa boolean default false`.
 
 ### API
 
 | Operation ID | Method and path | Notes |
 |---|---|---|
+| `login` | POST `/auth/login` | With two-step sign-in on: 202 `{status: "MFA_REQUIRED", challengeToken, expiresAt}` and no cookie |
+| `getMfaStatus` | GET `/auth/mfa` | On or off, since when, recovery codes left |
 | `startMfaSetup` | POST `/auth/mfa/setup` | Returns secret and `otpauth://` URI for a QR code |
-| `confirmMfaSetup` | POST `/auth/mfa/confirm` | `{code}` → recovery codes, shown once |
-| `verifyMfaChallenge` | POST `/auth/mfa/challenge` | `{challengeToken, code or recoveryCode}` → session cookies |
-| `disableMfa`, `regenerateRecoveryCodes` | POST `/auth/mfa/disable`, `/auth/mfa/recovery-codes` | Need a current code |
+| `confirmMfaSetup` | POST `/auth/mfa/confirm` | `{code}` → recovery codes, shown once. Wrong code: 403 `INVALID_CODE` |
+| `verifyMfaChallenge` | POST `/auth/mfa/challenge` | `{challengeToken, code or recoveryCode}` → session cookies. Wrong code: 401 `INVALID_CODE` with `attemptsLeft`; unknown, expired or used up: 401 `MFA_CHALLENGE_OVER` |
+| `disableMfa`, `regenerateRecoveryCodes` | POST `/auth/mfa/disable`, `/auth/mfa/recovery-codes` | Need a current code, else 403 `INVALID_CODE` |
 | `setWorkspaceMfaPolicy` | PATCH `/{workspaceId}/settings` `{requireMfa}` | Owner |
 
 ### Security
@@ -228,7 +239,7 @@ Rate limits: challenge attempts share the sign-in limiter. Audited (Tenancy audi
 
 ### UI
 
-Mockup: [account-security.html](../../../design/mockups/account-security.html) (set up with QR, recovery codes, sign-in code step, workspace policy).
+Mockup: [account-security.html](../../../design/mockups/account-security.html) (set up with QR, recovery codes, sign-in code step, workspace policy). Built at `/w/{workspaceId}/security` (user menu → Security) and as the second step of `/login`.
 
 ### Tests
 

@@ -70,6 +70,15 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 
 ## 2a. Post-MVP events
 
+### EVT-identity.recovery-code-used.v1
+
+| Attribute | Value |
+|---|---|
+| Producer | MOD-IDN, in the transaction that signs in with a recovery code (BR-IDN-009) |
+| Consumers | MOD-IDN delivery handler, which emails the account |
+| Payload | `userId`. No workspace: a global identity event |
+| Milestone | M23 |
+
 ### EVT-integrations.delivery-received.v1
 
 | Attribute | Value |

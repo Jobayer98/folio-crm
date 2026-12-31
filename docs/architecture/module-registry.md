@@ -13,7 +13,7 @@ The MVP has eight business modules and two technical ones. Each owns its own dat
 
 | Code | Module | Code location | Release | Responsibility | Owned data | Status |
 |---|---|---|---|---|---|---|
-| MOD-IDN | Identity | `apps/api/src/auth` | MVP | Users, credentials, sessions, verification, recovery; authenticates requests | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events` | Built (M02); locking, disabling and security events (D211) |
+| MOD-IDN | Identity | `apps/api/src/auth` | MVP | Users, credentials, sessions, verification, recovery; authenticates requests | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events`, `user_mfa`, `mfa_recovery_codes`, `mfa_challenges` | Built (M02); locking, disabling and security events (D211); two-step sign-in (M23-C01) |
 | MOD-TEN | Tenancy | `apps/api/src/tenancy` | MVP | Workspaces and settings, memberships and roles, teams, invitations, actor context, visibility policy, workspace erasure | `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations` | M03 |
 | MOD-AUD | Audit | `apps/api/src/audit` | MVP | Append-only, redacted audit trail and its authorized listing | `audit_logs` | M03 (list M09) |
 | MOD-CUS | Customers | `apps/api/src/customers` | MVP | Companies and contacts, normalization, duplicate suggestions | `companies`, `contacts` | M04 |
