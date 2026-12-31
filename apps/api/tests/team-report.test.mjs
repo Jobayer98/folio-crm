@@ -12,6 +12,7 @@ import { TeamReports, rate, teamReportCells, teamReportFields, teamRows } from "
 import { ConversationReports } from "../dist/communication/reports.js";
 import { exportLayout } from "../dist/data-transfer/export-format.js";
 import { EngagementReports } from "../dist/engagement/reports.js";
+import { LeadsErasure } from "../dist/leads/erasure.js";
 import { leadAssigned } from "../dist/leads/events.js";
 import { LeadReports } from "../dist/leads/reports.js";
 import { SalesReports } from "../dist/sales/reports.js";
@@ -42,6 +43,12 @@ const settingsAnswer = [/from "workspaces"/, [settings]];
 /** Which members a Manager's teams have. */
 const teamAnswer = [/select distinct "membership_id" from "team_members"/, [[manager], [rep]]];
 const statement = (asked, pattern) => asked.find(({ sql }) => pattern.test(sql));
+/** The statement as it runs, with each parameter in its place, so that a test sees which value goes where. */
+const written = ({ sql, params }) => sql.replace(/\$(\d+)/g, (_, place) => `'${params[place - 1]}'`);
+const zone = "'America/New_York'::text";
+const periodStart = `('2026-10-01'::date::timestamp at time zone ${zone})`;
+const periodEnd = `(('2026-12-31'::date + 1)::timestamp at time zone ${zone})`;
+const within = (column) => `${column} >= ${periodStart} and ${column} < ${periodEnd}`;
 
 const all = [
   { membershipId: owner, active: true },
@@ -200,7 +207,12 @@ test("TC-ANL-009 AC-ANL-036, 038 deals: closed in the period, by current owner, 
   const found = await new SalesReports(database).byMember(actor("MANAGER", manager), [manager, rep], period);
   assert.deepEqual([...found], [[rep, { won: 2, wonValue: "300.00", lost: 1 }]]);
   const { sql } = statement(asked, /from "deals"/);
-  assert.match(sql, /"closed_at" >= .*"closed_at" < /);
+  const run = written(statement(asked, /from "deals"/));
+  assert.ok(run.includes(within('"deals"."closed_at"')), "both edges are midnight in the workspace");
+  const won = `filter (where "pipeline_stages"."category" = 'WON')`;
+  const sum = `round(coalesce(sum("deals"."closing_amount") ${won}, 0), 2)::text`;
+  const lost = `(count(*) filter (where "pipeline_stages"."category" = 'LOST'))::int`;
+  assert.ok(run.startsWith(`select "deals"."owner_membership_id", (count(*) ${won})::int, ${sum}, ${lost} from "deals"`), "won, its value and lost, in that order");
   assert.match(sql, /"deals"\."archived_at" is null/);
   assert.equal(sql.match(/"deals"\."owner_membership_id" in \(/g).length, 2, "the asked members and the viewer's scope");
   const shared = scripted(settingsAnswer, [/from "record_shares"/, [[lead]]]);
@@ -214,7 +226,9 @@ test("TC-ANL-009 AC-ANL-036, 038 activities: logged by the member, not archived 
   assert.deepEqual([...found], [[rep, { calls: 1, emails: 2, meetings: 3, notes: 4 }]]);
   const { sql } = statement(asked, /from "activities"/);
   assert.match(sql, /"activities"\."archived_at" is null and "activities"\."rule_id" is null/);
-  assert.match(sql, /"occurred_at" >= .*"occurred_at" < /);
+  const run = written(statement(asked, /from "activities"/));
+  assert.ok(run.includes(within('"activities"."occurred_at"')), "both edges are midnight in the workspace");
+  assert.deepEqual([...run.matchAll(/filter \(where "type" = '(\w+)'\)/g)].map(([, type]) => type), ["CALL", "EMAIL", "MEETING", "NOTE"], "each type in its own column");
   for (const kind of ["lead", "contact", "deal"]) assert.match(sql, new RegExp(`"activities"\\."${kind}_id" in \\(select "id" from "${kind}s"`));
   assert.match(sql, /"activities"\."company_id" in \(select "id" from "companies"/);
   const byOwner = scripted(settingsAnswer);
@@ -227,7 +241,10 @@ test("TC-ANL-009 AC-ANL-036, 039 tasks: completed in the period, overdue at its 
   const found = await new EngagementReports(database).tasksByMember(actor("REP", rep), [rep], period);
   assert.deepEqual([...found], [[rep, { completed: 5, overdue: 2 }]]);
   const { sql, params } = statement(asked, /from "tasks"/);
-  assert.match(sql, /"completed_at" >= .*"completed_at" < /);
+  const run = written(statement(asked, /from "tasks"/));
+  const completed = `(${within('"tasks"."completed_at"')})`;
+  assert.ok(run.startsWith(`select "assignee_membership_id", (count(*) filter (where ${completed}))::int, `), "completed comes first, with both edges at midnight in the workspace");
+  assert.ok(run.includes(`"tasks"."due_at" < least(${periodEnd}, now())`), "overdue is measured at the period's end, or now");
   assert.match(sql, /"due_at" < least\(.*, now\(\)\) and \("tasks"\."status" = 'PENDING' or "tasks"\."completed_at" >= least\(.*\) or "tasks"\."cancelled_at" >= least\(/);
   assert.match(sql, /\("tasks"\."assignee_membership_id" = \$\d+ or \("tasks"\."lead_id" in \(select/);
   assert.ok(params.includes(rep));
@@ -238,7 +255,12 @@ test("TC-ANL-009 first response: the first sent answer after the first message, 
   const found = await new ConversationReports(database).firstResponses(actor("REP", rep), [rep], period);
   assert.deepEqual([...found], [[rep, 42.5]]);
   const { sql } = statement(asked, /from "conversations"/);
-  assert.match(sql, /percentile_cont\(0\.5\)/);
+  const run = written(statement(asked, /from "conversations"/));
+  assert.match(run, /percentile_cont\(0\.5\) within group \(order by extract\(epoch from "answered_at" - "asked_at"\)\) \/ 60/, "minutes from the question to the answer");
+  assert.match(run, /select min\("sent_at"\) as "asked_at" from "messages" where \([^()]*"messages"\."direction" = 'INBOUND'\)/);
+  assert.match(run, /"messages"\."direction" = 'OUTBOUND' and "messages"\."visibility" = 'EXTERNAL'/);
+  assert.match(run, /"messages"\."sent_at" >= "asked_at"\) order by/, "nothing sent before the question answers it");
+  assert.ok(run.includes(within('"answered_at"')), "the answer went out in the period, by the workspace's midnights");
   assert.match(sql, /"messages"\."visibility" = \$\d+/, "a note is no answer");
   assert.match(sql, /coalesce\("messages"\."status", 'SENT'\) in \('SENT', 'DELIVERED'\)/);
   assert.match(sql, /order by "messages"\."sent_at", "messages"\."id" limit/);
@@ -340,12 +362,23 @@ test("TC-ANL-009 the export reads the report as the exporting member and refuses
 test("TC-ANL-009 the assignments table is confined to its workspace, append-only and erasable", () => {
   const folder = new URL("../../../packages/database/migrations/", import.meta.url);
   const file = readdirSync(folder).find((name) => name.endsWith("_team_report.sql"));
-  const sql = readFileSync(new URL(file, folder), "utf8");
+  const sql = readFileSync(new URL(file, folder), "utf8").replaceAll("\r\n", "\n");
   assert.match(sql, /-- hand-written:/);
   assert.match(sql, /ALTER TABLE "lead_assignments" ENABLE ROW LEVEL SECURITY/);
+  const own = `"workspace_id" = NULLIF(current_setting('app.workspace_id', true), '')::uuid`;
+  assert.ok(sql.includes(`CREATE POLICY "lead_assignments_tenant" ON "lead_assignments" TO folio_app\n  USING (${own})\n  WITH CHECK (${own});`), "read and written only in the own workspace");
   assert.match(sql, /REVOKE UPDATE, DELETE, TRUNCATE ON "lead_assignments" FROM folio_app/);
   assert.match(sql, /GRANT SELECT, DELETE ON "lead_assignments" TO folio_erasure/);
   assert.match(sql, /FOREIGN KEY \("workspace_id","lead_id"\).*FOREIGN KEY \("workspace_id","owner_membership_id"\)/s);
+});
+
+test("TC-ANL-009 a workspace's erasure removes the assignments, before the leads they name", async () => {
+  let purger;
+  new LeadsErasure({ register: (_kind, entry) => (purger = entry.impl) }).onModuleInit();
+  const { asked, tx } = scripted();
+  await purger.purge(tx, workspace, 100);
+  const deleted = asked.map(({ sql }) => /delete from "(\w+)"/.exec(sql)?.[1]).filter(Boolean);
+  assert.deepEqual(deleted, ["lead_assignments", "leads"]);
 });
 
 test("TC-ANL-009 AC-ANL-039 the page is empty only when nobody did anything, and hides what it may not show", async () => {
