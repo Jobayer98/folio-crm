@@ -4033,3 +4033,21 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Trade-off.** An administrator whose address changes is shut out until `.env` is updated over SSH. Other containers of the stack can open the console's port; it still asks for sign-in.
 
 **Status.** In review.
+
+## D232 · Pause and resume as Stripe really does them · 2026-12-31
+
+**Context.** The first run against a real Stripe test account (D229). Pause and resume were refused: Folio sent two settings in a wrong shape, and the stand-in accepted them. Resume also charges differently from BR-OPS-024, which says that the new period is charged today.
+
+**Decision.**
+
+| # | Topic | Choice |
+|---|---|---|
+| 1 | Resume after the paid period | As before: the new period is paid now, or the subscription stays paused |
+| 2 | Resume within the paid period | Stripe's own way: a new period starts today, nothing is collected now, and the added days are on the next invoice |
+| 3 | What is planned next | Follows the phase that Stripe names as running, not the server's clock |
+
+**Alternatives.** For row 2, `billing_cycle_anchor[type]=unchanged` keeps the old renewal date, so the customer loses the paused days. Charging the full new period today would charge the rest of the paid period twice.
+
+**Consequences.** The resume dialog and the API description say both cases. When the owner accepts row 2, BR-OPS-024 gets the same wording. No migration.
+
+**Status.** In review.

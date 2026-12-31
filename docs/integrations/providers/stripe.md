@@ -37,7 +37,7 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | | |
 |---|---|
 | Provider | Stripe Billing, API version `2026-12-16.endive` |
-| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28; schedules, pause, resume and previews 2026-12-28 |
+| Verified on | 2026-12-23; invoices, payments and refunds 2026-12-28; schedules, pause, resume and previews 2026-12-28; all of these against a real test account 2026-12-31 (D232) |
 | Reviewer | Claude (M24-C02), for the owner's review |
 | Official sources | [versions](https://docs.stripe.com/api/versioning), [webhooks](https://docs.stripe.com/webhooks), [checkout sessions](https://docs.stripe.com/api/checkout/sessions/create), [portal configuration](https://docs.stripe.com/api/customer_portal/configurations/create), [portal sessions](https://docs.stripe.com/api/customer_portal/sessions/create), [subscriptions](https://docs.stripe.com/api/subscriptions/object), [subscription states](https://docs.stripe.com/billing/subscriptions/overview), [invoices](https://docs.stripe.com/api/invoices/object), [deleting customers](https://docs.stripe.com/api/customers/delete), [charges](https://docs.stripe.com/api/charges/object), [paying an invoice](https://docs.stripe.com/api/invoices/pay), [refunds](https://docs.stripe.com/refunds), [idempotency](https://docs.stripe.com/api/idempotent_requests), [keys](https://docs.stripe.com/keys) |
 
@@ -57,19 +57,21 @@ On a server, make a webhook endpoint in Stripe for `https://<domain>/hooks/billi
 | Retries | Stripe's Smart Retries try up to 8 times in 2 weeks unless set otherwise |
 | Change now | New items with `proration_behavior=create_prorations` and a `proration_date`; `/invoices/create_preview` with the same date gives the same difference |
 | Change at renewal | A subscription schedule, made in two requests: from the subscription, then with the next phase. While it is attached, the portal cannot change the subscription. Releasing it leaves the subscription as it is |
-| Pause | `/pause` stops invoices and periods; `/resume` with `billing_cycle_anchor=now` starts a new period, and with `resume_on_payment_success` only once it is paid |
+| Pause | `/pause` stops invoices and periods. `bill_for[…][type]` and `billing_cycle_anchor[type]` are objects; a plain value is refused. While paused, `current_period_end` is the moment of the pause |
+| Resume | `/resume` with `billing_cycle_anchor[type]=now` starts a new period. After the paid period it collects at once, and with `resume_on_payment_success` a declined card leaves it paused; a new try voids the last invoice. Within the paid period it collects nothing and puts the added days on the next invoice |
+| Renewal invoice | A draft until `automatically_finalizes_at`. An account setting decides how long: 72 hours in the account that was checked |
 | End now | `DELETE` takes no idempotency key. An ended subscription cannot be started again; a new one is needed |
 | Several products | In the portal, a customer can cancel a subscription with several products but not change it |
 
 **Open issues** (to check with a real test account before release):
 
 1. Which of the two cancellation fields the portal sets. The pages do not say; Folio reads both.
-2. How Stripe answers when a customer that is already deleted is deleted again. Folio treats "not found" as done.
+2. Checked 2026-12-31: deleting a deleted customer answers 404, which Folio treats as done.
 3. Tax: Folio sends no tax setting (`[OPEN]`, Billing §N).
 4. Expanding `data.payments` and `data.total_discount_amounts.discount` in the list of invoices.
-5. That every failed attempt appears as a charge, and that a declined card answers a retry with 402.
-6. Stripe's own smallest refund, and whether a refund that fails later lowers `amount_refunded` again.
-7. Pause, resume and schedules with a real account: tried only against Folio's stand-in for Stripe.
+5. Checked 2026-12-31: a failed renewal appears as a failed payment, and a retry with a declined card is seen as declined.
+6. A refund of 0.50 USD works (checked 2026-12-31). Open: whether a refund that fails later lowers `amount_refunded` again.
+7. Checked 2026-12-31: pause, resume and schedules work with a real account, after two corrections (D232).
 
 **Expiry.** Re-verify before any adapter change and by 2027-12-23 at the latest.
 

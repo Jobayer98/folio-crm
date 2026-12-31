@@ -6764,3 +6764,30 @@ Baseline `a573328`. Ordered by the owner. No migration, contract change or new d
 **Manual test.** [Platform admin](../infrastructure/release/README.md#platform-admin).
 
 **Next step.** Staging: a DNS record, the owner's address and the first administrator's email, then the owner's approval to push and deploy.
+
+### 2026-12-31 · M34-C11 follow-up · Stripe test account check (D229, D232) · REVIEW
+
+Baseline `c2c3af5`. The owner put a test key into `.env`. No migration or new dependency. Not pushed.
+
+**Found and fixed.** Pause and resume were always refused by Stripe (wrong shape of `bill_for` and `billing_cycle_anchor`). A planned change was judged by the server's clock instead of Stripe's running phase. The stand-in now demands the real shapes and follows Stripe on resume.
+
+**Changed in the check itself.** It waits until the account collects a renewal invoice (72 hours here), lets a pause outlast the paid period, and has two new flows: paying the invoice of a declined resume, and a pause within the paid period.
+
+**Files.** `apps/api/src/billing/stripe.ts`, `provider.ts`; `apps/admin/features/subscriptions/actions.tsx`; `fake-stripe.mjs`, `stripe-account.mjs`, `operator-subscriptions.test.mjs`, `operator-subscriptions-browser.test.mjs`; operator console `paths.yaml` with the generated bundle and types; the Stripe note and the living documents.
+
+| Check | Result |
+|---|---|
+| `stripe-account.mjs` against the real test account | First run 7 of 9 flows. Now 11 of 11; everything removed except archived products |
+| The same with `--rehearse` | 11 of 11 |
+| 11 billing and subscription test files, browser included | 172 of 172 |
+| `lint`, `typecheck`, `architecture:check`, `api:check` | Pass |
+| `api:diff HEAD` | No breaking changes; one description changed |
+| Resume dialog at 390 and 1440 px | Read in screenshots; no overflow at 390, 768, 1024, 1440 |
+
+**Not run.** The full suites. Not covered by the check: paying by hand on Stripe's own page, cancelling inside the portal, a refund that fails later, tax.
+
+**Manual test.** [Try it in test mode](integrations/providers/stripe.md#try-it-in-test-mode), step 7. Then pause and resume the business in the platform admin: it is active again, and no payment is taken while the paid period runs.
+
+**Uncommitted, not from this work.** `.env.example`, `apps/admin/AGENTS.md`, `apps/web/AGENTS.md`.
+
+**Next step.** The owner approves phase 2 and D232. Then disputed payments (D229, row 4).
