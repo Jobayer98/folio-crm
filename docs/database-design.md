@@ -59,6 +59,7 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Sales operations (MOD-SOP, from M21) | `products`, `quotes`, `quote_lines`, `quote_share_links`, `quote_number_sequences`, `sales_targets` ([specification](modules/sales-operations/specification.md#f-database-design)) |
 | Conversations (MOD-COM, from M18) | `channel_accounts`, `inboxes`, `inbox_channels`, `inbox_members`, `conversations`, `conversation_participants`, `conversation_links`, `messages`, `message_attachments`, `message_delivery_events`, `message_templates`, `conversation_assignments`, `channel_sync_states`, `channel_consents`, `channel_consent_events` ([specification](modules/conversations/specification.md#f-database-design)) |
 | Calendar (MOD-CAL, from M26) | `meetings`, `meeting_attendees`, `availability`, `calendar_links`, `calendar_events`, `busy_blocks`, `booking_addresses`, `booking_pages`, `booking_links` ([specification](modules/calendar/specification.md#f-database-design)) |
+| Marketing (MOD-MKT, from M27) | `segments` ([specification](modules/marketing/specification.md#f-database-design)); campaigns and their tables are not built |
 | Support (MOD-SUP, from M28) | `tickets`, `ticket_events`, `sla_policies`, `business_hours` ([specification](modules/support/specification.md)) |
 
 Analytics and Health own no tables. Aggregates, relationships, lifecycles and invariants (`BR-*`) are in the [domain model](architecture/domain-model.md).
