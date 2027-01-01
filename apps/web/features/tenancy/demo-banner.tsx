@@ -2,18 +2,20 @@
 import { Eye } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
+import { usePlatform } from "../../lib/platform-context";
 import { useSession } from "./session";
 
-/** Above every page for visitors of the demo: what they can do here, and the way to a workspace of their own. */
+/** Above every page for visitors of the demo: what they can do here, and the way to a workspace of their own, if there is one. */
 export function DemoBanner() {
   const { identity, signOut } = useSession();
+  const canRegister = usePlatform().registration === "OPEN";
   const [leaving, setLeaving] = useState(false);
   const [failed, setFailed] = useState(false);
   if (!identity.demo) return null;
   const leave = () => {
     setLeaving(true);
     setFailed(false);
-    signOut("/register").catch(() => {
+    signOut(canRegister ? "/register" : "/login").catch(() => {
       setLeaving(false);
       setFailed(true);
     });
@@ -36,7 +38,7 @@ export function DemoBanner() {
         </div>
       </div>
       <Button size="sm" pending={leaving} pendingLabel="Leaving the demo…" onClick={leave}>
-        Create your own account
+        {canRegister ? "Create your own account" : "Leave the demo"}
       </Button>
     </section>
   );

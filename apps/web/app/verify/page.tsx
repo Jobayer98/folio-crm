@@ -11,6 +11,7 @@ import { authMessage, authReference, AuthFailure } from "../../features/auth/tra
 import { usePlatform } from "../../lib/platform-context";
 
 export default function Verify() {
+  const canRegister = usePlatform().registration === "OPEN";
   const [token, setToken] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
   useEffect(() => {
@@ -50,9 +51,11 @@ export default function Verify() {
           title="This verification link is incomplete"
           message="Open the complete verification link from your email. If your email app split it across lines, copy the whole link into your browser."
           actions={
-            <Link className="secondary-action" href="/register">
-              Go to registration
-            </Link>
+            canRegister && (
+              <Link className="secondary-action" href="/register">
+                Go to registration
+              </Link>
+            )
           }
         >
           <p>
@@ -75,7 +78,8 @@ export default function Verify() {
 }
 
 function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => void }) {
-  const platform = usePlatform().name;
+  const { name: platform, registration } = usePlatform();
+  const canRegister = registration === "OPEN";
   const mutation = useAccountMutation();
   if (mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION")
     // Invalid, expired and already used look the same on purpose (one code, so the response says nothing about a link
@@ -92,14 +96,16 @@ function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => 
             <Link className="primary-action" href="/login">
               Sign in
             </Link>
-            <Link className="secondary-action" href="/register">
-              Get a new link
-            </Link>
+            {canRegister && (
+              <Link className="secondary-action" href="/register">
+                Get a new link
+              </Link>
+            )}
           </>
         }
       >
         <p>Links work once and expire after 24 hours. If you already verified your email, sign in.</p>
-        <p>For a new link, register again with the same email address and password.</p>
+        <p>{canRegister ? "For a new link, register again with the same email address and password." : authMessage(new AuthFailure("REGISTRATION_CLOSED"))}</p>
       </AuthStatusView>
     );
   return (
