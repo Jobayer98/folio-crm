@@ -16,6 +16,8 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## In flight
 
+**Wave 2 · in progress** — Three agents in `.claude/worktrees`, started 2027-01-01 from `dev` at `e85d0f0`: `lane/a` platform settings (M34-C18), `lane/b` consent records (M25-C01) and segments (M27-C01), `lane/c` the known faults of wave 1. Each is built, reviewed and tested against a real database and in a browser. Next: merge the lanes (renumber migrations from 0113), `dev`, staging.
+
 **Wave 1 · REVIEW** — Two-step sign-in (D240), support access (D241), calendar and booking pages (D242, D246), team report (D243), webhooks (D244), and tickets with targets, queue and report (D245, D247, D248). Migrations 0102 to 0112. All merged from `integrate/wave-1` and tested against a real database and in a browser ([review log](review-log.md), 2027-01-01). The demo company has meetings and tickets. On staging since 2027-01-01.
 
 **M10-C05 · REVIEW** — "Try the demo" on the home and sign-in pages opens the demo company with a read-only account (D238). Off unless `DEMO_VISITOR_EMAIL` is set. Live on staging since 2026-12-31. The demo command now also spreads the dates of its deals over the past weeks (D239) and moves them forward every day, on staging too.
