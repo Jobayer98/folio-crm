@@ -139,7 +139,7 @@ test("TC-AUT-008 automation in Chromium", async (t) => {
     await addStep("Create a task");
     await saveAndActivate.click();
     await page.getByText("Title is required.").waitFor();
-    assert.match(await focusedId(), /-title$/);
+    await page.locator('[id$="-title"]:focus').waitFor();
     await snap("errors-1440");
     assert.equal((await admin.query("select count(*)::int from automation_rules")).rows[0].count, 0);
   });
