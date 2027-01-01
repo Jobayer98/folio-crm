@@ -264,13 +264,13 @@ An Admin connects the company's WhatsApp Business number. Customer messages arri
 | BR-COM-019 | **Matching**: the sender's number in E.164 matches a contact or lead phone after normalization (libphonenumber rules, workspace default region). No match → the inbox's unmatched list (a business number is a shared account) |
 | BR-COM-020 | **Window**: `window_ends_at = last inbound at + 24 h` per conversation. A free-form send after it returns 409 `WINDOW_CLOSED` and the composer offers templates |
 | BR-COM-021 | **Templates**: name `[a-z0-9_]` 1–512; category `MARKETING`, `UTILITY` or `AUTHENTICATION`; body ≤ 1,024 with numbered variables mapped to closed merge fields; ≤ 3 buttons. States `DRAFT → PENDING → APPROVED / REJECTED`, `APPROVED → PAUSED / DISABLED` as reported by the provider. Approved templates are read-only; edits make a new template |
-| BR-COM-022 | **Consent** (`channel_consents`): `SUBSCRIBED`, `UNSUBSCRIBED`, `UNKNOWN`; changes keep source (`MEMBER`, `FORM`, `IMPORT`, `UNSUBSCRIBE_LINK`, `KEYWORD`, `BOOKING`) and time; history is append-only. An inbound "STOP" (configurable keywords) sets WhatsApp `UNSUBSCRIBED`. Starting a conversation with a template needs `SUBSCRIBED` |
+| BR-COM-022 | **Consent** (`channel_consents`): `SUBSCRIBED`, `UNSUBSCRIBED`, `UNKNOWN`; changes keep source (`MEMBER`, `FORM`, `IMPORT`, `UNSUBSCRIBE_LINK`, `KEYWORD`, `BOOKING`, `MERGE`, `CONVERSION`) and time; history is append-only. Details: [Consent](#consent). An inbound "STOP" (configurable keywords) sets WhatsApp `UNSUBSCRIBED`. Starting a conversation with a template needs `SUBSCRIBED` |
 | BR-COM-023 | **Media**: received and sent media go through Files (scan, types); size limits are the provider's (proposed checks: 16 MiB media, 100 MiB documents) |
 | BR-COM-024 | **Permissions**: existing conversation permissions; `templates.manage` gains WhatsApp templates; `consent.write` (all roles within record visibility) |
 
 ### Database
 
-`whatsapp_templates` (`id`, `workspace_id`, `channel_account_id`, `name`, `category`, `language`, `components` jsonb, `variable_map` jsonb, `status`, `provider_template_id`, `reason`, `version`); `channel_consents` (`workspace_id`, `person_type`, `person_id`, `channel`, `status`, `source`, `changed_by`, `changed_at`; history in `channel_consent_events`); `conversations.window_ends_at`. Channel `WHATSAPP` added to `channel_accounts.kind` and `messages.channel`.
+`whatsapp_templates` (`id`, `workspace_id`, `channel_account_id`, `name`, `category`, `language`, `components` jsonb, `variable_map` jsonb, `status`, `provider_template_id`, `reason`, `version`); `channel_consents` (`id`, `workspace_id`, exactly one of `contact_id` and `lead_id`, `channel`, `status`, `source`, `changed_by_membership_id`, `changed_at`, `version`; unique per person and channel; no row means `UNKNOWN`); `channel_consent_events` (the history: same person, `channel`, `status`, `source`, member and time; rows are only added); `conversations.window_ends_at`. Channel `WHATSAPP` added to `channel_accounts.kind` and `messages.channel`.
 
 ### API
 
@@ -279,10 +279,24 @@ An Admin connects the company's WhatsApp Business number. Customer messages arri
 | `connectWhatsApp` | Integrations connect flow, provider `meta-whatsapp` | Owner, Admin |
 | `listWhatsAppTemplates`, `saveWhatsAppTemplate`, `submitWhatsAppTemplate` | `/{workspaceId}/whatsapp-templates…` | `templates.manage` (list: `conversations.reply`) |
 | `sendMessage` (existing) | adds `templateId` and `variables` | `conversations.reply`; 409 `WINDOW_CLOSED`, 409 `NO_CONSENT` |
-| `getConsent`, `setConsent` | `/{workspaceId}/{personType}/{id}/consent` | Record read, `consent.write` |
+| `getConsent` | GET `/{workspaceId}/{personType}/{recordId}/consent`, `personType` is `contacts` or `leads` | `contacts.read` or `leads.read`; 404 when the record is not visible |
+| `setConsent` | PATCH, same path: `changes` (1–2, each channel once) of `channel`, `status`, `expectedVersion` | `consent.write` and sight of the record; 409 `VERSION_CONFLICT`, `RECORD_ARCHIVED`, `LEAD_CONVERTED` |
 | `receiveWhatsAppWebhook` | POST `/webhooks/meta-whatsapp` | Provider signature, B7 |
 
-Offered to Marketing: `consentOf`, `setConsent`, `sendWhatsAppTemplate`. Offered to Support through the B2 kind `conversation-observer`: `onPublicReply`, `onInboundMessage`.
+Offered to Marketing: `consentOf`, `setConsent`, `sendWhatsAppTemplate`. Registers with Leads through the B2 kind `lead-conversion`, and with the contact merge. Offered to Support through the B2 kind `conversation-observer`: `onPublicReply`, `onInboundMessage`.
+
+### Consent
+
+| Case | Behaviour |
+|---|---|
+| A member's change | Applies to the state the member saw (`expectedVersion`, 0 when nothing is recorded); all changes of one request save together. The same state again adds no history. Each change is audited as `consent.changed` |
+| A system change (`setConsent` in process) | Always applies; follows a merged contact to its survivor and a converted lead to its contact |
+| Archived or merged contact, converted lead | Read only. A converted lead's consent is recorded on the contact |
+| Contact merge | Per channel the stricter state wins: `UNSUBSCRIBED`, then `SUBSCRIBED`, then `UNKNOWN`. Both histories are kept. Undo restores both contacts, and is refused when the survivor's consent changed since |
+| Lead conversion | The lead's state goes to the contact in the same transaction, by the same order; the lead keeps its own history |
+| History shown | The latest 50 changes; `hasOlder` says there are more |
+| Conversations closed by plan or flag | The panel is hidden and both operations are refused; the data stays |
+| `[OPEN]` | Whether a form, import or booking may replace `UNSUBSCRIBED`; whether `UNKNOWN` may get email (W10) |
 
 ### Security
 
