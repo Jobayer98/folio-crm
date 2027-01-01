@@ -3,7 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import { accentShades } from "@folio/contracts/platform-settings";
 import { connection } from "next/server";
 import type { CSSProperties, ReactNode } from "react";
-import { readPlatform } from "../lib/platform";
+import { platformName, readPlatform } from "../lib/platform";
 import { PlatformProvider } from "../lib/platform-context";
 import "./design-system.css";
 import "./tailwind.css";
@@ -17,7 +17,7 @@ const plex = IBM_Plex_Sans({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { name } = await readPlatform();
+  const name = await platformName();
   return { title: { default: name, template: `%s · ${name}` } };
 }
 

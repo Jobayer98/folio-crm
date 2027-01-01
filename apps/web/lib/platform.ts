@@ -30,8 +30,23 @@ const PATIENCE_MS = 1500;
 export const readPlatform = cache(async (): Promise<Platform> => {
   try {
     const answer = await fetch(`${apiOrigin()}/api/v1/platform`, { cache: "no-store", headers: onBehalfOf(await headers()), signal: AbortSignal.timeout(PATIENCE_MS) });
-    return answer.ok ? ((await answer.json()) as { data: Platform }).data : standardPlatform;
+    if (!answer.ok) return standardPlatform;
+    const { data } = (await answer.json()) as { data: Platform };
+    lastName = data.name;
+    return data;
   } catch {
     return standardPlatform;
   }
 });
+
+let lastName: string | undefined;
+
+/**
+ * The name for page titles. A whole page load asks for it. A change of page inside the app takes the last one this
+ * server read: waiting here would show the new page without a title for a moment, just when a screen reader says it.
+ * The rest of an open page also keeps its name until it is loaded again.
+ */
+export async function platformName(): Promise<string> {
+  const insideTheApp = (await headers()).get("sec-fetch-dest") === "empty";
+  return insideTheApp && lastName !== undefined ? lastName : (await readPlatform()).name;
+}
