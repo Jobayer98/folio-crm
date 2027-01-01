@@ -212,12 +212,20 @@ test("TC-INT-014 webhooks in Chromium", async (t) => {
     await dialog(page).getByRole("button", { name: "Save" }).click();
     await row.getByText("Deal won, Deal lost").waitFor();
 
+    // The list answers first and the log of the other webhook later: the row, and its window with it, is gone before all is read again.
+    await pick(page, page.getByRole("combobox", { name: "Webhook" }), "hooks.example.test/keyboard-390");
     await menu.click();
     await page.getByRole("menuitem", { name: "Delete…" }).click();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    const log = /\/webhooks\/[0-9a-f-]+\/deliveries/;
+    await page.route(log, (route) => held.then(() => route.continue().catch(() => {})));
     await page.getByRole("button", { name: "Delete webhook" }).click();
-    // Behind the open window the table is hidden from roles, so the row's own absence says nothing yet.
+    await page.getByRole("alertdialog").waitFor({ state: "detached" });
+    release();
     await page.getByText("Webhook to hooks.example.test deleted").waitFor();
     await row.waitFor({ state: "detached" });
+    await page.unroute(log);
     assert.equal((await admin.query("select count(*)::int as n from webhook_subscriptions")).rows[0].n, 1);
     await page.context().close();
   });
