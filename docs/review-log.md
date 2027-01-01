@@ -7057,3 +7057,35 @@ Later the same day `f4d83eb` (backup `folio-20261231T165618Z`), with a daily ent
 **Bug found by the merge.** The worker did not load Analytics, so a team report export would never have finished. Fixed.
 
 **Not verified.** No integration test of the new features' own flows, no screen opened in a browser, migrations not run on a database with data. Until then nothing of this goes on staging.
+
+### 2027-01-01 · Wave 1 tested and merged: M23, M26, M28, M30, M34-C17 (D240 to D248) · REVIEW
+
+**Changed.** Integration and browser tests for every feature of the entry above, plus M26-C03, M28-C02 and M28-C03. The webhook event `meeting.booked`. The demo company gets 10 meetings, 8 tickets, business hours and targets, which the daily job moves forward. Migrations 0102 to 0112, no new dependency.
+
+**Bugs the tests found, fixed.**
+
+| Where | Bug |
+|---|---|
+| Dialogs, whole app | After closing, the keyboard focus was lost or stayed behind the dialog |
+| Booking | A page closed meanwhile answered "someone took this time" |
+| Custom roles | `booking-pages.manage` was refused because of its hyphen |
+| Notifications | The contract did not list tickets as a subject |
+| Calendar, tickets | Lost focus after actions and layout faults at narrow widths |
+
+| Check | Result |
+|---|---|
+| GitHub run 53104356392, `a373104` | Images and all four test jobs pass. `verify` stops at `api:diff` only |
+| `api:diff` against `dev` | 44 added response values and 6 pattern warnings, nothing removed. The values are new events, notices and the `ticket` subject; the pattern accepts hyphens as well. Accepted: the only client is our own web app |
+| Build, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, `db:generate` | Pass |
+| Migrations 0102 to 0112 on a copy of staging's data | Each under 1 s, row counts unchanged, row security on every new table |
+| Screens | Calendar, booking, tickets, workspace setup and tags looked at in pictures |
+
+One local run of `operator-console-browser` failed with `ERR_NETWORK_IO_SUSPENDED`: the laptop went to sleep. Repeated alone it passes.
+
+**Demo dates.** The daily job on staging made its first real move at 00:10 UTC: "moved forward by 1 day".
+
+**Known, not fixed.** Booking pages offer 90 days but linked calendars know 60. A meeting made by hand does not take the booking lock. Every attendee can read a visitor's details in the notes. Linked calendars can lag 30 seconds. Some settings tables show "Rows per page" while they load.
+
+**Not verified.** Real Google and Microsoft calendars, browsers other than Chromium, screen readers.
+
+**Try it.** Open Calendar, then Booking pages, make a page and book a time in a private window. Open Tickets, raise one and change its priority: the target time changes. Open the Security page of your own account and turn on two-step sign-in.

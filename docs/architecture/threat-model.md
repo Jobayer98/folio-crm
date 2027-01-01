@@ -388,8 +388,8 @@ Filters, search and reports ([Analytics](../modules/analytics/specification.md))
 |---|---|---|---|---|---|
 | TM-172 | I | Personal calendar contents stored in Folio | Google: free/busy scope only. Microsoft: the scope is wider, only times are asked for; only times stored; deleted after they pass | AC-CAL-006 | Low |
 | TM-173 | D | Bots fill booking pages | B6 limits, honeypot, time token | AC-CAL-009 | Medium |
-| TM-174 | T | Two visitors book one slot | Lock and recheck in one unit of work | AC-CAL-008 | Low |
-| TM-175 | I | Booking page leaks other members' schedules | Only free slots of the page's owners are returned, never titles | AC-CAL-007 | Low |
+| TM-174 | T | Two visitors book one slot | Lock and recheck in one unit of work | AC-CAL-008 | Low; a meeting a member makes by hand does not take the lock and can overlap a booking made at the same moment |
+| TM-175 | I | Booking page leaks other members' schedules | Only free slots of the page's owners are returned, never titles | AC-CAL-007 | Low; a visitor's details stand in the meeting's notes, which every attendee can read (D246, open) |
 
 ## 3u. Threats to marketing campaigns
 
