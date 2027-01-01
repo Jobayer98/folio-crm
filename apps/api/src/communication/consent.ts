@@ -1,10 +1,10 @@
 import { type ConsentChannel, type ConsentPersonType, type ConsentSource, type ConsentStatus, type SetConsentInput, consentChannels } from "@folio/contracts/communication";
 import { channelConsentEvents as events, channelConsents as consents } from "@folio/database/schema/communication";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { append, type AuditActor } from "../audit/public.js";
-import { contactAccess, lockSurvivor } from "../customers/public.js";
-import { LeadConversions, leadAccess, lockLead } from "../leads/public.js";
+import { contactAccess, lockSurvivor, survivorsOf } from "../customers/public.js";
+import { LeadConversions, convertedContacts, leadAccess, lockLead } from "../leads/public.js";
 import { Database, Participants, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, can, reconfirmActor, type ActorContext } from "../tenancy/public.js";
 import { consentStep, takesOver } from "./consent-rules.js";
@@ -36,16 +36,19 @@ interface Change {
   source: ConsentSource;
   changedByMembershipId: string | null;
   expectedVersion?: number | undefined;
+  /** Apply only over a weaker state, judged on the locked row: a "no" given at the same moment stays. */
+  onlyStricter?: boolean;
 }
 
 /** Keeps the new state and adds it to the history. The state before, or null when nothing changed. */
-async function change(tx: Transaction, { expectedVersion, person, ...to }: Change): Promise<ConsentStatus | null> {
+async function change(tx: Transaction, { expectedVersion, onlyStricter, person, ...to }: Change): Promise<ConsentStatus | null> {
   for (;;) {
     const [kept] = await tx
       .select({ id: consents.id, status: consents.status, version: consents.version })
       .from(consents)
       .where(and(ofPerson(consents, to.workspaceId, person), eq(consents.channel, to.channel)))
       .for("update");
+    if (onlyStricter && !takesOver(to.status, kept?.status)) return null;
     const step = consentStep(kept ?? null, to.status, expectedVersion);
     if (step === "KEEP") return null;
     if (step === "CONFLICT") throw conflict();
@@ -73,19 +76,21 @@ async function changeAndAudit(tx: Transaction, actor: AuditActor, { workspaceId,
 }
 
 /**
- * `consentOf`: the state of each of these contacts or leads on a channel, UNKNOWN where nobody recorded one. For the
- * system: no visibility applies.
+ * `consentOf`: the state of each of these contacts or leads on a channel, UNKNOWN where nobody recorded one. Like
+ * `setConsent` it asks who the person is now, a converted lead's contact or a merged contact's survivor, so an
+ * unsubscribe is seen whichever record is asked about. For the system: no visibility applies.
  */
 export async function consentOf(tx: Transaction, workspaceId: string, type: ConsentPersonType, channel: ConsentChannel, ids: readonly string[]): Promise<Map<string, ConsentStatus>> {
-  const states = new Map<string, ConsentStatus>(ids.map((id) => [id, "UNKNOWN"]));
-  if (ids.length === 0) return states;
-  const column = type === "CONTACT" ? consents.contactId : consents.leadId;
+  if (ids.length === 0) return new Map();
+  const contactOf = type === "LEAD" ? await convertedContacts(tx, workspaceId, ids) : new Map(ids.map((id) => [id, id]));
+  const survivorOf = await survivorsOf(tx, workspaceId, [...contactOf.values()]);
+  const leadIds = ids.filter((id) => !contactOf.has(id));
   const rows = await tx
-    .select({ id: column, status: consents.status })
+    .select({ contactId: consents.contactId, leadId: consents.leadId, status: consents.status })
     .from(consents)
-    .where(and(eq(consents.workspaceId, workspaceId), eq(consents.channel, channel), inArray(column, [...states.keys()])));
-  for (const { id, status } of rows) if (id) states.set(id, status);
-  return states;
+    .where(and(eq(consents.workspaceId, workspaceId), eq(consents.channel, channel), or(inArray(consents.contactId, [...survivorOf.values()]), inArray(consents.leadId, leadIds))));
+  const kept = new Map(rows.map((row) => [row.contactId ?? row.leadId, row.status]));
+  return new Map(ids.map((id) => [id, kept.get(survivorOf.get(contactOf.get(id) ?? "") ?? id) ?? "UNKNOWN"]));
 }
 
 /**
@@ -161,11 +166,10 @@ export class Consents implements OnModuleInit {
     const person = { type: "CONTACT", id: contactId } as const;
     const answered = await statesOf(tx, workspaceId, { type: "LEAD", id: leadId });
     if (answered.size === 0) return;
-    const kept = await statesOf(tx, workspaceId, person);
     for (const channel of consentChannels) {
       const status = answered.get(channel);
-      if (!status || !takesOver(status, kept.get(channel))) continue;
-      await changeAndAudit(tx, { type: "MEMBER", workspaceId, membershipId }, { workspaceId, person, channel, status, source: "CONVERSION", changedByMembershipId: membershipId });
+      if (!status) continue;
+      await changeAndAudit(tx, { type: "MEMBER", workspaceId, membershipId }, { workspaceId, person, channel, status, source: "CONVERSION", changedByMembershipId: membershipId, onlyStricter: true });
     }
   }
 

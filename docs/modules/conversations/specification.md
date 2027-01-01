@@ -290,7 +290,7 @@ Offered to Marketing: `consentOf`, `setConsent`, `sendWhatsAppTemplate`. Registe
 | Case | Behaviour |
 |---|---|
 | A member's change | Applies to the state the member saw (`expectedVersion`, 0 when nothing is recorded); all changes of one request save together. The same state again adds no history. Each change is audited as `consent.changed` |
-| A system change (`setConsent` in process) | Always applies; follows a merged contact to its survivor and a converted lead to its contact |
+| A system change (`setConsent` in process) | Always applies; follows a merged contact to its survivor and a converted lead to its contact. `consentOf` reads in the same way, so an unsubscribe counts whichever record a caller asks about |
 | Archived or merged contact, converted lead | Read only. A converted lead's consent is recorded on the contact |
 | Contact merge | Per channel the stricter state wins: `UNSUBSCRIBED`, then `SUBSCRIBED`, then `UNKNOWN`. Both histories are kept. Undo restores both contacts, and is refused when the survivor's consent changed since |
 | Lead conversion | The lead's state goes to the contact in the same transaction, by the same order; the lead keeps its own history |

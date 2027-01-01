@@ -1,6 +1,6 @@
 import { leadName } from "@folio/contracts/leads";
 import { leads } from "@folio/database/schema/leads";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
 import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
@@ -179,4 +179,13 @@ export async function lockLead(tx: Transaction, workspaceId: string, id: string)
     .where(and(eq(leads.workspaceId, workspaceId), eq(leads.id, id)))
     .for("key share");
   return row;
+}
+
+/** The contact each converted one of these leads became; the others are not in the answer. Nothing is locked. */
+export async function convertedContacts(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ id: leads.id, contactId: leads.convertedContactId })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, workspaceId), inArray(leads.id, [...ids]), isNotNull(leads.convertedContactId)));
+  return new Map(rows.flatMap(({ id, contactId }) => (contactId ? [[id, contactId] as const] : [])));
 }
