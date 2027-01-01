@@ -4249,3 +4249,42 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **[OPEN]** Categories (only "General" exists), and whether automatic replies and bounces may reopen a ticket.
 
 **Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D246 · Booking pages · 2027-01-01
+
+**Decision.**
+
+1. One page for each member and each team, closed but never deleted, with up to 10 meeting types. Its address keeps working when the workspace is renamed.
+2. Visitors use `/public/booking-pages` and `/public/bookings/{token}`. A closed page says so. A suspected bot is refused openly, because a person would otherwise wait for a meeting that does not exist.
+3. A visitor is matched to an active contact, then an active lead, and otherwise becomes a new lead of the host.
+4. Free time around two meetings is shared: the longer one counts, not the sum. A team's turn goes to the free member booked longest ago.
+5. Each email has a new link; only its hash is stored. Links work until the meeting starts.
+
+**[OPEN]** Pages offer up to 90 days but linked calendars give busy times for 60. The limits of 5 bookings an hour for each address, 50 for each page and 10 moves for each booking. Whether every attendee may read the visitor's details in the notes.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D247 · Ticket targets and business hours · 2027-01-01
+
+**Decision.**
+
+1. New targets count for tickets made, or given another priority, after the save. New business hours and a new time zone also move open tickets.
+2. Without business hours there are no targets. Each weekday has one opening.
+3. The first-response clock runs on while a ticket waits for the customer, and stops when it is solved without a reply.
+4. Warnings and misses go to the assignee, or to the managers of the ticket's team. A miss is dated to when it was due.
+
+**[OPEN]** Whether new targets apply to tickets already open (built: no). Who hears about a ticket with no assignee and no team (built: nobody). Whether Folio suggests values (built: no).
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D248 · Ticket queue and support report · 2027-01-01
+
+**Decision.**
+
+1. The queue opens with the least time left first. Views are presets of its filters.
+2. The report needs `tickets.read`, covers tickets made in the period as they stand now, and shows the counts behind each share. A miss stays in it after the priority changes.
+3. The ticket page shows the last five messages; answering stays in the inbox.
+
+**[OPEN]** Report times include nights and weekends, while targets count business hours.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
