@@ -1,134 +1,26 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
-import { chromium } from "playwright";
 import { chosen } from "./combobox.mjs";
-import { chosenIn, onOption } from "./controls.mjs";
+import { chosenIn } from "./controls.mjs";
+import { ticketPages } from "./ticket-pages.mjs";
 import { startTickets, T } from "./ticket-stack.mjs";
 import { focusWithin, hasFocus } from "./ui-ready.mjs";
-import { startWeb } from "./web-server.mjs";
-
-const shots = process.env.FOLIO_SCREENSHOTS;
-if (shots) mkdirSync(shots, { recursive: true });
 
 const LIST = "**/api/v1/workspaces/*/tickets?*";
 const ONE = /\/api\/v1\/workspaces\/[^/]+\/tickets\/[^/?]+$/;
 const SETTINGS = "**/api/v1/workspaces/*/support/settings";
-const unavailable = (requestId) => ({
-  status: 503,
-  contentType: "application/json",
-  body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "Service temporarily unavailable.", requestId } }),
-});
 const widths = [1440, 390];
 
 // The ticket queue, a ticket and the support settings in Chromium, with what each shows while it loads, when there is
 // nothing, when a request fails and with data, on a desktop and a phone. Whatever a person does here is done with keys.
 test("TC-SUP-004 AC-SUP-009 AC-SUP-012 the support screens in Chromium", async (t) => {
   const stack = await startTickets(t, "folio_ticket_screens_test");
-  const { base, people, members, ws, teams, contact, ask, ok, create, change, row, cleanup } = stack;
+  const { people, members, teams, contact, ask, ok, create, change, row } = stack;
   const { Olive, Mina, Rae, Sol } = people;
   const rita = await contact("Rita", members.Rae);
 
-  const web = await startWeb(new URL(base).port);
-  cleanup.push(() => web.close());
-  process.env.WEB_ORIGIN = web.origin;
-  const browser = await chromium.launch();
-  cleanup.push(() => browser.close());
-  const errors = [];
-  const open = async (t, who, width = 1440) => {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "en-GB", reducedMotion: "reduce" });
-    t.after(() => context.close());
-    await context.addCookies([{ name: "folio_access", value: who.cookie.split("=")[1], url: web.origin, httpOnly: true, sameSite: "Lax" }]);
-    const page = await context.newPage();
-    page.on("pageerror", (error) => errors.push(error.message));
-    return page;
-  };
-  const at = (path) => `${web.origin}/w/${ws.id}${path}`;
-  const snap = async (page, name) => {
-    if (shots) await page.screenshot({ path: join(shots, `tickets-${name}.png`), fullPage: true });
-  };
-  const fits = async (page) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing is wider than the screen");
-  /** Holds the answers for an address back until the returned function is called. */
-  const hold = async (page, url) => {
-    let release;
-    const held = new Promise((resolve) => {
-      release = resolve;
-    });
-    await page.route(url, async (route) => {
-      await held;
-      await route.continue();
-    });
-    return release;
-  };
-  /** Fails every request for an address until the returned function is called. */
-  const fail = async (page, url, requestId) => {
-    await page.route(url, (route) => (route.request().method() === "GET" ? route.fulfill(unavailable(requestId)) : route.continue()));
-    return () => page.unroute(url);
-  };
-  const until = async (read, wanted) => {
-    const limit = Date.now() + 15_000;
-    let last = await read();
-    while (JSON.stringify(last) !== JSON.stringify(wanted) && Date.now() < limit) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      last = await read();
-    }
-    assert.deepEqual(last, wanted);
-  };
-  const tabTo = async (page, locator, limit = 80) => {
-    for (let i = 0; i < limit; i += 1) {
-      await page.keyboard.press("Tab");
-      if (await locator.evaluate((node) => node === document.activeElement)) return;
-    }
-    assert.fail("never reached by Tab");
-  };
-  const press = async (page, locator, key = "Enter") => {
-    await locator.focus();
-    assert.ok(await hasFocus(locator));
-    await page.keyboard.press(key);
-  };
-  /** Chooses in a select by keyboard alone. */
-  const pick = async (page, trigger, option) => {
-    await press(page, trigger);
-    await onOption(page);
-    await page.keyboard.press("Home");
-    const texts = await page.getByRole("listbox").getByRole("option").allTextContents();
-    const index = texts.indexOf(option);
-    assert.ok(index >= 0, `${option} is one of ${texts}`);
-    await onOption(page, texts[0]);
-    for (let i = 1; i <= index; i += 1) {
-      await page.keyboard.press("ArrowDown");
-      await onOption(page, texts[i]);
-    }
-    await page.keyboard.press("Enter");
-    await page.getByRole("listbox").waitFor({ state: "detached" });
-  };
-  /** Chooses in a field with a search by keyboard alone. */
-  const search = async (page, scope, label, text) => {
-    const button = scope.getByRole("button", { name: label, exact: true });
-    await press(page, button);
-    const box = page.getByRole("combobox", { name: `${label}: search` });
-    assert.ok(await hasFocus(box));
-    await page.keyboard.type(text.source.slice(1));
-    const wanted = page.getByRole("option", { name: text });
-    await wanted.waitFor();
-    // Other options may hold the same word; the arrow keys go to the one meant.
-    await until(async () => {
-      const marked = await box.getAttribute("aria-activedescendant");
-      if (marked && marked === (await wanted.getAttribute("id"))) return true;
-      await page.keyboard.press("ArrowDown");
-      return false;
-    }, true);
-    await page.keyboard.press("Enter");
-    await box.waitFor({ state: "detached" });
-    assert.ok(await hasFocus(button), "the focus comes back to the field");
-  };
-  const select = (page, label) => page.getByRole("combobox", { name: label, exact: true });
-  const toast = (page, text) => page.getByRole("status").filter({ hasText: text }).waitFor();
-  /** The queue as shown at this width: a table, or a list on a phone. */
-  const queue = (page) => page.locator('section[aria-label="Tickets"], ul[aria-label="Tickets"]').filter({ visible: true });
-  const subjects = (page) => queue(page).locator("a.record-link").allTextContents();
+  const { errors, open, at, snap, fits, hold, fail, until, tabTo, press, type, pick, search, select, toast, queue, subjects } = await ticketPages(stack);
 
   for (const width of widths) {
     await t.test(`AC-SUP-012 the queue at ${width} px loads, is empty, fails and recovers`, async (t) => {
@@ -137,6 +29,7 @@ test("TC-SUP-004 AC-SUP-009 AC-SUP-012 the support screens in Chromium", async (
       await page.goto(at("/tickets"));
       await page.getByRole("status").filter({ hasText: "Loading tickets" }).waitFor();
       assert.equal(await page.getByRole("heading", { name: "No open tickets" }).count(), 0, "loading is not empty");
+      assert.equal(await page.getByText("Rows per page").count(), 0, "nothing is announced that the queue does not have");
       await fits(page);
       await snap(page, `queue-loading-${width}`);
       release();
@@ -212,19 +105,13 @@ test("TC-SUP-004 AC-SUP-009 AC-SUP-012 the support screens in Chromium", async (
     await targets.getByText("Use hours and minutes, such as 4 h or 1 h 30 min.").waitFor();
     assert.ok(await hasFocus(reply("Urgent")), "the field to correct has the focus");
     assert.equal(await reply("Urgent").getAttribute("aria-invalid"), "true");
-    const type = async (field, text) => {
-      await field.focus();
-      assert.ok(await hasFocus(field));
-      await page.keyboard.press("Control+A");
-      await page.keyboard.type(text);
-    };
     const solution = (priority) => targets.locator(`#target-${priority}-resolution`);
-    await type(reply("Urgent"), "1 h");
-    await type(solution("URGENT"), "2h");
-    await type(reply("High"), "120 min");
-    await type(solution("HIGH"), "4 h");
-    await type(reply("Normal"), "4 h");
-    await type(solution("NORMAL"), "8 h");
+    await type(page, reply("Urgent"), "1 h");
+    await type(page, solution("URGENT"), "2h");
+    await type(page, reply("High"), "120 min");
+    await type(page, solution("HIGH"), "4 h");
+    await type(page, reply("Normal"), "4 h");
+    await type(page, solution("NORMAL"), "8 h");
     await page.keyboard.press("Enter");
     await toast(page, "Targets saved.");
     await page.getByText("Targets don't count yet.").waitFor();
@@ -235,20 +122,20 @@ test("TC-SUP-004 AC-SUP-009 AC-SUP-012 the support screens in Chromium", async (
       await press(page, hours.getByRole("checkbox", { name: day }), "Space");
       await page.getByLabel(`${day} opens at`).waitFor();
       if (index === 0) {
-        await type(page.getByLabel("Monday opens at"), "5:00 PM");
-        await type(page.getByLabel("Monday closes at"), "9:00 AM");
+        await type(page, page.getByLabel("Monday opens at"), "5:00 PM");
+        await type(page, page.getByLabel("Monday closes at"), "9:00 AM");
         await page.keyboard.press("Enter");
         await hours.getByText("The day must end after it starts.").waitFor();
         assert.ok(await hasFocus(page.getByLabel("Monday closes at")));
-        await type(page.getByLabel("Monday opens at"), "12:00 AM");
-        await type(page.getByLabel("Monday closes at"), "12:00 AM");
+        await type(page, page.getByLabel("Monday opens at"), "12:00 AM");
+        await type(page, page.getByLabel("Monday closes at"), "12:00 AM");
       }
     }
     const date = hours.getByLabel("Date", { exact: true });
-    await type(date, "2027-02-30");
+    await type(page, date, "2027-02-30");
     await page.keyboard.press("Enter");
     await hours.getByText("Enter a date as YYYY-MM-DD.").waitFor();
-    await type(date, "2099-12-25");
+    await type(page, date, "2099-12-25");
     await page.keyboard.press("Enter");
     await until(() => hours.getByRole("list", { name: "Closed days" }).getByRole("listitem").count(), 1);
     await press(page, hours.getByRole("button", { name: "Save changes" }));
