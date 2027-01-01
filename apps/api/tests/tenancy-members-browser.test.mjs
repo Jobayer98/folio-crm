@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { optionsOf, pick } from "./controls.mjs";
 import { freePort } from "./free-port.mjs";
@@ -181,7 +182,7 @@ test("TC-TEN-009 members, invitations, teams and acceptance in Chromium", async 
   await snap(page, "role-dialog-1440");
   await roleDialog.getByRole("button", { name: "Change role" }).click();
   await page.getByText(`Mo ${xss} is now Rep.`).waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), `Actions for Mo ${xss}`);
+  assert.equal(await hasFocus(page.getByRole("button", { name: `Actions for Mo ${xss}`, exact: true })), true);
   assert.equal((await admin.query("select count(*) from team_members where is_manager")).rows[0].count, "0");
 
   // AC-TEN-042 in the UI: deactivating the Rep, confirmed in a dialog.

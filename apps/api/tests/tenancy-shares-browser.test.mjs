@@ -105,7 +105,7 @@ test("TC-TEN-015 the share dialog, in Chromium", async (t) => {
     // Escape closes the dialog and focus goes back to the menu button.
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "More actions for Acme Harbour");
+    assert.equal(await hasFocus(page.getByRole("button", { name: "More actions for Acme Harbour", exact: true })), true);
     await page.context().close();
   });
 
