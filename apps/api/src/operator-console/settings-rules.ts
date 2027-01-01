@@ -17,14 +17,21 @@ export const sectionNames: Record<SettingsSection, string> = {
 const loggedNames: Record<string, string> = { userPasswordLength: "userMinimumLength" };
 /** An entry of the log has a greatest size, and a list of blocked domains can be longer. */
 const LISTED = 50;
-const logged = (value: unknown) => (Array.isArray(value) && value.length > LISTED ? [...value.slice(0, LISTED), `and ${value.length - LISTED} more`] : value);
+/** A long list names what the other state lacks first, so that no entry that came or went is hidden behind the others. */
+function logged(value: unknown, other: unknown): unknown {
+  if (!Array.isArray(value) || !Array.isArray(other) || Math.max(value.length, other.length) <= LISTED) return value;
+  const elsewhere = new Set(other);
+  const own = value.filter((entry) => !elsewhere.has(entry));
+  const shown = own.slice(0, LISTED);
+  return [...shown, ...(own.length > LISTED ? [`and ${own.length - LISTED} more`] : []), ...(value.length > own.length ? [`and ${value.length - own.length} unchanged`] : [])];
+}
 
 /** The fields that change, as the log shows them: what they were and what they become. Null when nothing does. */
 export function loggedChange(before: Record<string, unknown>, after: Record<string, unknown>): { before: Record<string, unknown>; after: Record<string, unknown> } | null {
   const names = settingsChanges(before, after);
   if (names.length === 0) return null;
-  const pick = (values: Record<string, unknown>) => Object.fromEntries(names.map((name) => [loggedNames[name] ?? name, logged(values[name])]));
-  return { before: pick(before), after: pick(after) };
+  const pick = (values: Record<string, unknown>, others: Record<string, unknown>) => Object.fromEntries(names.map((name) => [loggedNames[name] ?? name, logged(values[name], others[name])]));
+  return { before: pick(before, after), after: pick(after, before) };
 }
 
 /**

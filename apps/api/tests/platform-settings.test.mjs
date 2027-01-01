@@ -194,6 +194,9 @@ test("TC-OPS-018 the log names what changed, shortens long lists and needs no ch
   const domains = Array.from({ length: 60 }, (_, index) => `d${index}.example`);
   const { after } = loggedChange(defaults.registration, { ...defaults.registration, blockedDomains: domains });
   assert.deepEqual([after.blockedDomains.length, after.blockedDomains.at(-1)], [51, "and 10 more"]);
+  // One domain is exchanged at the end of a long list: the log names both, and not only that there are many.
+  const exchanged = loggedChange({ blockedDomains: domains }, { blockedDomains: [...domains.slice(0, -1), "new.example"] });
+  assert.deepEqual(exchanged, { before: { blockedDomains: ["d59.example", "and 59 unchanged"] }, after: { blockedDomains: ["new.example", "and 59 unchanged"] } });
 });
 
 // --- The console's form -------------------------------------------------------------------------------------------------
