@@ -183,8 +183,16 @@ test("TC-COM-008 Settings → Inboxes and My mailbox in Chromium", async (t) => 
     const menu = row.getByRole("button", { name: "Actions for Sales inbox" });
     await menu.focus();
     await page.keyboard.press("Enter");
+    let showMembers;
+    const membersHeld = new Promise((resolve) => (showMembers = resolve));
+    const holdMembers = (route) => membersHeld.then(() => route.continue().catch(() => {}));
+    await page.route("**/memberships?*", holdMembers);
     await page.getByRole("menuitem", { name: "Choose members…" }).press("Enter");
     const members = page.getByRole("dialog", { name: "Members of Sales inbox" });
+    await members.locator('[aria-busy="true"] table').waitFor();
+    assert.equal(await members.getByText("Rows per page").count(), 0, "this list has no pages");
+    await snap(page, "com-inbox-members-loading-1440");
+    showMembers();
     await members.getByRole("checkbox", { name: /Daniel Reyes/ }).focus();
     await page.keyboard.press("Space");
     // The list is read again after each change. Someone fast makes the next change before the answer is there.
@@ -193,6 +201,7 @@ test("TC-COM-008 Settings → Inboxes and My mailbox in Chromium", async (t) => 
     await page.route("**/inboxes", hold);
     await members.getByRole("button", { name: "Save members" }).press("Enter");
     await page.getByRole("status").filter({ hasText: "Sales inbox now has 1 member." }).waitFor();
+    await page.unroute("**/memberships?*", holdMembers);
     assert.equal(await hasFocus(page.getByRole("button", { name: "Actions for Sales inbox", exact: true })), true, "focus returns to the menu button");
 
     // Mailboxes: one feeds this inbox; a mailbox feeding another inbox is shown but not offered.
