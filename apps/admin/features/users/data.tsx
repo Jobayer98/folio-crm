@@ -19,7 +19,7 @@ export const eventLabels: Record<SecurityEvent["kind"], { label: string; tone: T
   SIGNED_IN: { label: "Signed in", tone: "success" },
   SIGN_IN_FAILED: { label: "Wrong password", tone: "warning" },
   SIGN_IN_REFUSED: { label: "Right password, but sign-in was closed", tone: "warning" },
-  LOCKED: { label: "Locked after 8 failed sign-ins", tone: "danger" },
+  LOCKED: { label: "Locked after failed sign-ins", tone: "danger" },
   UNLOCKED: { label: "Unlocked", tone: "success" },
   SIGNED_OUT: { label: "Signed out", tone: "neutral" },
   SESSION_REPLAYED: { label: "An old session was used again, so it was ended", tone: "danger" },

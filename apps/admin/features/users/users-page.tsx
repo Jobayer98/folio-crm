@@ -70,7 +70,7 @@ function Directory() {
           items={[
             { label: "All users", value: counts?.all, href: "/users" },
             { label: "Active in 30 days", value: counts?.activeRecently, hint: "Signed in or still working" },
-            { label: "Locked", value: counts?.locked, hint: "After 8 failed sign-ins", href: "/users?status=LOCKED" },
+            { label: "Locked", value: counts?.locked, hint: "After too many failed sign-ins", href: "/users?status=LOCKED" },
             { label: "Disabled", value: counts?.disabled, hint: "By an administrator", href: "/users?status=DISABLED" },
             { label: "Not verified", value: counts?.unverified, hint: "Email not confirmed", href: "/users?verified=no" },
           ]}
