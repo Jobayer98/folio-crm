@@ -224,7 +224,7 @@ export function ConvertLeadDialog({
                 }}
                 options={[
                   { value: "create", label: "Create a new contact", description: "From the lead's details" },
-                  { value: "reuse", label: "Use an existing contact", description: "It is not changed" },
+                  { value: "reuse", label: "Use an existing contact", description: "Its details are not changed" },
                 ]}
               />
               {contactMode === "create" ? (

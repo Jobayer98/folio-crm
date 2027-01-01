@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -11,6 +12,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { useKeepFocus } from "../../lib/focus";
 import { formatInZone } from "../engagement/public";
+import { useLead } from "../leads/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useModule, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { ChannelConsent, ConsentPersonType, PersonConsent } from "./api";
 import { type ConsentDraft, chooseConsent, consentBody, consentChannelLabel, consentOrigin, consentStatusLabel, consentStatusTone } from "./consent-draft";
@@ -35,6 +37,7 @@ export function ConsentPanel() {
   const id = contactId ?? leadId ?? "";
   const open = useModule(workspaceId, "conversations");
   const consent = useConsent(workspaceId, type, id, open && id !== "");
+  const lead = useLead(workspaceId, id, open && type === "leads" && id !== "");
   const settings = useWorkspaceSettings(workspaceId);
   const [changing, setChanging] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -79,6 +82,11 @@ export function ConsentPanel() {
       ) : (
         <>
           {failure === "refresh" && <RefreshFailure requestId={failureReference(consent.error)} onRetry={() => void consent.refetch()} />}
+          {lead.data?.convertedContactId && (
+            <p className="m-0 text-sm text-ink-muted">
+              This is what the lead answered before it was converted. <Link href={`/w/${workspaceId}/contacts/${lead.data.convertedContactId}`}>See its contact</Link> for the current answer.
+            </p>
+          )}
           <ul aria-label="Consent per channel" className="m-0 grid list-none gap-4 p-0">
             {consent.data.channels.map((item) => (
               <ChannelState key={item.channel} item={item} zone={zone} />
@@ -157,6 +165,8 @@ function History({ consent: { history, hasOlder }, zone }: { consent: PersonCons
   );
 }
 
+const fieldOf = (channel: ChannelConsent["channel"]) => `consent-${channel.toLowerCase()}`;
+
 function ConsentDialog({
   workspaceId,
   type,
@@ -176,7 +186,7 @@ function ConsentDialog({
   const save = useSetConsent(workspaceId, type, id);
   const submit = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  useKeepFocus(
+  const focusOn = useKeepFocus(
     save.isPending,
     useCallback(() => (submit.current?.disabled ? cancel.current : submit.current), []),
   );
@@ -194,8 +204,13 @@ function ConsentDialog({
             if (!body) return onClose();
             save.mutate(body, {
               onSuccess: onSaved,
-              // What they chose was an answer to a state that is no longer there.
-              onError: (error) => error instanceof ApiFailure && error.code === "VERSION_CONFLICT" && setDraft({}),
+              // What they chose was an answer to a state that is no longer there, so they choose again.
+              onError: (error) => {
+                if (!(error instanceof ApiFailure && error.code === "VERSION_CONFLICT")) return;
+                setDraft({});
+                const [first] = body.changes;
+                if (first) focusOn(fieldOf(first.channel));
+              },
             });
           }}
         >
@@ -204,7 +219,7 @@ function ConsentDialog({
             {consent.channels.map((item) => (
               <SelectField
                 key={item.channel}
-                id={`consent-${item.channel.toLowerCase()}`}
+                id={fieldOf(item.channel)}
                 label={consentChannelLabel[item.channel]}
                 value={draft[item.channel]?.status ?? item.status}
                 options={statuses}

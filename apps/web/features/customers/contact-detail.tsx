@@ -4,7 +4,7 @@ import { contactName, formatPhone } from "@folio/contracts/customers";
 import { Archive, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
@@ -219,7 +219,8 @@ export function ContactDetail({ consent, emails, files }: { consent?: ReactNode;
               </dl>
             </section>
             {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "contact", id: data.id }} targetName={name} />}
-            {consent}
+            {/* Archiving and restoring decide whether consent may be changed, so it is asked again. */}
+            <Fragment key={data.archivedAt}>{consent}</Fragment>
           </>
         }
         main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "contact", id: data.id }} /> : undefined} emails={me.modules.includes("conversations") && emails} files={me.modules.includes("files") && files} email={data.email} />}
