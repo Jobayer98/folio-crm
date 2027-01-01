@@ -60,6 +60,14 @@ The console for your own staff is a site of its own and off by default. It has n
 
 When your address changes, update `ADMIN_ALLOWED_IPS` and run `docker compose up -d caddy`. On your own machine Docker shows every visitor as a private address, so the list protects nothing there. To switch the site off, remove `:compose.admin.yaml`, `OPERATOR_DB_PASSWORD` and `OPERATOR_BOOTSTRAP_EMAIL` (the API refuses to start with the last one alone), then run `docker compose up -d --remove-orphans`. Background: [deployment §4.1](../../docs/architecture/deployment.md#41-operator-console).
 
+**Locked out by the platform settings.** When the allowed networks or another security setting keep every administrator out, put the security settings back to their defaults on the server. Accounts and sessions stay, and the log keeps your reason:
+
+```sh
+docker compose exec -e OPERATOR_REASON="why this is needed" api node apps/api/dist/operator-console/super-admin-command.js reset-security
+```
+
+A Super Admin who lost the password or the authenticator uses `recover` instead, with `OPERATOR_EMAIL` as well. `ADMIN_ALLOWED_IPS` above is a list of its own, in front of this one.
+
 ## Demo data
 
 ```sh
@@ -170,7 +178,7 @@ docker compose run --rm plans                                                   
 docker compose run --rm -v "$PWD/plans.json:/plans.json:ro" -e BILLING_PLANS_FILE=/plans.json plans    # your own
 ```
 
-Run it before `BILLING_ENABLED=true` and after every change of the file. Repeating it changes nothing.
+Run it before `BILLING_ENABLED=true` and after every change of the file. Repeating it changes nothing. Once an administrator chose another default plan under Platform Settings, or a plan was changed in the platform admin, the file is refused, so that it cannot undo that.
 
 ## Backups and restore
 
