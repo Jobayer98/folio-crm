@@ -12,6 +12,8 @@ const CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.app.created",
 const SCOPES = ["openid", "email", ...CALENDAR_SCOPES] as const;
 const HOSTS = ["accounts.google.com", "oauth2.googleapis.com", "openidconnect.googleapis.com", "www.googleapis.com"] as const;
 const endpoint: ProviderEndpoint = { provider: CODE, allowedHosts: HOSTS };
+/** Free/busy is asked for in parts of at most this length: Google states no longest range. */
+const PART_MS = 60 * 24 * 60 * 60 * 1000;
 /** Google ends a channel after a week unless asked for less. */
 const WATCH_SECONDS = 604_800;
 
@@ -163,6 +165,14 @@ export class GoogleCalendar implements CalendarAdapter, OnModuleInit {
 
   /** Of the main calendar only, so Folio's own events are never among them. */
   async busy(accessToken: string, { from, to, timeZone }: { from: Date; to: Date; timeZone: string }): Promise<BusySpan[]> {
+    const parts: Array<Promise<BusySpan[]>> = [];
+    for (let start = from.getTime(); start < to.getTime(); start += PART_MS) {
+      parts.push(this.busyPart(accessToken, { from: new Date(start), to: new Date(Math.min(start + PART_MS, to.getTime())), timeZone }));
+    }
+    return (await Promise.all(parts)).flat();
+  }
+
+  private async busyPart(accessToken: string, { from, to, timeZone }: { from: Date; to: Date; timeZone: string }): Promise<BusySpan[]> {
     type Answer = { calendars?: Record<string, { errors?: unknown[]; busy?: Array<{ start?: string; end?: string }> }> };
     const answer = await this.api<Answer>(accessToken, "POST", "/freeBusy", { timeMin: from.toISOString(), timeMax: to.toISOString(), timeZone, items: [{ id: "primary" }] }).catch((error: unknown) => {
       throw unexpected(error);

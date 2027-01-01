@@ -1,3 +1,4 @@
+import { bookingLimits } from "@folio/contracts/booking";
 import type { CalendarHealth, MeetingStatus } from "@folio/contracts/calendar";
 import type { BusySpan } from "./providers.js";
 
@@ -6,8 +7,11 @@ import type { BusySpan } from "./providers.js";
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-/** BR-CAL-005: how far ahead busy times are kept. */
-export const BUSY_DAYS = 60;
+/**
+ * BR-CAL-005: how far ahead busy times are kept: as far as a booking page offers times, and a day more. The last meeting
+ * offered ends within that day, and the time since the last sync is part of it.
+ */
+const BUSY_DAYS = bookingLimits.horizonDays + 1;
 /** BR-CAL-005: a calendar is read at least this often. */
 export const REFRESH_SECONDS = 15 * 60;
 /** Notices are asked for again this long before they end. */

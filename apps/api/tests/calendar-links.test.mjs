@@ -120,25 +120,25 @@ test("TC-CAL-003 linked calendars", async (t) => {
     assert.equal(await count("select count(*) from calendar_events"), 0);
   });
 
-  await t.test("AC-CAL-006 only busy starts and ends are stored, joined, for 60 days, without Folio's own events; only their member sees them", async () => {
+  await t.test("AC-CAL-006 only busy starts and ends are stored, joined, for 91 days, without Folio's own events; only their member sees them", async () => {
     const [{ id: linkId }] = await list(Rae);
     const now = Date.now();
     account("rae").busy = [
       { ...span(at(10, 9), at(10, 10)), title: "Dentist", attendees: ["doctor@clinic.test"] },
       span(at(10, 9, 30), at(10, 11)), span(at(10, 11), at(10, 11, 30)), span(at(12, 8), at(12, 9)),
-      span(new Date(now - 2 * DAY), new Date(now - DAY)), span(at(70, 9), at(70, 10)), span(at(11, 9), at(11, 9)),
+      span(new Date(now - 2 * DAY), new Date(now - DAY)), span(at(75, 9), at(75, 10)), span(at(93, 9), at(93, 10)), span(at(11, 9), at(11, 9)),
     ];
     await schedule(Rae, { title: "Own", startsAt: at(14, 9).toISOString(), endsAt: at(14, 10).toISOString() });
-    const expected = [iso(at(10, 9), at(10, 11, 30)), iso(at(12, 8), at(12, 9))];
-    await until("the busy times are stored", async () => (await blocks(linkId)).length === 2);
+    const expected = [iso(at(10, 9), at(10, 11, 30)), iso(at(12, 8), at(12, 9)), iso(at(75, 9), at(75, 10))];
+    await until("the busy times are stored", async () => (await blocks(linkId)).length === 3);
     assert.deepEqual(await blocks(linkId), expected);
     const { from, to } = account("rae").range;
-    assert.equal(to - from, 60 * DAY);
+    assert.equal(to - from, 91 * DAY, "the 90 days a booking page may offer, and one more");
     const columns = (await rows("select column_name from information_schema.columns where table_name = 'busy_blocks'")).map(({ column_name }) => column_name).sort();
     assert.deepEqual(columns, ["ends_at", "link_id", "membership_id", "starts_at", "workspace_id"], "there is no place for a title");
 
     const ask = async (as, memberIds) => (await send("GET", `${W}/meetings`, { ids: { workspaceId: id }, as, query: `?${new URLSearchParams({ from: at(10, 0).toISOString(), to: at(13, 0).toISOString(), ...(memberIds ? { memberIds } : {}) })}` })).body.busy;
-    assert.deepEqual(await ask(Rae), expected.map(([startsAt, endsAt]) => ({ membershipId: rae, startsAt, endsAt })));
+    assert.deepEqual(await ask(Rae), expected.slice(0, 2).map(([startsAt, endsAt]) => ({ membershipId: rae, startsAt, endsAt })));
     for (const as of [Olga, Otto]) assert.deepEqual(await ask(as, rae), [], as.name);
     // The next read replaces them.
     account("rae").busy = [span(at(13, 8), at(13, 9))];

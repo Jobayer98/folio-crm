@@ -17,7 +17,7 @@ const endpoint: ProviderEndpoint = { provider: CODE, allowedHosts: HOSTS };
 const SUBSCRIPTION_MS = 6 * 86_400_000;
 const DAY_MS = 86_400_000;
 const PAGE = 200;
-const MAX_PAGES = 25;
+const MAX_PAGES = 38;
 const PREFER = 'IdType="ImmutableId", outlook.timezone="UTC"';
 /** What leaves a person available; anything else, an unknown value too, takes the time. */
 const AVAILABLE = new Set(["free", "workingElsewhere"]);
