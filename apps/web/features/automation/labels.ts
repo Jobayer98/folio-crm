@@ -1,6 +1,6 @@
 import { type RuleEntity, triggerSpec } from "@folio/contracts/automation";
 import type { RoutingStrategy } from "@folio/contracts/routing";
-import { clock12 } from "../../components/shared/date-field";
+import { clock12 } from "../../lib/clock";
 import { recordKinds, type Rule, type Run, type RunDetail } from "./api";
 
 type Tone = "neutral" | "outline" | "info" | "warning" | "success" | "danger";

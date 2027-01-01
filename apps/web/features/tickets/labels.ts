@@ -54,6 +54,8 @@ export function eventText(event: TicketEvent, categoryLabel: (key: string | null
       return between("Priority", (raw) => ticketPriority[raw as TicketPriority]?.label ?? "none");
     case "CATEGORY_CHANGED":
       return between("Category", (raw) => categoryLabel(raw) ?? "none");
+    case "TARGET_MISSED":
+      return event.to === "FIRST_RESPONSE" ? "Target for the first reply missed" : "Target for the solution missed";
     case "SUBJECT_CHANGED":
       return `Subject changed to “${event.to ?? ""}”`;
   }

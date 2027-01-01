@@ -135,6 +135,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/api-keys", label: "API keys", permission: "integrations.manage", module: "api" },
           { href: "/webhooks", label: "Webhooks", permission: "integrations.manage", module: "api" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage", module: "conversations" },
+          { href: "/support", label: "Support", permission: "sla.manage", module: "support" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },

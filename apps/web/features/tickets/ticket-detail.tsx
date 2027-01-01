@@ -21,6 +21,7 @@ import { type Ticket, type TicketChanges, type TicketEvent, type TicketPriority,
 import { usePlaceChoices } from "./choices";
 import { eventActor, eventText, moveLabel, priorityOptions, requesterName, ticketFailure, ticketPriority, ticketStatus } from "./labels";
 import { useTicket, useTicketCommand, useTicketSignal } from "./queries";
+import { TicketTargets } from "./ticket-targets";
 import { TicketSubjectDialog } from "./ticket-form";
 
 const card = "min-w-0 rounded-surface border border-border-subtle bg-surface p-5";
@@ -133,6 +134,7 @@ export function TicketDetail() {
       <RecordColumns
         rail={
           <>
+            <TicketTargets ticket={ticket} zone={zone} />
             <Handling workspaceId={workspaceId} ticket={ticket} editable={canWrite} busy={change.isPending} categories={categories} onChange={apply} />
             <section aria-labelledby="ticket-facts" className={card}>
               <h2 id="ticket-facts" className="m-0 mb-4 text-sm font-semibold">

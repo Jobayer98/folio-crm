@@ -21,6 +21,7 @@ import type { Ticket } from "./api";
 import { readFilters, type TicketFilters, type TicketView, ticketViews, writeFilters } from "./filters";
 import { emptyView, priorityOptions, requesterName, ticketPriority, ticketsDescription, ticketStatus, viewLabel } from "./labels";
 import { useTicketList, useTicketSignal } from "./queries";
+import { TargetBadge } from "./ticket-targets";
 import { TicketFormDialog } from "./ticket-form";
 
 const table: TableShape = {
@@ -28,6 +29,7 @@ const table: TableShape = {
     { label: "Ticket", cell: "titleAndDetail" },
     { label: "Status", cell: "badge" },
     { label: "Priority", cell: "badge" },
+    { label: "Target", cell: "badge" },
     { label: "Assignee", className: "hidden lg:table-cell" },
     { label: "Created", className: "hidden xl:table-cell" },
   ],
@@ -204,6 +206,9 @@ export function TicketsList() {
                     <td className="px-4 py-3">
                       <Badge tone={ticketPriority[ticket.priority].tone}>{ticketPriority[ticket.priority].label}</Badge>
                     </td>
+                    <td className="px-4 py-3">
+                      <TargetBadge ticket={ticket} />
+                    </td>
                     <td className="hidden max-w-48 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] lg:table-cell">{ticket.assignee?.name ?? "Unassigned"}</td>
                     <td className="hidden px-4 py-3 whitespace-nowrap text-ink-muted tabular-nums xl:table-cell">
                       <time dateTime={ticket.createdAt}>{formatInZone(ticket.createdAt, zone)}</time>
@@ -229,6 +234,7 @@ export function TicketsList() {
                 <span className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
                   <Badge tone={ticketStatus[ticket.status].tone}>{ticketStatus[ticket.status].label}</Badge>
                   <Badge tone={ticketPriority[ticket.priority].tone}>{ticketPriority[ticket.priority].label}</Badge>
+                  <TargetBadge ticket={ticket} compact />
                   {ticket.assignee?.name ?? "Unassigned"}
                 </span>
               </li>

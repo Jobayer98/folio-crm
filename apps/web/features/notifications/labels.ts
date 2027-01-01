@@ -13,6 +13,8 @@ export const preferenceLabels: Record<NotificationKind, string> = {
   AUTOMATION_NOTICE: "An automation rule has a message for me",
   AUTOMATION_PAUSED: "An automation rule has paused itself",
   QUOTE_STATUS_CHANGED: "A quote for my deal is accepted, declined or expires",
+  SLA_WARNING: "A ticket of mine or my team is close to missing a target",
+  SLA_BREACHED: "A ticket of mine or my team misses a target",
 };
 
 /** Who caused it, as a sentence starts: a member's name, or what acted for them. */
@@ -80,6 +82,10 @@ export function sentence(item: NotificationItem): {
       return { actor: null, before: "The automation rule ", after: " has paused itself" };
     case "QUOTE_STATUS_CHANGED":
       return { actor: null, before: "Quote ", after: "" };
+    case "SLA_WARNING":
+      return { actor: null, before: "Ticket ", after: " is close to missing a target" };
+    case "SLA_BREACHED":
+      return { actor: null, before: "Ticket ", after: " has missed a target" };
   }
 }
 
