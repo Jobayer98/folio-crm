@@ -42,7 +42,8 @@ export function SegmentsList() {
   const membership = useMembership(workspaceId);
   const permissions = membership.data?.permissions ?? [];
   const entities = entitiesFor(permissions);
-  const allowed = permissions.includes("segments.manage") && entities.length > 0;
+  const allowed = permissions.includes("segments.read") && entities.length > 0;
+  const manages = permissions.includes("segments.manage");
   const ready = useModule(workspaceId, "marketing") && allowed;
   const list = useSegments(workspaceId, ready);
   const counts = useSegmentCounts(workspaceId, ready && Boolean(list.data?.length));
@@ -76,7 +77,7 @@ export function SegmentsList() {
     return (
       <div className="grid min-w-0 gap-6">
         <PageHeader title="Segments" description={description} />
-        <p className="m-0 text-sm text-ink-muted">Your role in this workspace can't work with segments. Ask an owner or admin if you need to.</p>
+        <p className="m-0 text-sm text-ink-muted">Your role in this workspace can't see segments. Ask an owner or admin if you need to.</p>
       </div>
     );
   }
@@ -123,7 +124,7 @@ export function SegmentsList() {
         title="Segments"
         description={description}
         actions={
-          ready && (
+          ready && manages && (
             <Button ref={newButton} variant="primary" aria-haspopup="dialog" disabled={!list.data || full} onClick={(event) => openForm(event.currentTarget, "new")}>
               <Plus aria-hidden="true" />
               New segment
@@ -141,7 +142,7 @@ export function SegmentsList() {
       ) : !list.data ? (
         <div aria-busy="true">
           <LoadingStatus label="Loading segments" />
-          <TableSkeleton {...table} />
+          <TableSkeleton {...table} actions={manages} />
         </div>
       ) : segments.length === 0 ? (
         <div className="grid justify-items-center gap-2 rounded-surface border border-border-subtle bg-surface px-6 py-12 text-center">
@@ -159,9 +160,11 @@ export function SegmentsList() {
                     {column.label}
                   </th>
                 ))}
-                <th scope="col" className="px-4 py-2.5 font-medium">
-                  <span className="sr-only">Actions</span>
-                </th>
+                {manages && (
+                  <th scope="col" className="px-4 py-2.5 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="max-md:block">
@@ -181,7 +184,7 @@ export function SegmentsList() {
                     {segment.problem ? (
                       <span className="flex items-start gap-1.5 text-ink">
                         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-                        <span>Holds nobody, because something its conditions use is gone. Edit it to choose new ones.</span>
+                        <span>Holds nobody, because something its conditions use is gone.{manages ? " Edit it to choose new ones." : ""}</span>
                       </span>
                     ) : (
                       (conditionsOf(segment) ?? <TextSkeleton className="w-48" />)
@@ -191,33 +194,35 @@ export function SegmentsList() {
                     <span className="text-ink-muted md:hidden">People now:</span>
                     {sizeOf(segment)}
                   </td>
-                  <td className="px-2 py-1.5 align-top whitespace-nowrap max-md:p-0">
-                    <span className="flex items-center gap-0.5 max-md:-ml-3 md:justify-end">
-                      <Button size="sm" variant="ghost" className="max-md:h-10" aria-haspopup="dialog" aria-label={`Edit ${segment.name}`} onClick={(event) => openForm(event.currentTarget, segment)}>
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-danger max-md:h-10"
-                        aria-haspopup="dialog"
-                        aria-label={`Delete ${segment.name}`}
-                        onClick={() => {
-                          remove.reset();
-                          after.current = null;
-                          setDeleting(segment);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </span>
-                  </td>
+                  {manages && (
+                    <td className="px-2 py-1.5 align-top whitespace-nowrap max-md:p-0">
+                      <span className="flex items-center gap-0.5 max-md:-ml-3 md:justify-end">
+                        <Button size="sm" variant="ghost" className="max-md:h-10" aria-haspopup="dialog" aria-label={`Edit ${segment.name}`} onClick={(event) => openForm(event.currentTarget, segment)}>
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger max-md:h-10"
+                          aria-haspopup="dialog"
+                          aria-label={`Delete ${segment.name}`}
+                          onClick={() => {
+                            remove.reset();
+                            after.current = null;
+                            setDeleting(segment);
+                          }}
+                        >
+                          Delete
+                        </Button>
+                      </span>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="m-0 border-t border-border-subtle px-4 py-2.5 text-meta text-ink-muted">
-            {segments.length} of {segmentLimits.segments} segments.{full ? " Delete one you no longer need to add another." : ` People are counted from the ${entities.map((entity) => people[entity].many).join(" and ")} you can see.`}
+            {segments.length} of {segmentLimits.segments} segments.{full && manages ? " Delete one you no longer need to add another." : ` People are counted from the ${entities.map((entity) => people[entity].many).join(" and ")} you can see.`}
           </p>
         </div>
       )}

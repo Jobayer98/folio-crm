@@ -15,7 +15,7 @@ export class SegmentsController {
   constructor(@Inject(Segments) private readonly segments: Segments) {}
 
   @Get()
-  @RequirePermission("segments.manage")
+  @RequirePermission("segments.read")
   @readOperation()
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "listSegments", summary: "List the workspace's segments" })
@@ -27,7 +27,7 @@ export class SegmentsController {
   }
 
   @Get("counts")
-  @RequirePermission("segments.manage")
+  @RequirePermission("segments.read")
   @readOperation()
   @uuidParam("workspaceId")
   @ApiOperation({ operationId: "countSegments", summary: "Count who is in each segment now" })

@@ -102,7 +102,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read", module: "contacts", record: "Company" },
       { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read", module: "contacts", record: "Contact" },
-      { href: "/segments", label: "Segments", icon: ListFilter, permission: "segments.manage", module: "marketing" },
+      { href: "/segments", label: "Segments", icon: ListFilter, permission: "segments.read", module: "marketing" },
       { href: "/tickets", label: "Tickets", icon: LifeBuoy, permission: "tickets.read", module: "support", record: "Ticket" },
     ],
   },

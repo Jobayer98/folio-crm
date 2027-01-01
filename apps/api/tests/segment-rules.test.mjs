@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { countSegmentInput, createSegmentInput, deleteSegmentQuery, updateSegmentInput } from "@folio/contracts/marketing";
+import { isGrantable } from "@folio/contracts/tenancy";
 import { leads } from "@folio/database/schema/leads";
 import { eq, sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -63,6 +64,10 @@ test("TC-MKT-001 AC-MKT-001 BR-MKT-001 the hundredth segment fits and the next o
 
 test("TC-MKT-001 BR-MKT-010 Owners, Admins and Managers build segments, of the records they can read", () => {
   assert.deepEqual(["OWNER", "ADMIN", "MANAGER", "REP", "CUSTOM"].map((role) => can({ role }, "segments.manage")), [true, true, true, false, false]);
+  assert.deepEqual(["OWNER", "ADMIN", "MANAGER", "REP"].map((role) => can({ role }, "segments.read")), [true, true, true, false]);
+  const reader = { role: "CUSTOM", grants: new Map([["segments.read", null]]) };
+  assert.deepEqual([can(reader, "segments.read"), can(reader, "segments.manage")], [true, false], "a custom role may look, never change");
+  assert.deepEqual(["segments.read", "segments.manage"].map(isGrantable), [true, false]);
   for (const reason of ["PLAN", "NOT_INCLUDED"]) assert.equal(can({ role: "OWNER", closed: new Map([["marketing", reason]]) }, "segments.manage"), false, "a closed module");
   const entities = (...held) => readableEntities((permission) => held.includes(permission));
   assert.deepEqual(entities("contacts.read", "leads.read"), ["CONTACT", "LEAD"]);

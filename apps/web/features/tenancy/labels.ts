@@ -108,7 +108,10 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
   },
   {
     area: "Marketing",
-    permissions: [["segments.manage", "Build segments of contacts and leads"]],
+    permissions: [
+      ["segments.read", "See segments and how many people are in them"],
+      ["segments.manage", "Build segments of contacts and leads"],
+    ],
   },
   {
     area: "Support tickets",

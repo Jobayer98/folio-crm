@@ -364,7 +364,7 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
       const asked = [];
       page.on("request", (request) => request.url().includes("/segments") && request.url().includes("/api/") && asked.push(request.url()));
       await page.goto(at("/segments"));
-      await page.getByText("Your role in this workspace can't work with segments.").waitFor();
+      await page.getByText("Your role in this workspace can't see segments.").waitFor();
       assert.equal(await newButton(page).count(), 0);
       assert.equal(await page.getByRole("link", { name: "Segments" }).count(), 0);
       assert.deepEqual(asked, [], "nothing is asked that would be refused");

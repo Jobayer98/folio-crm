@@ -252,7 +252,7 @@ test("TC-COM-013 AC-COM-029 consent on the contact and the lead page in Chromium
   await t.test("AC-COM-029 whoever only looks, as in the demo, sees the answer and its history and no way to change it", async (t) => {
     const grants = [
       ...["companies.read", "contacts.read", "leads.read", "deals.read", "activities.read", "tasks.read"].map((permission) => ({ permission, scope: "ALL" })),
-      ...["pipelines.read", "members.read", "teams.read", "workspace.settings.read", "meetings.read", "tickets.read"].map((permission) => ({ permission, scope: null })),
+      ...["pipelines.read", "members.read", "teams.read", "workspace.settings.read", "meetings.read", "tickets.read", "segments.read"].map((permission) => ({ permission, scope: null })),
     ];
     const role = ok(await call(olga, "POST", `${W}/roles`, {}, { name: "Demo visitor", grants }), 201);
     await admin.query("update workspace_memberships set role = 'CUSTOM', custom_role_id = $2 where id = $1", [veraId, role.roleId]);

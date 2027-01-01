@@ -230,6 +230,29 @@ test("TC-MKT-001 TC-MKT-002 segments and their counts", async (t) => {
     }
   });
 
+  await t.test("BR-MKT-010 a custom role that may only look sees segments and their counts within its own scope, and changes nothing", async () => {
+    const { Sol } = people;
+    const grant = (permission, scope = null) => ({ permission, scope });
+    const role = ok(await ask(Olive, "POST", "/api/v1/workspaces/{workspaceId}/roles", { body: { name: "Looks at segments", grants: [grant("segments.read"), grant("contacts.read", "OWN"), grant("members.read")] } }), 201);
+    await admin.query("update workspace_memberships set role = 'CUSTOM', custom_role_id = $2 where id = $1", [members.Sol, role.roleId]);
+    try {
+      const contacts = await made(Olive);
+      await made(Olive, { name: "Open leads", entity: "LEAD" });
+      assert.deepEqual(await listed(Sol), [contacts], "no segments of leads without the right to read leads");
+      assert.deepEqual(await sizes(Sol), new Map([[contacts.id, 1]]), "only Sol's own contact");
+      for (const answer of [
+        await make(Sol),
+        await change(Sol, contacts.id, { expectedVersion: 1, name: "Mine" }),
+        await remove(Sol, contacts.id, 1),
+        await ask(Sol, "POST", COUNT, { body: { entity: "CONTACT", filter: clients } }),
+      ]) refused(answer, 403, "FORBIDDEN");
+      assert.equal(await stored(), 2);
+      refused(await ask(Olive, "POST", "/api/v1/workspaces/{workspaceId}/roles", { body: { name: "Builds", grants: [grant("segments.manage")] }, contract: false }), 400, "GRANT_NOT_ALLOWED");
+    } finally {
+      await admin.query("update workspace_memberships set role = 'REP', custom_role_id = null where id = $1", [members.Sol]);
+    }
+  });
+
   await t.test("AC-MKT-001 the largest condition allowed is saved and counted, one step more is refused, and text the database cannot hold is a 400", async () => {
     const clark = leaf("lastName", "contains", "o");
     const ids = (count) => Array.from({ length: count }, () => randomUUID());

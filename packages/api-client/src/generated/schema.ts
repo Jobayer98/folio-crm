@@ -8893,7 +8893,7 @@ export interface paths {
         };
         /**
          * List the workspace's segments
-         * @description Workspace-scoped read for segments.manage (Owner, Admin, Manager). Every segment of the workspace by name, without pages: there are at most 100. Segments of a kind of record the caller cannot read, such as leads while the Leads module is closed, are left out. problem says why a segment's condition no longer works, for example because a field it uses was archived. The number of people is a separate read, countSegments.
+         * @description Workspace-scoped read for segments.read (Owner, Admin, Manager, and custom roles that hold it). Every segment of the workspace by name, without pages: there are at most 100. Segments of a kind of record the caller cannot read, such as leads while the Leads module is closed, are left out. problem says why a segment's condition no longer works, for example because a field it uses was archived. The number of people is a separate read, countSegments.
          */
         get: operations["listSegments"];
         put?: never;
@@ -8937,7 +8937,7 @@ export interface paths {
         };
         /**
          * Count who is in each segment now
-         * @description Workspace-scoped read for segments.manage: for every segment listSegments shows, how many active contacts or leads the caller can see meet its condition at this moment. Two members can get different numbers for one segment. count is null for a segment whose condition no longer works.
+         * @description Workspace-scoped read for segments.read: for every segment listSegments shows, how many active contacts or leads the caller can see meet its condition at this moment. Two members can get different numbers for one segment. count is null for a segment whose condition no longer works.
          */
         get: operations["countSegments"];
         put?: never;

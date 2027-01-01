@@ -117,7 +117,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await page.route(`**/api/v1/workspaces/${home.id}/me`, async (route) => {
       const response = await route.fetch();
       const body = await response.json();
-      const denied = new Set(["companies.read", "contacts.read", "segments.manage", "tickets.read", "workspace.settings.read"]);
+      const denied = new Set(["companies.read", "contacts.read", "segments.read", "segments.manage", "tickets.read", "workspace.settings.read"]);
       body.data.permissions = body.data.permissions.filter((p) => !denied.has(p));
       await route.fulfill({ response, json: body });
     });

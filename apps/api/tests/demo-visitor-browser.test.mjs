@@ -154,6 +154,29 @@ test("TC-IDN-015 trying the demo in Chromium", async (t) => {
     assert.deepEqual(problems, []);
   });
 
+  await t.test("AC-IDN-026 BR-MKT-010 the demo shows its segments with their size, and no button to change them", async () => {
+    await admin.query("insert into segments (workspace_id, name, entity, filter, created_by_membership_id) values ($1, 'Everyone with an email', 'CONTACT', $2, $3)", [
+      ws.id,
+      { op: "and", children: [{ field: "email", operator: "isNull", value: false }] },
+      ws.memberships[0],
+    ]);
+    const expected = await admin.query("select 1 from contacts where workspace_id = $1 and email is not null and archived_at is null", [ws.id]);
+    for (const width of [1440, 390]) {
+      const { page, problems } = await open({ width });
+      await page.goto(`${web.origin}/login#demo`);
+      await page.waitForURL(`${web.origin}/w/${ws.id}`);
+      await page.goto(`${web.origin}/w/${ws.id}/segments`);
+      const size = page.getByRole("table", { name: "Segments" }).locator("tbody tr").filter({ hasText: "Everyone with an email" }).locator("td").nth(3);
+      // The cell names the number on a phone.
+      await size.filter({ hasText: new RegExp(`^(People now:)?${expected.rowCount}$`) }).waitFor();
+      assert.equal(await page.getByRole("main").getByRole("button", { name: /segment|Edit|Delete/i }).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await snap(page, `demo-segments-${width}`);
+      assert.deepEqual(problems, []);
+      await page.context().close();
+    }
+  });
+
   await t.test("AC-IDN-026 from the demo to an account of one's own", async () => {
     const { page } = await open({ width: 390 });
     await page.goto(`${web.origin}/login#demo`);
