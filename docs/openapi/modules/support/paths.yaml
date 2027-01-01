@@ -559,7 +559,8 @@ supportReport:
       member has replied to and medianMinutes the median time from the ticket's creation to that reply; in resolution,
       count is the tickets resolved or closed now and medianMinutes the median time from creation to resolution. Both are
       time as it passed, nights and weekends included. met and missed count the targets that are decided, in business
-      hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. metRate is
+      hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. A
+      recorded miss counts also after the ticket moved to a priority without a target. metRate is
       met divided by met plus missed, and slaMetRate the same over both targets. A median or rate without any case is
       null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts
       against the 30 report requests per minute per member.

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import "reflect-metadata";
 import { supportReportQuery } from "@folio/contracts/reports";
 import { listTicketsQuery, ticketSorts } from "@folio/contracts/tickets";
@@ -11,7 +12,7 @@ import { ReportsController } from "../dist/analytics/reports-controller.js";
 import { SupportSettingsController } from "../dist/support/controller.js";
 import { decodeCursor, encodeCursor, fingerprint } from "../dist/support/cursor.js";
 import { afterPosition, ticketOrder } from "../dist/support/order.js";
-import { arrangeReport, reportColumns } from "../dist/support/report.js";
+import { arrangeReport, reportColumns, SupportReports } from "../dist/support/report.js";
 import { can } from "../dist/tenancy/permissions.js";
 
 const ID = "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f";
@@ -158,14 +159,70 @@ test("AC-SUP-010 assignees by tickets, then by name, with the unassigned last", 
   assert.deepEqual(byAssignee.map(assigneeName), ["Unknown member", "amara", "Priya", "Unassigned"]);
 });
 
-test("AC-SUP-010 what counts as met and as missed", () => {
+test("AC-SUP-010 what counts as met and as missed; a miss needs no target, or another priority would hide it", () => {
   const sql = Object.fromEntries(Object.entries(reportColumns).map(([name, column]) => [name, render(column).sql.replaceAll('"tickets".', "").replaceAll('"', "")]));
   assert.match(sql.answerMet, /first_response_target_minutes is not null and first_responded_at is not null and first_response_breached_at is null/);
-  assert.match(sql.answerMissed, /first_response_target_minutes is not null and \(first_response_breached_at is not null or first_response_due_at <= statement_timestamp\(\)\)/);
+  assert.match(sql.answerMissed, /filter \(where \(first_response_breached_at is not null or first_response_due_at <= statement_timestamp\(\)\)\)/);
   assert.match(sql.resolveMet, /resolution_target_minutes is not null and resolved_at is not null and resolution_breached_at is null/);
-  assert.match(sql.resolveMissed, /resolution_target_minutes is not null and \(resolution_breached_at is not null or resolution_due_at <= statement_timestamp\(\)\)/);
+  assert.match(sql.resolveMissed, /filter \(where \(resolution_breached_at is not null or resolution_due_at <= statement_timestamp\(\)\)\)/);
   assert.match(sql.answerMinutes, /percentile_cont\(0\.5\).*first_responded_at - created_at/);
   assert.match(sql.resolveMinutes, /percentile_cont\(0\.5\).*resolved_at - created_at/);
+});
+
+// The report's statement as it is sent, without a database that runs it.
+const { drizzle } = createRequire(fileURLToPath(new URL("../../../packages/database/package.json", import.meta.url)))("drizzle-orm/pg-proxy");
+const TEAM = "22222222-2222-4222-8222-222222222222";
+const noFigures = [0, 0, null, 0, 0, 0, null, 0, 0];
+
+async function reported(role, groups = [["ALL", null, null, ...noFigures]]) {
+  const asked = [];
+  const tx = drizzle(async (sql, params) => {
+    asked.push(sql.replace(/\$(\d+)/g, (_, place) => `'${params[place - 1]}'`));
+    if (/from "workspaces"/.test(sql)) return { rows: [["Acme", "USD", null, "America/New_York", null, "ACTIVE", null, null]] };
+    if (/from "team_members" inner join "teams"/.test(sql)) return { rows: [[TEAM, "Help desk"]] };
+    return { rows: /grouping sets/.test(sql) ? groups : [] };
+  });
+  const contexts = [];
+  const database = {
+    run: (context, work) => {
+      contexts.push(context);
+      return work(tx);
+    },
+  };
+  const named = [];
+  const members = {
+    describeMembers: async (_actor, ids) => {
+      named.push(...ids);
+      return new Map(ids.map((id) => [id, { name: "Priya" }]));
+    },
+  };
+  const report = await new SupportReports(database, members).read({ workspaceId: WS, membershipId: ID, userId: OTHER, role }, { from: "2027-01-01", to: "2027-01-31" });
+  return { report, contexts, named, statement: asked.find((sql) => /grouping sets/.test(sql)) };
+}
+
+test("AC-SUP-008 the report counts one workspace's tickets, and a Rep's only those they can see", async () => {
+  const rep = await reported("REP");
+  assert.deepEqual(rep.contexts, [{ workspaceId: WS }]);
+  assert.ok(rep.statement.includes(`"tickets"."workspace_id" = '${WS}'`));
+  assert.ok(rep.statement.includes(`("tickets"."assignee_membership_id" = '${ID}' or "tickets"."team_id" in ('${TEAM}') or "tickets"."requester_contact_id" in (select "id" from "contacts"`), rep.statement);
+  const owner = await reported("OWNER");
+  assert.ok(owner.statement.includes(`"tickets"."workspace_id" = '${WS}'`));
+  assert.doesNotMatch(owner.statement, /"requester_contact_id" in/);
+});
+
+test("AC-SUP-010 the report covers whole days of the workspace, and tells its groups apart", async () => {
+  const { report, named, statement } = await reported("OWNER", [
+    ["ALL", null, null, 3, 0, null, 0, 0, 0, null, 0, 0],
+    ["PRIORITY", "HIGH", null, 3, 0, null, 0, 0, 0, null, 0, 0],
+    ["ASSIGNEE", null, null, 1, 0, null, 0, 0, 0, null, 0, 0],
+    ["ASSIGNEE", null, THIRD, 2, 0, null, 0, 0, 0, null, 0, 0],
+  ]);
+  assert.ok(statement.includes(`"tickets"."created_at" >= ('2027-01-01'::date::timestamp at time zone 'America/New_York'::text) and "tickets"."created_at" < (('2027-01-31'::date + 1)::timestamp at time zone 'America/New_York'::text)`), statement);
+  assert.match(statement, /case grouping\("priority", "assignee_membership_id"\) when 3 then 'ALL' when 1 then 'PRIORITY' else 'ASSIGNEE' end/);
+  assert.match(statement, /group by grouping sets \(\(\), \("tickets"\."priority"\), \("tickets"\."assignee_membership_id"\)\)$/);
+  assert.deepEqual([report.timezone, report.totals.tickets, report.byPriority[1].tickets], ["America/New_York", 3, 3]);
+  assert.deepEqual(report.byAssignee.map(({ membershipId, name, tickets: count }) => [membershipId, name, count]), [[THIRD, "Priya", 2], [null, null, 1]]);
+  assert.deepEqual(named, [THIRD], "the unassigned group asks for no name");
 });
 
 test("AC-SUP-010 shares in words keep the numbers behind them", () => {

@@ -87,18 +87,19 @@ const median = (until: SQL) =>
 
 /**
  * What of a ticket decides its targets, as a member sees it now: missed once the due time has passed, met when the work
- * was done in time. One that still runs or rests is neither, nor is the reply of a ticket solved without one.
+ * was done in time. One that still runs or rests is neither, nor is the reply of a ticket solved without one. A recorded
+ * miss counts also after a move to a priority without a target, or that move would hide it (BR-SUP-004).
  */
 export const reportColumns = {
   tickets: sql<number>`count(*)::int`,
   answered: counted(sql`${tickets.firstRespondedAt} is not null`),
   answerMinutes: median(sql`${tickets.firstRespondedAt}`),
   answerMet: counted(sql`${tickets.firstResponseTargetMinutes} is not null and ${tickets.firstRespondedAt} is not null and ${tickets.firstResponseBreachedAt} is null`),
-  answerMissed: counted(sql`${tickets.firstResponseTargetMinutes} is not null and (${tickets.firstResponseBreachedAt} is not null or ${tickets.firstResponseDueAt} <= statement_timestamp())`),
+  answerMissed: counted(sql`(${tickets.firstResponseBreachedAt} is not null or ${tickets.firstResponseDueAt} <= statement_timestamp())`),
   resolved: counted(sql`${tickets.resolvedAt} is not null`),
   resolveMinutes: median(sql`${tickets.resolvedAt}`),
   resolveMet: counted(sql`${tickets.resolutionTargetMinutes} is not null and ${tickets.resolvedAt} is not null and ${tickets.resolutionBreachedAt} is null`),
-  resolveMissed: counted(sql`${tickets.resolutionTargetMinutes} is not null and (${tickets.resolutionBreachedAt} is not null or ${tickets.resolutionDueAt} <= statement_timestamp())`),
+  resolveMissed: counted(sql`(${tickets.resolutionBreachedAt} is not null or ${tickets.resolutionDueAt} <= statement_timestamp())`),
 };
 
 /** How the tickets created in a period went (BR-SUP-003, BR-SUP-004), over those the actor can see now (BR-SUP-005). */
