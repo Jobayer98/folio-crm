@@ -9,7 +9,7 @@ import { type PlanRow, readPlanFile } from "./billing-plans.js";
 import { billingPlanVersions as versions, billingPlans, type PlanModule } from "./schema/billing.js";
 
 /** What is sold until someone chooses otherwise: every module that is built. */
-const modules: PlanModule[] = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "support"];
+const modules: PlanModule[] = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "marketing", "support"];
 const NOTE = "From the plan file";
 
 const versionOf = ({ name, interval, priceMinor, entitlements, sample, providerPriceId }: PlanRow) => ({

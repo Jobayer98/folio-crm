@@ -97,6 +97,10 @@
       "description": "Support: tickets for the problems of a workspace's customers, with their status and history."
     },
     {
+      "name": "marketing",
+      "description": "Marketing: segments of a workspace's contacts and leads, counted as they are now."
+    },
+    {
       "name": "operator-console",
       "description": "Operator console: Folio's own staff, on their own address and port."
     }
@@ -45391,6 +45395,508 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/segments": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "listSegments",
+        "summary": "List the workspace's segments",
+        "description": "Workspace-scoped read for segments.manage (Owner, Admin, Manager). Every segment of the workspace by name, without pages: there are at most 100. Segments of a kind of record the caller cannot read, such as leads while the Leads module is closed, are left out. problem says why a segment's condition no longer works, for example because a field it uses was archived. The number of people is a separate read, countSegments.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The segments.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "createSegment",
+        "summary": "Save a segment of contacts or leads",
+        "description": "Workspace-scoped command for segments.manage. A name of 1 to 80 characters, a kind of record and a filter tree are required; the filter is checked against the fields that kind of record has now (400 INVALID_FILTER naming the path). A workspace has at most 100 segments (400 SEGMENT_LIMIT). 403 for a kind of record the caller cannot read. Who is in a segment is never stored. Audited as segment.saved. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSegmentInput"
+              },
+              "example": {
+                "name": "Customers",
+                "entity": "CONTACT",
+                "filter": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "lifecycleStage",
+                      "operator": "eq",
+                      "value": "CUSTOMER"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The segment.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments/count": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "countSegment",
+        "summary": "Count who meets a condition now",
+        "description": "Workspace-scoped read for segments.manage, sent as POST for its body: how many active contacts or leads the caller can see meet a condition that need not be saved. The condition is checked like that of a new segment (400 INVALID_FILTER); a record the condition names and the caller cannot see matches nobody. 403 for a kind of record the caller cannot read. Writes nothing. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountSegmentInput"
+              },
+              "example": {
+                "entity": "CONTACT",
+                "filter": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "lifecycleStage",
+                      "operator": "eq",
+                      "value": "CUSTOMER"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The number.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCountResponse"
+                },
+                "example": {
+                  "data": {
+                    "count": 412
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments/counts": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "countSegments",
+        "summary": "Count who is in each segment now",
+        "description": "Workspace-scoped read for segments.manage: for every segment listSegments shows, how many active contacts or leads the caller can see meet its condition at this moment. Two members can get different numbers for one segment. count is null for a segment whose condition no longer works.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One number per segment.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCountListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments/{segmentId}": {
+      "patch": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "updateSegment",
+        "summary": "Rename a segment or change its condition",
+        "description": "Workspace-scoped command for segments.manage, for any segment of the workspace. The kind of record never changes. A new filter is checked like that of a new segment (400 INVALID_FILTER). Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. 404 for a segment of a kind of record the caller cannot read. Audited as segment.saved with what changed, without the values of the condition. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SegmentId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSegmentInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "name": "Customers in Leeds"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The segment.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "deleteSegment",
+        "summary": "Delete a segment",
+        "description": "Workspace-scoped command for segments.manage, for any segment of the workspace. Only the saved condition goes, never a contact or lead. expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Audited as segment.deleted. Requires the configured Origin and CSRF proof; no body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SegmentId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/files/usage": {
       "get": {
         "tags": [
@@ -57361,6 +57867,236 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/SupportReport"
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "description": "A saved group of contacts or leads (BR-MKT-001), kept as a condition. Who is in it is worked out each time, within what the person asking can see.",
+        "required": [
+          "id",
+          "entity",
+          "name",
+          "filter",
+          "createdBy",
+          "problem",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ],
+            "description": "Never changes."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "filter": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilterGroup"
+              }
+            ],
+            "description": "The condition as it was saved."
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/SegmentAuthor"
+          },
+          "problem": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "Why the condition no longer works with the fields there are now, or null. Such a segment holds nobody."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SegmentAuthor": {
+        "type": "object",
+        "description": "The member who created the segment.",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SegmentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Segment"
+          }
+        }
+      },
+      "SegmentListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          }
+        }
+      },
+      "CreateSegmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "entity",
+          "filter"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FilterGroup"
+          }
+        }
+      },
+      "UpdateSegmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 2,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FilterGroup"
+          }
+        }
+      },
+      "CountSegmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity",
+          "filter"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FilterGroup"
+          }
+        }
+      },
+      "SegmentCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SegmentCountResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SegmentCount"
+          }
+        }
+      },
+      "SegmentSize": {
+        "type": "object",
+        "required": [
+          "segmentId",
+          "count"
+        ],
+        "properties": {
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Null when the segment's condition no longer works."
+          }
+        }
+      },
+      "SegmentCountListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentSize"
+            }
           }
         }
       },
@@ -80903,6 +81639,15 @@
       },
       "TargetId": {
         "name": "targetId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SegmentId": {
+        "name": "segmentId",
         "in": "path",
         "required": true,
         "schema": {

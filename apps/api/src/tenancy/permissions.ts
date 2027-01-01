@@ -106,6 +106,8 @@ const matrix = {
   "tickets.read": ALL,
   "tickets.write": ALL,
   "sla.manage": OWNER_ADMIN,
+  // Marketing (BR-MKT-010); not delegable. Whom a segment counts is the contact or lead scope's.
+  "segments.manage": NOT_REP,
   // Automation (BR-AUT-014); none is delegable
   "automation.read": NOT_REP,
   "automation.manage": OWNER_ADMIN,
@@ -151,6 +153,7 @@ const moduleOf: Partial<Record<Permission, ModuleKey>> = {
   ...inModule("sales_operations", "products.manage", "targets.manage"),
   ...inModule("calendar", "meetings.read", "meetings.write", "booking-pages.manage"),
   ...inModule("support", "tickets.read", "tickets.write", "sla.manage"),
+  ...inModule("marketing", "segments.manage"),
 };
 function inModule(module: ModuleKey, ...held: Permission[]) {
   return Object.fromEntries(held.map((permission) => [permission, module]));

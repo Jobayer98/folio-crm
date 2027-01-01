@@ -71,6 +71,9 @@ tags:
     name: "support"
     description: "Support: tickets for the problems of a workspace's customers, with their status and history."
   -
+    name: "marketing"
+    description: "Marketing: segments of a workspace's contacts and leads, counted as they are now."
+  -
     name: "operator-console"
     description: "Operator console: Folio's own staff, on their own address and port."
 security: []
@@ -923,6 +926,14 @@ paths:
     $ref: "./modules/support/paths.yaml#/slaTargets"
   "/api/v1/workspaces/{workspaceId}/support/settings/business-hours":
     $ref: "./modules/support/paths.yaml#/businessHours"
+  "/api/v1/workspaces/{workspaceId}/segments":
+    $ref: "./modules/marketing/paths.yaml#/segments"
+  "/api/v1/workspaces/{workspaceId}/segments/count":
+    $ref: "./modules/marketing/paths.yaml#/segmentCount"
+  "/api/v1/workspaces/{workspaceId}/segments/counts":
+    $ref: "./modules/marketing/paths.yaml#/segmentCounts"
+  "/api/v1/workspaces/{workspaceId}/segments/{segmentId}":
+    $ref: "./modules/marketing/paths.yaml#/segment"
   /api/v1/workspaces/{workspaceId}/files/usage:
     $ref: "./modules/files/paths.yaml#/usage"
   /api/v1/workspaces/{workspaceId}/{parentType}/{parentId}/files:
@@ -1467,6 +1478,28 @@ components:
       $ref: "./modules/support/schemas.yaml#/SupportReport"
     SupportReportResponse:
       $ref: "./modules/support/schemas.yaml#/SupportReportResponse"
+    Segment:
+      $ref: "./modules/marketing/schemas.yaml#/Segment"
+    SegmentAuthor:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentAuthor"
+    SegmentResponse:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentResponse"
+    SegmentListResponse:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentListResponse"
+    CreateSegmentInput:
+      $ref: "./modules/marketing/schemas.yaml#/CreateSegmentInput"
+    UpdateSegmentInput:
+      $ref: "./modules/marketing/schemas.yaml#/UpdateSegmentInput"
+    CountSegmentInput:
+      $ref: "./modules/marketing/schemas.yaml#/CountSegmentInput"
+    SegmentCount:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentCount"
+    SegmentCountResponse:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentCountResponse"
+    SegmentSize:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentSize"
+    SegmentCountListResponse:
+      $ref: "./modules/marketing/schemas.yaml#/SegmentCountListResponse"
     BillingAddon:
       $ref: "./modules/billing/schemas.yaml#/BillingAddon"
     BillingHeldAddon:
