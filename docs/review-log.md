@@ -7089,3 +7089,22 @@ One local run of `operator-console-browser` failed with `ERR_NETWORK_IO_SUSPENDE
 **Not verified.** Real Google and Microsoft calendars, browsers other than Chromium, screen readers.
 
 **Try it.** Open Calendar, then Booking pages, make a page and book a time in a private window. Open Tickets, raise one and change its priority: the target time changes. Open the Security page of your own account and turn on two-step sign-in.
+
+### 2027-01-01 · Wave 1 on staging, and what it showed · REVIEW
+
+**Staging.** `b5b0945`, after backup `folio-20270101T082650Z`. Migrations 0102 to 0112 applied, 10 meetings and 8 tickets added to the demo company. Seen from outside as the demo visitor at 1440 and 390 px: home, calendar, tickets, deals, reports and leads load without errors. Payments are off and there are no plans there, so every workspace has the calendar and support.
+
+**Found and fixed.**
+
+| Found by | Problem | Now |
+|---|---|---|
+| GitHub, `calendar-settings-browser` | After a refusal by the server the focus did not always reach the field: it was still disabled. Seven forms had this | `useFocusRefused` in `apps/web/lib/focus.ts` moves the focus in the step that enables the field |
+| Looking at staging | The demo opened on an empty calendar and 2 of 8 tickets | A demo visitor starts with a colleague's calendar and all open tickets. Other members: unchanged |
+| Looking at staging | "You are a Custom role", "GMT+0" | "You have a custom role", "GMT" |
+| GitHub, `operator-features` | The rollout test used random business IDs and misses its limit once in 650 runs by chance (measured over 20,000) | Fixed IDs, same limit |
+
+| Check (local) | Result |
+|---|---|
+| Browser tests of the changed pages: calendar 13, its settings 10, booking 9, demo visitor 9, scoring 14, web forms 11, automation 19, routing 13 | Pass |
+| `operator-features`, `ticket-queue-report` | 30 of 30 |
+| Build, `lint`, `typecheck` | Pass |
