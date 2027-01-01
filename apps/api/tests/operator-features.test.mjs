@@ -220,7 +220,8 @@ test("TC-OPS-014 modules, feature flags and who can use a feature", async (t) =>
   });
 
   /** Enough businesses to measure a share. They are on the default plan, because none of them has a subscription. */
-  const { rows: crowd } = await admin.query("insert into workspaces (name, currency, timezone, created_by_user_id) select 'Crowd ' || n, 'EUR', 'UTC', $1 from generate_series(1, 400) n returning id", [olga.id]);
+  // Fixed IDs: a business's place depends on its ID, and with random ones a fair split misses the limits below once in 650 runs.
+  const { rows: crowd } = await admin.query("insert into workspaces (id, name, currency, timezone, created_by_user_id) select overlay(overlay(md5('crowd ' || n) placing '4' from 13) placing '8' from 17)::uuid, 'Crowd ' || n, 'EUR', 'UTC', $1 from generate_series(1, 400) n returning id", [olga.id]);
   const everyone = [north.id, small.id, ...crowd.map(({ id }) => id)];
   /** Who has the flag according to the code that decides it in the CRM, not to the console's count. */
   const having = async (key) => {
