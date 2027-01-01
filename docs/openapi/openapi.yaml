@@ -66,7 +66,7 @@ tags:
     description: "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets."
   -
     name: "calendar"
-    description: "Calendar: meetings with customers, who attends them and how they ended, and each member's working hours."
+    description: "Calendar: meetings with customers, who attends them and how they ended, each member's working hours, and the pages where visitors book a time."
   -
     name: "support"
     description: "Support: tickets for the problems of a workspace's customers, with their status and history."
@@ -939,6 +939,22 @@ paths:
     $ref: "./modules/calendar/paths.yaml#/calendar-reauthorize"
   "/api/v1/workspaces/{workspaceId}/calendar-connections/{connectionId}/disconnect":
     $ref: "./modules/calendar/paths.yaml#/calendar-disconnect"
+  "/api/v1/workspaces/{workspaceId}/booking-pages":
+    $ref: "./modules/calendar/paths.yaml#/booking-pages"
+  "/public/booking-pages/{workspaceSlug}/{pageSlug}":
+    $ref: "./modules/calendar/paths.yaml#/public-booking-page"
+  "/public/booking-pages/{workspaceSlug}/{pageSlug}/slots":
+    $ref: "./modules/calendar/paths.yaml#/public-booking-slots"
+  "/public/booking-pages/{workspaceSlug}/{pageSlug}/bookings":
+    $ref: "./modules/calendar/paths.yaml#/public-bookings"
+  "/public/bookings/{token}":
+    $ref: "./modules/calendar/paths.yaml#/public-booking"
+  "/public/bookings/{token}/slots":
+    $ref: "./modules/calendar/paths.yaml#/public-booking-times"
+  "/public/bookings/{token}/reschedule":
+    $ref: "./modules/calendar/paths.yaml#/public-booking-reschedule"
+  "/public/bookings/{token}/cancel":
+    $ref: "./modules/calendar/paths.yaml#/public-booking-cancel"
 components:
   schemas:
     MeetingTarget: {$ref: "./modules/calendar/schemas.yaml#/MeetingTarget"}
@@ -961,6 +977,26 @@ components:
     CalendarVersionInput: {$ref: "./modules/calendar/schemas.yaml#/CalendarVersionInput"}
     CalendarConnectionStart: {$ref: "./modules/calendar/schemas.yaml#/CalendarConnectionStart"}
     CalendarConnectionStartResponse: {$ref: "./modules/calendar/schemas.yaml#/CalendarConnectionStartResponse"}
+    BookingQuestion: {$ref: "./modules/calendar/schemas.yaml#/BookingQuestion"}
+    BookingType: {$ref: "./modules/calendar/schemas.yaml#/BookingType"}
+    BookingTeam: {$ref: "./modules/calendar/schemas.yaml#/BookingTeam"}
+    BookingPage: {$ref: "./modules/calendar/schemas.yaml#/BookingPage"}
+    BookingPageResponse: {$ref: "./modules/calendar/schemas.yaml#/BookingPageResponse"}
+    BookingPageListResponse: {$ref: "./modules/calendar/schemas.yaml#/BookingPageListResponse"}
+    BookingTypeInput: {$ref: "./modules/calendar/schemas.yaml#/BookingTypeInput"}
+    SaveBookingPageInput: {$ref: "./modules/calendar/schemas.yaml#/SaveBookingPageInput"}
+    PublicBookingType: {$ref: "./modules/calendar/schemas.yaml#/PublicBookingType"}
+    PublicBookingPage: {$ref: "./modules/calendar/schemas.yaml#/PublicBookingPage"}
+    PublicBookingPageResponse: {$ref: "./modules/calendar/schemas.yaml#/PublicBookingPageResponse"}
+    SlotList: {$ref: "./modules/calendar/schemas.yaml#/SlotList"}
+    SlotListResponse: {$ref: "./modules/calendar/schemas.yaml#/SlotListResponse"}
+    BookingAnswers: {$ref: "./modules/calendar/schemas.yaml#/BookingAnswers"}
+    BookSlotInput: {$ref: "./modules/calendar/schemas.yaml#/BookSlotInput"}
+    BookedSlot: {$ref: "./modules/calendar/schemas.yaml#/BookedSlot"}
+    BookedSlotResponse: {$ref: "./modules/calendar/schemas.yaml#/BookedSlotResponse"}
+    Booking: {$ref: "./modules/calendar/schemas.yaml#/Booking"}
+    BookingResponse: {$ref: "./modules/calendar/schemas.yaml#/BookingResponse"}
+    RescheduleBookingInput: {$ref: "./modules/calendar/schemas.yaml#/RescheduleBookingInput"}
     OperatorLoginInput:
       $ref: "./modules/operator-console/schemas.yaml#/OperatorLoginInput"
     OperatorCodeInput:

@@ -9,6 +9,7 @@ export const calendarPage = {
     { id: "calendar", label: "Calendar" },
     { id: "hours", label: "Working hours" },
     { id: "connected", label: "Connected calendars" },
+    { id: "booking", label: "Booking pages" },
   ],
   views: [
     { value: "day", label: "Day" },

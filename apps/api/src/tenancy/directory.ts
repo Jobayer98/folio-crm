@@ -195,6 +195,17 @@ export class MemberDirectory {
     return found;
   }
 
+  /** `namesOf`: only the names, for what is shown to someone who is no member, such as a visitor who books a time. */
+  async namesOf(workspaceId: string, membershipIds: readonly string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(membershipIds)];
+    if (ids.length === 0) return new Map();
+    const rows = await this.database.run({ workspaceId }, (tx) =>
+      tx.select({ id: memberships.id, userId: memberships.userId }).from(memberships).where(and(eq(memberships.workspaceId, workspaceId), inArray(memberships.id, ids))),
+    );
+    const people = await this.identity.describeUsers(rows.map((row) => row.userId));
+    return new Map(rows.flatMap((row) => (people.has(row.userId) ? [[row.id, people.get(row.userId)?.name ?? ""] as const] : [])));
+  }
+
   async describeMembers(actor: ActorContext, membershipIds: readonly string[]): Promise<Map<string, MemberSummary>> {
     const ids = [...new Set(membershipIds)];
     if (ids.length === 0) return new Map();

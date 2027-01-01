@@ -181,7 +181,7 @@ AutomationTrigger:
   type: object
   required: [kind, label, entities, parameters]
   properties:
-    kind: {type: string, enum: [lead.created, lead.captured, lead.assigned, lead.status-changed, lead.converted, contact.created, company.created, deal.created, deal.assigned, deal.stage-changed, deal.won, deal.lost, task.completed, conversation.message-received, daily, relative-date]}
+    kind: {type: string, enum: [lead.created, lead.captured, lead.assigned, lead.status-changed, lead.converted, contact.created, company.created, deal.created, deal.assigned, deal.stage-changed, deal.won, deal.lost, task.completed, conversation.message-received, meeting.booked, daily, relative-date]}
     label: {type: string}
     entities: {type: array, items: {type: string, enum: [LEAD, CONTACT, COMPANY, DEAL]}}
     parameters: {type: array, items: {$ref: "#/AutomationParameter"}}

@@ -336,6 +336,7 @@ export const grantablePermissions = [
   { permission: "meetings.write", scoped: false },
   { permission: "tickets.read", scoped: false },
   { permission: "tickets.write", scoped: false },
+  { permission: "booking-pages.manage", scoped: false },
 ] as const;
 export type GrantablePermission = (typeof grantablePermissions)[number]["permission"];
 const scopedPermissions: ReadonlySet<string> = new Set(grantablePermissions.filter((p) => p.scoped).map((p) => p.permission));

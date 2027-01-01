@@ -1,6 +1,8 @@
+import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { meetingAttendees, meetings } from "@folio/database/schema/calendar";
+import { bookingLinks, meetingAttendees, meetings } from "@folio/database/schema/calendar";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { webOrigin } from "../auth/public.js";
 import { formatDue } from "../engagement/public.js";
 import { EventHandlers, FeatureAccess, SystemEmails, defineSystemEmail, type MailMessage, type StoredEvent, type Transaction } from "../platform/public.js";
 import { workspaceNames, workspaceSettings } from "../tenancy/public.js";
@@ -56,6 +58,35 @@ It was planned for {{meeting.time}}.
 The attached file marks it as canceled in your calendar.`,
 });
 
+export const bookedEmail = defineSystemEmail({
+  key: "meeting-booked", name: "Meeting booked", category: "INVITATIONS", description: "To a visitor who booked or moved a time on a booking page, with a calendar file and their private link.",
+  variables: { ...variables, "action.url": { about: "The visitor's private link to move or cancel the meeting.", sample: "https://app.example.com/book/manage/sample", required: true } },
+  subject: "Booked: {{meeting.title}} with {{workspace.name}}",
+  body: `Your meeting with {{workspace.name}} is booked.
+
+{{meeting.title}}
+
+When: {{meeting.time}}
+
+Where: {{meeting.place}}
+
+[Change or cancel]({{action.url}})
+
+The link works until the meeting starts. The attached file adds the meeting to your calendar.`,
+});
+export const withdrawnEmail = defineSystemEmail({
+  key: "booking-canceled", name: "Booking canceled", category: "INVITATIONS", description: "To a visitor who canceled the meeting they booked.",
+  variables: canceledEmail.variables,
+  subject: "Canceled: {{meeting.title}} with {{workspace.name}}",
+  body: `You canceled your meeting with {{workspace.name}}.
+
+{{meeting.title}}
+
+It was planned for {{meeting.time}}.
+
+The attached file marks it as canceled in your calendar.`,
+});
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The event's payload, or null when it is not one this version writes. */
@@ -64,6 +95,15 @@ export function readCustomerMail(payload: unknown): { meetingId: string; kind: C
   if (typeof meetingId !== "string" || !uuid.test(meetingId)) return null;
   if (!customerMailKinds.includes(kind as CustomerMailKind) || !Number.isInteger(sequence)) return null;
   return { meetingId, kind: kind as CustomerMailKind, sequence: sequence as number };
+}
+
+/**
+ * Whether an email still goes out. A newer one replaces it, except a booking's confirmation: it alone has the visitor's
+ * private link, so it goes as long as the meeting is ahead, with the meeting as it is by then.
+ */
+export function mailStep(mail: { kind: CustomerMailKind; sequence: number }, now: { sequence: number | null; status: string; startsAt: Date }, at: Date): "send" | "drop" {
+  if (mail.kind === "BOOKED") return now.status === "SCHEDULED" && now.startsAt > at ? "send" : "drop";
+  return now.sequence === mail.sequence ? "send" : "drop";
 }
 
 /** Emails invited customers from Folio's own address, with the meeting as a calendar file. Runs in the worker. */
@@ -76,7 +116,7 @@ export class InvitationMail implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    for (const email of [invitationEmail, changedEmail, canceledEmail]) this.emails.register(email);
+    for (const email of [invitationEmail, changedEmail, canceledEmail, bookedEmail, withdrawnEmail]) this.emails.register(email);
     this.handlers.register({ name: "calendar.customer-email", ...customerMailEvent, prepare: (tx, event) => this.prepare(tx, event) });
   }
 
@@ -92,7 +132,7 @@ export class InvitationMail implements OnModuleInit {
       .from(meetings)
       .innerJoin(meetingAttendees, and(eq(meetingAttendees.workspaceId, meetings.workspaceId), eq(meetingAttendees.meetingId, meetings.id), isNotNull(meetingAttendees.email)))
       .where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.id, mail.meetingId)));
-    if (!row?.email || row.sequence !== mail.sequence) return null;
+    if (!row?.email || mailStep(mail, { ...row.meeting, sequence: row.sequence }, new Date()) === "drop") return null;
     const { meeting } = row;
     const values = {
       "workspace.name": (await workspaceNames(tx, [workspaceId])).get(workspaceId) ?? "A business",
@@ -100,11 +140,32 @@ export class InvitationMail implements OnModuleInit {
       "meeting.time": formatDue(meeting.startsAt, meeting.timeZone),
     };
     const placed = { ...values, "meeting.place": meeting.location ?? "No place given" };
-    const text =
-      mail.kind === "CANCELED"
-        ? await this.emails.compose(tx, canceledEmail, values)
-        : await this.emails.compose(tx, mail.kind === "INVITED" ? invitationEmail : changedEmail, placed);
-    const content = meetingIcs({ ...meeting, canceled: meeting.status === "CANCELED", sequence: mail.sequence, changedAt: meeting.updatedAt });
+    const compose = async () => {
+      switch (mail.kind) {
+        case "BOOKED":
+          return this.emails.compose(tx, bookedEmail, { ...placed, "action.url": await this.privateLink(tx, meeting) });
+        case "CANCELED":
+          return this.emails.compose(tx, canceledEmail, values);
+        case "WITHDRAWN":
+          return this.emails.compose(tx, withdrawnEmail, values);
+        case "CHANGED":
+          return this.emails.compose(tx, changedEmail, placed);
+        case "INVITED":
+          return this.emails.compose(tx, invitationEmail, placed);
+      }
+    };
+    const text = await compose();
+    const content = meetingIcs({ ...meeting, canceled: meeting.status === "CANCELED", sequence: row.sequence ?? mail.sequence, changedAt: meeting.updatedAt });
     return { to: row.email, ...text, attachments: [{ filename: "meeting.ics", contentType: "text/calendar; charset=utf-8", content }] };
+  }
+
+  /**
+   * BR-CAL-008: made as the email is written, so that the token is nowhere but in the email. An email that is tried
+   * again carries a new link, and the first one, should it have arrived after all, goes on working.
+   */
+  private async privateLink(tx: Transaction, meeting: { id: string; workspaceId: string }): Promise<string> {
+    const token = randomBytes(32).toString("base64url");
+    await tx.insert(bookingLinks).values({ workspaceId: meeting.workspaceId, meetingId: meeting.id, tokenHash: createHash("sha256").update(token).digest() });
+    return `${webOrigin()}/book/manage/${token}`;
   }
 }

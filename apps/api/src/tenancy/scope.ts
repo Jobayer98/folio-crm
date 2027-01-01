@@ -347,6 +347,17 @@ export async function reportMembers(tx: Transaction, actor: ActorContext, permis
   return membersInReport(rows.map(({ membershipId, status }) => ({ membershipId, active: status === "ACTIVE" })), reaches, team);
 }
 
+/** The teams an actor leads through `permission`, by name, as `ledTeams` finds them. */
+export async function ledTeamNames(tx: Transaction, actor: ActorContext, permission: Permission): Promise<Array<{ id: string; name: string }>> {
+  const led = await ledTeams(tx, actor, permission);
+  if (!led.all && led.ids.size === 0) return [];
+  return tx
+    .select({ id: teams.id, name: teams.name })
+    .from(teams)
+    .where(and(eq(teams.workspaceId, actor.workspaceId), led.all ? undefined : inArray(teams.id, [...led.ids])))
+    .orderBy(asc(sql`lower(${teams.name})`), asc(teams.id));
+}
+
 /** Whether the workspace has this team. If so, it cannot be deleted before the caller's transaction ends. */
 export async function teamExists(tx: Transaction, workspaceId: string, teamId: string): Promise<boolean> {
   const [row] = await tx

@@ -517,3 +517,349 @@ calendar-disconnect:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+booking-pages:
+  get:
+    tags: [calendar]
+    operationId: listBookingPages
+    summary: List the booking pages the caller manages
+    description: >-
+      Workspace-scoped read for booking-pages.manage. The caller's own page and those of the teams they
+      lead: every team for an Owner or Admin, for a Manager the teams they manage. teams names the teams
+      they may save a page for.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The caller's own page first, then teams by name.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/BookingPageListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+  put:
+    tags: [calendar]
+    operationId: saveBookingPage
+    summary: Create or change a booking page
+    description: >-
+      Workspace-scoped command for booking-pages.manage. Saves the caller's own page, or with teamId the
+      page of a team they lead (403 otherwise, 404 for an unknown team). There is one page per member and
+      per team. The first save makes the page; later ones need expectedVersion (409 VERSION_CONFLICT). 409
+      ADDRESS_TAKEN when another page of the workspace has the slug. A meeting type keeps its id; one
+      without an id, or with one the page does not have, is new. Requires the configured Origin and CSRF
+      proof. JSON only.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveBookingPageInput"}
+    responses:
+      "200":
+        description: The page as saved.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/BookingPageResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-booking-page:
+  get:
+    tags: [calendar]
+    operationId: getPublicBookingPage
+    summary: What a booking page shows
+    description: >-
+      Public, without a session or cookie. An unknown address is 404. A page that is not published, or whose
+      workspace is locked, suspended or without the calendar, answers with open false and no meeting types.
+      Never shows who is busy or why.
+    security: []
+    parameters:
+      - {name: workspaceSlug, in: path, required: true, description: "The business.", schema: {type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}
+      - {name: pageSlug, in: path, required: true, description: "The page.", schema: {type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}
+    responses:
+      "200":
+        description: The page.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/PublicBookingPageResponse"}
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-booking-slots:
+  get:
+    tags: [calendar]
+    operationId: getPublicSlots
+    summary: List the free times of a meeting type
+    description: >-
+      Public. The starts that are free now, within 32 days of from: working hours, less the busy times and
+      meetings of the page's members, with the type's buffers, notice and horizon. For a team, the times
+      when at least one member is free. Only times, never whose. 404 for an unknown page or type; none while
+      the page is not open.
+    security: []
+    parameters:
+      - {name: workspaceSlug, in: path, required: true, description: "The business.", schema: {type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}
+      - {name: pageSlug, in: path, required: true, description: "The page.", schema: {type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}
+      - {name: type, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: from, in: query, required: false, description: "Now when left out. Earlier times have no free ones.", schema: {type: string, format: date-time}}
+    responses:
+      "200":
+        description: The free starts, soonest first.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SlotListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-bookings:
+  post:
+    tags: [calendar]
+    operationId: bookSlot
+    summary: Book a free time
+    description: >-
+      Public, for the booking page only: a browser request from another origin is the uniform 404. JSON of
+      at most 16 KiB; 10 a minute per address, 60 per page, and 5 an hour per email address. 400
+      BOOKING_REFUSED for a filled website field and for a token that is forged, younger than 3 seconds or
+      older than 24 hours. The time is checked again and taken under a lock: 409 SLOT_TAKEN when it is no
+      longer free, 409 BOOKING_CLOSED when the page takes no bookings. The same token twice is one booking.
+      The visitor's email finds the contact or lead the meeting is about; otherwise a lead is made. A
+      confirmation with a calendar file and a private link follows by email.
+    security: []
+    parameters:
+      - {name: workspaceSlug, in: path, required: true, description: "The business.", schema: {type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}
+      - {name: pageSlug, in: path, required: true, description: "The page.", schema: {type: string, maxLength: 60, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"}}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/BookSlotInput"}
+    responses:
+      "201":
+        description: Booked.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/BookedSlotResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "415":
+        $ref: "../../shared/responses.yaml#/ApiUnsupportedMediaType"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-booking:
+  get:
+    tags: [calendar]
+    operationId: getBooking
+    summary: What a visitor's private link shows
+    description: >-
+      Public, for whoever has the link. Only this meeting. An unknown link, and one whose meeting began or
+      was canceled, is the same 404.
+    security: []
+    parameters:
+      - {name: token, in: path, required: true, description: "The secret part of the address in the confirmation email.", schema: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}}
+    responses:
+      "200":
+        description: The booked meeting.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/BookingResponse"}
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-booking-times:
+  get:
+    tags: [calendar]
+    operationId: getBookingSlots
+    summary: List the free times a booking can move to
+    description: >-
+      Public, for whoever has the link. As getPublicSlots, for the member who has the meeting and the length
+      it has. None when the booking cannot be moved.
+    security: []
+    parameters:
+      - {name: token, in: path, required: true, description: "The secret part of the address in the confirmation email.", schema: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}}
+      - {name: from, in: query, required: false, description: "Now when left out. Earlier times have no free ones.", schema: {type: string, format: date-time}}
+    responses:
+      "200":
+        description: The free starts, soonest first.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SlotListResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-booking-reschedule:
+  post:
+    tags: [calendar]
+    operationId: rescheduleBooking
+    summary: Move a booking to another free time
+    description: >-
+      Public, for whoever has the link; a browser request from another origin is the uniform 404. The same
+      member keeps the meeting. 409 SLOT_TAKEN when the time is no longer free, 409 BOOKING_CLOSED when the
+      page takes no bookings. At most 10 changes an hour. The time it already has changes nothing. JSON
+      only.
+    security: []
+    parameters:
+      - {name: token, in: path, required: true, description: "The secret part of the address in the confirmation email.", schema: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}}
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/RescheduleBookingInput"}
+    responses:
+      "200":
+        description: The booking at its new time.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/BookingResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "415":
+        $ref: "../../shared/responses.yaml#/ApiUnsupportedMediaType"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+public-booking-cancel:
+  post:
+    tags: [calendar]
+    operationId: cancelBooking
+    summary: Cancel a booking
+    description: >-
+      Public, for whoever has the link; a browser request from another origin is the uniform 404. Works
+      while the page is not published; 409 BOOKING_CLOSED while the workspace is locked. The link stops
+      working.
+    security: []
+    parameters:
+      - {name: token, in: path, required: true, description: "The secret part of the address in the confirmation email.", schema: {type: string, pattern: "^[A-Za-z0-9_-]{43}$"}}
+    responses:
+      "204":
+        description: Canceled.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+          X-Robots-Tag:
+            schema: {type: string, enum: ["noindex, nofollow"]}
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

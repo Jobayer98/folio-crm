@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { optionLimit, optionSetPurposes, type AddOptionInput, type ListOptionSetsQuery, type OptionSetPurpose } from "@folio/contracts/customization";
 import { optionSetOptions as options, optionSets as sets, systemOptionSeeds } from "@folio/database/schema/customization";
 import { and, asc, count, eq, isNull, sql, type SQL } from "drizzle-orm";
-import { append } from "../audit/public.js";
+import { append, type AuditActor } from "../audit/public.js";
 import { Database, Participants, apiError, defineKind, notFound, type Transaction } from "../platform/public.js";
 import { can, resolveActor, type ActorContext } from "../tenancy/public.js";
 import type { OptionSetListResponse, OptionSetView } from "./types.js";
@@ -53,6 +53,49 @@ export async function isActiveOption(tx: Transaction, workspaceId: string, purpo
     .where(and(eq(options.workspaceId, workspaceId), eq(options.optionSetId, set.id), eq(options.key, key)));
   return option !== undefined && option.archivedAt === null;
 }
+
+/**
+ * An option another context gives its records on its own, added when the workspace has none by that key or name.
+ * Null when the list is full: the caller goes on without a value. Writes one audit entry, as `by`.
+ */
+export async function ensureOption(tx: Transaction, workspaceId: string, purpose: OptionSetPurpose, wanted: { key: string; label: string }, by: AuditActor): Promise<string | null> {
+  const set = await systemSet(tx, workspaceId, purpose);
+  const read = () => tx.select().from(options).where(and(eq(options.workspaceId, workspaceId), eq(options.optionSetId, set.id)));
+  const found = (rows: OptionRow[]) => knownOption(rows, wanted);
+  const known = found(await read());
+  if (known) return known;
+  await lockOptions(tx, set.id);
+  const rows = await read();
+  // Another booking may have added it while this one waited.
+  const now = found(rows);
+  if (now) return now;
+  const position = rows.reduce((max, row) => Math.max(max, row.position + 1), 0);
+  const archived = rows.some((row) => row.key === wanted.key);
+  if (archived) {
+    await tx
+      .update(options)
+      .set({ archivedAt: null, position, version: sql`${options.version} + 1`, updatedAt: sql`statement_timestamp()` })
+      .where(and(eq(options.workspaceId, workspaceId), eq(options.optionSetId, set.id), eq(options.key, wanted.key)));
+  } else {
+    if (rows.length >= optionLimit) return null;
+    await tx.insert(options).values({ workspaceId, optionSetId: set.id, ...wanted, position });
+  }
+  await append(tx, by, { action: archived ? "option.restored" : "option.added", entityType: "option-set", entityId: set.id, changes: { set: purpose, key: wanted.key } });
+  return wanted.key;
+}
+
+/**
+ * The active option with this key, or else with this name: a workspace may have made one of its own already. An archived
+ * option counts by the name the workspace gave it, which an active one may have since and two active ones never share.
+ */
+export function knownOption(rows: ReadonlyArray<{ key: string; label: string; archivedAt: Date | null }>, wanted: { key: string; label: string }): string | undefined {
+  const active = rows.filter((row) => row.archivedAt === null);
+  const named = (label: string | undefined) => active.find((row) => row.label.toLowerCase() === label?.toLowerCase());
+  const renamed = rows.find((row) => row.key === wanted.key)?.label;
+  return (active.find((row) => row.key === wanted.key) ?? named(wanted.label) ?? named(renamed))?.key;
+}
+
+const lockOptions = (tx: Transaction, setId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`customization:option-set:${setId}`}, 0))`);
 
 /**
  * `assertActive` for records: a new value must be an active option; the value a record already holds is accepted even
@@ -213,7 +256,7 @@ export class OptionSets {
   private async lockSet(tx: Transaction, workspaceId: string, setId: string): Promise<SetRow> {
     const [row] = await tx.select().from(sets).where(and(eq(sets.workspaceId, workspaceId), eq(sets.id, setId)));
     if (!row) throw notFound();
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`customization:option-set:${setId}`}, 0))`);
+    await lockOptions(tx, setId);
     return row;
   }
 

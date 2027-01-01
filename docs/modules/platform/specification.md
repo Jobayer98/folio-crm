@@ -315,7 +315,7 @@ Pipeline, in order:
 
 1. **Address limit**, before any body is read. Fail closed (503 if Redis is down). A provider's address (`/hooks/p/…`) is looked up here too, so an unknown one is 404 unread.
 2. **Body.** Streamed with a hard cap: past `maxBodyBytes`, 413 `PAYLOAD_TOO_LARGE` and the connection is closed. Up to 1 MiB of the rest, for at most 2 seconds, is dropped first, so that the sender receives the answer. The raw bytes are kept for signature checks, and the global JSON parser is disabled on these routes. Content type must be on the endpoint's list.
-3. **Target.** Public IDs are 128-bit random values in base64url, separate from internal IDs and rotatable by the owner module. Lookup runs in a transaction that sets only `app.public_target_hash` (SHA-256 of the ID), which owner tables use in a context-keyed policy (as D31 does for invitations). Unknown, inactive and failed-signature targets all get **404 `NOT_FOUND`** with the same body (BR-PLT-011). Every answer, refusals included, carries `Cache-Control: no-store`. The address of a shared quote is a secret, not a public ID: 256 bits, only its hash is stored, and Caddy leaves it out of its logs (D201).
+3. **Target.** Public IDs are 128-bit random values in base64url, separate from internal IDs and rotatable by the owner module. Lookup runs in a transaction that sets only `app.public_target_hash` (SHA-256 of the ID), which owner tables use in a context-keyed policy (as D31 does for invitations). Unknown, inactive and failed-signature targets all get **404 `NOT_FOUND`** with the same body (BR-PLT-011). Every answer, refusals included, carries `Cache-Control: no-store`. The address of a shared quote is a secret, not a public ID: 256 bits, only its hash is stored, and Caddy leaves it out of its logs (D201); so is the address of a visitor's booking. A booking page is found by the hash of its two readable names, which are public.
 4. **Target limit**, keyed by target. For a provider it is shared by every workspace and counts after step 5, so forged requests use none of it.
 5. **Verification** by the owner module's verifier (constant-time comparison, replay window), then the handler, which writes to the ledger (B7).
 
@@ -323,8 +323,8 @@ Pipeline, in order:
 - **Errors.** The standard envelope with the request ID. No workspace, record, provider or stack detail.
 - **Routing.** Public routes live under `/hooks/` and `/public/`. Caddy applies its own body-size ceiling to those prefixes as a second layer.
 - **Unfinished bodies** (every API route, not only public ones; D202). A body has 15 seconds to arrive, else 408 `REQUEST_TIMEOUT`. An address has at most 30 unfinished at once, else 429. File uploads of a workspace are left out: they are streamed after sign-in.
-- **Pages.** Caddy passes only `GET` and `HEAD` without a body to the web server, else 405 or 413. The web server reads public forms and quotes in the visitor's name (`X-Forwarded-For`), so its fixed address is in `TRUSTED_PROXIES`.
-- **Held workspaces.** A workspace that is locked or waits for its erasure answers 404 here.
+- **Pages.** Caddy passes only `GET` and `HEAD` without a body to the web server, else 405 or 413. The web server reads public forms, quotes and booking pages in the visitor's name (`X-Forwarded-For`), so its fixed address is in `TRUSTED_PROXIES`.
+- **Held workspaces.** A workspace that is locked or waits for its erasure answers 404 here, except on booking pages and links, which say that they take no bookings (`whenClosed: "tell"`, Calendar BR-CAL-010).
 - **Limits** above are defaults (*settled by this specification, D117*). Each consuming specification sets its own within B6's maximum body size of 1 MiB.
 
 ## 18. Inbound ledger (B7, REQ-PLT-026)

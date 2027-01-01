@@ -1,6 +1,7 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "../tenancy/public";
+import type { SaveBookingPageInput } from "@folio/contracts/booking";
 import { calendarApi, type Availability, type CalendarConnection, type Meeting } from "./api";
 import type { Whose } from "./range";
 
@@ -8,6 +9,7 @@ import type { Whose } from "./range";
 const meetingsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "meetings"] as const;
 const hoursKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "availability"] as const;
 const linkedKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "calendar-connections"] as const;
+const bookingKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "booking-pages"] as const;
 
 /** The meetings of a stretch of time. Read again on every visit: others schedule and move them too. */
 export function useMeetings(workspaceId: string, range: { from: string; to: string; whose: Whose } | null, enabled: boolean) {
@@ -76,5 +78,21 @@ export function useDisconnectCalendar(workspaceId: string) {
     onSuccess: (left) => client.setQueryData(linkedKey(identity.id, workspaceId), left),
     onSettled: () =>
       Promise.all([client.invalidateQueries({ queryKey: linkedKey(identity.id, workspaceId) }), client.invalidateQueries({ queryKey: meetingsKey(identity.id, workspaceId) })]),
+  });
+}
+
+/** The booking pages the reader manages. Working hours, set in another tab, decide whether they have free times. */
+export function useBookingPages(workspaceId: string) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: bookingKey(identity.id, workspaceId), queryFn: ({ signal }) => calendarApi.bookingPages(workspaceId, signal), staleTime: 0 });
+}
+
+/** Also after a refusal the list is read again: a team's page may have been changed by someone else. */
+export function useSaveBookingPage(workspaceId: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveBookingPageInput) => calendarApi.saveBookingPage(workspaceId, input),
+    onSettled: () => client.invalidateQueries({ queryKey: bookingKey(identity.id, workspaceId) }),
   });
 }

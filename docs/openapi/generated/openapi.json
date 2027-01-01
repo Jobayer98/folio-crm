@@ -90,7 +90,7 @@
     },
     {
       "name": "calendar",
-      "description": "Calendar: meetings with customers, who attends them and how they ended, and each member's working hours."
+      "description": "Calendar: meetings with customers, who attends them and how they ended, each member's working hours, and the pages where visitors book a time."
     },
     {
       "name": "support",
@@ -46298,6 +46298,725 @@
           }
         }
       }
+    },
+    "/api/v1/workspaces/{workspaceId}/booking-pages": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "listBookingPages",
+        "summary": "List the booking pages the caller manages",
+        "description": "Workspace-scoped read for booking-pages.manage. The caller's own page and those of the teams they lead: every team for an Owner or Admin, for a Manager the teams they manage. teams names the teams they may save a page for.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's own page first, then teams by name.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPageListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "saveBookingPage",
+        "summary": "Create or change a booking page",
+        "description": "Workspace-scoped command for booking-pages.manage. Saves the caller's own page, or with teamId the page of a team they lead (403 otherwise, 404 for an unknown team). There is one page per member and per team. The first save makes the page; later ones need expectedVersion (409 VERSION_CONFLICT). 409 ADDRESS_TAKEN when another page of the workspace has the slug. A meeting type keeps its id; one without an id, or with one the page does not have, is new. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBookingPageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The page as saved.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "getPublicBookingPage",
+        "summary": "What a booking page shows",
+        "description": "Public, without a session or cookie. An unknown address is 404. A page that is not published, or whose workspace is locked, suspended or without the calendar, answers with open false and no meeting types. Never shows who is busy or why.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "workspaceSlug",
+            "in": "path",
+            "required": true,
+            "description": "The business.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "pageSlug",
+            "in": "path",
+            "required": true,
+            "description": "The page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicBookingPageResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}/slots": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "getPublicSlots",
+        "summary": "List the free times of a meeting type",
+        "description": "Public. The starts that are free now, within 32 days of from: working hours, less the busy times and meetings of the page's members, with the type's buffers, notice and horizon. For a team, the times when at least one member is free. Only times, never whose. 404 for an unknown page or type; none while the page is not open.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "workspaceSlug",
+            "in": "path",
+            "required": true,
+            "description": "The business.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "pageSlug",
+            "in": "path",
+            "required": true,
+            "description": "The page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Now when left out. Earlier times have no free ones.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The free starts, soonest first.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}/bookings": {
+      "post": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "bookSlot",
+        "summary": "Book a free time",
+        "description": "Public, for the booking page only: a browser request from another origin is the uniform 404. JSON of at most 16 KiB; 10 a minute per address, 60 per page, and 5 an hour per email address. 400 BOOKING_REFUSED for a filled website field and for a token that is forged, younger than 3 seconds or older than 24 hours. The time is checked again and taken under a lock: 409 SLOT_TAKEN when it is no longer free, 409 BOOKING_CLOSED when the page takes no bookings. The same token twice is one booking. The visitor's email finds the contact or lead the meeting is about; otherwise a lead is made. A confirmation with a calendar file and a private link follows by email.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "workspaceSlug",
+            "in": "path",
+            "required": true,
+            "description": "The business.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "name": "pageSlug",
+            "in": "path",
+            "required": true,
+            "description": "The page.",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookSlotInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booked.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookedSlotResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiUnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/bookings/{token}": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "getBooking",
+        "summary": "What a visitor's private link shows",
+        "description": "Public, for whoever has the link. Only this meeting. An unknown link, and one whose meeting began or was canceled, is the same 404.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret part of the address in the confirmation email.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The booked meeting.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/bookings/{token}/slots": {
+      "get": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "getBookingSlots",
+        "summary": "List the free times a booking can move to",
+        "description": "Public, for whoever has the link. As getPublicSlots, for the member who has the meeting and the length it has. None when the booking cannot be moved.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret part of the address in the confirmation email.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Now when left out. Earlier times have no free ones.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The free starts, soonest first.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/bookings/{token}/reschedule": {
+      "post": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "rescheduleBooking",
+        "summary": "Move a booking to another free time",
+        "description": "Public, for whoever has the link; a browser request from another origin is the uniform 404. The same member keeps the meeting. 409 SLOT_TAKEN when the time is no longer free, 409 BOOKING_CLOSED when the page takes no bookings. At most 10 changes an hour. The time it already has changes nothing. JSON only.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret part of the address in the confirmation email.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleBookingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The booking at its new time.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiUnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/public/bookings/{token}/cancel": {
+      "post": {
+        "tags": [
+          "calendar"
+        ],
+        "operationId": "cancelBooking",
+        "summary": "Cancel a booking",
+        "description": "Public, for whoever has the link; a browser request from another origin is the uniform 404. Works while the page is not published; 409 BOOKING_CLOSED while the workspace is locked. The link stops working.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "description": "The secret part of the address in the confirmation email.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Canceled.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "noindex, nofollow"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -46953,6 +47672,659 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/CalendarConnectionStart"
+          }
+        }
+      },
+      "BookingQuestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A question asked beside the name and email address, which are always asked.",
+        "required": [
+          "key",
+          "required"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "companyName",
+              "phone",
+              "topic"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BookingType": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "durationMinutes",
+          "bufferBeforeMinutes",
+          "bufferAfterMinutes",
+          "noticeHours",
+          "horizonDays",
+          "location",
+          "questions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 240
+          },
+          "bufferBeforeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "bufferAfterMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          },
+          "noticeHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 336
+          },
+          "horizonDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "location": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "questions": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/BookingQuestion"
+            }
+          }
+        }
+      },
+      "BookingTeam": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "BookingPage": {
+        "type": "object",
+        "required": [
+          "id",
+          "teamId",
+          "ownerName",
+          "slug",
+          "url",
+          "active",
+          "hasHours",
+          "meetingTypes",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The team that takes the bookings in turn; null for the caller's own page."
+          },
+          "ownerName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The address to share."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Published. A page that is not says it takes no bookings."
+          },
+          "hasHours": {
+            "type": "boolean",
+            "description": "Whether anyone who takes its bookings has working hours. Without them no time is free."
+          },
+          "meetingTypes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/BookingType"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BookingPageResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BookingPage"
+          }
+        }
+      },
+      "BookingPageListResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "teams"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingPage"
+            }
+          },
+          "teams": {
+            "type": "array",
+            "description": "The teams the caller may save a page for, by name.",
+            "items": {
+              "$ref": "#/components/schemas/BookingTeam"
+            }
+          }
+        }
+      },
+      "BookingTypeInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "durationMinutes",
+          "horizonDays"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The type to keep. Left out for a new one."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 240
+          },
+          "bufferBeforeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 0
+          },
+          "bufferAfterMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 0
+          },
+          "noticeHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 336,
+            "default": 0,
+            "description": "How long before its start a time can still be booked."
+          },
+          "horizonDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "How far ahead a time can be booked."
+          },
+          "location": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "An address or a link. Visitors see it once they booked."
+          },
+          "questions": {
+            "type": "array",
+            "maxItems": 3,
+            "default": [],
+            "description": "Each question once.",
+            "items": {
+              "$ref": "#/components/schemas/BookingQuestion"
+            }
+          }
+        }
+      },
+      "SaveBookingPageInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "active",
+          "meetingTypes"
+        ],
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The team the page is for. The caller's own page when left out."
+          },
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Unique in the workspace."
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "meetingTypes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "In the order visitors see them. Each name once.",
+            "items": {
+              "$ref": "#/components/schemas/BookingTypeInput"
+            }
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "Required once the page exists."
+          }
+        }
+      },
+      "PublicBookingType": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "durationMinutes",
+          "horizonDays",
+          "questions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 240
+          },
+          "horizonDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "questions": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/BookingQuestion"
+            }
+          }
+        }
+      },
+      "PublicBookingPage": {
+        "type": "object",
+        "required": [
+          "workspaceName",
+          "hostName",
+          "open",
+          "meetingTypes",
+          "phoneRegion",
+          "token"
+        ],
+        "properties": {
+          "workspaceName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "hostName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "The member or team. Null while the page is not open."
+          },
+          "open": {
+            "type": "boolean",
+            "description": "False: the page is not taking bookings."
+          },
+          "meetingTypes": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/PublicBookingType"
+            }
+          },
+          "phoneRegion": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 2,
+            "maxLength": 2,
+            "description": "The country a phone number without a country code is read in."
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Goes with the booking. Good for 24 hours and one booking. Empty while the page is not open."
+          }
+        }
+      },
+      "PublicBookingPageResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicBookingPage"
+          }
+        }
+      },
+      "SlotList": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "slots"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Where the answer ends; ask again from here for later times."
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      },
+      "SlotListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SlotList"
+          }
+        }
+      },
+      "BookingAnswers": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Answers to the meeting type's questions. One it does not ask, or a required one that is missing, is 400.",
+        "properties": {
+          "companyName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "BookSlotInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "typeId",
+          "startsAt",
+          "timeZone",
+          "firstName",
+          "lastName",
+          "email"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "typeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "One of the free times."
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The visitor's zone, for their confirmation."
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "answers": {
+            "$ref": "#/components/schemas/BookingAnswers"
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 2000,
+            "default": "",
+            "description": "Hidden from people. Whatever fills it is not one."
+          }
+        }
+      },
+      "BookedSlot": {
+        "type": "object",
+        "required": [
+          "title",
+          "hostName",
+          "startsAt",
+          "endsAt",
+          "timeZone",
+          "location",
+          "email"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "hostName": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The member who has the meeting."
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Where the confirmation goes."
+          }
+        }
+      },
+      "BookedSlotResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BookedSlot"
+          }
+        }
+      },
+      "Booking": {
+        "type": "object",
+        "required": [
+          "workspaceName",
+          "title",
+          "hostName",
+          "startsAt",
+          "endsAt",
+          "timeZone",
+          "location",
+          "canReschedule",
+          "canCancel"
+        ],
+        "properties": {
+          "workspaceName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "hostName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "location": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "canReschedule": {
+            "type": "boolean",
+            "description": "False when the page or this type of meeting no longer takes bookings."
+          },
+          "canCancel": {
+            "type": "boolean",
+            "description": "False while the workspace is closed."
+          }
+        }
+      },
+      "BookingResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Booking"
+          }
+        }
+      },
+      "RescheduleBookingInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsAt",
+          "timeZone"
+        ],
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "One of the free times."
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 64
           }
         }
       },
@@ -68493,6 +69865,7 @@
               "deal.lost",
               "task.completed",
               "conversation.message-received",
+              "meeting.booked",
               "daily",
               "relative-date"
             ]
@@ -78488,7 +79861,7 @@
         }
       },
       "ApiConflict": {
-        "description": "MEETING_NOT_OVER, IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, OWNER_MFA_NEEDED, DEMO_MEMBER, JOB_RUNNING or CONTENT_EXPIRED.",
+        "description": "ADDRESS_TAKEN, SLOT_TAKEN, BOOKING_CLOSED, MEETING_NOT_OVER, IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, OWNER_MFA_NEEDED, DEMO_MEMBER, JOB_RUNNING or CONTENT_EXPIRED.",
         "content": {
           "application/json": {
             "schema": {

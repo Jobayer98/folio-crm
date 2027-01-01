@@ -17,6 +17,7 @@ import { setUrl } from "../../lib/url";
 import { formatDueFull, fromZonedInput, toZonedInput, useNow, zoneAbbreviation } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembers, useMembership, useTeams, useSession, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import { calendarApi, type Meeting } from "./api";
+import { BookingPages } from "./booking-pages";
 import { CalendarGrid, type CalendarData } from "./calendar-grid";
 import { CalendarSkeleton, CalendarToolbarSkeleton } from "./calendar-skeleton";
 import { ConnectedCalendars } from "./connected-calendars";
@@ -33,7 +34,7 @@ const OUTCOME_DAYS = 43;
 /** How many of them are listed at a time; the rest follow as these are done. */
 const OUTCOMES_LISTED = 5;
 
-/** Meetings by day, week and month, of the reader, a colleague or a team; the reader's own working hours; and the calendars they linked. */
+/** Meetings by day, week and month, of the reader, a colleague or a team; the reader's own working hours; the calendars they linked; and their booking pages. */
 export function Calendar() {
   const workspaceId = useWorkspaceId();
   const { identity } = useSession();
@@ -53,7 +54,9 @@ export function Calendar() {
   const nowWall = zone ? toZonedInput(now, zone) : null;
   const today = nowWall?.slice(0, 10) ?? null;
   const asks = params.get("tab");
-  const tab = asks === "hours" || asks === "connected" ? asks : "calendar";
+  const canPublish = can("booking-pages.manage");
+  const tab = asks === "hours" || asks === "connected" || (asks === "booking" && canPublish) ? asks : "calendar";
+  const tabs = calendarPage.tabs.filter((one) => one.id !== "booking" || canPublish);
   const view = readView(params.get("view"));
   const day = today && readDay(params.get("date"), today);
   const who = params.get("who") ?? "";
@@ -126,7 +129,7 @@ export function Calendar() {
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader title={calendarPage.title} description={calendarPage.description} actions={canWrite && zone && newMeeting} />
-      <Tabs idPrefix="calendar" label="Calendar sections" tabs={calendarPage.tabs} value={tab} onChange={(next) => go({ tab: next === "calendar" ? null : next, connected: null, error: null })} />
+      <Tabs idPrefix="calendar" label="Calendar sections" tabs={tabs} value={tab} onChange={(next) => go({ tab: next === "calendar" ? null : next, connected: null, error: null })} />
 
       {tab === "hours" ? (
         <div role="tabpanel" id="calendar-panel-hours" aria-labelledby="calendar-tab-hours">
@@ -143,6 +146,10 @@ export function Calendar() {
           ) : (
             <ConnectedCalendars workspaceId={workspaceId} zone={me && zone} canWrite={canWrite} justConnected={params.has("connected")} onReturned={returned} onDone={setToast} />
           )}
+        </div>
+      ) : tab === "booking" ? (
+        <div role="tabpanel" id="calendar-panel-booking" aria-labelledby="calendar-tab-booking">
+          <BookingPages workspaceId={workspaceId} onSaved={setToast} onOpenHours={() => go({ tab: "hours" })} />
         </div>
       ) : (
         <div role="tabpanel" id="calendar-panel-calendar" aria-labelledby="calendar-tab-calendar" className="grid min-w-0 gap-6">

@@ -9000,6 +9000,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/booking-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the booking pages the caller manages
+         * @description Workspace-scoped read for booking-pages.manage. The caller's own page and those of the teams they lead: every team for an Owner or Admin, for a Manager the teams they manage. teams names the teams they may save a page for.
+         */
+        get: operations["listBookingPages"];
+        /**
+         * Create or change a booking page
+         * @description Workspace-scoped command for booking-pages.manage. Saves the caller's own page, or with teamId the page of a team they lead (403 otherwise, 404 for an unknown team). There is one page per member and per team. The first save makes the page; later ones need expectedVersion (409 VERSION_CONFLICT). 409 ADDRESS_TAKEN when another page of the workspace has the slug. A meeting type keeps its id; one without an id, or with one the page does not have, is new. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["saveBookingPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a booking page shows
+         * @description Public, without a session or cookie. An unknown address is 404. A page that is not published, or whose workspace is locked, suspended or without the calendar, answers with open false and no meeting types. Never shows who is busy or why.
+         */
+        get: operations["getPublicBookingPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the free times of a meeting type
+         * @description Public. The starts that are free now, within 32 days of from: working hours, less the busy times and meetings of the page's members, with the type's buffers, notice and horizon. For a team, the times when at least one member is free. Only times, never whose. 404 for an unknown page or type; none while the page is not open.
+         */
+        get: operations["getPublicSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book a free time
+         * @description Public, for the booking page only: a browser request from another origin is the uniform 404. JSON of at most 16 KiB; 10 a minute per address, 60 per page, and 5 an hour per email address. 400 BOOKING_REFUSED for a filled website field and for a token that is forged, younger than 3 seconds or older than 24 hours. The time is checked again and taken under a lock: 409 SLOT_TAKEN when it is no longer free, 409 BOOKING_CLOSED when the page takes no bookings. The same token twice is one booking. The visitor's email finds the contact or lead the meeting is about; otherwise a lead is made. A confirmation with a calendar file and a private link follows by email.
+         */
+        post: operations["bookSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a visitor's private link shows
+         * @description Public, for whoever has the link. Only this meeting. An unknown link, and one whose meeting began or was canceled, is the same 404.
+         */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the free times a booking can move to
+         * @description Public, for whoever has the link. As getPublicSlots, for the member who has the meeting and the length it has. None when the booking cannot be moved.
+         */
+        get: operations["getBookingSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booking to another free time
+         * @description Public, for whoever has the link; a browser request from another origin is the uniform 404. The same member keeps the meeting. 409 SLOT_TAKEN when the time is no longer free, 409 BOOKING_CLOSED when the page takes no bookings. At most 10 changes an hour. The time it already has changes nothing. JSON only.
+         */
+        post: operations["rescheduleBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a booking
+         * @description Public, for whoever has the link; a browser request from another origin is the uniform 404. Works while the page is not published; 409 BOOKING_CLOSED while the workspace is locked. The link stops working.
+         */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9195,6 +9359,208 @@ export interface components {
         };
         CalendarConnectionStartResponse: {
             data: components["schemas"]["CalendarConnectionStart"];
+        };
+        /** @description A question asked beside the name and email address, which are always asked. */
+        BookingQuestion: {
+            /** @enum {string} */
+            key: "companyName" | "phone" | "topic";
+            required: boolean;
+        };
+        BookingType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+            bufferBeforeMinutes: number;
+            bufferAfterMinutes: number;
+            noticeHours: number;
+            horizonDays: number;
+            location: string | null;
+            questions: components["schemas"]["BookingQuestion"][];
+        };
+        BookingTeam: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        BookingPage: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The team that takes the bookings in turn; null for the caller's own page.
+             */
+            teamId: string | null;
+            ownerName: string;
+            slug: string;
+            /**
+             * Format: uri
+             * @description The address to share.
+             */
+            url: string;
+            /** @description Published. A page that is not says it takes no bookings. */
+            active: boolean;
+            /** @description Whether anyone who takes its bookings has working hours. Without them no time is free. */
+            hasHours: boolean;
+            meetingTypes: components["schemas"]["BookingType"][];
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BookingPageResponse: {
+            data: components["schemas"]["BookingPage"];
+        };
+        BookingPageListResponse: {
+            data: components["schemas"]["BookingPage"][];
+            /** @description The teams the caller may save a page for, by name. */
+            teams: components["schemas"]["BookingTeam"][];
+        };
+        BookingTypeInput: {
+            /**
+             * Format: uuid
+             * @description The type to keep. Left out for a new one.
+             */
+            id?: string;
+            name: string;
+            durationMinutes: number;
+            /** @default 0 */
+            bufferBeforeMinutes: number;
+            /** @default 0 */
+            bufferAfterMinutes: number;
+            /**
+             * @description How long before its start a time can still be booked.
+             * @default 0
+             */
+            noticeHours: number;
+            /** @description How far ahead a time can be booked. */
+            horizonDays: number;
+            /** @description An address or a link. Visitors see it once they booked. */
+            location?: string | null;
+            /**
+             * @description Each question once.
+             * @default []
+             */
+            questions: components["schemas"]["BookingQuestion"][];
+        };
+        SaveBookingPageInput: {
+            /**
+             * Format: uuid
+             * @description The team the page is for. The caller's own page when left out.
+             */
+            teamId?: string;
+            /** @description Unique in the workspace. */
+            slug: string;
+            active: boolean;
+            /** @description In the order visitors see them. Each name once. */
+            meetingTypes: components["schemas"]["BookingTypeInput"][];
+            /** @description Required once the page exists. */
+            expectedVersion?: number;
+        };
+        PublicBookingType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+            horizonDays: number;
+            questions: components["schemas"]["BookingQuestion"][];
+        };
+        PublicBookingPage: {
+            workspaceName: string;
+            /** @description The member or team. Null while the page is not open. */
+            hostName: string | null;
+            /** @description False: the page is not taking bookings. */
+            open: boolean;
+            meetingTypes: components["schemas"]["PublicBookingType"][];
+            /** @description The country a phone number without a country code is read in. */
+            phoneRegion: string | null;
+            /** @description Goes with the booking. Good for 24 hours and one booking. Empty while the page is not open. */
+            token: string;
+        };
+        PublicBookingPageResponse: {
+            data: components["schemas"]["PublicBookingPage"];
+        };
+        SlotList: {
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Where the answer ends; ask again from here for later times.
+             */
+            to: string;
+            slots: string[];
+        };
+        SlotListResponse: {
+            data: components["schemas"]["SlotList"];
+        };
+        /** @description Answers to the meeting type's questions. One it does not ask, or a required one that is missing, is 400. */
+        BookingAnswers: {
+            companyName?: string;
+            phone?: string;
+            topic?: string;
+        };
+        BookSlotInput: {
+            token: string;
+            /** Format: uuid */
+            typeId: string;
+            /**
+             * Format: date-time
+             * @description One of the free times.
+             */
+            startsAt: string;
+            /** @description The visitor's zone, for their confirmation. */
+            timeZone: string;
+            firstName: string;
+            lastName: string;
+            /** Format: email */
+            email: string;
+            answers?: components["schemas"]["BookingAnswers"];
+            /**
+             * @description Hidden from people. Whatever fills it is not one.
+             * @default
+             */
+            website: string;
+        };
+        BookedSlot: {
+            title: string;
+            /** @description The member who has the meeting. */
+            hostName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            /** @description Where the confirmation goes. */
+            email: string;
+        };
+        BookedSlotResponse: {
+            data: components["schemas"]["BookedSlot"];
+        };
+        Booking: {
+            workspaceName: string;
+            title: string;
+            hostName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            /** @description False when the page or this type of meeting no longer takes bookings. */
+            canReschedule: boolean;
+            /** @description False while the workspace is closed. */
+            canCancel: boolean;
+        };
+        BookingResponse: {
+            data: components["schemas"]["Booking"];
+        };
+        RescheduleBookingInput: {
+            /**
+             * Format: date-time
+             * @description One of the free times.
+             */
+            startsAt: string;
+            timeZone: string;
         };
         OperatorLoginInput: {
             /** Format: email */
@@ -14715,7 +15081,7 @@ export interface components {
         };
         AutomationTrigger: {
             /** @enum {string} */
-            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received" | "daily" | "relative-date";
+            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received" | "meeting.booked" | "daily" | "relative-date";
             label: string;
             entities: ("LEAD" | "CONTACT" | "COMPANY" | "DEAL")[];
             parameters: components["schemas"]["AutomationParameter"][];
@@ -17366,7 +17732,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description MEETING_NOT_OVER, IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, OWNER_MFA_NEEDED, DEMO_MEMBER, JOB_RUNNING or CONTENT_EXPIRED. */
+        /** @description ADDRESS_TAKEN, SLOT_TAKEN, BOOKING_CLOSED, MEETING_NOT_OVER, IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, OWNER_MFA_NEEDED, DEMO_MEMBER, JOB_RUNNING or CONTENT_EXPIRED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -38622,6 +38988,312 @@ export interface operations {
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBookingPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's own page first, then teams by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingPageListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveBookingPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBookingPageInput"];
+            };
+        };
+        responses: {
+            /** @description The page as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingPageResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPublicBookingPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The business. */
+                workspaceSlug: string;
+                /** @description The page. */
+                pageSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBookingPageResponse"];
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPublicSlots: {
+        parameters: {
+            query: {
+                type: string;
+                /** @description Now when left out. Earlier times have no free ones. */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The business. */
+                workspaceSlug: string;
+                /** @description The page. */
+                pageSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The free starts, soonest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    bookSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The business. */
+                workspaceSlug: string;
+                /** @description The page. */
+                pageSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookSlotInput"];
+            };
+        };
+        responses: {
+            /** @description Booked. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookedSlotResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            415: components["responses"]["ApiUnsupportedMediaType"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booked meeting. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBookingSlots: {
+        parameters: {
+            query?: {
+                /** @description Now when left out. Earlier times have no free ones. */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The free starts, soonest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    rescheduleBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleBookingInput"];
+            };
+        };
+        responses: {
+            /** @description The booking at its new time. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            415: components["responses"]["ApiUnsupportedMediaType"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canceled. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };

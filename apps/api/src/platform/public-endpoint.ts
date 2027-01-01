@@ -33,10 +33,15 @@ export interface PublicEndpointOptions {
   perTarget?: number;
   /**
    * How the route names its target: a `:publicId` (default); a `:token` of 256 bits, where having the address is what
-   * lets a visitor in; or a `:provider` code for a provider that sends every customer's events to one address. A
-   * provider target has no workspace; the owner resolves it later.
+   * lets a visitor in; two readable names, `:workspaceSlug` and `:pageSlug`; or a `:provider` code for a provider that
+   * sends every customer's events to one address. A provider target has no workspace; the owner resolves it later.
    */
-  target?: "public-id" | "token" | "provider";
+  target?: "public-id" | "token" | "slugs" | "provider";
+  /**
+   * What a visitor learns of a target that takes nothing in now, being inactive or its workspace closed: by default
+   * that there is none; with `tell` the handler gets the target with `active: false` and says so itself.
+   */
+  whenClosed?: "hide" | "tell";
 }
 
 /** A target found by its public ID, read under the owner's context-keyed policy. */
@@ -71,6 +76,8 @@ const OPTIONS = "folio:public-endpoint";
 const PUBLIC_ID = /^[A-Za-z0-9_-]{22}$/;
 /** 256-bit random value in base64url. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** A readable name in an address. */
+const SLUG = /^(?=.{1,60}$)[a-z0-9]+(-[a-z0-9]+)*$/;
 const PROVIDER = /^[a-z]+(-[a-z]+)*$/;
 // One body for unknown, inactive and wrongly signed targets (BR-PLT-011): only the request ID differs.
 const hidden = () => apiError(404, "NOT_FOUND", "Not found.");
@@ -132,21 +139,34 @@ export class PublicEndpointGuard implements CanActivate {
     } else req.rawBody = Buffer.alloc(0);
 
     if (options.target !== "provider") {
-      const [value, shape] = options.target === "token" ? [req.params.token, TOKEN] : [req.params.publicId, PUBLIC_ID];
-      if (typeof value !== "string" || !shape.test(value)) throw hidden();
+      const value = addressOf(options.target, req.params);
+      if (value === null) throw hidden();
       const hash = createHash("sha256").update(value).digest("hex");
       target = await this.database.run({ publicTargetHash: hash }, (tx) => handler.lookup(tx, hash));
     }
-    if (!target?.active) throw hidden();
+    const tells = options.whenClosed === "tell";
+    if (!target || (!target.active && !tells)) throw hidden();
     const targetLimit = { name: "public-target", key: `public:${options.name}:target:${target.id}`, max: options.perTarget ?? 600, ...limit };
     if (options.target !== "provider") await this.limiter.limit(res, targetLimit);
     if (!(await handler.verify(target, req, req.rawBody))) throw hidden();
     if (options.target === "provider") await this.limiter.limit(res, targetLimit);
     // BR-BIL-004: a workspace that is locked, or lost the module, takes nothing in and does not tell strangers why.
-    if (target.workspaceId && (await this.entitlements.isHeld(target.workspaceId, undefined, options.module))) throw hidden();
-    req.publicTarget = target;
+    const held = target.workspaceId !== null && (await this.entitlements.isHeld(target.workspaceId, undefined, options.module));
+    if (held && !tells) throw hidden();
+    req.publicTarget = held ? { ...target, active: false } : target;
     return true;
   }
+}
+
+/** What the target's hash is made from, or null for an address no target can have. */
+function addressOf(target: PublicEndpointOptions["target"], params: Request["params"]): string | null {
+  const fits = (value: unknown, shape: RegExp): value is string => typeof value === "string" && shape.test(value);
+  if (target === "slugs") {
+    const { workspaceSlug, pageSlug } = params;
+    return fits(workspaceSlug, SLUG) && fits(pageSlug, SLUG) ? `${workspaceSlug}/${pageSlug}` : null;
+  }
+  const [value, shape] = target === "token" ? [params.token, TOKEN] : [params.publicId, PUBLIC_ID];
+  return fits(value, shape) ? value : null;
 }
 
 /** How much of a refused body is read and dropped, and for how long, before the refusal is sent. */
