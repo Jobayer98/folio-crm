@@ -186,7 +186,7 @@ test("overlay and sidebar motion in Chromium", async (t) => {
     const leaving = await closingState(drawer, () => page.keyboard.press("Escape"));
     assert.equal(leaving.mounted, true, "the closing drawer is still mounted");
     await drawer.waitFor({ state: "detached" });
-    assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
+    assert.equal(await hasFocus(trigger), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0);
     await page.setViewportSize({ width: 1440, height: 900 });
   });

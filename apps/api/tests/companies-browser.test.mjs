@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
-import { focusWithin, settled } from "./ui-ready.mjs";
+import { focusWithin, hasFocus, settled } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { chosenIn, optionsOf, pick } from "./controls.mjs";
 import { freePort } from "./free-port.mjs";
@@ -225,6 +225,26 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   assert.equal(await focusWithin(ask), true, "the question takes focus");
   await page.keyboard.press("Escape");
   await ask.waitFor({ state: "detached" });
+  // Asked again in the instant the last question went, which still has to give its focus back.
+  await settled(draft);
+  await page.keyboard.press("Escape");
+  await ask.waitFor();
+  assert.equal(await focusWithin(ask), true);
+  const first = await ask.elementHandle();
+  await first.evaluate((node) => {
+    new MutationObserver((_, observer) => {
+      if (node.isConnected) return;
+      observer.disconnect();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await page.waitForFunction((old) => !old.isConnected, first);
+  await ask.waitFor();
+  await settled(ask);
+  assert.equal(await focusWithin(ask), true, "the question keeps the focus when it is asked again at once");
+  await page.keyboard.press("Escape");
+  await ask.waitFor({ state: "detached" });
   assert.equal(await draftName.inputValue(), "Half-typed company");
   await page.keyboard.press("Escape");
   await ask.getByRole("button", { name: "Discard changes" }).click();
@@ -278,7 +298,14 @@ test("TC-CUS-007 companies list and detail in Chromium", async (t) => {
   await page.getByRole("button", { name: "Archived" }).click();
   await page.getByRole("link", { name: "Kestrel Interiors" }).first().click();
   await page.getByText("This company is archived.").waitFor();
-  await page.getByRole("button", { name: "Restore company" }).click();
+  const restore = page.getByRole("button", { name: "Restore company" });
+  await restore.click();
+  const asked = page.getByRole("dialog", { name: "Restore Kestrel Interiors?" });
+  assert.equal(await hasFocus(asked.getByRole("button", { name: "Cancel" })), true, "Cancel is the safe default");
+  await page.keyboard.press("Enter");
+  await asked.waitFor({ state: "detached" });
+  assert.equal(await hasFocus(restore), true, "focus returns to the button that asked");
+  await restore.click();
   await page.getByRole("dialog", { name: "Restore Kestrel Interiors?" }).getByRole("button", { name: "Restore company" }).click();
   await page.getByText("Company restored.").waitFor();
   await page.getByText("This company is archived.").waitFor({ state: "detached" });

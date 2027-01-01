@@ -204,7 +204,7 @@ test("TC-LEA-022 lead scoring in Chromium", async (t) => {
     await snap("why-1440");
     await page.keyboard.press("Escape");
     await why.waitFor({ state: "detached" });
-    assert.ok(await button.evaluate((element) => element === document.activeElement));
+    assert.ok(await hasFocus(button));
     const names = () => page.locator("tbody .record-link").allTextContents();
     await page.getByRole("button", { name: "Score", exact: true }).click();
     await page.waitForURL(/sort=score/);

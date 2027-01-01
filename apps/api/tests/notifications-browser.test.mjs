@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -81,7 +82,7 @@ test("TC-NTF-003 notifications in the browser", async (t) => {
     await panel.getByText("You’re all caught up").waitFor();
     await shot(page, "ntf-panel-empty-1440");
     await page.keyboard.press("Escape");
-    assert.ok(await bell(page).evaluate((node) => node === document.activeElement), "focus returns to the bell");
+    assert.ok(await hasFocus(bell(page)), "focus returns to the bell");
 
     const sent = Date.now();
     await giveLead("Rita");
