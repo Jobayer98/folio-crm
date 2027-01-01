@@ -1,4 +1,4 @@
-import type { ConsentSource, ConsentStatus } from "@folio/contracts/communication";
+import type { ConsentChannel, ConsentSource, ConsentStatus } from "@folio/contracts/communication";
 import { channelConsentEvents as events, channelConsents as consents } from "@folio/database/schema/communication";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
@@ -30,6 +30,27 @@ const now = sql`date_trunc('milliseconds', clock_timestamp())`;
 const record = (tx: Transaction, target: MergeTarget, { channel, status }: Pick<typeof consents.$inferSelect, "channel" | "status">) =>
   tx.insert(events).values({ workspaceId: target.workspaceId, contactId: target.survivorId, channel, status, source: "MERGE", changedAt: now });
 
+async function ownOf(tx: Transaction, target: MergeTarget, channel: ConsentChannel) {
+  const [own] = await tx
+    .select()
+    .from(consents)
+    .where(and(eq(consents.workspaceId, target.workspaceId), eq(consents.contactId, target.survivorId), eq(consents.channel, channel)))
+    .for("update");
+  return own;
+}
+
+/** Gives the survivor the other contact's state. False when the survivor's own first answer came at the same moment. */
+async function move(tx: Transaction, target: MergeTarget, row: typeof consents.$inferSelect): Promise<boolean> {
+  try {
+    // A savepoint: the refused update would otherwise end the merge's transaction as well.
+    await tx.transaction((step) => step.update(consents).set({ contactId: target.survivorId, version: row.version + 1 }).where(one(target, row.id)));
+    return true;
+  } catch (error) {
+    if ((error as { cause?: { code?: string } }).cause?.code === "23505") return false;
+    throw error;
+  }
+}
+
 const states: MergeParticipant = {
   name: "communication.contact-consents",
   entity: "CONTACT",
@@ -51,15 +72,15 @@ const states: MergeParticipant = {
       .for("update");
     const moved: MergeMove[] = [];
     for (const row of rows) {
-      const [own] = await tx
-        .select()
-        .from(consents)
-        .where(and(eq(consents.workspaceId, target.workspaceId), eq(consents.contactId, target.survivorId), eq(consents.channel, row.channel)))
-        .for("update");
+      let own = await ownOf(tx, target, row.channel);
       if (!own) {
-        await tx.update(consents).set({ contactId: target.survivorId, version: row.version + 1 }).where(one(target, row.id));
-        moved.push({ rowId: row.id, version: row.version + 1, detail: null });
-        continue;
+        if (await move(tx, target, row)) {
+          moved.push({ rowId: row.id, version: row.version + 1, detail: null });
+          continue;
+        }
+        own = await ownOf(tx, target, row.channel);
+        // A consent is never deleted, so the one that was in the way is there.
+        if (!own) throw new Error("The survivor's consent is missing.");
       }
       // Both have one: the survivor's stays and may take the stricter state; the other keeps its place for undo.
       let compared: Compared = { rowId: own.id, version: own.version, before: null };
