@@ -1,6 +1,6 @@
 "use client";
 import { sendNewEmailInput, sendReplyInput } from "@folio/contracts/communication";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useRef, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SelectField } from "../../components/shared/select-field";
@@ -100,7 +100,11 @@ function EmailForm({
   });
   const fill = useConversationCommand(workspaceId, (templateId: string) => communicationApi.renderTemplate(workspaceId, templateId, records));
   const busy = send.isPending || fill.isPending;
-  const focusAfter = useKeepFocus(busy);
+  // The option that was chosen is gone when a template could not be read: back to the list it was in.
+  const focusAfter = useKeepFocus(
+    busy,
+    useCallback(() => document.getElementById(`${id}-template`), [id]),
+  );
   const focusRefused = useFocusRefused(busy, () => {
     const first = fieldOrder.find((field) => errors[field] || (field === "attachmentIds" && tried && files.problem));
     return first ? document.getElementById(`${id}-${first === "fromAccountId" ? "from" : first}`) : null;

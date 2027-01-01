@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { Select as Primitive } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
+import { focusLost } from "../../lib/focus";
 
 /** shadcn Select on Radix: arrow keys, type-ahead and screen-reader support come from the primitive. */
 export const Select = Primitive.Root;
@@ -26,7 +27,8 @@ export function SelectTrigger({ className, children, ...props }: ComponentProps<
   );
 }
 
-export function SelectContent({ className, children, ...props }: ComponentProps<typeof Primitive.Content>) {
+/** Focus goes back to the trigger a moment after the list closes, unless the choice has taken it elsewhere by then. */
+export function SelectContent({ className, children, onCloseAutoFocus, ...props }: ComponentProps<typeof Primitive.Content>) {
   return (
     <Primitive.Portal>
       <Primitive.Content
@@ -37,6 +39,12 @@ export function SelectContent({ className, children, ...props }: ComponentProps<
           "motion-popover z-popover max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1rem)] overflow-hidden rounded-surface border border-border-subtle bg-surface shadow-overlay",
           className,
         )}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          // A window that holds the select may have taken the focus itself meanwhile; that is no place to go on from.
+          const active = document.activeElement;
+          if (!focusLost() && active instanceof HTMLElement && active.tabIndex >= 0) event.preventDefault();
+        }}
         {...props}
       >
         <Primitive.ScrollUpButton className="flex justify-center py-1 text-ink-subtle">

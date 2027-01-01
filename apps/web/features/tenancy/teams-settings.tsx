@@ -287,14 +287,16 @@ function TeamCard({
         pending={removeTeam.isPending}
         error={failureOf(removeTeam.error)}
         returnFocusTo={trigger}
-        onConfirm={() =>
-          removeTeam.mutate(undefined, {
-            onSuccess: () => {
+        onConfirm={() => {
+          // The card unmounts once the list refetches, so the result is taken from the promise, not from mutate's callbacks.
+          removeTeam.mutateAsync(undefined).then(
+            () => {
               setDialog(null);
               onDone(`Team “${team.name}” deleted.`);
             },
-          })
-        }
+            () => {},
+          );
+        }}
       />
     </section>
   );

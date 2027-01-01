@@ -148,14 +148,16 @@ function InvitationRow({
             ? { message: failureMessage(revoke.error), requestId: revoke.error instanceof ApiFailure ? revoke.error.requestId : undefined }
             : null
         }
-        onConfirm={() =>
-          revoke.mutate(undefined, {
-            onSuccess: () => {
+        onConfirm={() => {
+          // The row unmounts once the list refetches, so the result is taken from the promise, not from mutate's callbacks.
+          revoke.mutateAsync(undefined).then(
+            () => {
               setRevoking(false);
               onDone(`The invitation to ${invitation.email} was revoked.`);
             },
-          })
-        }
+            () => {},
+          );
+        }}
       />
     </li>
   );

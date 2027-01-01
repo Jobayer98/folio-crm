@@ -287,7 +287,13 @@ function WebhookRow({
           pendingLabel="Deleting…"
           pending={remove.isPending}
           error={remove.error ? { message: failureMessage(remove.error), requestId: failureReference(remove.error) } : null}
-          onConfirm={() => remove.mutate(undefined, { onSuccess: () => onDone(`Webhook to ${host} deleted`) })}
+          onConfirm={() => {
+            // The row unmounts once the list refetches, so the result is taken from the promise, not from mutate's callbacks.
+            remove.mutateAsync(undefined).then(
+              () => onDone(`Webhook to ${host} deleted`),
+              () => {},
+            );
+          }}
           returnFocusTo={trigger}
         />
       </td>
