@@ -26,6 +26,7 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { clock12, parseClock } from "../../lib/clock";
+import { useFocusRefused } from "../../lib/focus";
 import { fromZonedInput, searchRecords, toZonedInput } from "../engagement/public";
 import { ApiFailure, timeZones, useSession } from "../tenancy/public";
 import { calendarApi, type CreateMeetingBody, type Meeting, type MeetingChanges } from "./api";
@@ -41,12 +42,6 @@ type Field = "title" | "date" | "start" | "end" | "timeZone" | "location" | "not
 type Errors = Partial<Record<Field, string>>;
 /** As the form lists them, for the first one to correct. */
 const fieldOrder: readonly Field[] = ["title", "date", "start", "end", "timeZone", "location", "target", "inviteCustomer", "attendees", "reminder", "notes"];
-/** After the messages are in the page and the form can be used again, so that a screen reader reads the field with its error. */
-const focusFirst = (errors: Errors) =>
-  requestAnimationFrame(() => {
-    const first = fieldOrder.find((field) => errors[field]);
-    if (first) document.getElementById(`meeting-${first}`)?.focus();
-  });
 interface LinkedRecord {
   type: MeetingTargetType;
   id: string;
@@ -117,6 +112,10 @@ export function MeetingDialog({
   const create = useMeetingCommand(workspaceId, (body: CreateMeetingBody) => calendarApi.create(workspaceId, body));
   const update = useMeetingCommand(workspaceId, ({ current, changes }: { current: Meeting; changes: MeetingChanges }) => calendarApi.update(workspaceId, current, changes));
   const save = meeting ? update : create;
+  const focusRefused = useFocusRefused(save.isPending, () => {
+    const first = fieldOrder.find((field) => errors[field]);
+    return first ? document.getElementById(`meeting-${first}`) : null;
+  });
   const failure = save.error && Object.keys(serverErrors(save.error)).length === 0 ? meetingFailure(save.error) : null;
 
   // After a conflict the newer version arrives: the fields show it, and the message above them says why they changed.
@@ -165,14 +164,14 @@ export function MeetingDialog({
     if (attendees.length < 1 || attendees.length > maxAttendees) found.attendees = attendeesMessage;
     setErrors(found);
     if (Object.keys(found).length > 0 || !startsAt || !endsAt || !title.success || !location.success || !notes.success) {
-      focusFirst(found);
+      focusRefused();
       return;
     }
     const attendeeMembershipIds = attendees.map((one) => one.id);
     const onError = (error: unknown) => {
       const refused = serverErrors(error);
       setErrors(refused);
-      focusFirst(refused);
+      if (Object.keys(refused).length > 0) focusRefused();
     };
     if (!meeting) {
       const body: CreateMeetingBody = {

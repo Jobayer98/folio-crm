@@ -42,3 +42,25 @@ export function useKeepFocus(pending: boolean, otherwise?: () => HTMLElement | n
     refused.current = fieldId;
   }, []);
 }
+
+/**
+ * Takes the keyboard to the first field that was refused, in the same step in which its message is shown and the form
+ * can be used again. Waiting a fixed time instead fails on a busy computer: a field that is still disabled takes no
+ * focus. `find` returns that field, or null while its message is not in the page yet.
+ *
+ * Returns a function to call together with setting the messages.
+ */
+export function useFocusRefused(pending: boolean, find: () => HTMLElement | null) {
+  const wanted = useRef(false);
+  // After every render: the messages and the end of the request can arrive in different ones, in either order.
+  useLayoutEffect(() => {
+    if (!wanted.current || pending) return;
+    const field = find();
+    if (!field) return;
+    wanted.current = false;
+    field.focus();
+  });
+  return useCallback(() => {
+    wanted.current = true;
+  }, []);
+}

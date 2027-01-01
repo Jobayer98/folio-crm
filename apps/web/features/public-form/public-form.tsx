@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { Button } from "../../components/ui/button";
 import { FormFailure, publicFormApi, type PublicForm, type SubmittedForm } from "./api";
+import { useFocusRefused } from "../../lib/focus";
 import { type Answer, type Answers, FormFields, consentKey, firstInvalid } from "./form-fields";
 
 /** The server takes nothing sent sooner after the page was made; a quick, autofilled visitor waits the rest here. */
@@ -75,10 +76,10 @@ export function PublicFormView({ publicId, form }: { publicId: string; form: Pub
       if (key === "email" || key === "phone") delete rest.emailOrPhone;
       return rest;
     });
+  const focusRefused = useFocusRefused(sending, () => firstInvalid(idPrefix, form, errors));
   const show = (next: Record<string, string>) => {
     setErrors(next);
-    // After the messages are in the page, so that a screen reader reads the field with its error.
-    requestAnimationFrame(() => firstInvalid(idPrefix, form, next)?.focus());
+    focusRefused();
   };
 
   const send = async () => {

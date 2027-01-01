@@ -5,6 +5,7 @@ import { CalendarClock, CircleCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { Button } from "../../components/ui/button";
+import { useFocusRefused } from "../../lib/focus";
 import { FormFields, firstInvalid, type Answers } from "../public-form/public";
 import { BookingFailure, bookingFailureText, bookingPageApi, type BookedSlot, type PublicBookingPage } from "./api";
 import { SlotPicker, SlotPickerSkeleton, useOwnZone } from "./slot-picker";
@@ -83,10 +84,10 @@ export function PublicBooking({ address, page }: { address: string; page: Public
   const who = page.hostName ? `${page.workspaceName} · ${page.hostName}` : page.workspaceName;
   const form = type && { questions: questionsOf(type), consent: null };
 
+  const focusRefused = useFocusRefused(sending, () => (form ? firstInvalid(idPrefix, form, errors) : null));
   const show = (next: Record<string, string>) => {
     setErrors(next);
-    // After the messages are in the page, so that a screen reader reads the field with its error.
-    if (form) requestAnimationFrame(() => firstInvalid(idPrefix, form, next)?.focus());
+    focusRefused();
   };
   const send = async () => {
     if (busy.current || !type || !startsAt || !zone) return;

@@ -9,6 +9,7 @@ import { TableSkeleton, TextSkeleton } from "../../components/shared/skeletons";
 import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { useFocusRefused } from "../../lib/focus";
 import { useFields, type FieldDescriptor } from "../analytics/public";
 import { useOwnerOptions } from "../customers/public";
 import { formatDay } from "../engagement/public";
@@ -135,9 +136,10 @@ function Editor({ state, fields, zone, stale }: { state: ScoringModelState; fiel
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const focusRefused = useFocusRefused(busy, () => document.querySelector<HTMLElement>('#scoring-editor [aria-invalid="true"], #scoring-editor [data-problem]'));
   const refuse = (found: ScoringErrors) => {
     setErrors(found);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('#scoring-editor [aria-invalid="true"], #scoring-editor [data-problem]')?.focus());
+    focusRefused();
   };
   /** The model as typed, or null after marking what is wrong with it. */
   const checked = () => {

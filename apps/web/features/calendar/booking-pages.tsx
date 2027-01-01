@@ -10,6 +10,7 @@ import { SelectField } from "../../components/shared/select-field";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
+import { useFocusRefused } from "../../lib/focus";
 import { ApiFailure, failureMessage, failureReference, failureScope, useSession } from "../tenancy/public";
 import type { BookingPage } from "./api";
 import { draftOf, newType, readDraft, type Ask, type TypeDraft } from "./booking-form";
@@ -157,10 +158,10 @@ function BookingPageForm({ workspaceId, owner, onClose, onSaved }: { workspaceId
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
+  const focusRefused = useFocusRefused(save.isPending, () => document.querySelector<HTMLElement>("#booking-page-form [aria-invalid=true]"));
   const show = (next: Record<string, string>) => {
     setErrors(next);
-    // After the messages are in the page, so that a screen reader reads the field with its error.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("#booking-page-form [aria-invalid=true]")?.focus());
+    focusRefused();
   };
   const changeType = (key: number, change: Partial<TypeDraft>) => {
     setDraft((current) => ({ ...current, types: current.types.map((type) => (type.key === key ? { ...type, ...change } : type)) }));

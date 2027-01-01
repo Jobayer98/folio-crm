@@ -22,6 +22,7 @@ import { Input } from "../../components/ui/input";
 import { Switch } from "../../components/ui/switch";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/cn";
+import { useFocusRefused } from "../../lib/focus";
 import { isRecordId } from "../../lib/record-id";
 import { type CustomField, useCustomFields, usePickList } from "../customization/public";
 import { formatDay } from "../engagement/public";
@@ -155,9 +156,10 @@ function Builder({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const focusRefused = useFocusRefused(save.isPending, () => document.querySelector<HTMLElement>('#form-builder [aria-invalid="true"], #form-builder [data-problem]'));
   const refuse = (found: Record<string, string>) => {
     setErrors(found);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('#form-builder [aria-invalid="true"], #form-builder [data-problem]')?.focus());
+    focusRefused();
   };
   const submit = () => {
     const result = definitionOf(draft);

@@ -15,6 +15,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
+import { useFocusRefused } from "../../lib/focus";
 import { isRecordId } from "../../lib/record-id";
 import { ConditionEditor, describeFilter, parseFilter, useFields, type FieldDescriptor, type FilterGroup } from "../analytics/public";
 import { companyChoice } from "../customers/public";
@@ -196,9 +197,10 @@ function Builder({ rule, copy, zone, canManage }: { rule: Rule | null; copy: Rul
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const focusRefused = useFocusRefused(busy, () => document.querySelector<HTMLElement>('#rule-builder [aria-invalid="true"], #rule-builder [data-problem]'));
   const refuse = (found: Errors) => {
     setErrors(found);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('#rule-builder [aria-invalid="true"], #rule-builder [data-problem]')?.focus());
+    focusRefused();
   };
   const refuseFailure = (failure: unknown) => {
     if (failure instanceof ApiFailure && failure.code === "RULE_INVALID") refuse(failure.details);
