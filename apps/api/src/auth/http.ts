@@ -65,6 +65,10 @@ export class AuthRequests {
   async loginAccount(res: Response, email: string) {
     await this.limit(res, "login-account", `auth:account:${createHash("sha256").update(email).digest("hex")}`, 10);
   }
+  /** Commands about the caller's own second step, which a stolen session must not be able to guess its way through. */
+  async mfaAccount(res: Response, userId: string) {
+    await this.limit(res, "mfa-account", `auth:mfa:account:${userId}`, 10);
+  }
   async recoveryAccount(res: Response, action: "forgot" | "reset", account: string) {
     const key = createHash("sha256").update(account).digest("hex");
     await this.limit(res, `${action}-account`, `auth:${action}:account:${key}`, 5, 3600);

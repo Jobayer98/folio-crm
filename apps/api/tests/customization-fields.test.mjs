@@ -243,9 +243,9 @@ test("TC-CFG-002 custom field definitions", async (t) => {
     assert.deepEqual(field.options.map((o) => o.key), ["BOX", "BAG", "CRATE"]);
     const rows = (await admin.query("select changes from audit_logs where entity_id = $1 and action = 'option.added'", [setId])).rows;
     assert.equal(rows[0].changes.set, "FIELD");
-    // Field sets are not system pick lists.
+    // Field sets are not system pick lists: lead source, lost reason and ticket category are.
     const sets = await call("GET", "/api/v1/workspaces/{workspaceId}/option-sets", { path: at("/api/v1/workspaces/{workspaceId}/option-sets"), as: rep });
-    assert.deepEqual(sets.body.data.map((s) => s.kind), ["SYSTEM", "SYSTEM"]);
+    assert.deepEqual(sets.body.data.map((s) => s.kind), ["SYSTEM", "SYSTEM", "SYSTEM"]);
   });
 
   await t.test("Managers and Reps read but never change fields", async () => {

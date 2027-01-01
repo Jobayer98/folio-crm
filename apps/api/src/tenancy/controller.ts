@@ -27,6 +27,7 @@ import {
   requestErasureInput,
   updateMembershipInput,
   updateWorkspaceInput,
+  workspaceMfaPolicyInput,
 } from "@folio/contracts/tenancy";
 import type { Request, Response } from "express";
 import { RequestAuthentication } from "../auth/public.js";
@@ -41,10 +42,13 @@ import {
   UpdateMembershipInput,
   UpdateWorkspaceInput,
   WorkspaceListResponse,
+  WorkspaceMfaPolicyInput,
+  WorkspaceMfaPolicyResponse,
   WorkspaceResponse,
   WorkspaceSuspensionResponse,
 } from "./types.js";
 import { Erasure } from "./erasure.js";
+import { MfaPolicy } from "./mfa-policy.js";
 import { Memberships } from "./memberships.js";
 import { RequirePermission, WorksWhenLocked, WorksWhileSuspended, actorOf } from "./pipeline.js";
 import { errors, invalid, noQuery } from "../platform/public.js";
@@ -85,6 +89,7 @@ export class TenancyController {
     @Inject(Workspaces) private readonly workspaces: Workspaces,
     @Inject(Memberships) private readonly memberships: Memberships,
     @Inject(Erasure) private readonly erasure: Erasure,
+    @Inject(MfaPolicy) private readonly mfaPolicy: MfaPolicy,
     @Inject(Suspensions) private readonly suspensions: Suspensions,
     @Inject(Entitlements) private readonly entitlements: Entitlements,
   ) {}
@@ -151,6 +156,35 @@ export class TenancyController {
     const input = updateWorkspaceInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.workspaces.update(actorOf(req), input.data);
+  }
+
+  @Get(":workspaceId/settings")
+  @RequirePermission("workspace.mfa.manage")
+  @read()
+  @inWorkspace()
+  @ApiOperation({ operationId: "getWorkspaceMfaPolicy", summary: "Read whether members need two-step sign-in, and who has none" })
+  @ApiOkResponse({ type: WorkspaceMfaPolicyResponse })
+  @ApiForbiddenResponse({ type: ApiError })
+  @ApiNotFoundResponse({ type: ApiError })
+  async getMfaPolicy(@Req() req: Request): Promise<WorkspaceMfaPolicyResponse> {
+    noQuery(req);
+    return this.mfaPolicy.get(actorOf(req));
+  }
+
+  @Patch(":workspaceId/settings")
+  @RequirePermission("workspace.mfa.manage")
+  @HttpCode(200)
+  @command()
+  @inWorkspace()
+  @ApiOperation({ operationId: "setWorkspaceMfaPolicy", summary: "Require two-step sign-in of every member, or stop requiring it" })
+  @ApiBody({ type: WorkspaceMfaPolicyInput })
+  @ApiOkResponse({ type: WorkspaceMfaPolicyResponse })
+  @errors(402)
+  @ApiNotFoundResponse({ type: ApiError })
+  async setMfaPolicy(@Req() req: Request): Promise<WorkspaceMfaPolicyResponse> {
+    const input = workspaceMfaPolicyInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.mfaPolicy.set(actorOf(req), input.data);
   }
 
   @Get(":workspaceId/me")

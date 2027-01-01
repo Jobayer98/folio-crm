@@ -89,6 +89,10 @@ export const updateWorkspaceInput = z
   .refine((input) => Object.keys(input).length > 1, { message: "Change at least one setting.", path: ["body"] });
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceInput>;
 
+/** `setWorkspaceMfaPolicy`: whether every member needs two-step sign-in (BR-IDN-011). */
+export const workspaceMfaPolicyInput = z.strictObject({ requireMfa: z.boolean("Choose on or off.") });
+export type WorkspaceMfaPolicyInput = z.infer<typeof workspaceMfaPolicyInput>;
+
 /** `Idempotency-Key` header: 1–64 characters from `[A-Za-z0-9_-]`. */
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
@@ -328,6 +332,11 @@ export const grantablePermissions = [
   { permission: "conversations.reply", scoped: false },
   { permission: "mailbox.connect", scoped: false },
   { permission: "templates.manage", scoped: false },
+  { permission: "meetings.read", scoped: false },
+  { permission: "meetings.write", scoped: false },
+  { permission: "tickets.read", scoped: false },
+  { permission: "tickets.write", scoped: false },
+  { permission: "booking-pages.manage", scoped: false },
 ] as const;
 export type GrantablePermission = (typeof grantablePermissions)[number]["permission"];
 const scopedPermissions: ReadonlySet<string> = new Set(grantablePermissions.filter((p) => p.scoped).map((p) => p.permission));
@@ -354,7 +363,7 @@ const customRoleDescription = z
  */
 const grant = z
   .strictObject({
-    permission: z.string().regex(/^[a-z]+([.][a-z]+)+$/, "Choose a permission.").max(60),
+    permission: z.string().regex(/^[a-z]+(-[a-z]+)*([.][a-z]+)+$/, "Choose a permission.").max(60),
     scope: z.enum(grantScopes).nullable(),
   })
   .refine((g) => !isGrantable(g.permission) || isScopedPermission(g.permission) === (g.scope !== null), {

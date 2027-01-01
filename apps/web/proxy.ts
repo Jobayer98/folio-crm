@@ -50,7 +50,7 @@ async function page(request: NextRequest) {
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (!pathname.startsWith("/api/") && !/^\/public\/(forms|quotes)\//.test(pathname)) return page(request);
+  if (!pathname.startsWith("/api/") && !/^\/public\/(forms|quotes|booking-pages|bookings)\//.test(pathname)) return page(request);
   return NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()));
 }
 
@@ -68,6 +68,7 @@ export const config = {
     "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
     "/api/v1/auth/me",
+    "/api/v1/auth/mfa/:path*",
     "/api/v1/workspaces",
     "/api/v1/workspaces/:path*",
     "/api/v1/oauth/:path*",

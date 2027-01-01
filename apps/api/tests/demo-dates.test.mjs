@@ -139,4 +139,49 @@ test("the demo's dates are spread over the past weeks, and nobody else's", async
     assert.deepEqual(await historyOf(), history);
     assert.deepEqual(await dealsOf(other.id), untouched);
   });
+
+  await t.test("meetings come back on the same weekday and hour; tickets move, but never one with a missed target", async () => {
+    const [member] = demo.memberships;
+    const meeting = (title, days, status = "SCHEDULED") =>
+      one(
+        `insert into meetings (workspace_id, title, starts_at, ends_at, time_zone, status, organizer_membership_id, remind_at)
+         values ($1, $2, date_trunc('hour', now()) + $3 * interval '1 day', date_trunc('hour', now()) + $3 * interval '1 day' + interval '45 minutes', 'UTC', $4, $5, date_trunc('hour', now()) + $3 * interval '1 day')`,
+        [demo.id, title, days, status, member],
+      );
+    for (const args of [["Long past", -17, "COMPLETED"], ["Very long past", -75, "NO_SHOW"], ["Just over", -2], ["Coming", 4], ["Called off", -30, "CANCELED"]]) await meeting(...args);
+    const [{ id: person }] = await read("select id from contacts where workspace_id = $1 limit 1");
+    const ticket = (number, missed) =>
+      one(
+        `insert into tickets (workspace_id, number, subject, requester_contact_id, status, created_at, first_response_target_minutes, first_response_running_since, first_response_due_at, first_response_breached_at)
+         values ($1, $2, 'Help', $3, 'NEW', now() - interval '5 days', 60, now() - interval '5 days', now() + interval '1 day', $4)`,
+        [demo.id, number, person, missed ? new Date(Date.now() - DAY) : null],
+      );
+    await ticket(1, false);
+    await ticket(2, true);
+    const meetings = async () => new Map((await read("select title, starts_at, ends_at, status, remind_at, reminder_done_at from meetings where workspace_id = $1")).map((row) => [row.title, row]));
+    const tickets = () => read("select created_at, first_response_due_at, first_response_breached_at from tickets where workspace_id = $1 order by number");
+    const [before, [moving, missed]] = [await meetings(), await tickets()];
+    await admin.query("update activities set created_at = created_at - interval '2 days' where workspace_id = $1", [demo.id]);
+
+    const { code, text } = await run();
+    assert.equal(code, 0, text);
+    assert.match(text, /moved forward by 2 days/);
+    const after = await meetings();
+    for (const title of ["Long past", "Very long past"]) {
+      const [then, now] = [before.get(title), after.get(title)];
+      const moved = (now.starts_at - then.starts_at) / DAY;
+      // A clock change in between moves the instant by an hour, not the hour people see.
+      assert.equal(Math.round(moved) % 28, 0, title);
+      assert.ok(now.ends_at > Date.now() - 14 * DAY && now.ends_at < Date.now() + 15 * DAY, title);
+      assert.equal(now.ends_at - now.starts_at, 45 * 60_000);
+      assert.equal(now.status, now.ends_at < Date.now() - DAY / 2 ? "COMPLETED" : "SCHEDULED");
+      assert.ok(now.reminder_done_at && !now.remind_at, "nobody is reminded of it");
+    }
+    assert.equal(after.get("Just over").status, "COMPLETED");
+    for (const title of ["Coming", "Called off"]) assert.deepEqual(after.get(title), before.get(title));
+    const [moved, kept] = await tickets();
+    assert.equal(moved.created_at - moving.created_at, 2 * DAY);
+    assert.equal(moved.first_response_due_at - moving.first_response_due_at, 2 * DAY);
+    assert.deepEqual(kept, missed);
+  });
 });

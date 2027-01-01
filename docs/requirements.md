@@ -68,6 +68,8 @@ All dates use the workspace timezone, as half-open ranges [start, end) converted
 | Sales cycle | Average time from deal creation to its current win |
 | Weighted forecast | Sum of open amount × stage probability. A current snapshot |
 | Stage duration | Time between consecutive deal-history entries that change the stage (`CREATED`, `STAGE_CHANGED`, `WON`, `LOST`, `REOPENED`). Repeated visits count separately. The current visit ends at the report time. Scope is the deals the user may see now |
+| Team report | Leads, deals, activities, tasks and first response for each member in a period ([Analytics](modules/analytics/specification.md)) |
+| Support report | Tickets created in the period, as they stand now: count, times, and targets met ÷ (met + missed) ([Support](modules/support/specification.md)) |
 
 Reports reflect current state: a reopened deal drops out of won/lost totals until it closes again, so past period totals can change. Immutable historical reporting would be a separate metric (decision D05).
 

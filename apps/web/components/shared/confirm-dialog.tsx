@@ -14,23 +14,29 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Cancel",
   pendingLabel,
   pending,
   error,
   onConfirm,
   returnFocusTo,
+  tone = "danger",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  /** Where the action itself is a cancellation, "Cancel" would say both. */
+  cancelLabel?: string;
   pendingLabel: string;
   pending: boolean;
   error?: { message: string; requestId?: string | undefined } | null;
   onConfirm: () => void;
   /** Where focus goes on close when the opener no longer exists, such as a menu item. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** `primary` for a step that gives something and takes nothing away. */
+  tone?: "danger" | "primary";
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -47,11 +53,11 @@ export function ConfirmDialog({
         {error && <ErrorState message={error.message} requestId={error.requestId} />}
         <DialogFooter>
           <DialogClose asChild>
-            <Button disabled={pending} autoFocus>
-              Cancel
+            <Button disabled={pending}>
+              {cancelLabel}
             </Button>
           </DialogClose>
-          <Button variant="danger" pending={pending} pendingLabel={pendingLabel} onClick={onConfirm}>
+          <Button variant={tone} pending={pending} pendingLabel={pendingLabel} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DialogFooter>

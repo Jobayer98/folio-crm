@@ -11,3 +11,12 @@ export interface ConnectionAttentionPayloadV1 {
 export async function connectionAttention(tx: Transaction, payload: ConnectionAttentionPayloadV1) {
   await outbox.add(tx, { ...connectionAttentionEvent, payload: { ...payload }, actorMembershipId: null });
 }
+
+/** EVT-integrations.webhook-paused.v1: deliveries to a webhook kept failing, so Folio stopped them until an Owner or Admin resumes it. */
+export const webhookPausedEvent = { type: "integrations.webhook-paused", version: 1 } as const;
+export interface WebhookPausedPayloadV1 {
+  webhookId: string;
+}
+export async function webhookPaused(tx: Transaction, payload: WebhookPausedPayloadV1) {
+  await outbox.add(tx, { ...webhookPausedEvent, payload: { ...payload }, actorMembershipId: null });
+}

@@ -119,7 +119,7 @@ test("TC-ACQ-011 the Lead sources report in Chromium", async (t) => {
     await panel("Leads by source").waitFor();
   });
 
-  await t.test("a role that reads leads but not deals gets this report alone", async () => {
+  await t.test("a role that reads leads but not deals gets no deal report", async () => {
     const membership = `**/api/v1/workspaces/${ws.id}/me`;
     let limited = false;
     await page.route(membership, async (route) => {
@@ -132,7 +132,7 @@ test("TC-ACQ-011 the Lead sources report in Chromium", async (t) => {
     await page.goto(base);
     await page.getByRole("tab", { name: "Lead sources", selected: true }).waitFor();
     assert.ok(limited);
-    assert.equal(await page.getByRole("tab").count(), 1);
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Lead sources", "Team", "Support"], "the reports that need no deals");
     await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Reports" }).waitFor();
     await page.unroute(membership);
   });

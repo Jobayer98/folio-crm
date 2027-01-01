@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { choose } from "./combobox.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -53,7 +54,6 @@ test("workspace setup steps in Chromium", async (t) => {
   const snap = async (page, name) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
   const count = async (sql, id) => Number((await admin.query(sql, [id])).rows[0].count);
   const heading = (page, name) => page.getByRole("heading", { level: 1, name });
-  const focused = (locator) => locator.evaluate((el) => document.activeElement === el);
   async function createWorkspace(page, name) {
     await page.goto(`${web.origin}/onboarding`);
     await page.getByLabel("Workspace name").fill(name);
@@ -72,7 +72,7 @@ test("workspace setup steps in Chromium", async (t) => {
     const { page, user } = await signedIn("sam.setup@example.test");
     await createWorkspace(page, "Northwind Studio");
     await heading(page, "How do you sell?").waitFor();
-    assert.ok(await focused(heading(page, "How do you sell?")), "focus follows the step");
+    assert.ok(await hasFocus(heading(page, "How do you sell?")), "focus follows the step");
     const workspace = (await admin.query("select id from workspaces where created_by_user_id = $1", [user])).rows[0].id;
     await fits(page, "setup-pipeline");
 

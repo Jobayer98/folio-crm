@@ -1,4 +1,4 @@
-import type { Connection, Delivery } from "./api";
+import type { Connection, Delivery, WebhookAttempt } from "./api";
 
 type Tone = "success" | "warning" | "danger" | "neutral" | "outline";
 
@@ -13,12 +13,15 @@ export const statusLabel: Record<Connection["status"], { label: string; tone: To
 export const categoryLabel: Record<string, string> = {
   LEAD_SOURCE: "Lead source",
   MAILBOX: "Mailbox",
+  CALENDAR: "Calendar",
   MESSAGING: "Messaging",
 };
 
 /** What each provider is for, in the list. */
 export const providerHint: Record<string, string> = {
   "custom-webhook": "Your website or your own system",
+  "google-calendar": "Members connect their own in Calendar",
+  "microsoft-calendar": "Members connect their own in Calendar",
 };
 
 /** Plain words for the closed lists of status reasons and error codes; an unknown code is shown as it is. */
@@ -28,7 +31,7 @@ const reasons: Record<string, string> = {
   WORKSPACE_SUSPENDED: "The workspace is suspended, so nothing is received.",
   SUBSCRIBE_FAILED: "Folio could not subscribe to the provider's updates.",
   PROCESSING_FAILED: "Processing a delivery kept failing.",
-  SYNC_FAILED: "Reading the mailbox failed. Folio keeps trying.",
+  SYNC_FAILED: "Syncing with the account failed. Folio keeps trying.",
 };
 export const reasonText = (code: string | null) => (code ? (reasons[code] ?? code) : null);
 
@@ -77,7 +80,7 @@ const deliveryErrors: Record<string, string> = {
   ROUTE_NOT_FOUND: "No connection holds the account it was for.",
   PROCESSING_FAILED: "Processing kept failing. Retry once the cause is fixed.",
   LEAD_NOT_FOUND: "The provider no longer has this lead.",
-  ACCOUNT_NOT_FOUND: "No mailbox in Folio uses this connection.",
+  ACCOUNT_NOT_FOUND: "No mailbox or calendar in Folio uses this connection.",
   // Lead capture's outcomes (Acquisition §11), recorded on the delivery.
   SOURCE_NOT_CONFIGURED: "Lead capture is not set up for this connection.",
   SOURCE_NOT_ACTIVE: "Lead capture was paused or archived when it arrived.",
@@ -100,4 +103,42 @@ export function lastDayText(counts: { received: number; processed: number; rejec
   if (counts.rejected) parts.push(`${counts.rejected} rejected`);
   if (counts.failed) parts.push(`${counts.failed} failed`);
   return parts.join(" · ");
+}
+
+/** The events of outbound webhooks as people say them; the receiver sees their codes. */
+export const webhookEventLabel: Record<WebhookAttempt["event"], string> = {
+  "lead.created": "Lead created",
+  "lead.converted": "Lead converted",
+  "contact.created": "Contact created",
+  "deal.created": "Deal created",
+  "deal.stage-changed": "Deal stage changed",
+  "deal.won": "Deal won",
+  "deal.lost": "Deal lost",
+  "ticket.created": "Ticket created",
+  "meeting.booked": "Meeting booked",
+  "invoice.paid": "Invoice paid",
+  "webhook.test": "Test",
+};
+
+export const attemptStatus: Record<WebhookAttempt["status"], { label: string; tone: Tone }> = {
+  PENDING: { label: "Waiting", tone: "neutral" },
+  DELIVERED: { label: "Delivered", tone: "success" },
+  FAILED: { label: "Failed", tone: "danger" },
+};
+
+/** Why an attempt failed, in plain words; an unknown code is shown as it is. */
+const attemptErrors: Record<string, string> = {
+  REFUSED: "The address did not accept it",
+  REDIRECTED: "The address redirects, and Folio follows no redirect. Use the final address",
+  TIMEOUT: "No answer within 10 seconds",
+  UPSTREAM_ERROR: "The address could not be reached",
+  RESPONSE_TOO_LARGE: "The answer was too long",
+  ADDRESS_DENIED: "The address leads to a private system",
+  HOST_NOT_ALLOWED: "The address is not allowed",
+  THROTTLED: "Not sent: the address asked Folio to wait, or it failed several times in a row. Try again shortly",
+};
+export function attemptErrorText(code: string | null, statusCode: number | null) {
+  if (!code) return null;
+  const text = attemptErrors[code] ?? code;
+  return statusCode ? `${text} (HTTP ${statusCode})` : text;
 }

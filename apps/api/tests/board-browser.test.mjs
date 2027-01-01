@@ -106,7 +106,6 @@ test("TC-SAL-008 the deal board in Chromium", async (t) => {
   const titles = async (name) => (await cards(name).allTextContents()).map((s) => s.trim());
   const announced = (text) => page.locator('p[role="status"][aria-live="polite"]').filter({ hasText: text }).waitFor();
   const grip = (title) => page.getByRole("button", { name: `Reorder ${title}`, exact: true });
-  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
 
   // Columns: the Open stages in order, then Won and Lost; counts, totals and probabilities from the server.
   assert.deepEqual(await region.getByRole("heading", { level: 2 }).allTextContents(), ["New", "Proposal", "Negotiation", "Won", "Lost"]);
@@ -125,16 +124,16 @@ test("TC-SAL-008 the deal board in Chromium", async (t) => {
   await page.keyboard.press("ArrowDown");
   await announced("Alpha moved to New, position 2 of 4.");
   assert.deepEqual(await order(stageId("New")), ["Bravo", "Alpha", xss, "Rae's deal"]);
-  assert.equal(await focused(), "Reorder Alpha");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Reorder Alpha");
   await page.keyboard.press("ArrowUp");
   await announced("Alpha moved to New, position 1 of 4.");
-  assert.equal(await focused(), "Reorder Alpha");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Reorder Alpha");
   await page.keyboard.press("ArrowUp");
   await announced("Alpha can't move further that way.");
   await page.keyboard.press("ArrowRight");
   await announced("Alpha moved to Proposal, position 1 of 1.");
   assert.deepEqual(await order(stageId("Proposal")), ["Alpha"]);
-  assert.equal(await focused(), "Reorder Alpha", "focus follows the card into its new column");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Reorder Alpha");
   assert.deepEqual(await kinds(alpha.id), ["CREATED", "STAGE_CHANGED"], "reordering writes no history; the stage move does");
   await column("Proposal").getByText("Total €1,000.00").waitFor();
   await column("New").getByText("Total €2,800.50").waitFor();

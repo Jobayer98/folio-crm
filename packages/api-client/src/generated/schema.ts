@@ -3172,6 +3172,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List requests for access to a business
+         * @description `state` takes several values, separated by commas. The search looks at number, business and who asked.
+         */
+        get: operations["listAccessRequests"];
+        put?: never;
+        /**
+         * Ask the Owners of a business for access
+         * @description Opens nothing by itself: an Owner of the business decides in the CRM (BR-OPS-040). Each of them gets an email. Without an answer the request lapses after 7 days. A ticket must be one of the same business. 409 ACCESS_ALREADY_REQUESTED while the caller's last request for this business waits, BUSINESS_NOT_FOUND when it is gone or about to be erased.
+         */
+        post: operations["requestAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a request for access, its decision and what was opened
+         * @description The latest 50 views are named; all are counted.
+         */
+        get: operations["getAccessRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a request that nobody has answered
+         * @description 409 ACCESS_NOT_PENDING once it was answered, withdrawn or has lapsed.
+         */
+        post: operations["withdrawAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End access before its time is over
+         * @description 409 ACCESS_NOT_ACTIVE when it is not open.
+         */
+        post: operations["endAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/access-requests/{accessRequestId}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open one approved scope
+         * @description Read only. The view is recorded before anything is read, in the operator log and in the list that the Owner sees (BR-OPS-041). 403 ACCESS_NOT_YOURS for anybody but who asked, ACCESS_NOT_OPEN before the approval and after the end, SCOPE_NOT_APPROVED for another scope. Exactly one of the four parts is in the answer. None holds leads, deals, contacts, companies, activities, files or conversations.
+         */
+        post: operations["viewWithAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/webhook-deliveries": {
         parameters: {
             query?: never;
@@ -3383,7 +3487,7 @@ export interface paths {
         put?: never;
         /**
          * Authenticate a verified account
-         * @description Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. Reject query parameters.
+         * @description Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. With two-step sign-in on, the right password answers 202 with a challenge for verifyMfaChallenge and sets no session cookie. Reject query parameters.
          */
         post: operations["login"];
         delete?: never;
@@ -3512,6 +3616,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether two-step sign-in is on
+         * @description Read of the signed-in account. Says how many recovery codes are left, never the codes or the key. Reject query parameters.
+         */
+        get: operations["getMfaStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a key for an authenticator app
+         * @description Makes a new key and replaces one that was not confirmed. Two-step sign-in stays off until confirmMfaSetup. 409 MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["startMfaSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn two-step sign-in on with a first code
+         * @description Accepts a current code of the new key, turns two-step sign-in on and answers 10 recovery codes, which are never shown again. A wrong code is 403 INVALID_CODE. 409 MFA_NOT_STARTED without a key, MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["confirmMfaSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a sign-in with a code
+         * @description Public global command, the second step after login answered 202. Send exactly one of code and recoveryCode. Success starts a session like login. A wrong code is 401 INVALID_CODE with details.attemptsLeft; the fifth ends the challenge. An unknown, expired or ended challenge is 401 MFA_CHALLENGE_OVER, and signing in starts again with the password. Wrong codes count as failed sign-ins. A recovery code works once, and its use is told to the account by email. Shares the limits of login. Requires configured Origin and CSRF proof. Reject query parameters.
+         */
+        post: operations["verifyMfaChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn two-step sign-in off
+         * @description Needs a current code from the authenticator; anything else is 403 INVALID_CODE. Removes the key and the recovery codes and ends every other session of the account. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["disableMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the recovery codes
+         * @description Needs a current code from the authenticator; anything else is 403 INVALID_CODE. The earlier recovery codes stop working and every other session of the account ends. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -3558,6 +3782,30 @@ export interface paths {
          * @description Workspace-scoped command. Requires workspace.settings.update (Owner and Admin; other roles get 403), the configured Origin and CSRF proof. Optimistic concurrency on expectedVersion: a stale version returns 409 VERSION_CONFLICT and changes nothing. Changing the currency after it is locked returns 409 CURRENCY_LOCKED; sending the current currency is allowed. An omitted field is unchanged and null clears defaultPhoneRegion; a request that changes nothing returns the settings without a new version or audit entry. Changes are audited as workspace.updated. Hidden workspaces return 404. JSON only, no query parameters.
          */
         patch: operations["updateWorkspace"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether members need two-step sign-in, and who has none
+         * @description Requires workspace.mfa.manage (Owner only; other roles get 403). Answers whether the workspace requires two-step sign-in, whether the caller has it, and the names of active members who don't (BR-IDN-011). Reject query parameters.
+         */
+        get: operations["getWorkspaceMfaPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Require two-step sign-in of every member, or stop requiring it
+         * @description Workspace-scoped command. Requires workspace.mfa.manage (Owner only; other roles get 403), the configured Origin and CSRF proof. While it is required, every route of the workspace answers 403 MFA_SETUP_REQUIRED to a member without two-step sign-in, from their next request; other workspaces and API keys are unaffected (BR-IDN-011). Turning it on returns 409 OWNER_MFA_NEEDED while the caller has no two-step sign-in, and 409 DEMO_MEMBER while the shared demo account is a member. Setting the current value changes nothing. Audited as workspace.mfa-required-changed. JSON only, no query parameters.
+         */
+        patch: operations["setWorkspaceMfaPolicy"];
         trace?: never;
     };
     "/api/v1/workspaces/{workspaceId}/suspension": {
@@ -5680,6 +5928,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare the members' work for a period
+         * @description Workspace-scoped read for leads.read or deals.read. One row per member: Owners and Admins get every member, a Manager themself and the members of the teams they manage, a Rep only themself, and a custom role the members its read scopes reach. teamId keeps only that team's members; an unknown team is 404. A deactivated member is listed only with figures in the period. leads.assigned counts the active leads whose owner became the member in the period, each once; converted those converted in the period by the member who owned them; conversionRate is the share of the assigned leads the member has converted by now. deals.won, wonValue, lost and winRate cover active deals closed in the period, by current owner. activities are those the member logged, by when they happened, without archived ones and those of automation rules. tasks.completed were completed in the period; overdue were open past their due time when the period ended, or are now while it is still going on. medianFirstResponseMinutes is the median time from a conversation's first incoming message to the first answer, for conversations the member answered first in the period. For Owners and Admins every record counts; for anyone else only those they can see now, so no figure reveals a hidden one. leads, deals, activities and tasks are null for a viewer who may not read that kind of record; a share or median without any case is null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getTeamReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/reports/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read ticket volume, response times and targets met for a period
+         * @description Workspace-scoped read for tickets.read. Covers the tickets created in the period that the viewer can see now: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. totals covers them all, byPriority every priority, the most urgent first, and byAssignee everyone who has one of them now, the most tickets first and the unassigned ones last. tickets counts them. In firstResponse, count is the tickets a member has replied to and medianMinutes the median time from the ticket's creation to that reply; in resolution, count is the tickets resolved or closed now and medianMinutes the median time from creation to resolution. Both are time as it passed, nights and weekends included. met and missed count the targets that are decided, in business hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. A recorded miss counts also after the ticket moved to a priority without a target. metRate is met divided by met plus missed, and slaMetRate the same over both targets. A median or rate without any case is null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getSupportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/audit": {
         parameters: {
             query?: never;
@@ -5838,6 +6126,114 @@ export interface paths {
          * @description Workspace-scoped command for integrations.manage (Owner and Admin). The key authenticates nothing from now on and cannot be restored. Revoking a revoked key changes nothing and returns it. Audited as api-key.revoked. Requires the configured Origin and CSRF proof. No body.
          */
         post: operations["revokeApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the workspace's webhooks, newest first
+         * @description Workspace-scoped read for integrations.manage (Owner and Admin): an address often gives access by itself. Not paged, because a workspace has at most limit webhooks. availableEvents are the events this server can send now. Never returns a signing secret.
+         */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Create a webhook; its signing secret is shown once
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). url is a public https address on the standard port, by domain name, without a user name, password or fragment; a name that leads to a private system or nowhere is 400 INVALID_INPUT. events holds at least one of availableEvents. A workspace has at most 10 webhooks (409 WEBHOOK_LIMIT), or its plan's number (402 PLAN_LIMIT). Folio sends events that happen from now on, each signed with the secret in Folio-Signature: t=unix seconds,v1=hex HMAC-SHA256 of "t.body". A repeat with the same Idempotency-Key returns the webhook with signingSecret null. Audited as webhook.created with the host only. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a webhook with its log; it stops at once
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Removes the webhook, its secret, its log and what still waits; it cannot be undone. Also possible while the workspace is locked. Audited as webhook.deleted. Requires the configured Origin and CSRF proof. No body.
+         */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a webhook's address or events
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Send url, events or both, under the rules of createWebhook; events is the whole new list. What still waits goes to the new address. The secret does not change. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.updated. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateWebhook"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a signed test message now and return how it went
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Sends one webhook.test message about no record, also to a paused webhook, and waits for the answer. A refusal by the address is a 200 with delivered false. It is in the log and does not count as a failure. 10 tests in 10 minutes for each member. Requires the configured Origin and CSRF proof. No body.
+         */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a paused webhook again, from its oldest undelivered event
+         * @description Workspace-scoped command for integrations.manage (Owner and Admin). Everything undelivered of the last 30 days is sent now, each record's events in order. A webhook that is not paused is 409 WEBHOOK_NOT_PAUSED; a stale expectedVersion is 409 VERSION_CONFLICT. Audited as webhook.resumed. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["resumeWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a webhook's delivery attempts of the last 30 days, newest first
+         * @description Workspace-scoped read for integrations.manage (Owner and Admin). One entry for each attempt, and a PENDING one for the next attempt of an event. Never the message itself. A record's name is the current one and only for a reader who can see the record. nextCursor continues the same filter and is null on the last page; a cursor of another workspace, webhook or filter is 400. A webhook of another workspace is 404.
+         */
+        get: operations["listWebhookAttempts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6077,7 +6473,7 @@ export interface paths {
         };
         /**
          * List the workspace's pick lists with their options
-         * @description Workspace-scoped read for any active member. Returns the system pick lists (lead sources and lifecycle stages), each created with its starting options on first use, options in their order. Archived options are included only with includeArchived=true, marked archived.
+         * @description Workspace-scoped read for any active member. Returns the system pick lists (lead sources, lifecycle stages and ticket categories), each created with its starting options on first use, options in their order. Archived options are included only with includeArchived=true, marked archived.
          */
         get: operations["listOptionSets"];
         put?: never;
@@ -6915,7 +7311,7 @@ export interface paths {
         put?: never;
         /**
          * Export a list as CSV: up to 5,000 rows in the response, more as a stored file
-         * @description Workspace-scoped command for data.export (Owner, Admin, Manager) and the list's read permission. The rows are the list's own query as the member (its filter or saved view, text search, archived rule and sort) joined with AND to the workspace and visibility conditions; the owner refuses a filter it cannot use with 400 INVALID_FILTER. Columns are 1 to 50 fields of the list's metadata, in order; another is 400 COLUMN_NOT_ALLOWED. More rows than the configured limit is 400 EXPORT_TOO_LARGE; more exports per member per hour than configured is 429. Up to 5,000 rows are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the background and kept for the configured days (202). Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.
+         * @description Workspace-scoped command for data.export (Owner, Admin, Manager) and the list's read permission. The rows are the list's own query as the member (its filter or saved view, text search, archived rule and sort) joined with AND to the workspace and visibility conditions; the owner refuses a filter it cannot use with 400 INVALID_FILTER. Columns are 1 to 50 fields of the list's metadata, in order; another is 400 COLUMN_NOT_ALLOWED. More rows than the configured limit is 400 EXPORT_TOO_LARGE; more exports per member per hour than configured is 429. Up to 5,000 rows are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the background and kept for the configured days (202). TEAM_REPORT exports the team report instead of a list: it needs report, and takes no filter, search, archived rule, sort or view; its columns are the report's figures the member may read. Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.
          */
         post: operations["createExport"];
         delete?: never;
@@ -7126,6 +7522,86 @@ export interface paths {
          * @description Repeating it changes nothing.
          */
         post: operations["solveSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folio's requests for access to the workspace
+         * @description Requires support.access.decide (Owner only; other roles get 403). `open` has those that wait or are active, on every page; `data` the earlier ones, newest first, in cursor pages of 25 by default. Also works while the workspace is read-only or suspended.
+         */
+        get: operations["listSupportAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let the operator who asked read the named scopes
+         * @description Requires support.access.decide (Owner only). The time starts now. 409 ACCESS_NOT_PENDING when it was withdrawn, answered or has lapsed.
+         */
+        post: operations["approveSupportAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a request for access
+         * @description Requires support.access.decide (Owner only). The note is for whoever asked. 409 ACCESS_NOT_PENDING when it was withdrawn, answered or has lapsed.
+         */
+        post: operations["denySupportAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Folio's access now
+         * @description Requires support.access.decide (Owner only). The operator's next request is refused. 409 ACCESS_NOT_ACTIVE when it is not open.
+         */
+        post: operations["endSupportAccess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8172,6 +8648,158 @@ export interface paths {
         patch: operations["updateTarget"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tickets the caller can see
+         * @description Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. timeLeft puts the ticket whose next running target is due first on top, so one past its target comes before one with time left; tickets without a running target come last, newest first. A cursor is valid only for the same workspace, filters and sort.
+         */
+        get: operations["listTickets"];
+        put?: never;
+        /**
+         * Create a ticket for a contact
+         * @description Workspace-scoped command for tickets.write. A subject and a requester are required; the requester is a contact the caller can see (404 otherwise) and is not archived (409 CONTACT_ARCHIVED). The company is the contact's. priority defaults to NORMAL. An inactive assignee is 400 INACTIVE_MEMBER. With an assignee the ticket starts as Open, otherwise as New. The answer shows the new ticket even if the caller cannot see it afterwards. Audited as ticket.created. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a ticket with its history
+         * @description Workspace-scoped read for tickets.read. A ticket the caller cannot see answers 404, like a missing one. The history has the latest 200 changes, newest first. No query parameters.
+         */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change, assign or move a ticket
+         * @description Workspace-scoped command for tickets.write on a ticket the caller can see. Assignment comes first: a New ticket that gets an assignee becomes Open. Then the status: Open and Pending change into each other or to Resolved, and Resolved to Closed; anything else is 409 INVALID_TRANSITION. A Closed ticket no longer changes (409 TICKET_CLOSED). A stale expectedVersion is 409 VERSION_CONFLICT. Values equal to the stored ones change nothing. The answer shows the ticket even if the change takes it out of the caller's view. Audited as ticket.updated, ticket.assigned and ticket.status-changed. Requires the configured Origin and CSRF proof.
+         */
+        patch: operations["updateWorkspaceTicket"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a conversation into a ticket
+         * @description Workspace-scoped command for tickets.write, on a conversation in the caller's scope (404 otherwise). The subject defaults to the conversation's and the requester to its linked contact who last wrote, else the first linked; without either the answer is 400 naming the field. A conversation has one ticket that is not Closed: if there is one already it is answered with 200 and nothing changes, or 409 CONVERSATION_HAS_TICKET when the caller cannot see it. After a Closed ticket the new one points to it. Audited as ticket.created. Requires the configured Origin and CSRF proof.
+         */
+        post: operations["createTicketFromConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether an inbox creates tickets
+         * @description Workspace-scoped read for inboxes.manage (Owner and Admin). An inbox nobody set up answers enabled false and version 0. No query parameters.
+         */
+        get: operations["getInboxTicketSettings"];
+        /**
+         * Let an inbox create a ticket for each new conversation
+         * @description Workspace-scoped command for inboxes.manage. The whole setting. It applies to mail received from when it is turned on; a ticket needs a requester, so a conversation gets its ticket once a contact is linked. expectedVersion is 0 for the first save; a stale one is 409 VERSION_CONFLICT. Audited as inbox.ticket-settings-changed. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveInboxTicketSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the response targets and business hours
+         * @description Workspace-scoped read for sla.manage (Owner and Admin). Nothing is set until somebody saves it: then the targets are null, there are no business days and both versions are 0. No query parameters.
+         */
+        get: operations["getSlaPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the response targets of every priority
+         * @description Workspace-scoped command for sla.manage. All four priorities at once; null is no target. They count for tickets made, or given another priority, from now on, and only while business hours are set. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveSlaPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings/business-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the weekly business hours and closed days
+         * @description Workspace-scoped command for sla.manage. The whole week and all closed days, in the workspace's time zone. Open tickets follow shortly after: the time since a clock last started counts in the new hours. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveBusinessHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/files/usage": {
         parameters: {
             query?: never;
@@ -8280,10 +8908,740 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the meetings of a time range
+         * @description Workspace-scoped read for meetings.read. The meetings that touch the time from `from` up to `to` (at most 45 days) and that the caller, the members named or the members of one team attend. A meeting the caller may not see, because they neither take part nor see its record, only shows as busy time, unless it is canceled. Another member's calendar also needs members.read, and a team's teams.read (403). An unknown team is 404.
+         */
+        get: operations["listMeetings"];
+        put?: never;
+        /**
+         * Schedule a meeting
+         * @description Workspace-scoped command for meetings.write. The caller becomes the organizer. The linked record must exist and be visible to the caller (404 otherwise), and every attendee an active member (400 INACTIVE_MEMBER). With inviteCustomer the linked customer is emailed an invitation with a calendar file; without an address to write to it is 400. Invitations are rate limited. Audited as meeting.scheduled. Requires the configured Origin and CSRF proof. JSON only, no query parameters.
+         */
+        post: operations["createMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a meeting
+         * @description Workspace-scoped read for meetings.read. A meeting the caller may not see is 404.
+         */
+        get: operations["getMeeting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or reschedule a meeting
+         * @description Workspace-scoped command for meetings.write, for everyone who can see the meeting. Only a scheduled meeting changes (409 INVALID_TRANSITION). Optimistic concurrency on expectedVersion: a stale version gets 409 VERSION_CONFLICT with details.currentVersion. A new time plans the reminder again. An invited customer is emailed when the title, time, zone or location changes. Members who are added must be active. Audited as meeting.rescheduled for a new time and meeting.updated for the rest. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["updateMeeting"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/meetings/{meetingId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say how a meeting ended, or cancel it
+         * @description Workspace-scoped command for meetings.write, for everyone who can see the meeting. COMPLETED and NO_SHOW need the meeting to be over (409 MEETING_NOT_OVER); CANCELED works at any time before another outcome. COMPLETED logs one MEETING activity on the linked record. The outcome the meeting already has changes nothing and returns it, whatever the version; any other outcome is then 409 INVALID_TRANSITION. A stale expectedVersion gets 409 VERSION_CONFLICT with details.currentVersion. Canceling emails an invited customer. Audited as meeting.completed, meeting.no-show or meeting.canceled. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["setMeetingOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/members/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's working hours
+         * @description Workspace-scoped read for meetings.read, about the caller only.
+         */
+        get: operations["getAvailability"];
+        /**
+         * Set the caller's working hours
+         * @description Workspace-scoped command for meetings.write, about the caller only. Replaces the whole week. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["setAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's linked calendars and the providers offered
+         * @description Workspace-scoped read for meetings.read, about the caller only: nobody sees another member's linked calendars. providers names what this server offers, and is empty when no calendar provider is set up. Disconnected calendars are left out.
+         */
+        get: operations["listCalendarConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking the caller's calendar
+         * @description Workspace-scoped command for meetings.write, about the caller only. 400 PROVIDER_NOT_AVAILABLE for a provider that is not a configured calendar provider. Returns the provider's consent address with a single-use state bound to the member and session, valid 10 minutes; limited to 10 starts per member per 10 minutes. When the member comes back, the connection and the link are made in one transaction and the member lands on Calendar, Connected calendars. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["startCalendarConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections/{connectionId}/reauthorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start giving access to a linked calendar again
+         * @description Workspace-scoped command for meetings.write. Works as startCalendarConnection, for the account of an existing link; coming back with another account changes nothing. 404 for a calendar that is not the caller's or is disconnected; 409 VERSION_CONFLICT for a stale expectedVersion. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["reauthorizeCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/calendar-connections/{connectionId}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink a calendar and delete its busy times
+         * @description Workspace-scoped command for meetings.read, about the caller's own calendar only, so that access can always be taken back. Stops the sync and deletes the calendar's busy times at once; access is then revoked at the provider where it supports that. Events already in the calendar stay there. 404 for a calendar that is not the caller's or is disconnected already; 409 VERSION_CONFLICT for a stale expectedVersion. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        post: operations["disconnectCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/booking-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the booking pages the caller manages
+         * @description Workspace-scoped read for booking-pages.manage. The caller's own page and those of the teams they lead: every team for an Owner or Admin, for a Manager the teams they manage. teams names the teams they may save a page for.
+         */
+        get: operations["listBookingPages"];
+        /**
+         * Create or change a booking page
+         * @description Workspace-scoped command for booking-pages.manage. Saves the caller's own page, or with teamId the page of a team they lead (403 otherwise, 404 for an unknown team). There is one page per member and per team. The first save makes the page; later ones need expectedVersion (409 VERSION_CONFLICT). 409 ADDRESS_TAKEN when another page of the workspace has the slug. A meeting type keeps its id; one without an id, or with one the page does not have, is new. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        put: operations["saveBookingPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a booking page shows
+         * @description Public, without a session or cookie. An unknown address is 404. A page that is not published, or whose workspace is locked, suspended or without the calendar, answers with open false and no meeting types. Never shows who is busy or why.
+         */
+        get: operations["getPublicBookingPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the free times of a meeting type
+         * @description Public. The starts that are free now, within 32 days of from: working hours, less the busy times and meetings of the page's members, with the type's buffers, notice and horizon. For a team, the times when at least one member is free. Only times, never whose. 404 for an unknown page or type; none while the page is not open.
+         */
+        get: operations["getPublicSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/booking-pages/{workspaceSlug}/{pageSlug}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book a free time
+         * @description Public, for the booking page only: a browser request from another origin is the uniform 404. JSON of at most 16 KiB; 10 a minute per address, 60 per page, and 5 an hour per email address. 400 BOOKING_REFUSED for a filled website field and for a token that is forged, younger than 3 seconds or older than 24 hours. The time is checked again and taken under a lock: 409 SLOT_TAKEN when it is no longer free, 409 BOOKING_CLOSED when the page takes no bookings. The same token twice is one booking. The visitor's email finds the contact or lead the meeting is about; otherwise a lead is made. A confirmation with a calendar file and a private link follows by email.
+         */
+        post: operations["bookSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a visitor's private link shows
+         * @description Public, for whoever has the link. Only this meeting. An unknown link, and one whose meeting began or was canceled, is the same 404.
+         */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the free times a booking can move to
+         * @description Public, for whoever has the link. As getPublicSlots, for the member who has the meeting and the length it has. None when the booking cannot be moved.
+         */
+        get: operations["getBookingSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booking to another free time
+         * @description Public, for whoever has the link; a browser request from another origin is the uniform 404. The same member keeps the meeting. 409 SLOT_TAKEN when the time is no longer free, 409 BOOKING_CLOSED when the page takes no bookings. At most 10 changes an hour. The time it already has changes nothing. JSON only.
+         */
+        post: operations["rescheduleBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/bookings/{token}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a booking
+         * @description Public, for whoever has the link; a browser request from another origin is the uniform 404. Works while the page is not published; 409 BOOKING_CLOSED while the workspace is locked. The link stops working.
+         */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The one record a meeting is about. A meeting has at most one (BR-CAL-001). */
+        MeetingTarget: {
+            /** @enum {string} */
+            type: "lead" | "contact" | "deal";
+            /** Format: uuid */
+            id: string;
+        };
+        MeetingAttendee: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        };
+        /** @description A meeting as someone who may see it sees it: its attendees, its organizer and members who can see the linked record (BR-CAL-002). An attendee who cannot see that record gets targetName and customer null. Every value is plain text; a location may be a link. */
+        Meeting: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            notes: string | null;
+            status: components["schemas"]["MeetingStatus"];
+            target: {
+                /** @enum {string} */
+                type: "lead" | "contact" | "deal";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            targetName: string | null;
+            /** Format: uuid */
+            organizerMembershipId: string;
+            organizerName: string;
+            attendees: components["schemas"]["MeetingAttendee"][];
+            /** @description The customer who was emailed an invitation, at the address it went to. For a deal, name and email are null unless the caller can see a contact with that address. */
+            customer: {
+                name: string | null;
+                email: string | null;
+            } | null;
+            /** @enum {integer} */
+            reminderMinutes: 0 | 5 | 15 | 30 | 60;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MeetingResponse: {
+            data: components["schemas"]["Meeting"];
+        };
+        /** @description A time at which one of the members asked for is in a meeting the caller may not see, or at which the caller's own linked calendar is busy. Nothing else is told. */
+        BusyTime: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        MeetingListResponse: {
+            /** @description Soonest first. */
+            data: components["schemas"]["Meeting"][];
+            busy: components["schemas"]["BusyTime"][];
+            /** @description More than 1,000 meetings touch this time; the later ones are missing. */
+            truncated: boolean;
+        };
+        CreateMeetingInput: {
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description 5 minutes to 12 hours after the start.
+             */
+            endsAt: string;
+            /** @description An IANA time zone. */
+            timeZone: string;
+            location?: string | null;
+            /** @description For the team. Never sent to the customer. */
+            notes?: string | null;
+            /** @description Active members. The caller alone when left out. */
+            attendeeMembershipIds?: string[];
+            target?: components["schemas"]["MeetingTarget"];
+            /**
+             * @default 15
+             * @enum {integer}
+             */
+            reminderMinutes: 0 | 5 | 15 | 30 | 60;
+            /**
+             * @description Emails the linked lead or contact, or the deal's primary contact, an invitation with a calendar file.
+             * @default false
+             */
+            inviteCustomer: boolean;
+        };
+        UpdateMeetingInput: {
+            expectedVersion: number;
+            title?: string;
+            /**
+             * Format: date-time
+             * @description Only together with endsAt.
+             */
+            startsAt?: string;
+            /**
+             * Format: date-time
+             * @description Only together with startsAt.
+             */
+            endsAt?: string;
+            timeZone?: string;
+            location?: string | null;
+            notes?: string | null;
+            attendeeMembershipIds?: string[];
+            /** @enum {integer} */
+            reminderMinutes?: 0 | 5 | 15 | 30 | 60;
+            /**
+             * @description Invites the customer now. An invitation cannot be taken back; canceling the meeting tells them.
+             * @enum {boolean}
+             */
+            inviteCustomer?: true;
+        };
+        MeetingOutcomeInput: {
+            expectedVersion: number;
+            /** @enum {string} */
+            outcome: "COMPLETED" | "NO_SHOW" | "CANCELED";
+        };
+        /** @description One stretch of working hours, in minutes from midnight on the wall clock of the zone. */
+        WorkingHours: {
+            /** @description 1 is Monday, 7 is Sunday. */
+            weekday: number;
+            startMinute: number;
+            endMinute: number;
+        };
+        Availability: {
+            /** @description The workspace's zone until the member saves working hours. */
+            timeZone: string;
+            /** @description By weekday, then by start. Empty when the member has set none. */
+            hours: components["schemas"]["WorkingHours"][];
+        };
+        AvailabilityResponse: {
+            data: components["schemas"]["Availability"];
+        };
+        SetAvailabilityInput: {
+            timeZone: string;
+            /** @description The whole week. At most 4 stretches a day, which neither overlap nor touch. */
+            hours: components["schemas"]["WorkingHours"][];
+        };
+        CalendarConnection: {
+            /** Format: uuid */
+            id: string;
+            provider: string;
+            providerName: string;
+            /** @description The account, by its email address. */
+            address: string;
+            /**
+             * @description `DELAYED`: the last sync failed and Folio goes on trying. `SUSPENDED`: nothing syncs while the workspace is suspended.
+             * @enum {string}
+             */
+            health: "CONNECTING" | "OK" | "DELAYED" | "NEEDS_REAUTH" | "SUSPENDED";
+            /** Format: date-time */
+            lastSyncedAt: string | null;
+            /** @description Why the last sync stopped, or `EVENT_REFUSED` when the provider did not accept one of the meetings. */
+            lastErrorCode: string | null;
+            version: number;
+        };
+        CalendarProvider: {
+            code: string;
+            name: string;
+        };
+        CalendarConnectionListResponse: {
+            data: components["schemas"]["CalendarConnection"][];
+            /** @description The calendar providers this server offers; empty when none is set up. */
+            providers: components["schemas"]["CalendarProvider"][];
+        };
+        StartCalendarConnectionInput: {
+            provider: string;
+        };
+        CalendarVersionInput: {
+            expectedVersion: number;
+        };
+        CalendarConnectionStart: {
+            /**
+             * Format: uri
+             * @description Send the whole page here. Valid until expiresAt, once.
+             */
+            authorizationUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        CalendarConnectionStartResponse: {
+            data: components["schemas"]["CalendarConnectionStart"];
+        };
+        /** @description A question asked beside the name and email address, which are always asked. */
+        BookingQuestion: {
+            /** @enum {string} */
+            key: "companyName" | "phone" | "topic";
+            required: boolean;
+        };
+        BookingType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+            bufferBeforeMinutes: number;
+            bufferAfterMinutes: number;
+            noticeHours: number;
+            horizonDays: number;
+            location: string | null;
+            questions: components["schemas"]["BookingQuestion"][];
+        };
+        BookingTeam: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        BookingPage: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The team that takes the bookings in turn; null for the caller's own page.
+             */
+            teamId: string | null;
+            ownerName: string;
+            slug: string;
+            /**
+             * Format: uri
+             * @description The address to share.
+             */
+            url: string;
+            /** @description Published. A page that is not says it takes no bookings. */
+            active: boolean;
+            /** @description Whether anyone who takes its bookings has working hours. Without them no time is free. */
+            hasHours: boolean;
+            meetingTypes: components["schemas"]["BookingType"][];
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BookingPageResponse: {
+            data: components["schemas"]["BookingPage"];
+        };
+        BookingPageListResponse: {
+            data: components["schemas"]["BookingPage"][];
+            /** @description The teams the caller may save a page for, by name. */
+            teams: components["schemas"]["BookingTeam"][];
+        };
+        BookingTypeInput: {
+            /**
+             * Format: uuid
+             * @description The type to keep. Left out for a new one.
+             */
+            id?: string;
+            name: string;
+            durationMinutes: number;
+            /** @default 0 */
+            bufferBeforeMinutes: number;
+            /** @default 0 */
+            bufferAfterMinutes: number;
+            /**
+             * @description How long before its start a time can still be booked.
+             * @default 0
+             */
+            noticeHours: number;
+            /** @description How far ahead a time can be booked. */
+            horizonDays: number;
+            /** @description An address or a link. Visitors see it once they booked. */
+            location?: string | null;
+            /**
+             * @description Each question once.
+             * @default []
+             */
+            questions: components["schemas"]["BookingQuestion"][];
+        };
+        SaveBookingPageInput: {
+            /**
+             * Format: uuid
+             * @description The team the page is for. The caller's own page when left out.
+             */
+            teamId?: string;
+            /** @description Unique in the workspace. */
+            slug: string;
+            active: boolean;
+            /** @description In the order visitors see them. Each name once. */
+            meetingTypes: components["schemas"]["BookingTypeInput"][];
+            /** @description Required once the page exists. */
+            expectedVersion?: number;
+        };
+        PublicBookingType: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+            horizonDays: number;
+            questions: components["schemas"]["BookingQuestion"][];
+        };
+        PublicBookingPage: {
+            workspaceName: string;
+            /** @description The member or team. Null while the page is not open. */
+            hostName: string | null;
+            /** @description False: the page is not taking bookings. */
+            open: boolean;
+            meetingTypes: components["schemas"]["PublicBookingType"][];
+            /** @description The country a phone number without a country code is read in. */
+            phoneRegion: string | null;
+            /** @description Goes with the booking. Good for 24 hours and one booking. Empty while the page is not open. */
+            token: string;
+        };
+        PublicBookingPageResponse: {
+            data: components["schemas"]["PublicBookingPage"];
+        };
+        SlotList: {
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Where the answer ends; ask again from here for later times.
+             */
+            to: string;
+            slots: string[];
+        };
+        SlotListResponse: {
+            data: components["schemas"]["SlotList"];
+        };
+        /** @description Answers to the meeting type's questions. One it does not ask, or a required one that is missing, is 400. */
+        BookingAnswers: {
+            companyName?: string;
+            phone?: string;
+            topic?: string;
+        };
+        BookSlotInput: {
+            token: string;
+            /** Format: uuid */
+            typeId: string;
+            /**
+             * Format: date-time
+             * @description One of the free times.
+             */
+            startsAt: string;
+            /** @description The visitor's zone, for their confirmation. */
+            timeZone: string;
+            firstName: string;
+            lastName: string;
+            /** Format: email */
+            email: string;
+            answers?: components["schemas"]["BookingAnswers"];
+            /**
+             * @description Hidden from people. Whatever fills it is not one.
+             * @default
+             */
+            website: string;
+        };
+        BookedSlot: {
+            title: string;
+            /** @description The member who has the meeting. */
+            hostName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            /** @description Where the confirmation goes. */
+            email: string;
+        };
+        BookedSlotResponse: {
+            data: components["schemas"]["BookedSlot"];
+        };
+        Booking: {
+            workspaceName: string;
+            title: string;
+            hostName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            timeZone: string;
+            location: string | null;
+            /** @description False when the page or this type of meeting no longer takes bookings. */
+            canReschedule: boolean;
+            /** @description False while the workspace is closed. */
+            canCancel: boolean;
+        };
+        BookingResponse: {
+            data: components["schemas"]["Booking"];
+        };
+        RescheduleBookingInput: {
+            /**
+             * Format: date-time
+             * @description One of the free times.
+             */
+            startsAt: string;
+            timeZone: string;
+        };
         OperatorLoginInput: {
             /** Format: email */
             email: string;
@@ -10078,6 +11436,296 @@ export interface components {
         UpdateQuoteSettingsInput: {
             prefix: string;
         };
+        /** @description The contact the ticket is for. name is null when the caller cannot see the contact. */
+        TicketRequester: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            restricted: boolean;
+        };
+        /** @description The requester's company when the ticket was made, or null. name is null when the caller cannot see the company. */
+        TicketCompany: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            restricted: boolean;
+        } | null;
+        TicketAssignee: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+        } | null;
+        TicketTeam: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        } | null;
+        /** @description The linked conversation. id is null when the caller cannot see it. */
+        TicketConversation: {
+            /** Format: uuid */
+            id: string | null;
+            restricted: boolean;
+        } | null;
+        /** @description The closed ticket this one follows, when the caller can see it. */
+        TicketReference: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+        } | null;
+        /** @description How a ticket stands against one target (BR-SUP-003), or null when it has none. Time is counted in the workspace's business hours. Set by the server only. */
+        TicketClock: {
+            /**
+             * @description PAUSED while the customer is awaited; STOPPED once the reply or the solution is there.
+             * @enum {string}
+             */
+            state: "RUNNING" | "PAUSED" | "STOPPED";
+            /** @description The business time allowed. */
+            targetMinutes: number;
+            /** @description The business time used when this was answered; more than the target once it is missed. */
+            usedSeconds: number;
+            /**
+             * Format: date-time
+             * @description When the target is reached if the clock keeps running; null while it does not run.
+             */
+            dueAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the target was missed. Never cleared.
+             */
+            breachedAt: string | null;
+        } | null;
+        /** @description A customer's problem and where it stands (BR-SUP-001, BR-SUP-002). Tickets are never deleted. */
+        Ticket: {
+            /** Format: uuid */
+            id: string;
+            /** @description Counts up per workspace and never changes. */
+            number: string;
+            subject: string;
+            /** @enum {string} */
+            status: "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** @description A key of the ticket category pick list. */
+            category: string | null;
+            requester: components["schemas"]["TicketRequester"];
+            company: components["schemas"]["TicketCompany"];
+            assignee: components["schemas"]["TicketAssignee"];
+            team: components["schemas"]["TicketTeam"];
+            conversation: components["schemas"]["TicketConversation"];
+            previousTicket: components["schemas"]["TicketReference"];
+            firstResponse: components["schemas"]["TicketClock"];
+            resolution: components["schemas"]["TicketClock"];
+            /**
+             * Format: date-time
+             * @description When a member first replied to the customer in the conversation.
+             */
+            firstRespondedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set while the ticket is Resolved or Closed.
+             */
+            resolvedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When a Resolved ticket closes unless the customer replies.
+             */
+            closesAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description One change. from and to are the raw values; the names are given for members and teams. */
+        TicketEvent: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description TARGET_MISSED has FIRST_RESPONSE or RESOLUTION in to.
+             * @enum {string}
+             */
+            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED" | "TARGET_MISSED";
+            from: string | null;
+            to: string | null;
+            fromName: string | null;
+            toName: string | null;
+            /** @enum {string} */
+            actorKind: "MEMBER" | "CUSTOMER" | "SYSTEM";
+            /** @description The member's name; null for the customer and the system. */
+            actorName: string | null;
+            /** Format: date-time */
+            at: string;
+        };
+        TicketDetail: {
+            ticket: components["schemas"]["Ticket"];
+            events: components["schemas"]["TicketEvent"][];
+        };
+        TicketResponse: {
+            data: components["schemas"]["Ticket"];
+        };
+        TicketDetailResponse: {
+            data: components["schemas"]["TicketDetail"];
+        };
+        TicketListResponse: {
+            data: components["schemas"]["Ticket"][];
+            /** @description Opaque; valid only with the same workspace, filters and sort. null on the last page. */
+            nextCursor: string | null;
+            /** @description Tickets the caller can see that match the filters. */
+            total: number;
+        };
+        /** @description The subject is trimmed. priority defaults to NORMAL. */
+        CreateTicketInput: {
+            subject: string;
+            /** Format: uuid */
+            requesterContactId: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        /** @description expectedVersion and at least one change. */
+        UpdateTicketInput: {
+            expectedVersion: number;
+            subject?: string;
+            /** @enum {string} */
+            status?: "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        /** @description Everything is optional; the subject and the requester come from the conversation when left out. */
+        CreateConversationTicketInput: {
+            subject?: string;
+            /** Format: uuid */
+            requesterContactId?: string;
+            /** @enum {string} */
+            priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            category?: string | null;
+            /** Format: uuid */
+            assigneeMembershipId?: string | null;
+            /** Format: uuid */
+            teamId?: string | null;
+        };
+        /** @description Whether an inbox creates a ticket for each new conversation, and how the ticket starts (BR-SUP-006). */
+        InboxTicketSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            teamId: string | null;
+            /** @description 0 until the setting is first saved. */
+            version: number;
+        };
+        InboxTicketSettingsResponse: {
+            data: components["schemas"]["InboxTicketSettings"];
+        };
+        SaveInboxTicketSettingsInput: {
+            expectedVersion: number;
+            enabled: boolean;
+            /** @enum {string} */
+            defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            /** Format: uuid */
+            teamId: string | null;
+        };
+        /** @description The business time allowed for tickets of a priority; null is no target. */
+        SlaTarget: {
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            firstResponseMinutes: number | null;
+            resolutionMinutes: number | null;
+        };
+        SlaPolicy: {
+            /** @description 0 until the targets are first saved. */
+            version: number;
+            targets: components["schemas"]["SlaTarget"][];
+        };
+        /** @description A day's hours in minutes after midnight in the workspace's time zone. endMinute is later than startMinute; 1440 is the end of the day. */
+        BusinessDay: {
+            /** @description 1 is Monday. */
+            weekday: number;
+            startMinute: number;
+            endMinute: number;
+        };
+        BusinessHours: {
+            /** @description 0 until the hours are first saved. */
+            version: number;
+            /** @description A weekday that is not listed is closed. Empty until the hours are first saved. */
+            days: components["schemas"]["BusinessDay"][];
+            /** @description Closed days, in order. */
+            holidays: string[];
+        };
+        /** @description What the clocks of tickets go by (BR-SUP-003). Targets count only once business hours are set. */
+        SupportSettings: {
+            policy: components["schemas"]["SlaPolicy"];
+            businessHours: components["schemas"]["BusinessHours"];
+            /** @description The workspace's time zone, which the hours are in. */
+            timezone: string;
+        };
+        SupportSettingsResponse: {
+            data: components["schemas"]["SupportSettings"];
+        };
+        SaveSlaPolicyInput: {
+            expectedVersion: number;
+            /** @description Every priority once. */
+            targets: components["schemas"]["SlaTarget"][];
+        };
+        SaveBusinessHoursInput: {
+            expectedVersion: number;
+            /** @description Each weekday at most once. */
+            days: components["schemas"]["BusinessDay"][];
+            /** @description Each day once. */
+            holidays: string[];
+        };
+        /** @description How one of the two targets went, and how long it took. */
+        SupportReportTarget: {
+            count: number;
+            medianMinutes: number | null;
+            met: number;
+            missed: number;
+            metRate: number | null;
+        };
+        SupportReportFigures: {
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        SupportReportPriority: {
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        /** @description membershipId and name are null for the tickets nobody has. */
+        SupportReportAssignee: {
+            /** Format: uuid */
+            membershipId: string | null;
+            name: string | null;
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        SupportReport: {
+            period: components["schemas"]["ReportPeriod"];
+            totals: components["schemas"]["SupportReportFigures"];
+            byPriority: components["schemas"]["SupportReportPriority"][];
+            byAssignee: components["schemas"]["SupportReportAssignee"][];
+        };
+        SupportReportResponse: {
+            data: components["schemas"]["SupportReport"];
+        };
         BillingAddon: {
             /** Format: uuid */
             id: string;
@@ -10309,6 +11957,52 @@ export interface components {
             token: string;
             /** Format: password */
             password: string;
+        };
+        MfaChallenge: {
+            /** @enum {string} */
+            status: "MFA_REQUIRED";
+            /** @description Secret for POST /auth/mfa/challenge. It is not a session and opens nothing else. */
+            challengeToken: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        MfaChallengeResponse: {
+            data: components["schemas"]["MfaChallenge"];
+        };
+        /** @description Exactly one of code and recoveryCode. */
+        VerifyMfaChallengeInput: {
+            challengeToken: string;
+            code?: string;
+            /** @description 10 characters. Case, spaces and hyphens do not matter. */
+            recoveryCode?: string;
+        };
+        MfaCodeInput: {
+            code: string;
+        };
+        MfaStatus: {
+            enabled: boolean;
+            /** Format: date-time */
+            enabledAt: string | null;
+            recoveryCodesLeft: number;
+        };
+        MfaStatusResponse: {
+            data: components["schemas"]["MfaStatus"];
+        };
+        MfaSetup: {
+            /** @description The key in Base32, to type where the code cannot be scanned. */
+            secret: string;
+            /** @description otpauth:// address for a QR code. */
+            uri: string;
+        };
+        MfaSetupResponse: {
+            data: components["schemas"]["MfaSetup"];
+        };
+        MfaRecoveryCodes: {
+            /** @description Shown only in this answer. */
+            recoveryCodes: string[];
+        };
+        MfaRecoveryCodesResponse: {
+            data: components["schemas"]["MfaRecoveryCodes"];
         };
         ApiErrorDetail: {
             code: string;
@@ -11647,7 +13341,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "SIGNED_IN" | "SIGN_IN_FAILED" | "SIGN_IN_REFUSED" | "LOCKED" | "UNLOCKED" | "SIGNED_OUT" | "SESSION_REPLAYED" | "SESSION_ENDED" | "SESSIONS_ENDED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "EMAIL_VERIFIED" | "DISABLED" | "ENABLED";
+            kind: "SIGNED_IN" | "SIGN_IN_FAILED" | "SIGN_IN_REFUSED" | "LOCKED" | "UNLOCKED" | "SIGNED_OUT" | "SESSION_REPLAYED" | "SESSION_ENDED" | "SESSIONS_ENDED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "EMAIL_VERIFIED" | "DISABLED" | "ENABLED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_RECOVERY_USED" | "MFA_CODES_REPLACED";
             ip: string | null;
             device: string | null;
             /** Format: date-time */
@@ -11678,6 +13372,8 @@ export interface components {
             pastDue?: number;
             trialsEnding?: number;
             unassignedTickets?: number;
+            /** @description Requests for access that wait for an Owner. */
+            accessRequests?: number;
         };
         OperatorComparedFigure: {
             value: number | null;
@@ -11822,7 +13518,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET" | "DISPUTE" | "DISPUTE_DUE";
+            kind: "NEW_BUSINESS" | "PAYMENT_FAILED" | "BUSINESS_SUSPENDED" | "BUSINESS_REACTIVATED" | "INCIDENT" | "DEAD_JOB" | "WEEKLY_SUMMARY" | "UNASSIGNED_TICKET" | "DISPUTE" | "DISPUTE_DUE" | "ACCESS_DECISION";
             /** Format: uuid */
             target: string | null;
             label: string | null;
@@ -12103,7 +13799,7 @@ export interface components {
             code: string;
             name: string;
             /** @enum {string} */
-            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+            category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING" | "PAYMENTS" | "EMAIL";
             /** @enum {string} */
             status: "READY" | "FAILING" | "DISABLED" | "NOT_SET_UP" | "UNKNOWN";
             connections: {
@@ -12128,7 +13824,7 @@ export interface components {
             code: string;
             name: string;
             /** @enum {string} */
-            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING" | "PAYMENTS" | "EMAIL";
+            category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING" | "PAYMENTS" | "EMAIL";
             /** @enum {string} */
             status: "READY" | "FAILING" | "DISABLED" | "NOT_SET_UP" | "UNKNOWN";
             connections: {
@@ -12595,6 +14291,237 @@ export interface components {
         OperatorTicketMessageInput: {
             message: string;
         };
+        OperatorAccessRequestSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            business: components["schemas"]["OperatorTicketPerson"];
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            /** @enum {string} */
+            state: "PENDING_APPROVAL" | "ACTIVE" | "DENIED" | "REVOKED" | "EXPIRED";
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Of a waiting request, when it lapses; else when access ends or ended, or when it was refused.
+             */
+            endsAt: string;
+        };
+        OperatorAccessRequestListResponse: {
+            data: components["schemas"]["OperatorAccessRequestSummary"][];
+            total: number;
+            more: boolean;
+        };
+        OperatorAccessRequestInput: {
+            /** Format: uuid */
+            businessId: string;
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            reason: string;
+            /** Format: uuid */
+            ticketId?: string;
+        };
+        SupportAccessView: {
+            /** @enum {string} */
+            scope: "CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING";
+            /** Format: date-time */
+            viewedAt: string;
+        };
+        OperatorAccessRequest: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            business: components["schemas"]["OperatorTicketPerson"];
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            /** @enum {string} */
+            state: "PENDING_APPROVAL" | "ACTIVE" | "DENIED" | "REVOKED" | "EXPIRED";
+            requestedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description The caller asked, so the caller may open what was approved. */
+            mine: boolean;
+            reason: string;
+            ticket: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+            } | null;
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            denialNote: string | null;
+            endedBy: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            views: components["schemas"]["SupportAccessView"][];
+            viewCount: number;
+        };
+        OperatorAccessRequestResponse: {
+            data: components["schemas"]["OperatorAccessRequest"];
+        };
+        OperatorAccessViewInput: {
+            /** @enum {string} */
+            scope: "CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING";
+        };
+        OperatorAccessSettings: {
+            name: string;
+            currency: string;
+            timezone: string;
+            defaultPhoneRegion: string | null;
+            requireMfa: boolean;
+        };
+        OperatorAccessStage: {
+            name: string;
+            /** @enum {string} */
+            category: "OPEN" | "WON" | "LOST";
+            probability: number;
+            archived: boolean;
+        };
+        OperatorAccessPipeline: {
+            name: string;
+            archived: boolean;
+            stages: components["schemas"]["OperatorAccessStage"][];
+        };
+        OperatorAccessRole: {
+            name: string;
+            description: string | null;
+            builtIn: boolean;
+            members: number;
+            permissions: string[];
+        };
+        OperatorAccessMember: {
+            name: string;
+            email: string;
+            role: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "DEACTIVATED";
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        OperatorAccessConfiguration: {
+            settings: components["schemas"]["OperatorAccessSettings"];
+            pipelines: components["schemas"]["OperatorAccessPipeline"][];
+            roles: components["schemas"]["OperatorAccessRole"][];
+            members: components["schemas"]["OperatorAccessMember"][];
+            moreMembers: boolean;
+        };
+        OperatorAccessConnection: {
+            provider: string;
+            /** @enum {string} */
+            scope: "WORKSPACE" | "PERSONAL";
+            status: string;
+            connectedBy: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastErrorAt: string | null;
+            lastErrorCode: string | null;
+        };
+        OperatorAccessSyncRun: {
+            provider: string;
+            /** @enum {string} */
+            kind: "BACKFILL" | "RECONCILE";
+            /** @enum {string} */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            received: number;
+            duplicates: number;
+            failed: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        OperatorAccessDelivery: {
+            source: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "PROCESSED" | "REJECTED" | "FAILED";
+            errorCode: string | null;
+            attempts: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            processedAt: string | null;
+        };
+        OperatorAccessIntegrations: {
+            connections: components["schemas"]["OperatorAccessConnection"][];
+            runs: components["schemas"]["OperatorAccessSyncRun"][];
+            deliveries: components["schemas"]["OperatorAccessDelivery"][];
+        };
+        OperatorAccessJob: {
+            queue: string;
+            name: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "delayed" | "failed" | "dead" | "completed";
+            attempts: number;
+            maxAttempts: number;
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        OperatorAccessJobs: {
+            jobs: components["schemas"]["OperatorAccessJob"][];
+            more: boolean;
+        };
+        OperatorAccessInvoice: {
+            number: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "VOID" | "UNCOLLECTIBLE";
+            currency: string;
+            totalMinor: number;
+            dueMinor: number;
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        OperatorAccessBilling: {
+            planName: string | null;
+            /** @enum {string|null} */
+            subscriptionState: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELING" | "PAUSED" | "LOCKED" | null;
+            /** @description The Owner of the business, who gets its billing emails. */
+            contact: {
+                name: string;
+                email: string;
+            } | null;
+            invoices: components["schemas"]["OperatorAccessInvoice"][];
+        };
+        OperatorAccessView: {
+            /** @enum {string} */
+            scope: "CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING";
+            /** Format: date-time */
+            viewedAt: string;
+            configuration?: components["schemas"]["OperatorAccessConfiguration"];
+            integrations?: components["schemas"]["OperatorAccessIntegrations"];
+            jobs?: components["schemas"]["OperatorAccessJobs"];
+            billing?: components["schemas"]["OperatorAccessBilling"];
+        };
+        OperatorAccessViewResponse: {
+            data: components["schemas"]["OperatorAccessView"];
+        };
+        WorkspaceMfaPolicy: {
+            requireMfa: boolean;
+            /** @description Whether the caller has two-step sign-in, without which they can't require it. */
+            ownMfa: boolean;
+            memberCount: number;
+            missingCount: number;
+            /** @description Names of active members without it, at most 20. */
+            missing: string[];
+        };
+        WorkspaceMfaPolicyResponse: {
+            data: components["schemas"]["WorkspaceMfaPolicy"];
+        };
+        WorkspaceMfaPolicyInput: {
+            requireMfa: boolean;
+        };
         WorkspaceSuspension: {
             name: string;
             /** Format: date-time */
@@ -12860,7 +14787,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -12911,7 +14838,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "FILES";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS";
             count: number;
         };
         CompanyMergePreview: {
@@ -13351,7 +15278,7 @@ export interface components {
         };
         AutomationTrigger: {
             /** @enum {string} */
-            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received" | "daily" | "relative-date";
+            kind: "lead.created" | "lead.captured" | "lead.assigned" | "lead.status-changed" | "lead.converted" | "contact.created" | "company.created" | "deal.created" | "deal.assigned" | "deal.stage-changed" | "deal.won" | "deal.lost" | "task.completed" | "conversation.message-received" | "meeting.booked" | "daily" | "relative-date";
             label: string;
             entities: ("LEAD" | "CONTACT" | "COMPANY" | "DEAL")[];
             parameters: components["schemas"]["AutomationParameter"][];
@@ -13639,6 +15566,43 @@ export interface components {
         AttributionReportResponse: {
             data: components["schemas"]["AttributionReport"];
         };
+        TeamReportMember: {
+            /** Format: uuid */
+            membershipId: string;
+            name: string;
+            active: boolean;
+            leads: {
+                assigned: number;
+                converted: number;
+                conversionRate: number | null;
+            } | null;
+            deals: {
+                won: number;
+                wonValue: string;
+                lost: number;
+                winRate: number | null;
+            } | null;
+            activities: {
+                total: number;
+                calls: number;
+                emails: number;
+                meetings: number;
+                notes: number;
+            } | null;
+            tasks: {
+                completed: number;
+                overdue: number;
+            } | null;
+            medianFirstResponseMinutes: number | null;
+        };
+        TeamReport: {
+            period: components["schemas"]["ReportPeriod"];
+            currency: string;
+            members: components["schemas"]["TeamReportMember"][];
+        };
+        TeamReportResponse: {
+            data: components["schemas"]["TeamReport"];
+        };
         AuditActor: {
             /** @enum {string} */
             type: "MEMBER" | "SYSTEM" | "INTEGRATION" | "AUTOMATION";
@@ -13746,11 +15710,134 @@ export interface components {
         ApiKeyResponse: {
             data: components["schemas"]["ApiKey"];
         };
+        WebhookSubscription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uri */
+            url: string;
+            events: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+            /**
+             * @description PAUSED after a day of failures or 50 in a row, until it is resumed.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "PAUSED";
+            /** @description Failed attempts in a row since the last success. */
+            failureCount: number;
+            /** Format: date-time */
+            pausedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The last attempt to deliver an event; tests do not count.
+             */
+            lastAttemptAt: string | null;
+            /** @description What the address answered then; null when it did not answer. */
+            lastStatusCode: number | null;
+            /** @description Why that attempt failed; null when it was delivered. */
+            lastErrorCode: string | null;
+            createdBy: components["schemas"]["IntegrationCreator"];
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        WebhookSubscriptionListResponse: {
+            data: components["schemas"]["WebhookSubscription"][];
+            /** @description How many webhooks the workspace can have. */
+            limit: number;
+            /** @description The events this server can send now. */
+            availableEvents: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+        };
+        CreateWebhookSubscriptionInput: {
+            /**
+             * Format: uri
+             * @description A public https address on the standard port, by domain name.
+             */
+            url: string;
+            events: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+        };
+        WebhookSubscriptionCreated: {
+            webhook: components["schemas"]["WebhookSubscription"];
+            /** @description Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable. */
+            signingSecret: string | null;
+        };
+        WebhookSubscriptionCreatedResponse: {
+            data: components["schemas"]["WebhookSubscriptionCreated"];
+        };
+        /** @description Send url, events or both. */
+        UpdateWebhookSubscriptionInput: {
+            expectedVersion: number;
+            /**
+             * Format: uri
+             * @description A public https address on the standard port, by domain name.
+             */
+            url?: string;
+            events?: ("lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid")[];
+        };
+        WebhookSubscriptionResponse: {
+            data: components["schemas"]["WebhookSubscription"];
+        };
+        WebhookTestResult: {
+            delivered: boolean;
+            statusCode: number | null;
+            /** @description Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT. */
+            errorCode: string | null;
+            durationMs: number;
+        };
+        WebhookTestResponse: {
+            data: components["schemas"]["WebhookTestResult"];
+        };
+        WebhookVersionInput: {
+            expectedVersion: number;
+        };
+        /** @description One attempt, or the next one while it waits. Never the message. */
+        WebhookDelivery: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The message's id, the same at every attempt.
+             */
+            eventId: string;
+            /** @enum {string} */
+            event: "lead.created" | "lead.converted" | "contact.created" | "deal.created" | "deal.stage-changed" | "deal.won" | "deal.lost" | "ticket.created" | "meeting.booked" | "invoice.paid" | "webhook.test";
+            /** @description The record the event is about, with its name now (null when it is gone). Null for a test. */
+            record: {
+                type: string;
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            } | null;
+            attempt: number;
+            /**
+             * @description PENDING: the next attempt, not made yet.
+             * @enum {string}
+             */
+            status: "PENDING" | "DELIVERED" | "FAILED";
+            statusCode: number | null;
+            /** @description Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT. */
+            errorCode: string | null;
+            durationMs: number | null;
+            /**
+             * Format: date-time
+             * @description When the event happened.
+             */
+            occurredAt: string;
+            /** Format: date-time */
+            attemptedAt: string | null;
+            /**
+             * Format: date-time
+             * @description For PENDING: not before then.
+             */
+            nextAttemptAt: string | null;
+        };
+        WebhookDeliveryListResponse: {
+            data: components["schemas"]["WebhookDelivery"][];
+            nextCursor: string | null;
+        };
         IntegrationProvider: {
             code: string;
             name: string;
             /** @enum {string} */
-            category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
+            category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING";
             /** @enum {string} */
             authKind: "OAUTH2" | "SHARED_SECRET";
             capabilities: ("discovery" | "subscriptions" | "fetch" | "backfill")[];
@@ -13918,7 +16005,7 @@ export interface components {
             /** @enum {string} */
             kind: "SYSTEM" | "FIELD";
             /** @enum {string|null} */
-            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | null;
+            purpose: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY" | null;
             options: components["schemas"]["OptionView"][];
         };
         OptionSetListResponse: {
@@ -14687,7 +16774,7 @@ export interface components {
             nextCursor: string | null;
         };
         /** @enum {string} */
-        ExportEntity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD";
+        ExportEntity: "COMPANY" | "CONTACT" | "DEAL" | "LEAD" | "TEAM_REPORT";
         /** @enum {string} */
         ExportStatus: "RUNNING" | "READY" | "FAILED" | "EXPIRED";
         ExportJobView: {
@@ -14718,6 +16805,15 @@ export interface components {
             /** @enum {string} */
             direction: "asc" | "desc";
         };
+        /** @description What a TEAM_REPORT export covers, as getTeamReport takes it. */
+        ExportReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: uuid */
+            teamId?: string;
+        };
         CreateExportInput: {
             entity: components["schemas"]["ExportEntity"];
             columns: string[];
@@ -14729,16 +16825,17 @@ export interface components {
             sort?: components["schemas"]["ExportSort"][];
             /** Format: uuid */
             viewId?: string;
+            report?: components["schemas"]["ExportReport"];
         };
         ExportJobResponse: {
             data: components["schemas"]["ExportJobView"];
         };
         /** @enum {string} */
-        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER" | "SLA_WARNING" | "SLA_BREACHED";
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting" | "webhook" | "ticket";
             /** Format: uuid */
             id: string;
             title: string;
@@ -14872,6 +16969,48 @@ export interface components {
         };
         ReplyToSupportRequestInput: {
             message: string;
+        };
+        SupportAccess: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            operatorName: string;
+            reason: string;
+            scopes: ("CONFIGURATION" | "INTEGRATIONS" | "JOBS" | "BILLING")[];
+            /** @enum {integer} */
+            hours: 1 | 4 | 24;
+            /** @enum {string} */
+            state: "PENDING_APPROVAL" | "ACTIVE" | "DENIED" | "REVOKED" | "EXPIRED";
+            ticket: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            decidedBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            denialNote: string | null;
+            /** @description The member who ended it; null when Folio did or its time was over. */
+            endedBy: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            views: components["schemas"]["SupportAccessView"][];
+            viewCount: number;
+        };
+        SupportAccessListResponse: {
+            open: components["schemas"]["SupportAccess"][];
+            data: components["schemas"]["SupportAccess"][];
+            nextCursor: string | null;
+        };
+        SupportAccessResponse: {
+            data: components["schemas"]["SupportAccess"];
+        };
+        DenySupportAccessInput: {
+            note?: string;
         };
         /** @description Whether Folio can still reach the mailbox: its connection's status, last success and last error code. */
         ChannelAccountConnection: {
@@ -15558,6 +17697,11 @@ export interface components {
             /** @description Above 0; a whole number for WON_COUNT. */
             amount: string;
         };
+        /**
+         * @description SCHEDULED leads to one of the others and nothing leads back (BR-CAL-003).
+         * @enum {string}
+         */
+        MeetingStatus: "SCHEDULED" | "COMPLETED" | "NO_SHOW" | "CANCELED";
     };
     responses: {
         /** @description Unexpected query parameter. */
@@ -15747,7 +17891,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). */
+        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). Every route of a workspace that requires two-step sign-in answers MFA_SETUP_REQUIRED to a member without it. */
         ApiForbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -15785,7 +17929,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, JOB_RUNNING or CONTENT_EXPIRED. */
+        /** @description ADDRESS_TAKEN, SLOT_TAKEN, BOOKING_CLOSED, MEETING_NOT_OVER, IDEMPOTENCY_CONFLICT, VERSION_CONFLICT, CURRENCY_LOCKED, LAST_OWNER, MEMBERSHIP_DEACTIVATED, ALREADY_MEMBER, INVITATION_NOT_PENDING, DUPLICATE_NAME, ALREADY_ARCHIVED, NOT_ARCHIVED, EMAIL_IN_USE, COMPANY_ARCHIVED, LEAD_FINAL, INVALID_TRANSITION, LIMIT_REACHED, LAST_STAGE_OF_CATEGORY, STAGE_HAS_DEALS (details.openDealCount), PIPELINE_HAS_OPEN_DEALS, DEAL_CLOSED, DEAL_NOT_CLOSED, DEAL_ARCHIVED, STALE_NEIGHBOUR, CONTACT_ARCHIVED, LEAD_NOT_QUALIFIED, LEAD_ARCHIVED, ACTIVITY_ARCHIVED, TASK_NOT_PENDING, ALREADY_REQUESTED, NOT_REQUESTED, ERASURE_STARTED, CONNECTION_REVOKED, CONNECTION_INACTIVE, DELIVERY_NOT_REPLAYABLE, SOURCE_EXISTS, MAPPING_INCOMPLETE, CONNECTION_NOT_ACTIVE, NOTHING_TO_IMPORT, QUOTE_NOT_DRAFT, QUOTE_NOT_SENT, QUOTE_EMPTY, QUOTE_EXPIRED, QUOTE_ALREADY_ACCEPTED, REVISION_EXISTS, TARGET_EXISTS, CODE_NOT_SET, LAST_SUPER_ADMIN, ROLE_IN_USE, ROLE_BUILT_IN, OWNER_MFA_NEEDED, DEMO_MEMBER, JOB_RUNNING or CONTENT_EXPIRED. */
         ApiConflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -15912,6 +18056,24 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
+        /** @description Two-step sign-in is already on (MFA_ALREADY_ON), not on (MFA_NOT_ON), or its set-up was not started (MFA_NOT_STARTED). */
+        AuthMfaConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "MFA_NOT_ON",
+                 *         "message": "Two-step sign-in is off.",
+                 *         "requestId": "00000000-0000-4000-8000-000000000001"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["AuthError"];
+            };
+        };
         /** @description The plan does not allow it. MODULE_NOT_INCLUDED: the plan does not have this part of Folio. WORKSPACE_LOCKED: the workspace is read-only until its subscription is paid. SEAT_LIMIT or PLAN_LIMIT: the plan has no room for more; details holds key, limit and used. */
         ApiPaymentRequired: {
             headers: {
@@ -15991,6 +18153,7 @@ export interface components {
         OperatorEmailKey: string;
         AnnouncementId: string;
         TicketId: string;
+        AccessRequestId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
         RoleId: string;
@@ -16002,6 +18165,7 @@ export interface components {
         TaskId: string;
         ReminderId: string;
         ApiKeyId: string;
+        WebhookId: string;
         ConnectionId: string;
         DeliveryId: string;
         OptionSetId: string;
@@ -16027,6 +18191,7 @@ export interface components {
         FileParentType: "leads" | "contacts" | "companies" | "deals";
         FileParentId: string;
         FileId: string;
+        MeetingId: string;
     };
     requestBodies: never;
     headers: {
@@ -22044,6 +24209,225 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    listAccessRequests: {
+        parameters: {
+            query?: {
+                search?: string;
+                state?: string;
+                business?: string;
+                sort?: "number" | "-number" | "business" | "-business" | "requester" | "-requester" | "ends" | "-ends";
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    requestAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAccessRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The new request. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    withdrawAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    endAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessRequestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    viewWithAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorAccessViewInput"];
+            };
+        };
+        responses: {
+            /** @description What the scope shows now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAccessViewResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listWebhookDeliveries: {
         parameters: {
             query?: {
@@ -22436,6 +24820,16 @@ export interface operations {
                     "application/json": components["schemas"]["IdentityResponse"];
                 };
             };
+            /** @description The password is right and a code is needed. No session yet. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaChallengeResponse"];
+                };
+            };
             400: components["responses"]["AuthBadRequest"];
             401: components["responses"]["AuthUnauthorized"];
             403: components["responses"]["AuthForbidden"];
@@ -22661,6 +25055,237 @@ export interface operations {
             503: components["responses"]["AuthUnavailable"];
         };
     };
+    getMfaStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of two-step sign-in. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaStatusResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    startMfaSetup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": components["schemas"]["SessionCommand"];
+            };
+        };
+        responses: {
+            /** @description The key, shown only in this answer. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaSetupResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    confirmMfaSetup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Two-step sign-in is on. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaRecoveryCodesResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    verifyMfaChallenge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "challengeToken": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["VerifyMfaChallengeInput"];
+            };
+        };
+        responses: {
+            /** @description Signed in. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    disableMfa: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Two-step sign-in is off. Empty response body. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaCodeInput"];
+            };
+        };
+        responses: {
+            /** @description The new codes, shown only in this answer. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaRecoveryCodesResponse"];
+                };
+            };
+            400: components["responses"]["AuthBadRequest"];
+            401: components["responses"]["AuthUnauthorized"];
+            403: components["responses"]["AuthForbidden"];
+            409: components["responses"]["AuthMfaConflict"];
+            413: components["responses"]["AuthPayloadTooLarge"];
+            429: components["responses"]["AuthRateLimited"];
+            503: components["responses"]["AuthUnavailable"];
+        };
+    };
     listMyWorkspaces: {
         parameters: {
             query?: never;
@@ -22825,6 +25450,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getWorkspaceMfaPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "requireMfa": true,
+                     *         "ownMfa": true,
+                     *         "memberCount": 6,
+                     *         "missingCount": 2,
+                     *         "missing": [
+                     *           "Ada Park",
+                     *           "Sam Lee"
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceMfaPolicyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setWorkspaceMfaPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "requireMfa": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["WorkspaceMfaPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The policy as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "requireMfa": true,
+                     *         "ownMfa": true,
+                     *         "memberCount": 6,
+                     *         "missingCount": 2,
+                     *         "missing": [
+                     *           "Ada Park",
+                     *           "Sam Lee"
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkspaceMfaPolicyResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];
@@ -29049,6 +31777,75 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    getTeamReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                teamId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members the viewer may report on, by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamReportResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSupportReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures of the tickets created in the period. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportReportResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listAuditEntries: {
         parameters: {
             query?: {
@@ -29372,6 +32169,297 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiKeyResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhooks. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Client-generated key, unique per command (a UUID is recommended). Repeats with the same body return the stored result for 24 hours. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "url": "https://hooks.example.com/folio",
+                 *       "events": [
+                 *         "lead.created",
+                 *         "deal.won"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateWebhookSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description The webhook, and its signing secret once. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionCreatedResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "events": [
+                 *         "deal.won"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateWebhookSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description The changed webhook. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How the test went. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    resumeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 3
+                 *     }
+                 */
+                "application/json": components["schemas"]["WebhookVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The active webhook. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSubscriptionResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listWebhookAttempts: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "DELIVERED" | "FAILED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of attempts. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryListResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];
@@ -29847,7 +32935,7 @@ export interface operations {
     listOptionSets: {
         parameters: {
             query?: {
-                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE";
+                purpose?: "LEAD_SOURCE" | "LIFECYCLE_STAGE" | "TICKET_CATEGORY";
                 includeArchived?: "true" | "false";
             };
             header?: never;
@@ -32258,6 +35346,155 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listSupportAccess: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    approveSupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    denySupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DenySupportAccessInput"];
+            };
+        };
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    endSupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                accessRequestId: components["parameters"]["AccessRequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
         };
@@ -34877,6 +38114,532 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    listTickets: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: "newest" | "oldest" | "priority" | "timeLeft";
+                /** @description ACTIVE means New, Open or Pending. */
+                status?: "ACTIVE" | "ALL" | "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
+                priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+                /** @description me, unassigned, mine-or-unassigned, or a membership ID. */
+                assignee?: string;
+                /** @description A team ID, or mine for any team the caller belongs to. */
+                teamId?: string;
+                /** @description Only the tickets of this conversation. */
+                conversationId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of tickets. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "0f4d2c1b-7a6e-4c5d-9b8a-1e2f3a4b5c6d",
+                     *           "number": "T-1042",
+                     *           "subject": "Liners arrived torn at the fold",
+                     *           "status": "OPEN",
+                     *           "priority": "URGENT",
+                     *           "category": null,
+                     *           "requester": {
+                     *             "id": "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f",
+                     *             "name": "Mei Tanaka",
+                     *             "restricted": false
+                     *           },
+                     *           "company": null,
+                     *           "assignee": {
+                     *             "membershipId": "7b6a5f4e-3d2c-4b1a-9f8e-7d6c5b4a3f2e",
+                     *             "name": "Hana Kobayashi"
+                     *           },
+                     *           "team": null,
+                     *           "conversation": {
+                     *             "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+                     *             "restricted": false
+                     *           },
+                     *           "previousTicket": null,
+                     *           "firstResponse": {
+                     *             "state": "RUNNING",
+                     *             "targetMinutes": 120,
+                     *             "usedSeconds": 4920,
+                     *             "dueAt": "2026-12-21T15:22:00.000Z",
+                     *             "breachedAt": null
+                     *           },
+                     *           "resolution": {
+                     *             "state": "RUNNING",
+                     *             "targetMinutes": 480,
+                     *             "usedSeconds": 4920,
+                     *             "dueAt": "2026-12-21T21:22:00.000Z",
+                     *             "breachedAt": null
+                     *           },
+                     *           "firstRespondedAt": null,
+                     *           "resolvedAt": null,
+                     *           "closesAt": null,
+                     *           "closedAt": null,
+                     *           "version": 2,
+                     *           "createdAt": "2026-12-21T13:22:00.000Z",
+                     *           "updatedAt": "2026-12-21T13:25:00.000Z"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TicketListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "subject": "Liners arrived torn at the fold",
+                 *       "requesterContactId": "3c2b1a0f-9e8d-4c7b-8a6f-5e4d3c2b1a0f",
+                 *       "priority": "URGENT"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateTicketInput"];
+            };
+        };
+        responses: {
+            /** @description The new ticket. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket and its history. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetailResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateWorkspaceTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "status": "RESOLVED"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateTicketInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createTicketFromConversation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                conversationId: components["parameters"]["ConversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "priority": "HIGH"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateConversationTicketInput"];
+            };
+        };
+        responses: {
+            /** @description The ticket the conversation already has. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            /** @description The new ticket. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getInboxTicketSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveInboxTicketSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                inboxId: components["parameters"]["InboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "enabled": true,
+                 *       "defaultPriority": "NORMAL",
+                 *       "teamId": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveInboxTicketSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The setting after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveSlaPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "targets": [
+                 *         {
+                 *           "priority": "URGENT",
+                 *           "firstResponseMinutes": 120,
+                 *           "resolutionMinutes": 480
+                 *         },
+                 *         {
+                 *           "priority": "HIGH",
+                 *           "firstResponseMinutes": 240,
+                 *           "resolutionMinutes": null
+                 *         },
+                 *         {
+                 *           "priority": "NORMAL",
+                 *           "firstResponseMinutes": null,
+                 *           "resolutionMinutes": null
+                 *         },
+                 *         {
+                 *           "priority": "LOW",
+                 *           "firstResponseMinutes": null,
+                 *           "resolutionMinutes": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveSlaPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveBusinessHours: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "days": [
+                 *         {
+                 *           "weekday": 1,
+                 *           "startMinute": 540,
+                 *           "endMinute": 1020
+                 *         }
+                 *       ],
+                 *       "holidays": [
+                 *         "2027-12-25"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveBusinessHoursInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     getStorageUsage: {
         parameters: {
             query?: never;
@@ -35146,6 +38909,791 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listMeetings: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description Up to 20 member IDs separated by commas. The caller when left out. */
+                memberIds?: string;
+                teamId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meetings and busy times, soonest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    createMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Quote walkthrough",
+                 *       "startsAt": "2027-01-12T14:00:00Z",
+                 *       "endsAt": "2027-01-12T14:45:00Z",
+                 *       "timeZone": "America/New_York",
+                 *       "target": {
+                 *         "type": "deal",
+                 *         "id": "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+                 *       },
+                 *       "inviteCustomer": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateMeetingInput"];
+            };
+        };
+        responses: {
+            /** @description The meeting, version 1. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updateMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "startsAt": "2027-01-12T15:00:00Z",
+                 *       "endsAt": "2027-01-12T15:45:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateMeetingInput"];
+            };
+        };
+        responses: {
+            /** @description The meeting after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setMeetingOutcome: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                meetingId: components["parameters"]["MeetingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1,
+                 *       "outcome": "COMPLETED"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MeetingOutcomeInput"];
+            };
+        };
+        responses: {
+            /** @description The meeting with its outcome. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The working hours; none until the member sets them. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "timeZone": "America/New_York",
+                 *       "hours": [
+                 *         {
+                 *           "weekday": 1,
+                 *           "startMinute": 540,
+                 *           "endMinute": 1020
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetAvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description The working hours as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listCalendarConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked calendars, by address. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    startCalendarConnection: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "provider": "google-calendar"
+                 *     }
+                 */
+                "application/json": components["schemas"]["StartCalendarConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    reauthorizeCalendar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["CalendarVersionInput"];
+            };
+        };
+        responses: {
+            /** @description Where to send the member. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionStartResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    disconnectCalendar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["ConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 1
+                 *     }
+                 */
+                "application/json": components["schemas"]["CalendarVersionInput"];
+            };
+        };
+        responses: {
+            /** @description The calendars still linked. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarConnectionListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    listBookingPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's own page first, then teams by name. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingPageListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveBookingPage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBookingPageInput"];
+            };
+        };
+        responses: {
+            /** @description The page as saved. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingPageResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPublicBookingPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The business. */
+                workspaceSlug: string;
+                /** @description The page. */
+                pageSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBookingPageResponse"];
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPublicSlots: {
+        parameters: {
+            query: {
+                type: string;
+                /** @description Now when left out. Earlier times have no free ones. */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The business. */
+                workspaceSlug: string;
+                /** @description The page. */
+                pageSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The free starts, soonest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    bookSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The business. */
+                workspaceSlug: string;
+                /** @description The page. */
+                pageSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookSlotInput"];
+            };
+        };
+        responses: {
+            /** @description Booked. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookedSlotResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            415: components["responses"]["ApiUnsupportedMediaType"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booked meeting. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getBookingSlots: {
+        parameters: {
+            query?: {
+                /** @description Now when left out. Earlier times have no free ones. */
+                from?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The free starts, soonest first. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotListResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    rescheduleBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleBookingInput"];
+            };
+        };
+        responses: {
+            /** @description The booking at its new time. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            415: components["responses"]["ApiUnsupportedMediaType"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The secret part of the address in the confirmation email. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Canceled. */
+            204: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Robots-Tag"?: "noindex, nofollow";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             404: components["responses"]["ApiNotFound"];
             409: components["responses"]["ApiConflict"];
             429: components["responses"]["ApiRateLimited"];

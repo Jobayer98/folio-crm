@@ -210,13 +210,15 @@ export type TableShape = {
   columns: readonly SkeletonColumn[];
   /** Whether each row ends in a menu button. */
   actions?: boolean;
+  /** False for a list that grows by "Show more" and has no choice of rows per page. */
+  pageSize?: boolean;
 };
 
 /**
  * A list's results before the first answer: the table with its real column names from 768 px, the stacked rows below
  * it, and the line under them.
  */
-export function TableSkeleton({ columns, actions, rows = 6 }: TableShape & { rows?: number }) {
+export function TableSkeleton({ columns, actions, pageSize = true, rows = 6 }: TableShape & { rows?: number }) {
   const badge = columns.some((column) => column.cell === "badge");
   const amount = columns.some((column) => column.cell === "amount");
   return (
@@ -272,10 +274,12 @@ export function TableSkeleton({ columns, actions, rows = 6 }: TableShape & { row
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TextSkeleton className="w-36" />
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-ink-muted">Rows per page</span>
-          <ControlSkeleton kind="select" className="w-20" />
-        </div>
+        {pageSize && (
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-ink-muted">Rows per page</span>
+            <ControlSkeleton kind="select" className="w-20" />
+          </div>
+        )}
       </div>
     </div>
   );

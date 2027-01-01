@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { defineKind } from "./participants.js";
 import type { QueryField } from "./query.js";
 
-export type ExportEntity = "COMPANY" | "CONTACT" | "DEAL" | "LEAD";
+export type ExportEntity = "COMPANY" | "CONTACT" | "DEAL" | "LEAD" | "TEAM_REPORT";
 
 /** The exporting member, as Tenancy resolves it. */
 export interface ExportActor {
@@ -26,7 +26,7 @@ export interface ExportPage {
 }
 
 /**
- * The B2 `export` kind (Data transfer §H). Owners register one per list members may export, so Data transfer never
+ * The B2 `export` kind (Data transfer §H). Owners register one per list, or report, members may export, so Data transfer never
  * reads their tables. Defined here, not in Data transfer, so owners do not depend on it.
  */
 export interface ExportParticipant {

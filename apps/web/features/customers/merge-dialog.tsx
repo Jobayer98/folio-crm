@@ -29,7 +29,9 @@ const recordWords: Record<string, [string, string]> = {
   ACTIVITIES: ["activity", "activities"],
   TASKS: ["task", "tasks"],
   QUOTES: ["quote", "quotes"],
+  MEETINGS: ["meeting", "meetings"],
   FILES: ["file", "files"],
+  TICKETS: ["ticket", "tickets"],
 };
 
 const nameOf = (entity: MergeEntity, record: MergeRecord) => (entity === "CONTACT" ? contactName(record as Contact) : (record as Company).name);

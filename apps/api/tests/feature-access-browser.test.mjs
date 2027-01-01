@@ -100,7 +100,8 @@ test("TC-OPS-014 the CRM shows only the modules of the plan", async (t) => {
     await page.getByRole("heading", { name: "Leads", exact: true }).waitFor();
     await sellPlan(admin, { code: "tiny", name: "Tiny", price: 500, entitlements: { seats: 5 }, modules: ["contacts"] });
     await admin.query("update subscriptions set plan_code = 'tiny', plan_version_id = (select id from billing_plan_versions where plan_code = 'tiny' and state = 'PUBLISHED') where workspace_id = $1", [id]);
-    await page.getByRole("searchbox").first().fill("lena");
+    // The page may find out by itself first, and then there is no search box any more.
+    await Promise.any([page.getByRole("searchbox").first().fill("lena"), closed(page).waitFor()]);
     await closed(page).waitFor();
     assert.equal((await links(page, "Workspace")).includes("Leads"), false);
     await page.getByRole("link", { name: "Contacts" }).first().click();

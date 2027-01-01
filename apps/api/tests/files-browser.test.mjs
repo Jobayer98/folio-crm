@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { startWorker } from "../dist/worker.js";
 import { fakeScanner, samples } from "./file-samples.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -95,7 +96,6 @@ test("TC-FIL-004 files in Chromium", async (t) => {
   const file = (name, buffer = samples.pdf) => ({ name, mimeType: "application/octet-stream", buffer });
   const failing = (code, status, details) => (route) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message: "x", requestId: "req-files", ...(details && { details }) } }) });
-  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
   const noSideScroll = async (on = page) => assert.equal(await on.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, "nothing scrolls sideways");
 
   await t.test("loading, a failed load and an empty panel", async () => {
@@ -124,7 +124,7 @@ test("TC-FIL-004 files in Chromium", async (t) => {
     const button = panel().getByRole("button", { name: "Attach file" });
     await page.getByRole("tab", { name: "Files" }).focus();
     await page.keyboard.press("Tab");
-    assert.ok(await focused(button), "the button is the first stop of the panel");
+    assert.ok(await hasFocus(button), "the button is the first stop of the panel");
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
     await chooser.setFiles(file("Cold-chain pilot proposal v3.pdf"));
     const proposal = row("Cold-chain pilot proposal v3.pdf");
@@ -160,7 +160,7 @@ test("TC-FIL-004 files in Chromium", async (t) => {
     assert.equal(await uploads().getByRole("button", { name: /^Try again/ }).count(), 0, "sending these again cannot help");
     await snap("uploading");
     await uploads().getByRole("button", { name: "Cancel Second photo.png" }).click();
-    assert.ok(await focused(panel().getByRole("heading", { name: "Files" })), "focus stays in the panel");
+    assert.ok(await hasFocus(panel().getByRole("heading", { name: "Files" })), "focus stays in the panel");
     for (const name of ["Site photos dock 4.zip", "empty.csv", "Huge.txt"]) await uploads().getByRole("button", { name: `Dismiss ${name}` }).click();
     while (!held) await new Promise((resolve) => setTimeout(resolve, 50));
     held();
@@ -245,12 +245,12 @@ test("TC-FIL-004 files in Chromium", async (t) => {
     await choose("Dock photo.png", "Rename…");
     const name = dialog.getByRole("textbox", { name: "Name" });
     assert.equal(await name.inputValue(), "Dock photo");
-    assert.ok(await focused(name));
+    assert.ok(await hasFocus(name));
     await dialog.getByText("The ending .png stays as it is.").waitFor();
     await name.fill("");
     await page.keyboard.press("Enter");
     await dialog.getByText("Enter a name.").waitFor();
-    assert.ok(await focused(name));
+    assert.ok(await hasFocus(name));
     await name.fill("Dock 4, loading bay");
     await dialog.getByText("Enter a name.").waitFor({ state: "detached" });
     await snap("rename");
@@ -271,12 +271,12 @@ test("TC-FIL-004 files in Chromium", async (t) => {
     await choose("Bay 4.png", "Delete…");
     const confirm = page.getByRole("alertdialog", { name: "Delete this file?" });
     await confirm.getByText("Bay 4.png").waitFor();
-    assert.ok(await focused(confirm.getByRole("button", { name: "Cancel" })));
+    assert.ok(await hasFocus(confirm.getByRole("button", { name: "Cancel" })));
     await snap("delete");
     await confirm.getByRole("button", { name: "Delete file" }).click();
     await confirm.waitFor({ state: "detached" });
     await row("Bay 4.png").waitFor({ state: "detached" });
-    assert.ok(await focused(panel().getByRole("heading", { name: "Files" })));
+    assert.ok(await hasFocus(panel().getByRole("heading", { name: "Files" })));
   });
 
   await t.test("a file larger than 10 MB arrives whole, and a full workspace says so", async () => {

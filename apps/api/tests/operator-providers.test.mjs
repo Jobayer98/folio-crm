@@ -124,7 +124,7 @@ test("TC-OPS-015 integration providers", async (t) => {
 
   await t.test("the list shows every adapter, its state and health; nothing changed is version 0", async () => {
     const list = good(await send(viewer, "GET", "", ""));
-    assert.deepEqual(list.map(({ code, category, status }) => [code, category, status]), [["email", "EMAIL", "UNKNOWN"], ["gmail", "MAILBOX", "READY"], ["microsoft", "MAILBOX", "NOT_SET_UP"], ["stripe", "PAYMENTS", "READY"]]);
+    assert.deepEqual(list.map(({ code, category, status }) => [code, category, status]), [["email", "EMAIL", "UNKNOWN"], ["gmail", "MAILBOX", "READY"], ["google-calendar", "CALENDAR", "NOT_SET_UP"], ["microsoft", "MAILBOX", "NOT_SET_UP"], ["microsoft-calendar", "CALENDAR", "NOT_SET_UP"], ["stripe", "PAYMENTS", "READY"]]);
     assert.deepEqual(await listed("gmail"), { code: "gmail", name: "Gmail", category: "MAILBOX", status: "READY", connections: { active: 0, failing: 0, needsReauth: 0 }, webhooks: { received: 0, failed: 0, lastReceivedAt: null }, connectedBusinesses: 0, lastSuccessAt: null });
     assert.deepEqual([(await listed("stripe")).connections, (await listed("stripe")).connectedBusinesses, (await listed("email")).webhooks], [null, null, null]);
     const gmail = await get();

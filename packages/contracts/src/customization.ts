@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** BR-CFG-001: an option key. Lead sources and lifecycle stages on records hold one. */
 export const optionKey = z.string().regex(/^[A-Z0-9_]{1,40}$/, "Use 1 to 40 capital letters, digits or _.");
-export const optionSetPurposes = ["LEAD_SOURCE", "LIFECYCLE_STAGE"] as const;
+export const optionSetPurposes = ["LEAD_SOURCE", "LIFECYCLE_STAGE", "TICKET_CATEGORY"] as const;
 export type OptionSetPurpose = (typeof optionSetPurposes)[number];
 /** BR-CFG-001: at most 100 options per set. */
 export const optionLimit = 100;

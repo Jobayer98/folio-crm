@@ -105,7 +105,7 @@ test("TC-IDN-014 the demo account: one click in, nothing to change", async (t) =
 
   const at = (path) => `/api/v1/workspaces/${id}${path}`;
   await t.test("AC-IDN-021 it reads and searches the demo workspace, and no other", async () => {
-    for (const path of ["/companies", "/contacts", "/leads", "/deals", "/memberships", "/teams"]) {
+    for (const path of ["/companies", "/contacts", "/leads", "/deals", "/memberships", "/teams", "/tickets"]) {
       assert.equal((await call("GET", `${ws}${path}`, { path: at(path), as: me, contract: false })).status, 200, path);
     }
     for (const kind of ["leads", "contacts", "companies", "deals"]) {
@@ -121,6 +121,15 @@ test("TC-IDN-014 the demo account: one click in, nothing to change", async (t) =
       const { status } = await call("GET", `${ws}${path}`, { path: at(path), as: me, contract: false });
       assert.equal(status, 403, path);
     }
+  });
+
+  await t.test("AC-IDN-022 nobody can put a second step before the shared account", async () => {
+    const mfa = "/api/v1/auth/mfa";
+    for (const command of ["setup", "confirm", "disable", "recovery-codes"]) {
+      const answer = await call("POST", `${mfa}/${command}`, { as: me, body: command === "setup" ? {} : { code: "123456" } });
+      assert.deepEqual([answer.status, answer.body.error.code], [403, "DEMO_READ_ONLY"], command);
+    }
+    assert.equal(await count("select count(*) from user_mfa"), 0);
   });
 
   await t.test("AC-IDN-022 every documented change is refused, whatever the route", async () => {

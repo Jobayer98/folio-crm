@@ -24,11 +24,13 @@ import {
   type Member,
   roleLabel,
   useMembers,
+  useModule,
   useMembership,
   useTeams,
   useWorkspaceId,
   useWorkspaceSettings,
 } from "../tenancy/public";
+import { InboxTicketsDialog } from "../tickets/public";
 import { type ChannelAccount, communicationApi, type Inbox } from "./api";
 import { storedFrom, strategyDescription, strategyLabel } from "./labels";
 import { ConnectMailbox, MailboxTable, useConnectedToast } from "./mailboxes";
@@ -230,9 +232,10 @@ function InboxTable({ inboxes, feedable, onDone }: { inboxes: readonly Inbox[]; 
 function InboxRow({ inbox, feedable, onDone }: { inbox: Inbox; feedable: readonly ChannelAccount[]; onDone: (message: string) => void }) {
   const workspaceId = useWorkspaceId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const [dialog, setDialog] = useState<"edit" | "members" | "mailboxes" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "members" | "mailboxes" | "tickets" | "delete" | null>(null);
   const remove = useCommunicationCommand(workspaceId, () => communicationApi.deleteInbox(workspaceId, inbox.id));
   const close = () => setDialog(null);
+  const hasTickets = useModule(workspaceId, "support");
   const mailboxes = inbox.channels.map((channel) => channel.address);
   return (
     <tr className={rowClass}>
@@ -264,6 +267,7 @@ function InboxRow({ inbox, feedable, onDone }: { inbox: Inbox; feedable: readonl
             <DropdownMenuItem onSelect={() => setDialog("edit")}>Edit…</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("members")}>Choose members…</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setDialog("mailboxes")}>Choose mailboxes…</DropdownMenuItem>
+            {hasTickets && <DropdownMenuItem onSelect={() => setDialog("tickets")}>Tickets…</DropdownMenuItem>}
             <DropdownMenuItem className="text-danger" onSelect={() => setDialog("delete")}>
               Delete…
             </DropdownMenuItem>
@@ -272,6 +276,7 @@ function InboxRow({ inbox, feedable, onDone }: { inbox: Inbox; feedable: readonl
         {dialog === "edit" && <InboxDialog inbox={inbox} returnFocusTo={trigger} onClose={close} onDone={onDone} />}
         {dialog === "members" && <MembersDialog inbox={inbox} returnFocusTo={trigger} onClose={close} onDone={onDone} />}
         {dialog === "mailboxes" && <MailboxesDialog inbox={inbox} feedable={feedable} returnFocusTo={trigger} onClose={close} onDone={onDone} />}
+        {dialog === "tickets" && <InboxTicketsDialog workspaceId={workspaceId} inbox={inbox} returnFocusTo={trigger} onClose={close} onDone={onDone} />}
         <ConfirmDialog
           open={dialog === "delete"}
           onOpenChange={(open) => {

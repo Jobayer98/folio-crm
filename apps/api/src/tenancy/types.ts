@@ -47,6 +47,19 @@ export class Workspace {
 export class WorkspaceResponse {
   @ApiProperty({ type: Workspace }) data!: Workspace;
 }
+export class WorkspaceMfaPolicyInput {
+  @ApiProperty({ type: Boolean }) requireMfa!: boolean;
+}
+export class WorkspaceMfaPolicy {
+  @ApiProperty({ type: Boolean }) requireMfa!: boolean;
+  @ApiProperty({ type: Boolean, description: "Whether the caller has two-step sign-in, without which they can't require it." }) ownMfa!: boolean;
+  @ApiProperty({ type: "integer", minimum: 1 }) memberCount!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) missingCount!: number;
+  @ApiProperty({ type: [String], maxItems: 20, description: "Names of active members without it, at most 20." }) missing!: string[];
+}
+export class WorkspaceMfaPolicyResponse {
+  @ApiProperty({ type: WorkspaceMfaPolicy }) data!: WorkspaceMfaPolicy;
+}
 export class RequestErasureInput {
   @ApiProperty({ type: String, minLength: 1, maxLength: 128 }) password!: string;
   @ApiProperty({ type: String, minLength: 1, maxLength: 200 }) confirmName!: string;
@@ -290,7 +303,7 @@ export class ReassignmentListResponse {
 const grantScope = { type: String, enum: [...grantScopes, null], nullable: true } as const;
 const roleGrants: ApiPropertyOptions = { type: () => [RoleGrant], minItems: 1, maxItems: 100 };
 export class RoleGrant {
-  @ApiProperty({ type: String, pattern: "^[a-z]+([.][a-z]+)+$", maxLength: 60 }) permission!: string;
+  @ApiProperty({ type: String, pattern: "^[a-z]+(-[a-z]+)*([.][a-z]+)+$", maxLength: 60 }) permission!: string;
   @ApiProperty({ ...grantScope, description: "Set for record permissions only (BR-TEN-035)." }) scope!: GrantScope | null;
 }
 export class CustomRole {

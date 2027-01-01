@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/module.js";
 import { BillingModule } from "../billing/module.js";
 import { TenancyModule } from "../tenancy/module.js";
+import { AccessRequestsController } from "./access-controller.js";
+import { AccessScopes } from "./access-scopes.js";
 import { OperatorGuard } from "./access.js";
 import { OperatorAccount } from "./account.js";
 import { OperatorAudit } from "./audit.js";
@@ -25,6 +27,7 @@ import { Flags } from "./flags.js";
 import { SystemHealth } from "./health.js";
 import { OperatorLog } from "./log.js";
 import { OperatorMail } from "./mail.js";
+import { MemberAccess, MemberAccessController } from "./member-access.js";
 import { MemberAnnouncements, MemberAnnouncementsController } from "./member-announcements.js";
 import { MemberSupport, MemberSupportController } from "./member-support.js";
 import { Modules } from "./modules.js";
@@ -44,6 +47,7 @@ import { BusinessStatistics } from "./statistics.js";
 import { SubscriptionsController } from "./subscriptions-controller.js";
 import { SubscriptionRecords } from "./subscriptions.js";
 import { SubscriptionStatistics } from "./subscription-statistics.js";
+import { SupportAccessRequests } from "./support-access.js";
 import { TicketsController } from "./tickets-controller.js";
 import { Tickets } from "./tickets.js";
 import { UsersController } from "./users-controller.js";
@@ -52,7 +56,7 @@ import { Users } from "./users.js";
 /** The operator console: Folio's own staff. It stands above every other module and none of them calls it. */
 @Module({
   imports: [AuthModule, TenancyModule, BillingModule],
-  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController, AnnouncementsController, MemberAnnouncementsController, TicketsController, MemberSupportController],
-  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates, Announcements, MemberAnnouncements, Tickets, MemberSupport],
+  controllers: [OperatorConsoleController, AdministratorsController, OperationsController, BusinessesController, UsersController, OverviewController, PlansController, CouponsController, BillingRecordsController, SubscriptionsController, FeaturesController, ProvidersController, EmailTemplatesController, AnnouncementsController, MemberAnnouncementsController, TicketsController, MemberSupportController, AccessRequestsController, MemberAccessController],
+  providers: [SignIn, OperatorAccount, OperatorGuard, OperatorLog, OperatorAudit, Operators, OperatorRoles, AuthenticatorKeys, OperatorMail, OperatorPurge, SystemHealth, BackgroundJobs, Deliveries, Businesses, BusinessStatistics, Users, Overview, Notices, SubscriptionStatistics, Plans, Coupons, BillingRecords, SubscriptionRecords, Modules, Flags, Providers, EmailTemplates, Announcements, MemberAnnouncements, Tickets, MemberSupport, AccessScopes, SupportAccessRequests, MemberAccess],
 })
 export class OperatorConsoleModule {}

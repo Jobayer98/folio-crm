@@ -93,7 +93,7 @@ test("TC-LEA-022 lead scoring in Chromium", async (t) => {
     await dialog.getByRole("button", { name: "Add rule" }).click();
     await dialog.getByText("Enter a label.").waitFor();
     await dialog.getByText("Enter a whole number from −100 to 100.").waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement.id), "rule-label");
+    assert.equal(await hasFocus(page.locator("#rule-label")), true);
     await snap("rule-errors-1440");
     await dialog.getByLabel("Label").fill("Asked us directly");
     await dialog.getByLabel("Points").fill("101");
@@ -204,7 +204,7 @@ test("TC-LEA-022 lead scoring in Chromium", async (t) => {
     await snap("why-1440");
     await page.keyboard.press("Escape");
     await why.waitFor({ state: "detached" });
-    assert.ok(await button.evaluate((element) => element === document.activeElement));
+    assert.ok(await hasFocus(button));
     const names = () => page.locator("tbody .record-link").allTextContents();
     await page.getByRole("button", { name: "Score", exact: true }).click();
     await page.waitForURL(/sort=score/);

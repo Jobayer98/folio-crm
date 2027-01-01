@@ -24,3 +24,5 @@ export function StateBadge({ state }: Pick<SupportRequestSummary, "state">) {
 export const sentFailure = (error: unknown) => (error instanceof ApiFailure && error.status === 429 ? "You have written a lot in the last hour. Try again later; what you typed stays here." : failureMessage(error));
 export const pageTitle = "Support";
 export const pageDescription = "Your workspace’s questions to Folio. Members see their own; Owners and Admins see all.";
+export const accessTitle = "Support access";
+export const accessDescription = "Folio’s support can look at your workspace only when an Owner allows it.";

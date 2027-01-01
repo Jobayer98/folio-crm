@@ -97,3 +97,45 @@ class IdentityData {
 export class IdentityResponse {
   @ApiProperty({ type: IdentityData }) data!: IdentityData;
 }
+
+const challengeToken = { type: String, pattern: "^[A-Za-z0-9_-]{43}$", minLength: 43, maxLength: 43 } as const;
+const code = { type: String, pattern: "^[0-9]{6}$", minLength: 6, maxLength: 6, writeOnly: true } as const;
+const dateTime = { type: String, format: "date-time" } as const;
+class MfaChallenge {
+  @ApiProperty({ type: String, enum: ["MFA_REQUIRED"] }) status!: "MFA_REQUIRED";
+  @ApiProperty(challengeToken) challengeToken!: string;
+  @ApiProperty(dateTime) expiresAt!: string;
+}
+export class MfaChallengeResponse {
+  @ApiProperty({ type: MfaChallenge }) data!: MfaChallenge;
+}
+/** Exactly one of `code` and `recoveryCode`. */
+export class VerifyMfaChallengeInput {
+  @ApiProperty(challengeToken) challengeToken!: string;
+  @ApiPropertyOptional(code) code?: string;
+  @ApiPropertyOptional({ type: String, minLength: 10, maxLength: 20, writeOnly: true }) recoveryCode?: string;
+}
+export class MfaCodeInput {
+  @ApiProperty(code) code!: string;
+}
+class MfaStatus {
+  @ApiProperty({ type: Boolean }) enabled!: boolean;
+  @ApiProperty({ ...dateTime, nullable: true }) enabledAt!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 10 }) recoveryCodesLeft!: number;
+}
+export class MfaStatusResponse {
+  @ApiProperty({ type: MfaStatus }) data!: MfaStatus;
+}
+class MfaSetup {
+  @ApiProperty({ type: String }) secret!: string;
+  @ApiProperty({ type: String }) uri!: string;
+}
+export class MfaSetupResponse {
+  @ApiProperty({ type: MfaSetup }) data!: MfaSetup;
+}
+class MfaRecoveryCodes {
+  @ApiProperty({ type: [String], minItems: 10, maxItems: 10 }) recoveryCodes!: string[];
+}
+export class MfaRecoveryCodesResponse {
+  @ApiProperty({ type: MfaRecoveryCodes }) data!: MfaRecoveryCodes;
+}

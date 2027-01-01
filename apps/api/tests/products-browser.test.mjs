@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -48,7 +49,6 @@ test("TC-SOP-006 products in Chromium", async (t) => {
   const shows = (...expected) =>
     page.waitForFunction((wanted) => [...document.querySelectorAll("tbody .record-link")].map((node) => node.textContent).join("|") === wanted, expected.join("|"));
   const money = (amount) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
-  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
   const failing = (code, status) => (route) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message: "x", requestId: "req-products" } }) });
 
@@ -82,7 +82,7 @@ test("TC-SOP-006 products in Chromium", async (t) => {
     await name.focus();
     await page.keyboard.press("Enter");
     for (const message of ["Enter a name.", "Enter a SKU.", "Enter a price.", "Enter a unit, such as hour or box."]) await dialog.getByText(message).waitFor();
-    assert.ok(await focused(name), "the first field in error has the focus");
+    assert.ok(await hasFocus(name), "the first field in error has the focus");
     await snap("form-errors-1440");
     await page.keyboard.type("Cold-chain liner 40 cm, pre-folded");
     await page.keyboard.press("Tab");
@@ -140,7 +140,7 @@ test("TC-SOP-006 products in Chromium", async (t) => {
     await dialog.getByText("Someone else changed this product, so nothing was saved.").waitFor();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await dialog.waitFor({ state: "detached" });
-    assert.ok(await focused(link), "focus returns to the product");
+    assert.ok(await hasFocus(link), "focus returns to the product");
     await table.getByRole("cell", { name: "piece", exact: true }).waitFor();
     await link.click();
     await dialog.getByLabel("Price").fill("9");
@@ -160,7 +160,7 @@ test("TC-SOP-006 products in Chromium", async (t) => {
     await snap("archive-1440");
     await page.keyboard.press("Escape");
     await confirm.waitFor({ state: "detached" });
-    assert.ok(await focused(menu), "focus returns to the row's menu");
+    assert.ok(await hasFocus(menu), "focus returns to the row's menu");
     await page.keyboard.press("Enter");
     await page.getByRole("menuitem", { name: "Archive…" }).click();
     await confirm.getByRole("button", { name: "Archive product" }).click();

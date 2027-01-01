@@ -106,7 +106,7 @@ All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, mi
 
 Index `(workspace_id, job_id, verdict)`.
 
-**`export_jobs`**: `id`, `workspace_id`, `entity`, `query` (jsonb: filter, search, archived rule, sort, view), `columns` (jsonb), `status` (`RUNNING`, `READY`, `FAILED`, `EXPIRED`), `row_count`, `file_name`, `blob_key` (B3 key, built by Platform), `byte_size`, `failure_code` (`INTERRUPTED`, `EXPORTER_INACTIVE`), `created_by_membership_id`, `created_at`, `finished_at`, `expires_at`. Streamed exports are recorded with status `READY` and no `blob_key` (D164).
+**`export_jobs`**: `id`, `workspace_id`, `entity`, `query` (jsonb: filter, search, archived rule, sort, view), `columns` (jsonb), `status` (`RUNNING`, `READY`, `FAILED`, `EXPIRED`), `row_count`, `file_name`, `blob_key` (B3 key, built by Platform), `byte_size`, `failure_code` (`INTERRUPTED`, `EXPORTER_INACTIVE`), `created_by_membership_id`, `created_at`, `finished_at`, `expires_at`. Streamed exports are recorded with status `READY` and no `blob_key` (D164). `entity` also takes `TEAM_REPORT`, whose `query` is the period and team ([Analytics](../analytics/specification.md)).
 
 Purger (B2 `purge`): export files by prefix, then `export_jobs`, `import_rows`, `import_jobs`. A daily job deletes expired export files and purges staged cells (BR-DAT-010, BR-DAT-012).
 

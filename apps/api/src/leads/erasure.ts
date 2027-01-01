@@ -1,9 +1,9 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { leads } from "@folio/database/schema/leads";
+import { leadAssignments, leads } from "@folio/database/schema/leads";
 import { ErasurePurgers, Participants, deleteWorkspaceRows } from "../platform/public.js";
 
 // Scoring rules have a part of their own.
-const tables = [leads];
+const tables = [leadAssignments, leads];
 
 /** A workspace's erasure removes its leads: after what names them, and before the contacts, companies and deals they became. */
 @Injectable()
@@ -14,7 +14,7 @@ export class LeadsErasure implements OnModuleInit {
     const name = "leads.workspace";
     this.participants.register(ErasurePurgers, {
       name,
-      after: ["acquisition.workspace", "communication.workspace", "engagement.workspace"],
+      after: ["acquisition.workspace", "calendar.workspace", "communication.workspace", "engagement.workspace"],
       impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, tables, workspaceId, limit) },
     });
   }

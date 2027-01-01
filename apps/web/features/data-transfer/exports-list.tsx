@@ -13,7 +13,7 @@ import { dataTransferApi, type ExportJob } from "./api";
 import { ExportEverything } from "./export-everything";
 import { useExports } from "./queries";
 
-const types: Record<ExportJob["entity"], string> = { LEAD: "Leads", CONTACT: "Contacts", COMPANY: "Companies", DEAL: "Deals" };
+const types: Record<ExportJob["entity"], string> = { LEAD: "Leads", CONTACT: "Contacts", COMPANY: "Companies", DEAL: "Deals", TEAM_REPORT: "Team report" };
 
 function state(job: ExportJob): { label: string; tone: "neutral" | "info" | "success" | "danger" } {
   if (job.status === "RUNNING") return { label: "Preparing", tone: "info" };

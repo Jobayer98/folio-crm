@@ -1,5 +1,6 @@
 import type { EventTriggerKind, RuleEntity, RuleTrigger } from "@folio/contracts/automation";
 import { leadCapturedEvent } from "../acquisition/public.js";
+import { meetingBookedEvent } from "../calendar/public.js";
 import { linkedRecord, messageReceivedEvent } from "../communication/public.js";
 import { companyCreatedEvent, contactCreatedEvent } from "../customers/public.js";
 import { taskCompletedEvent } from "../engagement/public.js";
@@ -44,6 +45,7 @@ export const eventTriggers: Record<EventTriggerKind, EventTrigger> = {
     record: (tx, workspaceId, p, entity) =>
       p.matched === true && typeof p.conversationId === "string" && (entity === "LEAD" || entity === "CONTACT") ? linkedRecord(tx, workspaceId, p.conversationId, entity) : null,
   },
+  "meeting.booked": { event: meetingBookedEvent, record: (_tx, _w, p, entity) => (p.targetType === entity.toLowerCase() ? p.targetId : null) },
 };
 
 /** Whether the event has every value the rule's trigger asks for. */

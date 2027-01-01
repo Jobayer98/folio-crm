@@ -16,10 +16,12 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../componen
 import { RadioGroup, RadioGroupOption } from "../../components/ui/radio-group";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/cn";
+import { focusLost } from "../../lib/focus";
 import { followInPage } from "../../lib/url";
 import { formatInZone, searchRecords } from "../engagement/public";
 import { type CreateLeadBody, LeadFormDialog, type LeadPrefill } from "../leads/public";
-import { ApiFailure, failureMessage, failureReference, failureScope, useSession } from "../tenancy/public";
+import { ApiFailure, failureMessage, failureReference, failureScope, useModule, useSession } from "../tenancy/public";
+import { ConversationTicketPanel } from "../tickets/public";
 import { type ConversationDetail, type ConversationMessage, type ConversationStatus, communicationApi, type LinkedRecordType } from "./api";
 import { Composer } from "./email-composer";
 import { EmailBody } from "./email-body";
@@ -32,12 +34,6 @@ const searchKind = { CONTACT: "contact", LEAD: "lead", COMPANY: "company" } as c
 const recordTypes = ["CONTACT", "LEAD", "COMPANY"] as const satisfies readonly LinkedRecordType[];
 const UNASSIGNED = "unassigned";
 
-/** Whether keyboard focus was lost, to the page or to an element that is no longer shown. */
-const focusLost = () => {
-  const active = document.activeElement;
-  return !(active instanceof HTMLElement) || active === document.body || active.getClientRects().length === 0;
-};
-
 /** The message a failed change shows; a version conflict says the latest is already on screen. */
 function changeFailure(error: unknown) {
   if (error instanceof ApiFailure && error.code === "VERSION_CONFLICT") {
@@ -47,7 +43,7 @@ function changeFailure(error: unknown) {
 }
 
 /** Oldest first; a note and an email sent in the same instant keep a stable order. */
-const byTime = (a: ConversationMessage, b: ConversationMessage) => a.sentAt.localeCompare(b.sentAt) || a.id.localeCompare(b.id);
+export const byTime = (a: ConversationMessage, b: ConversationMessage) => a.sentAt.localeCompare(b.sentAt) || a.id.localeCompare(b.id);
 
 function PaneSkeleton() {
   return (
@@ -162,6 +158,7 @@ function Loaded({
       setLoadingOlder(false);
     }
   };
+  const hasTickets = useModule(workspaceId, "support") && permissions.includes("tickets.read");
   const where = conversation.inbox?.name ?? (conversation.account.kind === "PERSONAL" ? `Personal mailbox · ${conversation.account.address}` : conversation.account.address);
 
   return (
@@ -175,9 +172,18 @@ function Loaded({
         <p className="m-0 text-sm text-ink-muted [overflow-wrap:anywhere]">{where}</p>
       </header>
       <div className="grid min-w-0 items-start gap-4 min-[100rem]:grid-cols-[minmax(0,1fr)_18rem]">
-        <aside aria-label="Conversation details" className="grid min-w-0 items-start gap-3 md:grid-cols-2 min-[100rem]:col-start-2 min-[100rem]:row-start-1 min-[100rem]:grid-cols-1">
+        <aside aria-label="Conversation details" className={cn("grid min-w-0 items-start gap-3 md:grid-cols-2 min-[100rem]:col-start-2 min-[100rem]:row-start-1 min-[100rem]:grid-cols-1", hasTickets && "md:max-[100rem]:[&>:first-child]:row-span-2")}>
           <AssignmentPanel workspaceId={workspaceId} conversation={conversation} zone={zone} onDone={onDone} />
           <LinksPanel workspaceId={workspaceId} conversation={conversation} permissions={permissions} onDone={onDone} />
+          {hasTickets && (
+            <ConversationTicketPanel
+              key={conversation.id}
+              workspaceId={workspaceId}
+              conversation={{ id: conversation.id, subject: conversation.subject, hasContact: conversation.links.some((link) => link.recordType === "CONTACT") }}
+              permissions={permissions}
+              onDone={onDone}
+            />
+          )}
         </aside>
         <div className="grid min-w-0 gap-3 min-[100rem]:col-start-1 min-[100rem]:row-start-1">
           {before && (
@@ -212,7 +218,7 @@ function Loaded({
   );
 }
 
-function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: string; message: ConversationMessage; zone: string; onDone: (message: string) => void }) {
+export function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: string; message: ConversationMessage; zone: string; onDone: (message: string) => void }) {
   const retry = useConversationCommand(workspaceId, () => communicationApi.retry(workspaceId, message.id));
   const note = message.visibility === "INTERNAL";
   // An email written in Folio shows its author, since several members can send from one mailbox.

@@ -91,7 +91,7 @@ test("TC-DAT-004 list exports", async (t) => {
     const res = await exportAs(owner, { entity: "LEAD", columns: leadColumns, sort: [{ field: "lastName", direction: "asc" }] });
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type"), /^text\/csv; charset=utf-8/);
-    assert.match(res.headers.get("content-disposition"), /^attachment; filename="leads-2026-12-\d\d\.csv"$/);
+    assert.equal(res.headers.get("content-disposition"), `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"`);
     const text = await decode(res);
     assert.ok(text.startsWith("\uFEFF"), "byte-order mark");
     const lines = rows(text);

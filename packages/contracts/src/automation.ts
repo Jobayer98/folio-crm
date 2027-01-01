@@ -131,6 +131,7 @@ export const ruleTriggers = [
     entities: ["LEAD", "CONTACT"],
     parameters: [recordParameter(["LEAD", "CONTACT"]), optional("inboxId", "Inbox", "inbox")],
   },
+  { kind: "meeting.booked", label: "A meeting is booked", entities: ["LEAD", "CONTACT"], parameters: [recordParameter(["LEAD", "CONTACT"])] },
   { kind: "daily", label: "Every day at a time", entities: ruleEntities, parameters: [recordParameter(ruleEntities), timeOfDay] },
   {
     kind: "relative-date",

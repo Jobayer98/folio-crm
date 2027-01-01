@@ -107,7 +107,7 @@ test("TC-DAT-006 the import wizard and the imports list, in Chromium", async (t)
     await page.getByRole("button", { name: "Upload and continue" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("alert").filter({ hasText: "Choose a CSV file to import." }).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Choose file");
+    assert.equal(await hasFocus(page.getByText("Choose file", { exact: true })), true);
     // A file the server refuses keeps the person on step 1 with the reason.
     await page.locator("#import-file").setInputFiles(file("latin1.csv", Buffer.from([0x4e, 0x61, 0x6d, 0x65, 0x0a, 0x5a, 0x6f, 0xeb])));
     await page.getByText("latin1.csv").waitFor();

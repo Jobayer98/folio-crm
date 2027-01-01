@@ -56,7 +56,7 @@ Nothing a workspace configures can run code. A view stores a filter, never a que
 
 | ID | Rule |
 |---|---|
-| BR-CFG-001 | **Option sets.** Kinds: `SYSTEM` (one per purpose: `LEAD_SOURCE`, `LIFECYCLE_STAGE`, seeded per workspace) and `FIELD` (exactly one per select field, created and archived with it). Option key `[A-Z0-9_]{1,40}`, unique in its set and never reused; label 1–60 characters, unique case-insensitive among the set's active options; at most 100 options per set; order by `position`. A set keeps at least one active option |
+| BR-CFG-001 | **Option sets.** Kinds: `SYSTEM` (one per purpose: `LEAD_SOURCE`, `LIFECYCLE_STAGE`, seeded per workspace, and `TICKET_CATEGORY`, made when Support first needs it) and `FIELD` (exactly one per select field, created and archived with it). Option key `[A-Z0-9_]{1,40}`, unique in its set and never reused; label 1–60 characters, unique case-insensitive among the set's active options; at most 100 options per set; order by `position`. A set keeps at least one active option |
 | BR-CFG-002 | **Archiving an option** hides it from pickers and filters' value lists; records that hold it keep it and show "(archived)". An option used as a default elsewhere (a capture source's lead source, a form's default source) cannot be archived: 409 `OPTION_IN_USE_AS_DEFAULT` with the count of referring items |
 | BR-CFG-003 | **Field definition.** Entity one of `LEAD`, `CONTACT`, `COMPANY`, `DEAL`. Key `[a-z][a-z0-9_]{0,39}`, unique per entity including archived fields, and never changed. Label 1–60, unique case-insensitive among the entity's active fields and different from every built-in field's label. Help text at most 200. At most **100 fields per entity**, archived included (D129, architecture §13 question 9) |
 | BR-CFG-004 | **Types** (closed): `TEXT` (at most 255), `LONG_TEXT` (at most 10,000), `NUMBER` (decimal, scale 0–6 chosen at creation, absolute value below 10^15), `MONEY` (workspace currency, 2 decimals, same bounds as a deal amount), `DATE` (calendar date, 1 January 2000 or later as D80), `BOOLEAN`, `SELECT`, `MULTI_SELECT` (at most 20 values), `URL` (`http` or `https`, at most 2,048), `EMAIL` (normalized as the contact email), `PHONE` (E.164 through the same parser as the lead form). A field's type and, for `NUMBER`, its scale never change |
@@ -78,7 +78,7 @@ Audited actions: `option.added`, `option.updated`, `option.reordered`, `option.a
 
 All tables: `workspace_id`, composite tenant keys, RLS on `app.workspace_id`, migrations that only add.
 
-**`option_sets`**: `id`, `workspace_id`, `kind` (`SYSTEM`, `FIELD`), `purpose` (`LEAD_SOURCE`, `LIFECYCLE_STAGE`, null for `FIELD`), `created_at`. Unique `(workspace_id, purpose) WHERE purpose IS NOT NULL`.
+**`option_sets`**: `id`, `workspace_id`, `kind` (`SYSTEM`, `FIELD`), `purpose` (`LEAD_SOURCE`, `LIFECYCLE_STAGE`, `TICKET_CATEGORY`, null for `FIELD`), `created_at`. Unique `(workspace_id, purpose) WHERE purpose IS NOT NULL`.
 
 **`option_set_options`**
 
@@ -155,7 +155,8 @@ Owners' existing operations change additively: `create*` and `update*` for leads
 | `CustomFields.validate(uow, actor, entity, input, mode: "create" \| "update", current?)` → normalized values or field errors | CUS, LEA, SAL; DAT (S3); ACQ (S8b) | One validator for every write path (D107) |
 | `CustomFields.describe(uow, entity)` → descriptors (source `CUSTOM`) | ANL field registry; DAT; ACQ; AUT | Columns, filters, sorts, mapping targets |
 | `OptionSets.assertActive(uow, purpose \| setId, key)` and `labels(…)` | LEA (source), CUS (lifecycle), ACQ | Validation and display |
-| `OptionSets.registerDefaultReference(purpose, counter)` (B2 kind `option-default`) | ACQ registers a counter of sources and forms using an option as default | BR-CFG-002 without CFG reading ACQ tables |
+| `OptionSets.registerDefaultReference(purpose, counter)` (B2 kind `option-default`) | ACQ registers a counter of sources and forms using an option as default, CAL of published booking pages | BR-CFG-002 without CFG reading their tables |
+| `ensureOption(tx, workspaceId, purpose, {key, label}, actor)` | CAL adds the lead source "Booking page" when it is missing or archived; null when the list is full | Audited as the caller |
 | `Tags.assertActive(uow, ids)` | CUS, LEA, SAL | |
 | `SavedViews.resolve(uow, actor, viewId)` → `{filter, columns, sort, needsAttention}` | CUS, LEA, SAL list operations | Revalidation at use (BR-CFG-011) |
 

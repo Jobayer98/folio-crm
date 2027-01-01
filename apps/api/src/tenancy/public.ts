@@ -1,5 +1,7 @@
 // Tenancy's public interface. Other contexts import only from here.
 export { lockCurrency } from "./currency.js";
+/** What Folio's support may read of the settings, the roles and the member list once an Owner allowed it. */
+export { workspaceConfiguration, type WorkspaceConfiguration } from "./configuration.js";
 export { DeliveryAddresses } from "./delivery.js";
 export { workspaceNames, workspacesNamed } from "./names.js";
 export {
@@ -47,6 +49,7 @@ export {
   declaredCommandQuery,
   declaredPermissions,
   partOf,
+  reconfirmActor,
   resolveActor,
   workspaceSuspended,
   worksWhenLocked,
@@ -54,8 +57,8 @@ export {
   type ActorContext,
 } from "./pipeline.js";
 // The scope classes are types only here: no other context can construct one (BR-TEN-038).
-export { ledTeams, memberScope, membersOfTeam, recordScope, reportScope, teamExists, teamNames, teamsOf, workloadOf, type MemberScope, type RecordScope } from "./scope.js";
+export { ledTeamNames, ledTeams, memberScope, membersOfTeam, recordScope, reportMembers, reportScope, teamExists, teamManagers, teamNames, teamsOf, workloadOf, type MemberScope, type RecordScope, type ReportMember } from "./scope.js";
 export { REASSIGN_BATCH, ReassignParticipants, reassignOrder, type ReassignBatch, type ReassignEntity, type ReassignParticipant } from "./reassign.js";
 export { ShareParticipants, recordShareEnded, type ShareParticipant, type ShareableRecord } from "./shares.js";
 export { WorkspaceCreatedParticipants, type WorkspaceCreatedParticipant } from "./workspaces.js";
-export { membershipDeactivatedEvent, membershipRoleChangedEvent, type MembershipDeactivatedPayloadV1, type MembershipRoleChangedPayloadV1 } from "./events.js";
+export { membershipDeactivatedEvent, membershipRoleChangedEvent, workspaceTimezoneChangedEvent, type MembershipDeactivatedPayloadV1, type MembershipRoleChangedPayloadV1 } from "./events.js";

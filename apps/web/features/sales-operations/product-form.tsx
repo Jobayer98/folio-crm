@@ -9,6 +9,7 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { afterGesture } from "../../lib/after-gesture";
+import { useKeepFocus } from "../../lib/focus";
 import { ApiFailure } from "../tenancy/public";
 import { productsApi, type CreateProductBody, type Product, type UpdateProductBody } from "./api";
 import { productFailure } from "./labels";
@@ -63,6 +64,7 @@ export function ProductFormDialog({
     "create" in command ? productsApi.create(workspaceId, command.create) : productsApi.update(workspaceId, command.id, command.update),
   );
   const pending = save.isPending;
+  const correct = useKeepFocus(pending);
   // Checked when the user leaves it, after the tap or click that moved focus, so a message never moves the control
   // being pressed. Once shown, an error updates as the user types.
   const checked = (field: Field) =>
@@ -89,8 +91,7 @@ export function ProductFormDialog({
         if (!(error instanceof ApiFailure)) return;
         const refused = fields.filter((field) => error.details[field]);
         for (const field of refused) setError(field, { message: error.details[field] as string });
-        // The fields are usable again only after this render.
-        if (refused[0]) window.setTimeout(() => document.getElementById(`product-${refused[0]}`)?.focus());
+        if (refused[0]) correct(`product-${refused[0]}`);
       },
     });
   });

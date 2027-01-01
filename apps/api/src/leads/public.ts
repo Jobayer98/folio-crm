@@ -7,8 +7,8 @@ export { summaries, type LeadSummary } from "./references.js";
 // Analytics runs filters over visible leads through `LeadQueries`, and answers with the list's own response shape.
 export { LeadQueries } from "./queries.js";
 export { LeadListResponse } from "./types.js";
-/** Lead conversion for the dashboard. */
-export { LeadReports } from "./reports.js";
+/** Lead conversion for the dashboard, and each member's leads for the team report. */
+export { LeadReports, type MemberLeads } from "./reports.js";
 // Automation and saved views evaluate stored conditions over leads through `leadConditionTarget`.
 export { leadConditionTarget } from "./conditions.js";
 // Acquisition creates leads for integrations and records which leads a submission matches.
@@ -33,6 +33,8 @@ export {
   type LeadStatusChangedPayloadV1,
 } from "./events.js";
 export { leadFacts } from "./references.js";
+// Calendar emails a lead the invitation to a meeting.
+export { leadAddress } from "./references.js";
 // Files lets a member attach a file to a lead as they may change it.
 export { leadAccess } from "./references.js";
 // The platform's console counts what a business has, never what it is.

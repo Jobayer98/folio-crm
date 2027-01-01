@@ -1,0 +1,1 @@
+CREATE INDEX "tickets_created" ON "tickets" USING btree ("workspace_id","created_at");

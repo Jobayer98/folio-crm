@@ -1,22 +1,21 @@
 "use client";
-import { ArrowLeft, Briefcase, Building2, ChevronRight, Download, LifeBuoy, Lock, LogOut, Mail, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Briefcase, Building2, Download, LifeBuoy, Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ErrorState } from "../../components/shared/error-state";
-import { Button } from "../../components/ui/button";
-import { AuthLayout, authReference } from "../auth/public";
+import { AuthLayout } from "../auth/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
 import { canOpen } from "./entry";
+import { Choice, SignOutButton } from "./notice-parts";
 import { useMembership, useSuspension, useWorkspaces } from "./queries";
-import { useSession } from "./session";
 import { WorkspacesLoading } from "./workspace-entry";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const names = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /** What an Owner may still open while the workspace is suspended (BR-OPS-014); the server decides the same. */
-const ownerPages = ["/settings/billing", "/exports", "/settings/erase", "/support"];
+const ownerPages = ["/settings/billing", "/exports", "/settings/erase", "/settings/support-access", "/support"];
 const isOwnerPage = (path: string) => ownerPages.includes(path) || path.startsWith("/support/");
 
 /**
@@ -92,7 +91,7 @@ export function SuspendedWorkspace({ workspaceId, children }: { workspaceId: str
       </ul>
       {data.role === "OWNER" && (
         <p className="mt-4 mb-0 text-sm text-ink-muted">
-          You can also <Link href={`/w/${workspaceId}/settings/erase`}>erase this workspace</Link>.
+          You can also see <Link href={`/w/${workspaceId}/settings/support-access`}>who at Folio has access</Link>, or <Link href={`/w/${workspaceId}/settings/erase`}>erase this workspace</Link>.
         </p>
       )}
       <div className="mt-6 -ml-3">
@@ -118,33 +117,6 @@ function Notice({ name }: { name: string }) {
   );
 }
 
-function Choice({ href, icon: Icon, title, text }: { href: string; icon: LucideIcon; title: string; text: string }) {
-  const look = "group flex min-h-14 w-full items-center gap-3 border-b border-border-subtle py-3 text-ink no-underline hover:text-ink";
-  const inner = (
-    <>
-      <Icon className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-      <span className="grid min-w-0 flex-1">
-        <span className="font-medium [overflow-wrap:anywhere] group-hover:text-action">{title}</span>
-        <span className="text-sm text-ink-muted [overflow-wrap:anywhere]">{text}</span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-    </>
-  );
-  return (
-    <li className="grid min-w-0">
-      {href.startsWith("mailto:") ? (
-        <a href={href} className={look}>
-          {inner}
-        </a>
-      ) : (
-        <Link href={href} className={look}>
-          {inner}
-        </Link>
-      )}
-    </li>
-  );
-}
-
 /** One of the pages an Owner keeps: no navigation to pages that are closed, but a way back to the notice. */
 function OwnerPage({ workspaceId, name, children }: { workspaceId: string; name: string; children: ReactNode }) {
   return (
@@ -158,21 +130,5 @@ function OwnerPage({ workspaceId, name, children }: { workspaceId: string; name:
       </header>
       <main className="mx-auto w-full max-w-record min-w-0 flex-1 px-4 pt-6 pb-12 md:px-6 lg:pt-7">{children}</main>
     </div>
-  );
-}
-
-function SignOutButton() {
-  const { signOut } = useSession();
-  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
-  const leave = () => {
-    setFailure(null);
-    signOut().catch((cause: unknown) => setFailure({ cause }));
-  };
-  if (failure) return <ErrorState message="Could not sign out. Try again." requestId={authReference(failure.cause)} onRetry={leave} />;
-  return (
-    <Button variant="ghost" size="sm" className="shrink-0" onClick={leave}>
-      <LogOut aria-hidden="true" />
-      Sign out
-    </Button>
   );
 }

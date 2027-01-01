@@ -989,7 +989,7 @@ OperatorUserSecurityEvent:
   required: [id, kind, ip, device, occurredAt]
   properties:
     id: {type: string, format: uuid}
-    kind: {type: string, enum: [SIGNED_IN, SIGN_IN_FAILED, SIGN_IN_REFUSED, LOCKED, UNLOCKED, SIGNED_OUT, SESSION_REPLAYED, SESSION_ENDED, SESSIONS_ENDED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET, EMAIL_VERIFIED, DISABLED, ENABLED]}
+    kind: {type: string, enum: [SIGNED_IN, SIGN_IN_FAILED, SIGN_IN_REFUSED, LOCKED, UNLOCKED, SIGNED_OUT, SESSION_REPLAYED, SESSION_ENDED, SESSIONS_ENDED, PASSWORD_RESET_REQUESTED, PASSWORD_RESET, EMAIL_VERIFIED, DISABLED, ENABLED, MFA_ENABLED, MFA_DISABLED, MFA_RECOVERY_USED, MFA_CODES_REPLACED]}
     ip: {type: string, nullable: true}
     device: {type: string, nullable: true}
     occurredAt: {type: string, format: date-time}
@@ -1095,6 +1095,7 @@ OperatorAttention:
     pastDue: {type: integer, minimum: 0}
     trialsEnding: {type: integer, minimum: 0}
     unassignedTickets: {type: integer, minimum: 0}
+    accessRequests: {type: integer, minimum: 0, description: "Requests for access that wait for an Owner."}
 OperatorComponentState:
   type: object
   required: [id, state, availability]
@@ -1185,7 +1186,7 @@ OperatorNotice:
   required: [id, kind, target, label, createdAt, readAt]
   properties:
     id: {type: string, format: uuid}
-    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET, DISPUTE, DISPUTE_DUE]}
+    kind: {type: string, enum: [NEW_BUSINESS, PAYMENT_FAILED, BUSINESS_SUSPENDED, BUSINESS_REACTIVATED, INCIDENT, DEAD_JOB, WEEKLY_SUMMARY, UNASSIGNED_TICKET, DISPUTE, DISPUTE_DUE, ACCESS_DECISION]}
     target: {type: string, format: uuid, nullable: true}
     label: {type: string, nullable: true}
     createdAt: {type: string, format: date-time}
@@ -2411,7 +2412,7 @@ OperatorProvider:
   properties:
     code: {type: string}
     name: {type: string}
-    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING, PAYMENTS, EMAIL]}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, CALENDAR, MESSAGING, PAYMENTS, EMAIL]}
     status: {type: string, enum: [READY, FAILING, DISABLED, NOT_SET_UP, UNKNOWN]}
     connections:
       type: object
@@ -2442,7 +2443,7 @@ OperatorProviderDetail:
   properties:
     code: {type: string}
     name: {type: string}
-    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING, PAYMENTS, EMAIL]}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, CALENDAR, MESSAGING, PAYMENTS, EMAIL]}
     status: {type: string, enum: [READY, FAILING, DISABLED, NOT_SET_UP, UNKNOWN]}
     connections:
       type: object
@@ -3030,3 +3031,251 @@ ReplyToSupportRequestInput:
   required: [message]
   properties:
     message: {type: string, minLength: 1, maxLength: 2000}
+OperatorAccessRequestSummary:
+  type: object
+  required: [id, number, business, scopes, hours, state, requestedBy, createdAt, endsAt]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^SA-[0-9]+$"}
+    business: {$ref: "#/OperatorTicketPerson"}
+    scopes: {type: array, minItems: 1, maxItems: 4, items: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}}
+    hours: {type: integer, enum: [1, 4, 24]}
+    state: {type: string, enum: [PENDING_APPROVAL, ACTIVE, DENIED, REVOKED, EXPIRED]}
+    requestedBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    endsAt: {type: string, format: date-time, description: "Of a waiting request, when it lapses; else when access ends or ended, or when it was refused."}
+OperatorAccessRequestListResponse:
+  type: object
+  required: [data, total, more]
+  properties:
+    data: {type: array, items: {$ref: "#/OperatorAccessRequestSummary"}}
+    total: {type: integer, minimum: 0, maximum: 10000}
+    more: {type: boolean}
+SupportAccessView:
+  type: object
+  required: [scope, viewedAt]
+  properties:
+    scope: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}
+    viewedAt: {type: string, format: date-time}
+OperatorAccessRequest:
+  type: object
+  required: [id, number, business, scopes, hours, state, requestedBy, createdAt, endsAt, mine, reason, ticket, decidedBy, decidedAt, denialNote, endedBy, endedAt, views, viewCount]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^SA-[0-9]+$"}
+    business: {$ref: "#/OperatorTicketPerson"}
+    scopes: {type: array, minItems: 1, maxItems: 4, items: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}}
+    hours: {type: integer, enum: [1, 4, 24]}
+    state: {type: string, enum: [PENDING_APPROVAL, ACTIVE, DENIED, REVOKED, EXPIRED]}
+    requestedBy: {type: string}
+    createdAt: {type: string, format: date-time}
+    endsAt: {type: string, format: date-time}
+    mine: {type: boolean, description: "The caller asked, so the caller may open what was approved."}
+    reason: {type: string, minLength: 15, maxLength: 400}
+    ticket: {type: object, nullable: true, required: [id, number], properties: {id: {type: string, format: uuid}, number: {type: string}}}
+    decidedBy: {type: string, nullable: true}
+    decidedAt: {type: string, format: date-time, nullable: true}
+    denialNote: {type: string, nullable: true}
+    endedBy: {type: string, nullable: true}
+    endedAt: {type: string, format: date-time, nullable: true}
+    views: {type: array, items: {$ref: "#/SupportAccessView"}}
+    viewCount: {type: integer, minimum: 0}
+OperatorAccessRequestResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAccessRequest"}
+OperatorAccessRequestInput:
+  type: object
+  required: [businessId, scopes, hours, reason]
+  properties:
+    businessId: {type: string, format: uuid}
+    scopes: {type: array, minItems: 1, maxItems: 4, items: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}}
+    hours: {type: integer, enum: [1, 4, 24]}
+    reason: {type: string, minLength: 15, maxLength: 400}
+    ticketId: {type: string, format: uuid}
+OperatorAccessViewInput:
+  type: object
+  required: [scope]
+  properties:
+    scope: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}
+OperatorAccessSettings:
+  type: object
+  required: [name, currency, timezone, defaultPhoneRegion, requireMfa]
+  properties:
+    name: {type: string}
+    currency: {type: string}
+    timezone: {type: string}
+    defaultPhoneRegion: {type: string, nullable: true}
+    requireMfa: {type: boolean}
+OperatorAccessStage:
+  type: object
+  required: [name, category, probability, archived]
+  properties:
+    name: {type: string}
+    category: {type: string, enum: [OPEN, WON, LOST]}
+    probability: {type: integer, minimum: 0, maximum: 100}
+    archived: {type: boolean}
+OperatorAccessPipeline:
+  type: object
+  required: [name, archived, stages]
+  properties:
+    name: {type: string}
+    archived: {type: boolean}
+    stages: {type: array, items: {$ref: "#/OperatorAccessStage"}}
+OperatorAccessRole:
+  type: object
+  required: [name, description, builtIn, members, permissions]
+  properties:
+    name: {type: string}
+    description: {type: string, nullable: true}
+    builtIn: {type: boolean}
+    members: {type: integer, minimum: 0}
+    permissions: {type: array, items: {type: string}}
+OperatorAccessMember:
+  type: object
+  required: [name, email, role, status, joinedAt]
+  properties:
+    name: {type: string}
+    email: {type: string}
+    role: {type: string}
+    status: {type: string, enum: [ACTIVE, DEACTIVATED]}
+    joinedAt: {type: string, format: date-time}
+OperatorAccessConfiguration:
+  type: object
+  required: [settings, pipelines, roles, members, moreMembers]
+  properties:
+    settings: {$ref: "#/OperatorAccessSettings"}
+    pipelines: {type: array, items: {$ref: "#/OperatorAccessPipeline"}}
+    roles: {type: array, items: {$ref: "#/OperatorAccessRole"}}
+    members: {type: array, items: {$ref: "#/OperatorAccessMember"}}
+    moreMembers: {type: boolean}
+OperatorAccessConnection:
+  type: object
+  required: [provider, scope, status, connectedBy, lastSuccessAt, lastErrorAt, lastErrorCode]
+  properties:
+    provider: {type: string}
+    scope: {type: string, enum: [WORKSPACE, PERSONAL]}
+    status: {type: string}
+    connectedBy: {type: string}
+    lastSuccessAt: {type: string, format: date-time, nullable: true}
+    lastErrorAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode: {type: string, nullable: true}
+OperatorAccessSyncRun:
+  type: object
+  required: [provider, kind, status, received, duplicates, failed, errorCode, startedAt, finishedAt]
+  properties:
+    provider: {type: string}
+    kind: {type: string, enum: [BACKFILL, RECONCILE]}
+    status: {type: string, enum: [QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED]}
+    received: {type: integer, minimum: 0}
+    duplicates: {type: integer, minimum: 0}
+    failed: {type: integer, minimum: 0}
+    errorCode: {type: string, nullable: true}
+    startedAt: {type: string, format: date-time, nullable: true}
+    finishedAt: {type: string, format: date-time, nullable: true}
+OperatorAccessDelivery:
+  type: object
+  required: [source, status, errorCode, attempts, receivedAt, processedAt]
+  properties:
+    source: {type: string}
+    status: {type: string, enum: [RECEIVED, PROCESSED, REJECTED, FAILED]}
+    errorCode: {type: string, nullable: true}
+    attempts: {type: integer, minimum: 0}
+    receivedAt: {type: string, format: date-time}
+    processedAt: {type: string, format: date-time, nullable: true}
+OperatorAccessIntegrations:
+  type: object
+  required: [connections, runs, deliveries]
+  properties:
+    connections: {type: array, items: {$ref: "#/OperatorAccessConnection"}}
+    runs: {type: array, items: {$ref: "#/OperatorAccessSyncRun"}}
+    deliveries: {type: array, items: {$ref: "#/OperatorAccessDelivery"}}
+OperatorAccessJob:
+  type: object
+  required: [queue, name, status, attempts, maxAttempts, errorCode, createdAt, finishedAt]
+  properties:
+    queue: {type: string}
+    name: {type: string}
+    status: {type: string, enum: [pending, running, delayed, failed, dead, completed]}
+    attempts: {type: integer, minimum: 0}
+    maxAttempts: {type: integer, minimum: 0}
+    errorCode: {type: string, nullable: true}
+    createdAt: {type: string, format: date-time}
+    finishedAt: {type: string, format: date-time, nullable: true}
+OperatorAccessJobs:
+  type: object
+  required: [jobs, more]
+  properties:
+    jobs: {type: array, items: {$ref: "#/OperatorAccessJob"}}
+    more: {type: boolean}
+OperatorAccessInvoice:
+  type: object
+  required: [number, status, currency, totalMinor, dueMinor, issuedAt]
+  properties:
+    number: {type: string, nullable: true}
+    status: {type: string, enum: [OPEN, PAID, VOID, UNCOLLECTIBLE]}
+    currency: {type: string}
+    totalMinor: {type: integer}
+    dueMinor: {type: integer}
+    issuedAt: {type: string, format: date-time}
+OperatorAccessBilling:
+  type: object
+  required: [planName, subscriptionState, contact, invoices]
+  properties:
+    planName: {type: string, nullable: true}
+    subscriptionState: {type: string, enum: [TRIALING, ACTIVE, PAST_DUE, CANCELING, PAUSED, LOCKED], nullable: true}
+    contact: {type: object, nullable: true, required: [name, email], properties: {name: {type: string}, email: {type: string}}, description: "The Owner of the business, who gets its billing emails."}
+    invoices: {type: array, items: {$ref: "#/OperatorAccessInvoice"}}
+OperatorAccessView:
+  type: object
+  required: [scope, viewedAt]
+  properties:
+    scope: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}
+    viewedAt: {type: string, format: date-time}
+    configuration: {$ref: "#/OperatorAccessConfiguration"}
+    integrations: {$ref: "#/OperatorAccessIntegrations"}
+    jobs: {$ref: "#/OperatorAccessJobs"}
+    billing: {$ref: "#/OperatorAccessBilling"}
+OperatorAccessViewResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorAccessView"}
+SupportAccess:
+  type: object
+  required: [id, number, operatorName, reason, scopes, hours, state, ticket, createdAt, endsAt, decidedBy, decidedAt, denialNote, endedBy, endedAt, views, viewCount]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^SA-[0-9]+$"}
+    operatorName: {type: string}
+    reason: {type: string}
+    scopes: {type: array, minItems: 1, maxItems: 4, items: {type: string, enum: [CONFIGURATION, INTEGRATIONS, JOBS, BILLING]}}
+    hours: {type: integer, enum: [1, 4, 24]}
+    state: {type: string, enum: [PENDING_APPROVAL, ACTIVE, DENIED, REVOKED, EXPIRED]}
+    ticket: {type: object, nullable: true, required: [id, number], properties: {id: {type: string, format: uuid}, number: {type: string}}}
+    createdAt: {type: string, format: date-time}
+    endsAt: {type: string, format: date-time}
+    decidedBy: {type: string, nullable: true}
+    decidedAt: {type: string, format: date-time, nullable: true}
+    denialNote: {type: string, nullable: true}
+    endedBy: {type: string, nullable: true, description: "The member who ended it; null when Folio did or its time was over."}
+    endedAt: {type: string, format: date-time, nullable: true}
+    views: {type: array, items: {$ref: "#/SupportAccessView"}}
+    viewCount: {type: integer, minimum: 0}
+SupportAccessListResponse:
+  type: object
+  required: [open, data, nextCursor]
+  properties:
+    open: {type: array, items: {$ref: "#/SupportAccess"}}
+    data: {type: array, items: {$ref: "#/SupportAccess"}}
+    nextCursor: {type: string, nullable: true}
+SupportAccessResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/SupportAccess"}
+DenySupportAccessInput:
+  type: object
+  properties:
+    note: {type: string, maxLength: 200}

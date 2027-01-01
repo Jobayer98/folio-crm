@@ -9,6 +9,7 @@ import { ApiModule, createApp } from "../dist/app.js";
 import { IntegrationsModule } from "../dist/integrations/module.js";
 import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -177,7 +178,7 @@ test("TC-INT-009 connecting, reauthorizing and disconnecting in Chromium", async
     await dialog.waitFor();
     assert.match(await dialog.textContent(), /access at the provider is revoked[\s\S]*Leads it already created stay/);
     // Cancel is the safe default.
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Cancel");
+    assert.equal(await hasFocus(page.getByText("Cancel", { exact: true })), true);
     await snap(page, "oauth-disconnect-dialog");
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });

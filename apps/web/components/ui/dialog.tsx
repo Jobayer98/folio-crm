@@ -14,6 +14,9 @@ export const DialogClose = Primitive.Close;
  * the element that had it when the dialog opened, also for dialogs opened from state without a `DialogTrigger`
  * (Radix alone would drop focus to the page), unless a caller's `onCloseAutoFocus` already placed it.
  *
+ * The first control inside gets focus. Never use `autoFocus` inside: React then moves focus before Radix looks, which
+ * skips `onOpenAutoFocus`, so the opener is not known and focus can be lost. Use `onOpenAutoFocus` for another control.
+ *
  * With `unsaved`, closing by Escape, a click outside or the close button asks before the input is thrown away; those
  * are easy to hit by accident. A Cancel button is a deliberate choice and closes at once.
  */
@@ -91,7 +94,7 @@ export function DialogContent({
             <DialogContent title="Discard your changes?" description="What you entered has not been saved." role="alertdialog">
               <DialogFooter>
                 <Primitive.Close asChild>
-                  <Button autoFocus>Keep editing</Button>
+                  <Button>Keep editing</Button>
                 </Primitive.Close>
                 <Button
                   variant="danger"

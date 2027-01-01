@@ -5,10 +5,11 @@ import { and, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { assertVisible as assertCustomersVisible } from "../customers/public.js";
 import { assertVisible as assertLeadsVisible } from "../leads/public.js";
-import { Database, notFound } from "../platform/public.js";
+import { Database, Participants, notFound } from "../platform/public.js";
 import type { ActorContext } from "../tenancy/public.js";
 import { ConversationAudience } from "./audience.js";
 import { suggestions } from "./inbox.js";
+import { tellObservers } from "./observers.js";
 import { visibleConversation } from "./scope.js";
 import type { ConversationLinkView } from "./types.js";
 
@@ -28,6 +29,7 @@ export class ConversationLinks {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(ConversationAudience) private readonly audience: ConversationAudience,
+    @Inject(Participants) private readonly participants: Participants,
   ) {}
 
   /**
@@ -69,6 +71,7 @@ export class ConversationLinks {
         entityId: conversationId,
         changes: { recordType: input.recordType, recordId: input.recordId },
       });
+      if (input.recordType === "CONTACT") await tellObservers(this.participants, (observer) => observer.onContactLinked(tx, { workspaceId: actor.workspaceId, conversationId }));
       await this.audience.announce(tx, actor.workspaceId, [conversationId]);
       return { created: true, link: view(created) };
     });

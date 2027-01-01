@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -68,7 +69,6 @@ test("TC-SOP-006 quotes in Chromium", async (t) => {
   const lines = page.getByRole("table", { name: "Lines" });
   const lineNames = () => lines.locator("tbody tr td:first-child .font-medium").allTextContents();
   const total = (amount) => page.getByText(`Total ${money(amount)}`, { exact: true });
-  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
   const failing = (code, status) => (route) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message: "x", requestId: "req-quotes" } }) });
   const quoteApi = "**/api/v1/workspaces/*/quotes/**";
@@ -110,7 +110,7 @@ test("TC-SOP-006 quotes in Chromium", async (t) => {
     await page.keyboard.press("Enter");
     await dialog.getByText("Choose a product.").waitFor();
     const picker = dialog.getByLabel("Product", { exact: true });
-    assert.ok(await focused(picker));
+    assert.ok(await hasFocus(picker));
     await snap("line-no-product-1440");
     await page.keyboard.press("Enter");
     const options = page.getByRole("listbox", { name: "Product" });
@@ -165,7 +165,7 @@ test("TC-SOP-006 quotes in Chromium", async (t) => {
     await page.keyboard.press("Enter");
     await page.getByText("On-site packing trial, 1 day moved up.").waitFor();
     assert.deepEqual(await lineNames(), ["On-site packing trial, 1 day", "Cold-chain liner 40 cm, pre-folded"]);
-    assert.ok(await focused(menu), "the moved line keeps the focus");
+    assert.ok(await hasFocus(menu), "the moved line keeps the focus");
     await page.keyboard.press("Enter");
     assert.equal(await page.getByRole("menuitem", { name: "Move up" }).count(), 0, "the first line cannot go up");
     await page.getByRole("menuitem", { name: "Edit…" }).click();
@@ -173,13 +173,13 @@ test("TC-SOP-006 quotes in Chromium", async (t) => {
     await dialog.getByRole("button", { name: "Save line" }).click();
     await total(14560).waitFor();
     await dialog.waitFor({ state: "detached" });
-    assert.ok(await focused(menu));
+    assert.ok(await hasFocus(menu));
     await menu.click();
     await page.getByRole("menuitem", { name: "Remove…" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Remove On-site packing trial, 1 day?" });
     await page.keyboard.press("Escape");
     await confirm.waitFor({ state: "detached" });
-    assert.ok(await focused(menu));
+    assert.ok(await hasFocus(menu));
     await menu.click();
     await page.getByRole("menuitem", { name: "Remove…" }).click();
     await confirm.getByRole("button", { name: "Remove line" }).click();

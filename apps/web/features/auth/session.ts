@@ -3,7 +3,17 @@ import { checkResponse, submitAuth } from "./transport";
 
 type Schema = components["schemas"];
 type Identity = Schema["IdentityData"];
-export type SessionAction = { kind: "restore" | "logout" | "demo" } | { kind: "login"; input: Schema["LoginInput"] };
+export type SessionAction =
+  | { kind: "restore" | "logout" | "demo" }
+  | { kind: "login"; input: Schema["LoginInput"] }
+  | { kind: "code"; input: Schema["VerifyMfaChallengeInput"] };
+
+/** Thrown for a sign-in whose password was right: it goes on with a code, sent as the action "code" with this token. */
+export class CodeRequired extends Error {
+  constructor(readonly challengeToken: string) {
+    super("A code is needed to sign in.");
+  }
+}
 
 /*
  * What this tab knows about its session, in memory only (never stored): `undefined` until a check answers, then the
@@ -34,13 +44,17 @@ async function call(action: SessionAction, signal: AbortSignal): Promise<Identit
       response = await fetch("/api/v1/auth/me", { cache: "no-store", signal });
       if (response.status === 401) response = await submitAuth("refresh", {}, signal);
     } else {
-      response = await submitAuth(action.kind, action.kind === "login" ? action.input : {}, signal);
+      response = await submitAuth(action.kind === "code" ? "mfa/challenge" : action.kind, "input" in action ? action.input : {}, signal);
     }
     // 401 on a check means signed out; on sign out it means the session had already ended, the outcome asked for.
     // Every other failure (network, server, rate limit) throws, so callers never mistake it for signed out.
-    if (response.status === 401 && action.kind !== "login" && action.kind !== "demo") return null;
+    if (response.status === 401 && (action.kind === "restore" || action.kind === "logout")) return null;
     await checkResponse(response);
     if (action.kind === "logout") return null;
+    if (response.status === 202) {
+      const challenge: Schema["MfaChallengeResponse"] = await response.json();
+      throw new CodeRequired(challenge.data.challengeToken);
+    }
     const body: Schema["IdentityResponse"] = await response.json();
     return body.data;
   });
@@ -59,6 +73,7 @@ function until<T>(result: Promise<T>, signal: AbortSignal): Promise<T> {
 /**
  * Checks, starts or ends the session. Concurrent checks share one request. A check overtaken by a sign in, sign out
  * or a change in another tab is repeated, so its caller never receives the identity from before the change.
+ * Throws `CodeRequired` when signing in needs a second step.
  */
 export async function loadSession(action: SessionAction, signal: AbortSignal): Promise<Identity | null> {
   if (action.kind !== "restore") {

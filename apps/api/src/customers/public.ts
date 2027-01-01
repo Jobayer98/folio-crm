@@ -5,6 +5,8 @@ export { hintPhone, limitDuplicateHints } from "./records.js";
 export { assertVisible, summaries, type CustomerIds, type CustomerSummary } from "./references.js";
 // Conversations applies its scope through the contacts and companies a member can see (BR-COM-006).
 export { mergeValues, visibleCustomerIds } from "./references.js";
+// Calendar emails a contact the invitation to a meeting, and shows that address to who can see the contact.
+export { contactAddress, visibleAddresses } from "./references.js";
 // Engagement composes a company's timeline from its visible contacts through `contactIdsForCompany`.
 export { contactIdsForCompany } from "./references.js";
 // Leads converts leads through `assertReusable` and `createForConversion`.
@@ -16,7 +18,8 @@ export { CompanyListResponse, ContactListResponse } from "./types.js";
 // email to contacts and suggests companies by domain the same way. Sales operations names the customer on a quote.
 // The platform's console counts what a business has, never what it is.
 export { recordCounts } from "./integration.js";
-export { companyIdsByDomain, customerNames, duplicateContactIds, findActiveContactIdsByEmail } from "./integration.js";
+// Support takes a ticket's company from its requester.
+export { companyIdsByDomain, companyOfContact, customerNames, duplicateContactIds, findActiveContactIdsByEmail } from "./integration.js";
 // Sales, Leads and Engagement re-point their references to a merged contact or company through `merge` participants.
 export { MergeParticipants, columnMerge, type MergeMove, type MergeParticipant, type MergeTarget } from "./merge-kind.js";
 // The public API runs the same commands as a key's principal.

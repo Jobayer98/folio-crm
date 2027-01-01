@@ -65,7 +65,7 @@ test("TC-TEN-015 reassign records, in Chromium", async (t) => {
   const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const members = `${web.origin}/w/${ws.id}/settings/members`;
   /** Tabs until `locator` has focus; fails rather than looping forever. */
-  async function tabTo(page, locator, limit = 40) {
+  async function tabTo(page, locator, limit = 60) {
     for (let step = 0; step < limit; step += 1) {
       if (await locator.evaluate((element) => element === document.activeElement)) return;
       await page.keyboard.press("Tab");

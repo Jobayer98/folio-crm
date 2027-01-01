@@ -12,7 +12,7 @@ export class CustomersErasure implements OnModuleInit {
     const name = "customers.workspace";
     this.participants.register(ErasurePurgers, {
       name,
-      after: ["communication.workspace", "engagement.workspace", "leads.workspace", "sales.workspace"],
+      after: ["calendar.workspace", "communication.workspace", "engagement.workspace", "leads.workspace", "sales.workspace", "support.workspace"],
       impl: { name, purge: (tx, workspaceId, limit) => this.purge(tx, workspaceId, limit) },
     });
   }

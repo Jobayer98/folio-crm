@@ -73,6 +73,11 @@ export function ErasurePending() {
       {failure !== null && (
         <div className="mt-4">
           <ErrorState message={failureMessage(failure)} requestId={failure instanceof ApiFailure ? failure.requestId : undefined} />
+          {failure instanceof ApiFailure && failure.code === "MFA_SETUP_REQUIRED" && (
+            <p className="mt-3 mb-0 text-sm">
+              <Link href="/workspaces/security">Set up two-step sign-in</Link>, then come back to cancel.
+            </p>
+          )}
         </div>
       )}
       <div className="mt-6 flex flex-wrap items-center gap-3">

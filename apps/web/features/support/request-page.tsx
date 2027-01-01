@@ -17,6 +17,7 @@ import { StateBadge, sentFailure } from "./labels";
 import { MessageField } from "./message-field";
 import { useAnswerRequest, useSolveRequest, useSupportRequest } from "./queries";
 import { RequestSkeleton } from "./skeletons";
+import { AccessBanner } from "./support-access";
 
 const isId = (value: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
@@ -65,6 +66,7 @@ export function RequestPage() {
       <PageHeader title={request.subject} description={`${request.number} · asked by ${request.requesterName} on ${formatInZone(request.createdAt, zone)}`} actions={<StateBadge state={request.state} />} />
       {failure === "refresh" && <RefreshFailure requestId={failureReference(query.error)} onRetry={() => void query.refetch()} />}
       <Messages messages={request.messages} zone={zone} />
+      <AccessBanner requestId={request.id} />
       <Answer key={request.id} request={request} />
     </div>
   );

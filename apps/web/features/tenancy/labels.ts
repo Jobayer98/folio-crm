@@ -88,6 +88,14 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     ],
   },
   {
+    area: "Calendar",
+    permissions: [
+      ["meetings.read", "See meetings"],
+      ["meetings.write", "Schedule and change meetings"],
+      ["booking-pages.manage", "Publish booking pages"],
+    ],
+  },
+  {
     area: "Conversations",
     permissions: [
       ["conversations.read", "See conversations"],
@@ -95,6 +103,14 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
       ["mailbox.connect", "Connect their own mailbox"],
       ["inboxes.manage", "Manage inboxes and shared mailboxes"],
       ["templates.manage", "Manage shared email templates"],
+    ],
+  },
+  {
+    area: "Support tickets",
+    permissions: [
+      ["tickets.read", "See tickets"],
+      ["tickets.write", "Create and change tickets"],
+      ["sla.manage", "Set support targets and business hours"],
     ],
   },
   {
@@ -132,6 +148,8 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
       ["audit.read", "Read the audit log"],
       ["billing.read", "See the plan and invoices"],
       ["billing.manage", "Change the plan and payment"],
+      ["workspace.mfa.manage", "Require two-step sign-in"],
+      ["support.access.decide", "Decide on support access"],
       ["workspace.erase", "Erase the workspace"],
     ],
   },

@@ -122,7 +122,7 @@ export function ContactActionDialogs({
           )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button disabled={restore.isPending} autoFocus>
+              <Button disabled={restore.isPending}>
                 Cancel
               </Button>
             </DialogClose>

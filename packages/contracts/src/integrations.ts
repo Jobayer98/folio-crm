@@ -102,3 +102,64 @@ export const createApiKeyInput = z.strictObject({
   expiresInDays: z.number({ error: "Choose when the key expires." }).int().min(1),
 });
 export type CreateApiKeyInput = z.infer<typeof createApiKeyInput>;
+
+/** The events a webhook may ask for (BR-INT-019). A server offers those whose module it has. */
+export const webhookEvents = [
+  "lead.created", "lead.converted", "contact.created", "deal.created", "deal.stage-changed", "deal.won", "deal.lost",
+  "ticket.created", "meeting.booked", "invoice.paid",
+] as const;
+export type WebhookEvent = (typeof webhookEvents)[number];
+export const webhookStatuses = ["ACTIVE", "PAUSED"] as const;
+export const webhookDeliveryStatuses = ["PENDING", "DELIVERED", "FAILED"] as const;
+
+/**
+ * Why Folio cannot send to an address, as far as its text shows, or null. Where its name leads is checked by the
+ * server, before saving and again at every delivery.
+ */
+export function webhookUrlIssue(value: string): string | null {
+  if (value.length > 2048) return "Use an address of up to 2,048 characters.";
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "Enter a full address, such as https://example.com/hooks.";
+  }
+  if (url.protocol !== "https:") return "Use an address that starts with https://.";
+  if (url.username || url.password) return "Leave out the user name and password.";
+  if (url.hash) return "Leave out the part after #.";
+  if (url.port) return "Use the standard HTTPS port.";
+  const host = url.hostname;
+  if (host.startsWith("[") || /^[0-9.]+$/.test(host)) return "Use a domain name, not an IP address.";
+  if (!host.includes(".") || /\.(localhost|local|internal)\.?$/.test(host)) return "Use a public address that Folio can reach.";
+  return null;
+}
+const webhookUrl = z
+  .string({ error: "Enter the address." })
+  .trim()
+  .min(1, "Enter the address.")
+  .superRefine((value, context) => {
+    const issue = value ? webhookUrlIssue(value) : null;
+    if (issue) context.addIssue({ code: "custom", message: issue });
+  })
+  // One spelling of an address: its host in lower case, its spaces and other characters encoded.
+  .transform((value) => (webhookUrlIssue(value) ? value : new URL(value).href))
+  .refine((value) => value.length <= 2048, "Use an address of up to 2,048 characters.");
+const chosenEvents = z
+  .array(z.enum(webhookEvents, "Choose events from the list."), { error: "Choose at least one event." })
+  .min(1, "Choose at least one event.")
+  .max(webhookEvents.length)
+  .refine((events) => new Set(events).size === events.length, "Each event may appear once.");
+
+/** `createWebhook`. */
+export const createWebhookSubscriptionInput = z.strictObject({ url: webhookUrl, events: chosenEvents });
+export type CreateWebhookSubscriptionInput = z.infer<typeof createWebhookSubscriptionInput>;
+
+/** `updateWebhook`: what is left out stays as it is. */
+export const updateWebhookSubscriptionInput = z
+  .strictObject({ expectedVersion: version, url: webhookUrl.optional(), events: chosenEvents.optional() })
+  .refine((input) => input.url !== undefined || input.events !== undefined, "Change the address or the events.");
+export type UpdateWebhookSubscriptionInput = z.infer<typeof updateWebhookSubscriptionInput>;
+
+/** `listWebhookDeliveries`. */
+export const listWebhookDeliveriesQuery = listDeliveriesQuery.omit({ status: true }).extend({ status: z.enum(webhookDeliveryStatuses).optional() });
+export type ListWebhookDeliveriesQuery = z.infer<typeof listWebhookDeliveriesQuery>;

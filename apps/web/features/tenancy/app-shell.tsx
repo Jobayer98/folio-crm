@@ -2,6 +2,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
+  CalendarDays,
   ChartColumn,
   ChevronRight,
   ChevronsUpDown,
@@ -9,6 +10,7 @@ import {
   House,
   Inbox,
   KanbanSquare,
+  LifeBuoy,
   ListChecks,
   LogOut,
   Mail,
@@ -19,6 +21,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldCheck,
   Target,
   UsersRound,
   type LucideIcon,
@@ -87,6 +90,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "", label: "Home", icon: House },
       { href: "/inbox", label: "Inbox", icon: Mails, permission: "conversations.read", module: "conversations" },
+      { href: "/calendar", label: "Calendar", icon: CalendarDays, permission: "meetings.read", module: "calendar" },
       { href: "/dashboard", label: "Dashboard", icon: ChartColumn, permission: "deals.read", module: "reports" },
       { href: "/tasks", label: "My tasks", icon: ListChecks, permission: "tasks.read", module: "activities" },
     ],
@@ -97,6 +101,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read", module: "contacts", record: "Company" },
       { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read", module: "contacts", record: "Contact" },
+      { href: "/tickets", label: "Tickets", icon: LifeBuoy, permission: "tickets.read", module: "support", record: "Ticket" },
     ],
   },
   {
@@ -107,7 +112,7 @@ const navigation: readonly NavGroup[] = [
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", module: "deals", record: "Deal", also: { href: "/quotes", record: "Quote", module: "sales_operations" } },
       { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read", module: "sales_operations" },
       { href: "/targets", label: "Targets", icon: Target, permission: "deals.read", module: "sales_operations" },
-      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"], module: "reports" },
+      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read", "tickets.read"], module: "reports" },
     ],
   },
   {
@@ -131,9 +136,12 @@ const navigation: readonly NavGroup[] = [
           { href: "/automation", label: "Automation", permission: "automation.read", module: "automation", record: "Rule" },
           { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection", also: { href: "/forms", record: "Web form", module: "lead_capture" } },
           { href: "/api-keys", label: "API keys", permission: "integrations.manage", module: "api" },
+          { href: "/webhooks", label: "Webhooks", permission: "integrations.manage", module: "api" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage", module: "conversations" },
+          { href: "/support", label: "Support", permission: "sla.manage", module: "support" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },
+          { href: "/support-access", label: "Support access", permission: "support.access.decide" },
           { href: "/erase", label: "Erase workspace", permission: "workspace.erase" },
         ],
       },
@@ -144,7 +152,7 @@ const navigation: readonly NavGroup[] = [
 const items = navigation.flatMap((group) => group.items);
 
 /** Pages reached from the header rather than the sidebar, named in the breadcrumb. */
-const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox", "/support": "Support" };
+const pagesOutsideNavigation: Record<string, string> = { "/notifications": "Notifications", "/mailbox": "My mailbox", "/security": "Security", "/support": "Support" };
 
 /** Modules of pages that no navigation item owns, by the first step of their address. */
 const modulesOutsideNavigation: Record<string, ModuleKey> = { mailbox: "conversations", imports: "imports" };
@@ -311,7 +319,7 @@ function UserMenu() {
         >
           <Avatar name={identity.name} />
         </DropdownMenuTrigger>
-        {/* Only account actions that exist are offered: profile and security pages are not built. */}
+        {/* Only account actions that exist are offered: there is no profile page. The demo account cannot change its sign-in. */}
         <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
           <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
             <Avatar name={identity.name} size="md" />
@@ -326,6 +334,14 @@ function UserMenu() {
               <Link href={`/w/${workspaceId}/mailbox`}>
                 <Mail aria-hidden="true" />
                 My mailbox
+              </Link>
+            </DropdownMenuItem>
+          )}
+          {!identity.demo && (
+            <DropdownMenuItem asChild>
+              <Link href={`/w/${workspaceId}/security`}>
+                <ShieldCheck aria-hidden="true" />
+                Security
               </Link>
             </DropdownMenuItem>
           )}

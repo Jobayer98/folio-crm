@@ -8,6 +8,7 @@ import { webOrigin } from "./http.js";
 const verificationRequested = { type: "identity.verification-requested", version: 1 } as const;
 const resetRequested = { type: "identity.password-reset-requested", version: 1 } as const;
 const workspaceErased = { type: "identity.workspace-erased-notice", version: 1 } as const;
+const recoveryCodeUsed = { type: "identity.recovery-code-used", version: 1 } as const;
 
 const link = (about: string) => ({ about, sample: "", required: true }) as const;
 const verificationEmail = defineSystemEmail({
@@ -28,6 +29,12 @@ const erasedEmail = defineSystemEmail({
   subject: "Your Folio CRM workspace was erased",
   body: "The workspace you asked to erase has been erased. Its records, files and audit history are gone.",
 });
+const recoveryCodeUsedEmail = defineSystemEmail({
+  key: "recovery-code-used", name: "Recovery code used", category: "SECURITY", description: "When someone signs in with a recovery code instead of the authenticator app.",
+  variables: {},
+  subject: "A recovery code was used to sign in to Folio CRM",
+  body: "Someone signed in to your Folio CRM account with your password and one of your recovery codes. That code cannot be used again.\n\nIf this was you, there is nothing to do.\n\nIf it was not you, choose a new password now with \"Forgot password?\" on the sign-in page. That signs out every device.",
+});
 
 /** Asks for an email in the caller's transaction. The event names the account only: the link is made when it is sent. */
 export const requestVerificationMail = (tx: Transaction, userId: string) =>
@@ -41,6 +48,9 @@ export const requestResetMail = (tx: Transaction, userId: string) =>
 export const requestWorkspaceErasedMail = (tx: Transaction, userId: string) =>
   outbox.add(tx, { ...workspaceErased, payload: { userId }, actorMembershipId: null });
 
+export const requestRecoveryCodeUsedMail = (tx: Transaction, userId: string) =>
+  outbox.add(tx, { ...recoveryCodeUsed, payload: { userId }, actorMembershipId: null });
+
 /**
  * Sends verification and password-reset links. Each send makes a new secret, stores only its hash and ends the
  * account's earlier links of the same kind, so the latest email is the one that works. Runs in the worker.
@@ -53,16 +63,23 @@ export class IdentityMail implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.emails.register(verificationEmail, resetEmail, erasedEmail);
+    this.emails.register(verificationEmail, resetEmail, erasedEmail, recoveryCodeUsedEmail);
     this.handlers.register({ name: "identity.verification-email", ...verificationRequested, prepare: (tx, event) => this.verification(tx, event) });
     this.handlers.register({ name: "identity.reset-email", ...resetRequested, prepare: (tx, event) => this.reset(tx, event) });
     this.handlers.register({ name: "identity.workspace-erased-email", ...workspaceErased, prepare: (tx, event) => this.erased(tx, event) });
+    this.handlers.register({ name: "identity.recovery-code-used-email", ...recoveryCodeUsed, prepare: (tx, event) => this.recoveryCodeUsed(tx, event) });
   }
 
   private async erased(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
     const account = await lockAccount(tx, event);
     if (!account) return null;
     return { to: account.email, ...(await this.emails.compose(tx, erasedEmail, {})) };
+  }
+
+  private async recoveryCodeUsed(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {
+    const account = await lockAccount(tx, event);
+    if (!account) return null;
+    return { to: account.email, ...(await this.emails.compose(tx, recoveryCodeUsedEmail, {})) };
   }
 
   private async verification(tx: Transaction, event: StoredEvent): Promise<MailMessage | null> {

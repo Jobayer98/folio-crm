@@ -57,6 +57,8 @@ export const workspaces = pgTable(
     suspendedBy: uuid("suspended_by"),
     // When the last suspension ended. What was due before it is not sent late (BR-OPS-015).
     reactivatedAt: instant("reactivated_at"),
+    // Members without two-step sign-in are kept out until they set it up (BR-IDN-011).
+    requireMfa: boolean("require_mfa").notNull().default(false),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -179,7 +181,7 @@ export const customRoleGrants = pgTable(
       foreignColumns: [customRoles.workspaceId, customRoles.id],
     }).onDelete("cascade"),
     check("custom_role_grants_scope", sql`${t.scope} in ('OWN', 'TEAM', 'DEPARTMENT', 'ALL')`),
-    check("custom_role_grants_permission", sql`${t.permission} ~ '^[a-z]+([.][a-z]+)+$'`),
+    check("custom_role_grants_permission", sql`${t.permission} ~ '^[a-z]+(-[a-z]+)*([.][a-z]+)+$'`),
   ],
 );
 

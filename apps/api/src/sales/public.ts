@@ -11,6 +11,8 @@ export { dealIdsFor, type DealRelation } from "./references.js";
 export { assertEditable, dealCompanyId, dealOwners } from "./references.js";
 /** `contactIdsOfDeal`: Conversations shows a deal the emails of its contacts. */
 export { contactIdsOfDeal } from "./references.js";
+/** `primaryContactOf`: Calendar invites a deal's primary contact to a meeting. */
+export { primaryContactOf } from "./references.js";
 /** `summaries`: Engagement names a task's deal. */
 export { summaries, type DealSummary } from "./references.js";
 /** `wonDeal`: what Engagement needs for the onboarding task of a close. */
@@ -59,7 +61,9 @@ export async function createDealForConversion(
 export { SalesQueries } from "./queries.js";
 export { DealListResponse } from "./types.js";
 /** Dashboard figures and the funnel over visible deals. */
-export { SalesReports, type SalesAggregates } from "./reports.js";
+export { SalesReports, type MemberDeals, type SalesAggregates } from "./reports.js";
+/** `visibleDealIds`: Engagement counts only the activities and tasks on deals the actor can see. */
+export { visibleDealIds } from "./references.js";
 /** `wonByOwner`: Sales operations measures targets by it. */
 export { wonByOwner } from "./reports.js";
 export {
@@ -74,8 +78,10 @@ export {
 // Automation evaluates conditions over deals and updates their tags and own fields as a rule.
 export { dealConditionTarget } from "./conditions.js";
 export { dealFacts } from "./references.js";
-export { Deals } from "./deals.js";
+export { Deals, type DealView } from "./deals.js";
 // Files lets a member attach a file to a deal as they may change it.
 export { dealAccess } from "./references.js";
 /** The platform's console counts what a business has, never what it is. */
 export { dealCount } from "./references.js";
+/** Folio's support reads how pipelines are set up, never what is in them, once an Owner allowed it. */
+export { pipelineOutlines, type PipelineOutline } from "./pipelines.js";

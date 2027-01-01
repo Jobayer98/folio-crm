@@ -6,12 +6,25 @@ export type DashboardData = Schema["Dashboard"];
 export type FunnelData = Schema["Funnel"];
 export type StageDurationData = Schema["StageDuration"];
 export type AttributionData = Schema["AttributionReport"];
+export type TeamReportData = Schema["TeamReport"];
+export type SupportReportData = Schema["SupportReport"];
 export type ClosedDeals = Schema["DealListResponse"];
 /** What the lead sources report covers. */
 export interface AttributionQuery {
   from: string;
   to: string;
   groupBy: AttributionGrouping;
+}
+/** What the team report covers. An empty team means everyone the viewer can see. */
+export interface TeamQuery {
+  from: string;
+  to: string;
+  teamId: string;
+}
+/** What the support report covers. */
+export interface SupportQuery {
+  from: string;
+  to: string;
 }
 /** What a report covers. An empty pipeline or owner means all that the viewer can see. */
 export interface ReportQuery {
@@ -31,8 +44,12 @@ export const reportsApi = {
     request<Schema["FunnelResponse"]>(path(workspaceId, "funnel", { pipelineId, ownerMembershipId: owner }), { signal }).then((r) => r.data),
   stageDuration: (workspaceId: string, { from, to, pipelineId, owner }: ReportQuery, signal?: AbortSignal) =>
     request<Schema["StageDurationResponse"]>(path(workspaceId, "stage-duration", { pipelineId, from, to, ownerMembershipId: owner }), { signal }).then((r) => r.data),
+  team: (workspaceId: string, { from, to, teamId }: TeamQuery, signal?: AbortSignal) =>
+    request<Schema["TeamReportResponse"]>(path(workspaceId, "team", { from, to, teamId }), { signal }).then((r) => r.data),
   leadSources: (workspaceId: string, query: AttributionQuery, signal?: AbortSignal) =>
     request<Schema["AttributionReportResponse"]>(path(workspaceId, "lead-sources", { ...query }), { signal }).then((r) => r.data),
+  support: (workspaceId: string, { from, to }: SupportQuery, signal?: AbortSignal) =>
+    request<Schema["SupportReportResponse"]>(path(workspaceId, "support", { from, to }), { signal }).then((r) => r.data),
   /** The latest deals closed in the period. */
   closed: (workspaceId: string, query: ReportQuery, signal?: AbortSignal) =>
     queryRecords<ClosedDeals>(

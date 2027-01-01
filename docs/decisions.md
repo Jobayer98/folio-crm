@@ -4167,8 +4167,126 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 3. Run every day by the server's own scheduler, it moves all dates forward by the days that have passed. The deal won last is always won today, because the dashboard opens on the current month. A second run on the same day changes nothing.
 4. Deal history stays as written. It is append-only for every role (BR-SAL-025), and the demo is no reason to switch that off. On a deal's page its entries keep the day of loading.
 
+5. Since 2027-01-01 the demo also has meetings and tickets, and its visitor may read both. A meeting two weeks past comes back four weeks later on the same weekday. A ticket with a recorded warning or missed target is not moved: the database keeps that record for everyone.
+
 **Rejected.** A date field in the API for creation times: a feature nobody asked for, open to misuse.
 
 **Consequences.** Deal history does not move, so after about six weeks its entries are older than the deals they belong to. Loading the demo into a fresh workspace corrects that.
 
 **Status.** The spreading was ordered by the owner on 2026-12-31. Items 1 to 4 were decided under the owner's instruction of the same day to take product ownership.
+
+## D240 · Two-step sign-in and its workspace policy · 2027-01-01
+
+**Decision.**
+
+1. With two-step sign-in on, `POST /auth/login` answers 202 with a 5-minute challenge and no cookie. A code from the app or a recovery code starts the session.
+2. A wrong code counts as a failed sign-in, so eight wrong passwords and codes together lock the account.
+3. The app's key is sealed by the vault in four columns, as in the operator console. Recovery codes are stored as Argon2id digests.
+4. Only an Owner can require two-step sign-in in a workspace. A member without it is refused every request there and is led to the set-up. API keys, integrations and automations go on.
+5. The policy is refused while the demo account is a member, because that account has no password and can't set it up.
+
+**[OPEN]**
+
+- Turning it on asks for no password, so a stolen open session could lock the owner out.
+- Someone who loses both the phone and the recovery codes can't get back in (BR-IDN-010).
+- Members get no email or notice when the policy starts.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D241 · Support access approved by the Owner · 2027-01-01
+
+**Decision.**
+
+1. An administrator asks for named parts, for 1, 4 or 24 hours, with a reason. Only an Owner can approve, and can end it at any time, also while the business is suspended or read only.
+2. The end is worked out from the clock on every request, without a job. Opening a part is stored before its data is read, so the Owner never misses one.
+3. The console's database role has no right to the decision columns, so a fault in the console can't open a business.
+
+**[OPEN]** How long requests and views are kept (W10). The billing part shows the Owner, because no billing contact is stored.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D242 · Calendar and linked calendars · 2027-01-01
+
+**Decision.**
+
+1. An invitation goes only to the address of the linked lead, contact or deal, never to a typed one. At most 50 an hour for each member and workspace; without the limiter none is sent.
+2. Who sees a meeting but not its record gets the meeting without the name and the customer.
+3. Google and Outlook calendars are linked with their own settings, apart from the mailboxes, and stay off without them. Folio stores only busy times from them, and its own meetings win over changes made outside.
+4. No attendees are sent to either provider, because Microsoft would email them.
+
+**[OPEN]** Microsoft's permission covers the whole calendar; no narrower one was found. Whether colleagues see outside busy times (built: no). Whether disconnecting removes events already written (built: they stay).
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D243 · Team report · 2027-01-01
+
+**Decision.**
+
+1. A new append-only table `lead_assignments` records who got a lead and when; the migration fills it from the existing leads and audit entries.
+2. Conversion rate is the share of leads assigned in the period that are converted by now. Activities count on the day they happened. First response is elapsed time, not working hours.
+3. The report opens with `leads.read` or `deals.read`. Figures the reader may not see are empty, not zero.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D244 · Outbound webhooks · 2027-01-01
+
+**Decision.**
+
+1. Delivery is at least once, in order for each record, retried for 24 hours; then the webhook pauses and Owners and Admins are told. The log is kept for 30 days.
+2. Webhooks use at most 3 of a worker's 5 job slots and one workspace 2, so that a slow receiver can't hold up reminders.
+3. Only events after a webhook was made are sent. `meeting.booked` is sent since booking pages exist, without the meeting's notes; `invoice.paid` follows with its feature.
+
+**[OPEN]** One event that a receiver always refuses pauses the whole webhook. There is no way to replace a lost secret but to make a new webhook.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D245 · Support tickets · 2027-01-01
+
+**Decision.**
+
+1. A ticket opens by hand, from a conversation or from mail to a support inbox. The requester is the contact who wrote, not one in copy.
+2. Only the customer's reply reopens a resolved ticket; it closes by itself after 7 days. Mail after that starts a new ticket that points to the old one.
+3. Inbox settings for tickets belong to Support, so Conversations knows nothing of tickets.
+
+**[OPEN]** Categories (only "General" exists), and whether automatic replies and bounces may reopen a ticket.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D246 · Booking pages · 2027-01-01
+
+**Decision.**
+
+1. One page for each member and each team, closed but never deleted, with up to 10 meeting types. Its address keeps working when the workspace is renamed.
+2. Visitors use `/public/booking-pages` and `/public/bookings/{token}`. A closed page says so. A suspected bot is refused openly, because a person would otherwise wait for a meeting that does not exist.
+3. A visitor is matched to an active contact, then an active lead, and otherwise becomes a new lead of the host.
+4. Free time around two meetings is shared: the longer one counts, not the sum. A team's turn goes to the free member booked longest ago.
+5. Each email has a new link; only its hash is stored. Links work until the meeting starts.
+
+**[OPEN]** Pages offer up to 90 days but linked calendars give busy times for 60. The limits of 5 bookings an hour for each address, 50 for each page and 10 moves for each booking. Whether every attendee may read the visitor's details in the notes.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D247 · Ticket targets and business hours · 2027-01-01
+
+**Decision.**
+
+1. New targets count for tickets made, or given another priority, after the save. New business hours and a new time zone also move open tickets.
+2. Without business hours there are no targets. Each weekday has one opening.
+3. The first-response clock runs on while a ticket waits for the customer, and stops when it is solved without a reply.
+4. Warnings and misses go to the assignee, or to the managers of the ticket's team. A miss is dated to when it was due.
+
+**[OPEN]** Whether new targets apply to tickets already open (built: no). Who hears about a ticket with no assignee and no team (built: nobody). Whether Folio suggests values (built: no).
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D248 · Ticket queue and support report · 2027-01-01
+
+**Decision.**
+
+1. The queue opens with the least time left first. Views are presets of its filters.
+2. The report needs `tickets.read`, covers tickets made in the period as they stand now, and shows the counts behind each share. A miss stays in it after the priority changes.
+3. The ticket page shows the last five messages; answering stays in the inbox.
+
+**[OPEN]** Report times include nights and weekends, while targets count business hours.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.

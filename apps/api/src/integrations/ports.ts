@@ -19,7 +19,7 @@ export interface GrantedCredentials {
 export interface ExternalAccount {
   id: string;
   name: string;
-  /** The mailbox's email address; a MAILBOX provider must give it. */
+  /** The account's email address; a MAILBOX or CALENDAR provider must give it. */
   address?: string;
 }
 
@@ -46,6 +46,8 @@ export type ReceivedHeaders = Readonly<Record<string, string | string[] | undefi
 
 /** Per-provider intake: one address for every customer's events, signed with the app's secret. */
 export interface WebhookVerifier {
+  /** The provider's notices have no body: what they say, and their proof, is in the headers. */
+  bodiless?: boolean;
   verify(raw: Buffer, headers: ReceivedHeaders, secrets: readonly Buffer[]): boolean | Promise<boolean>;
   /** Answers the provider's subscription check, or null when the request is not one. */
   handshake?(query: Readonly<Record<string, string>>, verifyToken: string): string | null;
@@ -55,7 +57,7 @@ export interface WebhookVerifier {
 
 export interface DeliveryParser {
   /** One notice per object the batch reports, each with the account that routes it. */
-  notices(raw: Buffer): NormalizedNotice[];
+  notices(raw: Buffer, headers: ReceivedHeaders): NormalizedNotice[];
 }
 
 export interface Subscriptions {

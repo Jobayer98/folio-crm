@@ -8,8 +8,10 @@ import { createApp } from "../dist/app.js";
 import { MailboxSync } from "../dist/communication/sync.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { choose } from "./combobox.mjs";
+import { onOption } from "./controls.mjs";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -137,17 +139,20 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await page.keyboard.press("Enter");
     const listbox = page.getByRole("listbox");
     await listbox.waitFor();
+    // A key pressed before the list has the focus is lost.
+    await onOption(page);
+    const options = await listbox.getByRole("option").allTextContents();
+    const wanted = options.findIndex((text) => option.test(text));
+    assert.notEqual(wanted, -1, `no option ${option}`);
+    // Each key waits for the last one to have moved, or an option is skipped.
     await page.keyboard.press("Home");
-    for (let i = 0; i < 20; i += 1) {
-      const highlighted = await page.locator("[role=option][data-highlighted]").textContent().catch(() => "");
-      if (option.test(highlighted ?? "")) {
-        await page.keyboard.press("Enter");
-        await listbox.waitFor({ state: "detached" });
-        return;
-      }
+    await onOption(page, options[0]);
+    for (const text of options.slice(1, wanted + 1)) {
       await page.keyboard.press("ArrowDown");
+      await onOption(page, text);
     }
-    assert.fail(`option ${option} never highlighted`);
+    await page.keyboard.press("Enter");
+    await listbox.waitFor({ state: "detached" });
   };
   /** Polls until `check` holds: for lists that settle after a debounced search. */
   const until = async (check, message) => {
@@ -268,7 +273,7 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await tabTo(page, add);
     await page.keyboard.press("Enter");
     await thread.getByText("Write the note.").waitFor();
-    assert.equal(await focused(thread.getByLabel("Internal note", { exact: true })), true, "focus goes to the note");
+    assert.equal(await hasFocus(thread.getByLabel("Internal note", { exact: true })), true, "focus goes to the note");
     await page.keyboard.type("Check the 60 cm stock with the warehouse before we commit.");
     await add.press("Enter");
     await toast(page, "Note added");
@@ -390,14 +395,14 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     const thread = pane(page, "Liner sizes for January");
     await thread.getByRole("heading", { name: "Liner sizes for January" }).waitFor();
     assert.equal(await list(page).isVisible(), false, "the list makes way");
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Liner sizes for January", "focus moves to the conversation");
+    assert.equal(await hasFocus(page.locator('[aria-label="Liner sizes for January"]')), true, "focus moves to the conversation");
     assert.ok(await fits(page));
     await snap(page, "inbox-thread-390");
     const back = thread.getByRole("link", { name: "All conversations" });
     await tabTo(page, back, 5);
     await page.keyboard.press("Enter");
     await row.waitFor();
-    assert.equal(await focused(row), true, "focus returns to the conversation that was open");
+    assert.equal(await hasFocus(row), true, "focus returns to the conversation that was open");
   });
 
   await t.test("a conversation that is gone says so", async () => {

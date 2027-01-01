@@ -14,6 +14,7 @@ import { failureText, isMissing } from "../../lib/api";
 import { useForm } from "../../lib/form";
 import { dateTime, number, relative } from "../../lib/format";
 import { Page, PageSkeleton, useSession, useTicketOverview } from "../shell/public";
+import { useRequestAccess } from "./access-dialog";
 import { type TicketDetail, useTicket, useTicketChange } from "./data";
 
 /** One question: the conversation, who works on it, and the business it comes from. */
@@ -48,6 +49,8 @@ function Details({ ticket }: Props) {
   const { can } = useSession();
   const { business, requester, number: name, subject, status, createdAt } = ticket;
   const manage = can("support.manage");
+  const access = useRequestAccess();
+  const askForAccess = access.entry({ business, ticket: { id: ticket.id, number: name } });
   // Both forms are guarded together: only one question can be asked at a time.
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<Draft>({});
@@ -74,7 +77,16 @@ function Details({ ticket }: Props) {
             </span>
           </>
         }
-        actions={manage && <Settle ticket={ticket} />}
+        actions={
+          <>
+            {askForAccess && (
+              <Button {...(askForAccess.icon && { icon: askForAccess.icon })} onClick={askForAccess.onSelect}>
+                Request access
+              </Button>
+            )}
+            {manage && <Settle ticket={ticket} />}
+          </>
+        }
       />
       <div className="grid cols-side">
         <div className="stack">
@@ -90,6 +102,7 @@ function Details({ ticket }: Props) {
         </div>
       </div>
       {guard}
+      {access.dialog}
     </>
   );
 }

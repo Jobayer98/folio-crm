@@ -20,6 +20,6 @@ import { Submissions } from "./submissions.js";
   imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule],
   controllers: [CaptureSourcesController, LeadCaptureHistoryController, CaptureFormsController, PublicFormsController],
   providers: [CaptureSources, Submissions, LeadCapture, CaptureForms, FormTokens, FormIntake, AcquisitionErasure, CaptureSourceDefaults, AttributionReports],
-  exports: [AttributionReports],
+  exports: [AttributionReports, FormTokens],
 })
 export class AcquisitionModule {}

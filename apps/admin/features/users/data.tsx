@@ -30,6 +30,10 @@ export const eventLabels: Record<SecurityEvent["kind"], { label: string; tone: T
   EMAIL_VERIFIED: { label: "Email verified", tone: "success" },
   DISABLED: { label: "Disabled by an administrator", tone: "danger" },
   ENABLED: { label: "Enabled by an administrator", tone: "success" },
+  MFA_ENABLED: { label: "Two-step sign-in turned on", tone: "success" },
+  MFA_DISABLED: { label: "Two-step sign-in turned off", tone: "warning" },
+  MFA_RECOVERY_USED: { label: "Signed in with a recovery code", tone: "warning" },
+  MFA_CODES_REPLACED: { label: "New recovery codes made", tone: "neutral" },
 };
 
 export const useSummary = () => useQuery({ queryKey: ["users-summary"], queryFn: ({ signal }) => api<Schema["OperatorUserCountsResponse"]>("GET", "users-summary", { signal }) });

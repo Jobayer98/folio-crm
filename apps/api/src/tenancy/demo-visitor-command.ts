@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomBytes } from "node:crypto";
 import { readDemoVisitor, readRuntimeEnv } from "@folio/config/env";
-import { workspaceMemberships as memberships } from "@folio/database/schema/tenancy";
+import { workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
 import { registration } from "@folio/contracts/auth";
 import type { CreateRoleInput } from "@folio/contracts/tenancy";
 import { and, eq } from "drizzle-orm";
@@ -24,7 +24,7 @@ const role: CreateRoleInput = {
   description: "Looks at every record and changes nothing.",
   grants: [
     ...(["companies.read", "contacts.read", "leads.read", "deals.read", "activities.read", "tasks.read"] as const).map((permission) => ({ permission, scope: "ALL" as const })),
-    ...(["pipelines.read", "members.read", "teams.read", "workspace.settings.read"] as const).map((permission) => ({ permission, scope: null })),
+    ...(["pipelines.read", "members.read", "teams.read", "workspace.settings.read", "meetings.read", "tickets.read"] as const).map((permission) => ({ permission, scope: null })),
   ],
 };
 
@@ -47,6 +47,8 @@ async function setUp(database: Database): Promise<string> {
   const [target] = owned;
   if (!target || owned.length > 1) throw new Refused(`The account of DEMO_EMAIL must own exactly one workspace; it owns ${owned.length}.`);
   const { workspaceId } = target;
+  const [policy] = await database.run({ workspaceId }, (tx) => tx.select({ requireMfa: workspaces.requireMfa }).from(workspaces).where(eq(workspaces.id, workspaceId)));
+  if (policy?.requireMfa) throw new Refused("The workspace requires two-step sign-in, which the shared demo account can't use. Turn that off first.");
   const owner: ActorContext = { ...target, userId: ownerId, role: "OWNER" };
 
   const known = await directory.findUserByEmail(visitor.data.email);

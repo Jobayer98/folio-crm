@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -133,7 +134,7 @@ test("TC-LEA-008 lead conversion dialog in Chromium", async (t) => {
   await dialog.getByText("Enter a last name.").waitFor();
   await dialog.getByText("Enter a title.").waitFor();
   await dialog.getByText(/^Enter an amount from 0/).waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement?.id), "convert-last-name", "focus goes to the first error");
+  assert.equal(await hasFocus(page.locator("#convert-last-name")), true, "focus goes to the first error");
   assert.deepEqual(await counts(), before, "nothing was sent");
   await snap("convert-dialog-errors-1440");
 

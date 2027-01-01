@@ -1,3 +1,4 @@
+import { webhookEvents, type WebhookEvent } from "@folio/contracts/integrations";
 import { ApiProperty } from "@nestjs/swagger";
 
 const uuid = { type: String, format: "uuid" } as const;
@@ -7,7 +8,7 @@ const statuses = ["ACTIVE", "ERROR", "NEEDS_REAUTH", "SUSPENDED", "REVOKED"];
 export class IntegrationProvider {
   @ApiProperty({ type: String, pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 50 }) code!: string;
   @ApiProperty({ type: String }) name!: string;
-  @ApiProperty({ type: String, enum: ["LEAD_SOURCE", "MAILBOX", "MESSAGING"] }) category!: string;
+  @ApiProperty({ type: String, enum: ["LEAD_SOURCE", "MAILBOX", "CALENDAR", "MESSAGING"] }) category!: string;
   @ApiProperty({ type: String, enum: ["OAUTH2", "SHARED_SECRET"] }) authKind!: string;
   @ApiProperty({ type: String, isArray: true, enum: ["discovery", "subscriptions", "fetch", "backfill"] }) capabilities!: string[];
   @ApiProperty({ type: "integer", minimum: 0, description: "The workspace's connections to this provider that are not revoked." })
@@ -172,4 +173,98 @@ export class ApiKeyCreated {
 }
 export class ApiKeyCreatedResponse {
   @ApiProperty({ type: ApiKeyCreated }) data!: ApiKeyCreated;
+}
+
+const webhookUrl = { type: String, format: "uri", maxLength: 2048, description: "A public https address on the standard port, by domain name." } as const;
+const webhookEventList = { type: String, isArray: true, enum: [...webhookEvents], minItems: 1, maxItems: webhookEvents.length, uniqueItems: true } as const;
+export class WebhookSubscription {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, format: "uri" }) url!: string;
+  @ApiProperty({ type: String, isArray: true, enum: [...webhookEvents] }) events!: WebhookEvent[];
+  @ApiProperty({ type: String, enum: ["ACTIVE", "PAUSED"], description: "PAUSED after a day of failures or 50 in a row, until it is resumed." })
+  status!: "ACTIVE" | "PAUSED";
+  @ApiProperty({ ...count, description: "Failed attempts in a row since the last success." }) failureCount!: number;
+  @ApiProperty(instant) pausedAt!: string | null;
+  @ApiProperty({ ...instant, description: "The last attempt to deliver an event; tests do not count." }) lastAttemptAt!: string | null;
+  @ApiProperty({ type: "integer", nullable: true, description: "What the address answered then; null when it did not answer." }) lastStatusCode!: number | null;
+  @ApiProperty({ type: String, nullable: true, description: "Why that attempt failed; null when it was delivered." }) lastErrorCode!: string | null;
+  @ApiProperty({ type: IntegrationCreator }) createdBy!: IntegrationCreator;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
+  @ApiProperty({ type: "integer", minimum: 1 }) version!: number;
+}
+export class WebhookSubscriptionListResponse {
+  @ApiProperty({ type: [WebhookSubscription] }) data!: WebhookSubscription[];
+  @ApiProperty({ ...count, description: "How many webhooks the workspace can have." }) limit!: number;
+  @ApiProperty({ type: String, isArray: true, enum: [...webhookEvents], description: "The events this server can send now." })
+  availableEvents!: WebhookEvent[];
+}
+export class WebhookSubscriptionResponse {
+  @ApiProperty({ type: WebhookSubscription }) data!: WebhookSubscription;
+}
+export class CreateWebhookSubscriptionInput {
+  @ApiProperty(webhookUrl) url!: string;
+  @ApiProperty(webhookEventList) events!: WebhookEvent[];
+}
+export class UpdateWebhookSubscriptionInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+  @ApiProperty({ ...webhookUrl, required: false }) url?: string;
+  @ApiProperty({ ...webhookEventList, required: false }) events?: WebhookEvent[];
+}
+export class WebhookVersionInput {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 2147483647 }) expectedVersion!: number;
+}
+export class WebhookSubscriptionCreated {
+  @ApiProperty({ type: WebhookSubscription }) webhook!: WebhookSubscription;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable.",
+  })
+  signingSecret!: string | null;
+}
+export class WebhookSubscriptionCreatedResponse {
+  @ApiProperty({ type: WebhookSubscriptionCreated }) data!: WebhookSubscriptionCreated;
+}
+
+const webhookAttemptError = {
+  type: String,
+  nullable: true,
+  description: "Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT.",
+} as const;
+export class WebhookTestResult {
+  @ApiProperty({ type: Boolean }) delivered!: boolean;
+  @ApiProperty({ type: "integer", nullable: true }) statusCode!: number | null;
+  @ApiProperty(webhookAttemptError) errorCode!: string | null;
+  @ApiProperty(count) durationMs!: number;
+}
+export class WebhookTestResponse {
+  @ApiProperty({ type: WebhookTestResult }) data!: WebhookTestResult;
+}
+/** Declared inline: OpenAPI 3.0 ignores nullable beside a $ref. */
+const webhookRecord = {
+  type: "object",
+  nullable: true,
+  required: ["type", "id", "name"],
+  properties: { type: { type: "string" }, id: { type: "string", format: "uuid" }, name: { type: "string", nullable: true } },
+  selfRequired: true,
+  description: "The record the event is about, with its name now (null when it is gone). Null for a test.",
+} as const;
+export class WebhookDelivery {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ ...uuid, description: "The message's id, the same at every attempt." }) eventId!: string;
+  @ApiProperty({ type: String, enum: [...webhookEvents, "webhook.test"] }) event!: WebhookEvent | "webhook.test";
+  @ApiProperty({ ...webhookRecord, required: [...webhookRecord.required] }) record!: { type: string; id: string; name: string | null } | null;
+  @ApiProperty({ type: "integer", minimum: 1 }) attempt!: number;
+  @ApiProperty({ type: String, enum: ["PENDING", "DELIVERED", "FAILED"], description: "PENDING: the next attempt, not made yet." })
+  status!: "PENDING" | "DELIVERED" | "FAILED";
+  @ApiProperty({ type: "integer", nullable: true }) statusCode!: number | null;
+  @ApiProperty(webhookAttemptError) errorCode!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0, nullable: true }) durationMs!: number | null;
+  @ApiProperty({ type: String, format: "date-time", description: "When the event happened." }) occurredAt!: string;
+  @ApiProperty(instant) attemptedAt!: string | null;
+  @ApiProperty({ ...instant, description: "For PENDING: not before then." }) nextAttemptAt!: string | null;
+}
+export class WebhookDeliveryListResponse {
+  @ApiProperty({ type: [WebhookDelivery] }) data!: WebhookDelivery[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }

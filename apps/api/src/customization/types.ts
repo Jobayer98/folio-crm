@@ -14,7 +14,7 @@ export class OptionView {
 export class OptionSetView {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, enum: ["SYSTEM", "FIELD"] }) kind!: string;
-  @ApiProperty({ type: String, enum: ["LEAD_SOURCE", "LIFECYCLE_STAGE"], nullable: true }) purpose!: string | null;
+  @ApiProperty({ type: String, enum: ["LEAD_SOURCE", "LIFECYCLE_STAGE", "TICKET_CATEGORY"], nullable: true }) purpose!: string | null;
   @ApiProperty({ type: [OptionView] }) options!: OptionView[];
 }
 export class OptionSetListResponse {

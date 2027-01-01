@@ -161,6 +161,10 @@ test("TC-ANL-008 the Reports page in Chromium", async (t) => {
     await choose(page, page.getByRole("search", { name: "Report settings" }), "Owner", "Rae", /Rae Rep/);
     await panel(time).getByRole("img", { name: /New 6 hours, 1 visit/ }).waitFor();
     await pick(page, page.getByLabel("Period", { exact: true }), "Last year");
+    await page.waitForURL(/period=last-year/);
+    // Fixed days, not "last year": the deals above are from March 2026.
+    await page.goto(page.url().replace("period=last-year", "period=custom&from=2024-01-01&to=2024-12-31"));
+    assert.equal(param(page, "owner") !== null, true, "still one owner's");
     await page.getByText("No deals entered a stage of this pipeline in this period.").waitFor();
     for (const bad of ["?view=nonsense", `?pipeline=${randomUUID()}&owner=x`]) {
       await page.goto(`${base}${bad}`);

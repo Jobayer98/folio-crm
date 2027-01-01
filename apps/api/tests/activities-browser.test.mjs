@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -127,7 +128,7 @@ test("TC-ENG-008 activities and the quick log form in Chromium", async (t) => {
   // Required subject: an error, focus on the field, nothing sent.
   await form.getByRole("button", { name: "Log call" }).click();
   await form.getByText("Enter a subject.").waitFor();
-  assert.equal(await subject.evaluate((el) => el === document.activeElement), true);
+  assert.equal(await hasFocus(subject), true);
   assert.equal(await activities(), 0);
 
   // The 5-minute rule is checked in the form too.

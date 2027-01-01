@@ -5,7 +5,7 @@ import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { conversationAssignedEvent, messageReceivedEvent } from "../communication/public.js";
 import { exportReadyEvent, importFinishedEvent } from "../data-transfer/public.js";
 import { taskAssignedEvent } from "../engagement/public.js";
-import { connectionAttentionEvent } from "../integrations/public.js";
+import { connectionAttentionEvent, webhookPausedEvent } from "../integrations/public.js";
 import { leadAssignedEvent } from "../leads/public.js";
 import { Database, ErasurePurgers, EventHandlers, Participants, Purges, Signals, WorkRefused, type StoredEvent, type Transaction } from "../platform/public.js";
 import { dealAssignedEvent } from "../sales/public.js";
@@ -105,6 +105,12 @@ export class NotificationFanout implements OnModuleInit {
       kind: "INTEGRATION_ATTENTION",
       recipients: await membersWithPermission(tx, e.workspaceId as string, "integrations.manage"),
       subject: { type: "integration", id: id(p.connectionId, "connectionId") },
+    }));
+    // The same kind as a failing connection: both are integrations that stopped, and neither can be turned off.
+    on("notifications.webhook-paused", webhookPausedEvent, async (tx, e, p) => ({
+      kind: "INTEGRATION_ATTENTION",
+      recipients: await membersWithPermission(tx, e.workspaceId as string, "integrations.manage"),
+      subject: { type: "webhook", id: id(p.webhookId, "webhookId") },
     }));
 
     on("notifications.conversation-assigned", conversationAssignedEvent, async (_tx, _e, p) => ({

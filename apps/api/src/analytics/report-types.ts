@@ -1,3 +1,4 @@
+import { ticketPriorities, type TicketPriority } from "@folio/contracts/tickets";
 import { ApiProperty } from "@nestjs/swagger";
 import { attributionGroupings, attributionLimits } from "@folio/contracts/reports";
 
@@ -91,6 +92,31 @@ export class StageDurationResponse {
   @ApiProperty({ type: StageDuration }) data!: StageDuration;
 }
 
+const figures = (properties: Record<string, object>) =>
+  ({ type: "object", nullable: true, selfRequired: true, required: Object.keys(properties), properties }) as const;
+export class TeamReportMember {
+  @ApiProperty({ type: String, format: "uuid" }) membershipId!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: Boolean }) active!: boolean;
+  @ApiProperty(figures({ assigned: count, converted: count, conversionRate: share }))
+  leads!: { assigned: number; converted: number; conversionRate: number | null } | null;
+  @ApiProperty(figures({ won: count, wonValue: { ...money, type: "string" }, lost: count, winRate: share }))
+  deals!: { won: number; wonValue: string; lost: number; winRate: number | null } | null;
+  @ApiProperty(figures({ total: count, calls: count, emails: count, meetings: count, notes: count }))
+  activities!: { total: number; calls: number; emails: number; meetings: number; notes: number } | null;
+  @ApiProperty(figures({ completed: count, overdue: count }))
+  tasks!: { completed: number; overdue: number } | null;
+  @ApiProperty({ type: "number", minimum: 0, nullable: true }) medianFirstResponseMinutes!: number | null;
+}
+export class TeamReport {
+  @ApiProperty({ type: ReportPeriod }) period!: ReportPeriod;
+  @ApiProperty({ type: String }) currency!: string;
+  @ApiProperty({ type: [TeamReportMember] }) members!: TeamReportMember[];
+}
+export class TeamReportResponse {
+  @ApiProperty({ type: TeamReport }) data!: TeamReport;
+}
+
 export class AttributionTotals {
   @ApiProperty(count) leads!: number;
   @ApiProperty(count) converted!: number;
@@ -114,4 +140,34 @@ export class AttributionReport {
 }
 export class AttributionReportResponse {
   @ApiProperty({ type: AttributionReport }) data!: AttributionReport;
+}
+
+export class SupportReportTarget {
+  @ApiProperty(count) count!: number;
+  @ApiProperty({ type: "number", minimum: 0, nullable: true }) medianMinutes!: number | null;
+  @ApiProperty(count) met!: number;
+  @ApiProperty(count) missed!: number;
+  @ApiProperty(share) metRate!: number | null;
+}
+export class SupportReportFigures {
+  @ApiProperty(count) tickets!: number;
+  @ApiProperty({ type: SupportReportTarget }) firstResponse!: SupportReportTarget;
+  @ApiProperty({ type: SupportReportTarget }) resolution!: SupportReportTarget;
+  @ApiProperty(share) slaMetRate!: number | null;
+}
+export class SupportReportPriority extends SupportReportFigures {
+  @ApiProperty({ type: String, enum: ticketPriorities }) priority!: TicketPriority;
+}
+export class SupportReportAssignee extends SupportReportFigures {
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) membershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+}
+export class SupportReport {
+  @ApiProperty({ type: ReportPeriod }) period!: ReportPeriod;
+  @ApiProperty({ type: SupportReportFigures }) totals!: SupportReportFigures;
+  @ApiProperty({ type: [SupportReportPriority], minItems: 4, maxItems: 4 }) byPriority!: SupportReportPriority[];
+  @ApiProperty({ type: [SupportReportAssignee] }) byAssignee!: SupportReportAssignee[];
+}
+export class SupportReportResponse {
+  @ApiProperty({ type: SupportReport }) data!: SupportReport;
 }

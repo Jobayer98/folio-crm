@@ -131,7 +131,7 @@ test("TC-ANL-008 the filter builder in Chromium", async (t) => {
     await apply(dialog);
     await dialog.getByText("Choose a value from the list.").waitFor();
     assert.equal(await dialog.getByLabel("Value 1", { exact: true }).getAttribute("aria-invalid"), "true");
-    assert.equal(await page.evaluate(() => document.activeElement?.id.endsWith("-value")), true);
+    assert.equal(await hasFocus(page.locator('[id$="-value"]').last()), true);
     assert.equal(inUrl(page), null, "nothing is applied");
 
     await pick(page, dialog.getByLabel("Field 1", { exact: true }), "Created");
@@ -144,7 +144,7 @@ test("TC-ANL-008 the filter builder in Chromium", async (t) => {
 
     await dialog.getByRole("button", { name: "Add group" }).click();
     const inner = dialog.getByRole("group", { name: "Group 1", exact: true });
-    assert.equal(await page.evaluate(() => document.activeElement?.id.endsWith("-field")), true, "focus goes to the new row");
+    assert.equal(await hasFocus(page.locator('[id$="-field"]').last()), true, "focus goes to the new row");
     assert.equal(await inner.getByRole("button", { name: "Any" }).getAttribute("aria-pressed"), "true");
     await pick(page, inner.getByLabel("Condition 2", { exact: true }), "is any of");
     await choose(page, inner, "Value 2", "", "New");

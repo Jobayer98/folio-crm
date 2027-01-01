@@ -101,7 +101,7 @@ export const importRows = pgTable(
   ],
 );
 
-export const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD"] as const;
+export const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD", "TEAM_REPORT"] as const;
 /** A streamed export is recorded as READY without a file; a stored one is RUNNING until its file is written. */
 export const exportStatuses = ["RUNNING", "READY", "FAILED", "EXPIRED"] as const;
 
@@ -112,6 +112,8 @@ export interface ExportQuery {
   archived?: "false" | "true" | "all";
   sort?: Array<{ field: string; direction: "asc" | "desc" }>;
   viewId?: string;
+  /** What a TEAM_REPORT export covers, in place of a list's query. */
+  report?: { from: string; to: string; teamId?: string | undefined };
 }
 
 /** One export of a list (BR-DAT-011 to BR-DAT-014). A stored file lives in the Blob store until `expires_at`. */

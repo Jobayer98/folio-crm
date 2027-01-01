@@ -18,12 +18,13 @@ const store = new AsyncLocalStorage<RequestContext>();
 
 const modules: Record<string, string> = {
   companies: "customers", contacts: "customers", leads: "leads", pipelines: "sales", deals: "sales", activities: "engagement",
-  timeline: "engagement", tasks: "engagement", reports: "analytics", search: "analytics", queries: "analytics", audit: "audit", metadata: "analytics",
+  timeline: "engagement", tasks: "engagement", meetings: "calendar", "calendar-connections": "calendar", "booking-pages": "calendar", reports: "analytics", search: "analytics", queries: "analytics", audit: "audit", metadata: "analytics",
 };
 function moduleOf(path: string) {
   if (path.startsWith("/public/api/")) return "public-api";
   if (path.startsWith("/public/forms/")) return "acquisition";
   if (path.startsWith("/public/quotes/")) return "sales-operations";
+  if (path.startsWith("/public/booking-pages/") || path.startsWith("/public/bookings/")) return "calendar";
   const [, , , area, , part] = path.split("/");
   if (area === "auth") return "identity";
   if (area === "health") return "health";

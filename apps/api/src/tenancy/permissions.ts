@@ -27,6 +27,10 @@ const matrix = {
   "workspace.settings.read": ALL,
   "workspace.settings.update": OWNER_ADMIN,
   "workspace.erase": ["OWNER"],
+  // BR-IDN-011; not delegable
+  "workspace.mfa.manage": ["OWNER"],
+  // BR-OPS-040; not delegable
+  "support.access.decide": ["OWNER"],
   "members.read": ALL,
   "members.email.read": OWNER_ADMIN,
   "members.role.update": OWNER_ADMIN,
@@ -96,6 +100,10 @@ const matrix = {
   "mailbox.connect": ALL,
   "inboxes.manage": OWNER_ADMIN,
   "templates.manage": NOT_REP,
+  // Support (BR-SUP-008): every role, on the tickets the ticket scope shows them; none is delegable
+  "tickets.read": ALL,
+  "tickets.write": ALL,
+  "sla.manage": OWNER_ADMIN,
   // Automation (BR-AUT-014); none is delegable
   "automation.read": NOT_REP,
   "automation.manage": OWNER_ADMIN,
@@ -107,6 +115,11 @@ const matrix = {
   "products.manage": OWNER_ADMIN,
   // BR-SOP-011: a Manager only for the teams they manage and their members (enforced by the operation).
   "targets.manage": NOT_REP,
+  // Calendar (BR-CAL-009); which meetings a member sees and changes is the owning operation's (BR-CAL-002).
+  "meetings.read": ALL,
+  "meetings.write": ALL,
+  // Everyone their own page; a team's is for who leads the team (enforced by the operation).
+  "booking-pages.manage": ALL,
 } as const satisfies Record<string, readonly WorkspaceRole[]>;
 
 export type Permission = keyof typeof matrix;
@@ -134,6 +147,8 @@ const moduleOf: Partial<Record<Permission, ModuleKey>> = {
   ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage"),
   ...inModule("automation", "automation.read", "automation.manage", "routing.manage", "scoring.manage"),
   ...inModule("sales_operations", "products.manage", "targets.manage"),
+  ...inModule("calendar", "meetings.read", "meetings.write", "booking-pages.manage"),
+  ...inModule("support", "tickets.read", "tickets.write", "sla.manage"),
 };
 function inModule(module: ModuleKey, ...held: Permission[]) {
   return Object.fromEntries(held.map((permission) => [permission, module]));

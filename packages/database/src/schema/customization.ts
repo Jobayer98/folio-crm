@@ -8,7 +8,7 @@ const instant = (name: string) => timestamp(name, { withTimezone: true });
 const list = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
 
 export const optionSetKinds = ["SYSTEM", "FIELD"] as const;
-export const optionSetPurposes = ["LEAD_SOURCE", "LIFECYCLE_STAGE"] as const;
+export const optionSetPurposes = ["LEAD_SOURCE", "LIFECYCLE_STAGE", "TICKET_CATEGORY"] as const;
 /** BR-CFG-001: option keys. Also the shape of a lead source and a lifecycle stage on the owners' tables. */
 export const optionKeyPattern = "^[A-Z0-9_]{1,40}$";
 
@@ -261,4 +261,6 @@ export const systemOptionSeeds: Record<(typeof optionSetPurposes)[number], reado
     { key: "CUSTOMER", label: "Customer" },
     { key: "FORMER_CUSTOMER", label: "Former customer" },
   ],
+  // One neutral option, since a list is never empty: the categories themselves are the workspace's to name.
+  TICKET_CATEGORY: [{ key: "GENERAL", label: "General" }],
 };

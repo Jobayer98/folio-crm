@@ -12,6 +12,7 @@ import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
 import { ApiFailure, failureMessage, failureReference, failureScope, type Workspace } from "./api";
 import { useWorkspaceId } from "./app-shell";
+import { MfaPolicySettings } from "./mfa-policy";
 import { currencies, regions, timeZones } from "./options";
 import { useMembership, useUpdateWorkspace, useWorkspaceSettings } from "./queries";
 import { ButtonSkeleton, FieldSkeleton, TextSkeleton } from "../../components/shared/skeletons";
@@ -62,6 +63,7 @@ export function GeneralSettings({ storage }: { storage?: ReactNode }) {
           <GeneralFieldsSkeleton />
         </div>
       )}
+      {membership.data?.permissions.includes("workspace.mfa.manage") && <MfaPolicySettings workspaceId={workspaceId} />}
       {membership.data?.permissions.includes("workspace.settings.update") && storage}
     </div>
   );

@@ -56,6 +56,44 @@ export const stageDurationQuery = z
   .superRefine(checkPeriod);
 export type StageDurationQuery = z.infer<typeof stageDurationQuery>;
 
+/** `getTeamReport`: each member's figures for whole days in the workspace time zone, both included, for one team or all. */
+export const teamReportQuery = z
+  .strictObject({ from: day, to: day, teamId: id("Choose a team.").optional() })
+  .superRefine(checkPeriod);
+export type TeamReportQuery = z.infer<typeof teamReportQuery>;
+
+/**
+ * The columns of an exported team report, in order, each with the permission that reads it. Whose rows there are is
+ * the server's to say. Rates are percentages, so that a spreadsheet can use them as they are.
+ */
+export const teamReportColumns = [
+  { key: "member", label: "Member", type: "membership", permission: null },
+  { key: "leadsAssigned", label: "Leads assigned", type: "number", permission: "leads.read" },
+  { key: "leadsConverted", label: "Leads converted", type: "number", permission: "leads.read" },
+  { key: "conversionRate", label: "Conversion rate (%)", type: "number", permission: "leads.read" },
+  { key: "dealsWon", label: "Deals won", type: "number", permission: "deals.read" },
+  { key: "wonValue", label: "Won value", type: "money", permission: "deals.read" },
+  { key: "dealsLost", label: "Deals lost", type: "number", permission: "deals.read" },
+  { key: "winRate", label: "Win rate (%)", type: "number", permission: "deals.read" },
+  { key: "activities", label: "Activities", type: "number", permission: "activities.read" },
+  { key: "calls", label: "Calls", type: "number", permission: "activities.read" },
+  { key: "emails", label: "Emails", type: "number", permission: "activities.read" },
+  { key: "meetings", label: "Meetings", type: "number", permission: "activities.read" },
+  { key: "notes", label: "Notes", type: "number", permission: "activities.read" },
+  { key: "tasksCompleted", label: "Tasks completed", type: "number", permission: "tasks.read" },
+  { key: "tasksOverdue", label: "Tasks overdue", type: "number", permission: "tasks.read" },
+  { key: "firstResponse", label: "Median first response (minutes)", type: "number", permission: "conversations.read" },
+] as const;
+export type TeamReportColumn = (typeof teamReportColumns)[number]["key"];
+
+/** The columns a member with these permissions can export. */
+export const teamReportColumnsFor = (holds: (permission: NonNullable<(typeof teamReportColumns)[number]["permission"]>) => boolean) =>
+  teamReportColumns.filter(({ permission }) => permission === null || holds(permission));
+
+/** `getSupportReport`: the tickets created on whole days in the workspace time zone, both included. */
+export const supportReportQuery = z.strictObject({ from: day, to: day }).superRefine(checkPeriod);
+export type SupportReportQuery = z.infer<typeof supportReportQuery>;
+
 export const attributionGroupings = ["source", "campaign"] as const;
 export type AttributionGrouping = (typeof attributionGroupings)[number];
 export const attributionLimits = { groups: 100 } as const;

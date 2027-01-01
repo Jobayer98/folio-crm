@@ -9,6 +9,7 @@ import { ApiModule, createApp } from "../dist/app.js";
 import { IntegrationsModule } from "../dist/integrations/module.js";
 import { IntegrationProviders } from "../dist/integrations/registry.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -192,7 +193,7 @@ test("TC-COM-008 Settings → Inboxes and My mailbox in Chromium", async (t) => 
     await page.route("**/inboxes", hold);
     await members.getByRole("button", { name: "Save members" }).press("Enter");
     await page.getByRole("status").filter({ hasText: "Sales inbox now has 1 member." }).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Actions for Sales inbox", "focus returns to the menu button");
+    assert.equal(await hasFocus(page.getByRole("button", { name: "Actions for Sales inbox", exact: true })), true, "focus returns to the menu button");
 
     // Mailboxes: one feeds this inbox; a mailbox feeding another inbox is shown but not offered.
     await menu.press("Enter");

@@ -25,6 +25,17 @@ export async function assertVisible(tx: Transaction, actor: Caller, dealIds: rea
   if (rows.length !== ids.length) throw notFound();
 }
 
+/**
+ * The IDs of the deals the actor can see, archived ones included, as a subquery for another context's `IN` condition in
+ * the same unit of work. The visibility rule stays here; callers never read the table.
+ */
+export async function visibleDealIds(tx: Transaction, actor: ActorContext) {
+  const scope = await recordScope(tx, actor, "deals.read");
+  return {
+    dealIds: tx.select({ id: deals.id }).from(deals).where(and(eq(deals.workspaceId, actor.workspaceId), scope.condition(deals.ownerMembershipId, deals.id))),
+  };
+}
+
 /** Which deals `dealIdsFor` relates to a record: those of the company, those with the contact, or either. */
 export interface DealRelation {
   companyId?: string;
@@ -133,6 +144,16 @@ export async function contactIdsOfDeal(tx: Transaction, actor: ActorContext, dea
     .from(dealContacts)
     .where(and(eq(dealContacts.workspaceId, actor.workspaceId), eq(dealContacts.dealId, dealId)));
   return rows.map((row) => row.contactId);
+}
+
+/** The primary contact of a deal the actor can see (404 otherwise), or null; whether they see that contact is its owner's to say. */
+export async function primaryContactOf(tx: Transaction, actor: ActorContext, dealId: string): Promise<string | null> {
+  await assertVisible(tx, actor, [dealId]);
+  const [row] = await tx
+    .select({ contactId: dealContacts.contactId })
+    .from(dealContacts)
+    .where(and(eq(dealContacts.workspaceId, actor.workspaceId), eq(dealContacts.dealId, dealId), eq(dealContacts.isPrimary, true)));
+  return row?.contactId ?? null;
 }
 
 /** What a rule needs to know of one deal the caller can see: how it is called, whose it is, and what an update starts from. */

@@ -2,7 +2,7 @@ import { departments, recordShares, teamMembers, teams, workspaceMemberships, ty
 import type { GrantScope } from "@folio/contracts/tenancy";
 import { and, asc, eq, inArray, isNotNull, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { apiError, type Transaction } from "../platform/public.js";
+import { apiError, notFound, type Transaction } from "../platform/public.js";
 import { can, type Permission } from "./permissions.js";
 import type { ActorContext } from "./pipeline.js";
 
@@ -273,6 +273,16 @@ export async function membersOfTeam(tx: Transaction, workspaceId: string, teamId
   return rows.map((row) => row.membershipId);
 }
 
+/** Who manages a team, any status, always in the same order. */
+export async function teamManagers(tx: Transaction, workspaceId: string, teamId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ membershipId: teamMembers.membershipId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, teamId), eq(teamMembers.isManager, true)))
+    .orderBy(asc(teamMembers.membershipId));
+  return rows.map((row) => row.membershipId);
+}
+
 /** Team names by ID within the workspace, for showing who a team view is for. Unknown IDs are left out. */
 export async function teamNames(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
@@ -311,6 +321,51 @@ export async function ledTeams(tx: Transaction, actor: ActorContext, permission:
     .from(teamMembers)
     .where(and(eq(teamMembers.workspaceId, actor.workspaceId), eq(teamMembers.membershipId, actor.membershipId), eq(teamMembers.isManager, true)));
   return { all: false, ids: new Set(rows.map((row) => row.teamId)) };
+}
+
+/** A member a team report may list. */
+export interface ReportMember {
+  membershipId: string;
+  active: boolean;
+}
+
+/**
+ * Whose rows a report over several permissions has: everyone within reach of at least one of them, so Owners and Admins
+ * get every member, a Manager their teams and themself, and a Rep only themself (BR-ANL-016). With `team`, only those
+ * of them who belong to it. Shares never add anyone.
+ */
+export function membersInReport(all: readonly ReportMember[], reaches: ReadonlyArray<readonly string[] | null>, team: readonly string[] | null): ReportMember[] {
+  const everyone = reaches.some((owners) => owners === null);
+  const reached = new Set(reaches.flatMap((owners) => owners ?? []));
+  const inTeam = team && new Set(team);
+  return all.filter(({ membershipId }) => (everyone || reached.has(membershipId)) && (!inTeam || inTeam.has(membershipId)));
+}
+
+/**
+ * `reportMembers`: the members of a report as `membersInReport` says, read in the caller's unit of work. A permission the
+ * actor does not hold reaches nobody. 404 for a team the workspace does not have.
+ */
+export async function reportMembers(tx: Transaction, actor: ActorContext, permissions: readonly Permission[], teamId?: string): Promise<ReportMember[]> {
+  const reaches: Array<readonly string[] | null> = [];
+  for (const permission of permissions) if (can(actor, permission)) reaches.push(await reach(tx, actor, permission));
+  if (teamId && !(await teamNames(tx, actor.workspaceId, [teamId])).has(teamId)) throw notFound();
+  const team = teamId ? await membersOfTeam(tx, actor.workspaceId, teamId) : null;
+  const rows = await tx
+    .select({ membershipId: workspaceMemberships.id, status: workspaceMemberships.status })
+    .from(workspaceMemberships)
+    .where(eq(workspaceMemberships.workspaceId, actor.workspaceId));
+  return membersInReport(rows.map(({ membershipId, status }) => ({ membershipId, active: status === "ACTIVE" })), reaches, team);
+}
+
+/** The teams an actor leads through `permission`, by name, as `ledTeams` finds them. */
+export async function ledTeamNames(tx: Transaction, actor: ActorContext, permission: Permission): Promise<Array<{ id: string; name: string }>> {
+  const led = await ledTeams(tx, actor, permission);
+  if (!led.all && led.ids.size === 0) return [];
+  return tx
+    .select({ id: teams.id, name: teams.name })
+    .from(teams)
+    .where(and(eq(teams.workspaceId, actor.workspaceId), led.all ? undefined : inArray(teams.id, [...led.ids])))
+    .orderBy(asc(sql`lower(${teams.name})`), asc(teams.id));
 }
 
 /** Whether the workspace has this team. If so, it cannot be deleted before the caller's transaction ends. */

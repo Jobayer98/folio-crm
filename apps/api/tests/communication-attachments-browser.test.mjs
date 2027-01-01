@@ -14,6 +14,7 @@ import { EventConsumer } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { fakeScanner, samples } from "./file-samples.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -125,7 +126,6 @@ test("TC-COM-009 files of emails in Chromium", async (t) => {
   };
   const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   const toast = (page, text) => page.getByRole("status").filter({ hasText: text }).waitFor();
-  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
   const openThread = async (page) => {
     await page.goto(`${web.origin}/w/${ws.id}/inbox?view=open`);
     await page.getByRole("link", { name: /Liner sizes for January/ }).click();
@@ -178,13 +178,13 @@ test("TC-COM-009 files of emails in Chromium", async (t) => {
     await form.getByLabel("Message", { exact: true }).fill("The offer is attached.");
     await page.keyboard.press("Tab");
     const button = form.getByRole("button", { name: "Attach files" });
-    assert.ok(await focused(button), "next after the message");
+    assert.ok(await hasFocus(button), "next after the message");
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
     await chooser.setFiles(file("Offer Harborline.pdf"));
     await attached(form, "Offer Harborline.pdf").getByText("Checking…").waitFor();
     await form.getByRole("button", { name: "Send" }).press("Enter");
     await form.getByRole("alert").filter({ hasText: "Wait until every file is checked for malware" }).waitFor();
-    assert.ok(await focused(button), "focus goes to what holds it back");
+    assert.ok(await hasFocus(button), "focus goes to what holds it back");
     assert.equal((await row("select count(*)::int n from messages where status is not null")).n, 0, "nothing was sent");
     await snap(page, "checking-1440");
     await scanAll();
@@ -220,8 +220,8 @@ test("TC-COM-009 files of emails in Chromium", async (t) => {
     await form.getByRole("button", { name: "Send" }).click();
     await form.getByRole("alert").filter({ hasText: "Remove the files that can’t be sent." }).waitFor();
     await form.getByRole("button", { name: "Remove infected.txt" }).press("Enter");
-    assert.ok(await focused(form.getByRole("button", { name: "Attach files" })), "focus is not lost with the row");
-    assert.equal(await form.getByRole("alert").count(), 0);
+    assert.ok(await hasFocus(form.getByRole("button", { name: "Attach files" })), "focus is not lost with the row");
+    await form.getByRole("alert").waitFor({ state: "detached" });
 
     await page.route("**/email-attachments", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "x", requestId: "req-up-1" } }) }), { times: 1 });
     await choose(page, form, file("Again.pdf"));

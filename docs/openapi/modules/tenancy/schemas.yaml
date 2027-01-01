@@ -73,6 +73,26 @@ WorkspaceResponse:
   required: [data]
   properties:
     data: {$ref: "./schemas.yaml#/Workspace"}
+WorkspaceMfaPolicyInput:
+  type: object
+  additionalProperties: false
+  required: [requireMfa]
+  properties:
+    requireMfa: {type: boolean}
+WorkspaceMfaPolicy:
+  type: object
+  required: [requireMfa, ownMfa, memberCount, missingCount, missing]
+  properties:
+    requireMfa: {type: boolean}
+    ownMfa: {type: boolean, description: "Whether the caller has two-step sign-in, without which they can't require it."}
+    memberCount: {type: integer, minimum: 1}
+    missingCount: {type: integer, minimum: 0}
+    missing: {type: array, maxItems: 20, items: {type: string}, description: "Names of active members without it, at most 20."}
+WorkspaceMfaPolicyResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/WorkspaceMfaPolicy"}
 WorkspaceSummary:
   type: object
   required: [id, name, role, erasureRequested, erasureDueAt, suspended]
@@ -548,7 +568,7 @@ RoleGrant:
   additionalProperties: false
   required: [permission, scope]
   properties:
-    permission: {type: string, pattern: "^[a-z]+([.][a-z]+)+$", maxLength: 60}
+    permission: {type: string, pattern: "^[a-z]+(-[a-z]+)*([.][a-z]+)+$", maxLength: 60}
     scope:
       type: string
       enum: [OWN, TEAM, DEPARTMENT, ALL, null]

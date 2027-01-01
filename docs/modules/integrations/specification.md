@@ -80,7 +80,7 @@ All tables: `workspace_id` with composite tenant keys `(workspace_id, id)`, RLS 
 | `id` | uuid | no | PK; unique `(workspace_id, id)` |
 | `workspace_id` | uuid | no | FK `workspaces` |
 | `provider` | text | no | A registry code, at most 50 characters |
-| `scope` | text | no | `WORKSPACE`. `PERSONAL` is reserved for mailboxes (S7) |
+| `scope` | text | no | `WORKSPACE`. `PERSONAL` for mailboxes (S7) and calendars (M26-C02) |
 | `display_name` | text | no | 1–100 characters, trimmed. Default from the account name |
 | `external_account_id` | text | yes | The provider's account ID for OAuth connections; null for custom webhooks |
 | `external_account_name` | text | yes | At most 200 characters, as the provider reported it |
@@ -208,7 +208,7 @@ The conventions of the existing API apply: workspace-scoped paths, the `{data: �
 
 | Offered (`integrations/public.ts`) | Used by | Behaviour |
 |---|---|---|
-| `registerConsumer(capability, consumerName)` and the event `EVT-integrations.delivery-received.v1 {deliveryId, connectionId, capability}` | ACQ (S8a), COM (S7) | A consumer registers at start-up for a capability (`lead-source`, later `mailbox`); one event per verified delivery |
+| `registerConsumer(capability, consumerName)` and the event `EVT-integrations.delivery-received.v1 {deliveryId, connectionId, capability}` | ACQ (S8a), COM (S7) | A consumer registers at start-up for a capability (`lead-source`, `mailbox`, `calendar`); one event per verified delivery |
 | `notices(uow, deliveryId) → NormalizedNotice[]` | Consumers | Parses the stored payload through the adapter; provider-neutral (§11) |
 | `completeDelivery(uow, deliveryId, outcome)` | Consumers | Sets the ledger status in the consumer's unit of work (`PROCESSED`, `REJECTED` with a code) |
 | `fetch(connectionId, notice)`, `discover(connectionId, …)`, `subscribe`, `unsubscribe`, `startSyncRun` | Consumers, outside any transaction | Adapter calls through B4, with credentials opened just for the call and refreshed when needed |
@@ -228,7 +228,7 @@ Events: `EVT-integrations.delivery-received.v1`, promoted with its first consume
 
 ```ts
 interface ProviderDescriptor {
-  code: string; name: string; category: "LEAD_SOURCE" | "MAILBOX" | "MESSAGING";
+  code: string; name: string; category: "LEAD_SOURCE" | "MAILBOX" | "CALENDAR" | "MESSAGING";
   authKind: "OAUTH2" | "SHARED_SECRET"; intake: "PER_CONNECTION" | "PER_APP" | "NONE";
   capabilities: ReadonlyArray<"discovery" | "subscriptions" | "fetch" | "backfill">;
   allowedHosts: readonly string[]; scopes: readonly string[]; appConfig: readonly string[]; // env var names
@@ -236,7 +236,7 @@ interface ProviderDescriptor {
   verification: { notePath: string; verifiedOn: string }; // §15; registration fails without it
 }
 interface Authorizer { authorizationUrl(input): URL; exchange(code, verifier): Promise<GrantedCredentials>; refresh?(creds): Promise<GrantedCredentials>; revoke?(creds): Promise<void>; account(creds): Promise<ExternalAccount>; }
-interface WebhookVerifier { verify(raw: Buffer, headers: Headers, secrets: Buffer[]): VerifiedDelivery; handshake?(query): string | null; }
+interface WebhookVerifier { verify(raw: Buffer, headers: Headers, secrets: Buffer[]): VerifiedDelivery; handshake?(query): string | null; bodiless?: boolean; /* proof and content are in the headers */ }
 interface DeliveryParser { externalDeliveryId(v: VerifiedDelivery): string; routeKeys(v): ExternalAccountRef[]; notices(v): NormalizedNotice[]; }
 interface AccountDiscovery { accounts(conn): AsyncIterable<ExternalAccount>; children(conn, accountId, kind: "form"): AsyncIterable<ExternalChild>; }
 interface Subscriptions { subscribe(conn, accountId): Promise<void>; unsubscribe(conn, accountId): Promise<void>; }
@@ -388,7 +388,7 @@ An Owner or Admin creates an **API key** for a tool the business uses (a booking
 | BR-INT-015 | **Authentication.** `Authorization: Bearer fk_<prefix>_<secret>` only; cookies are ignored and never set; CORS is off; HTTPS only. Lookup by prefix, constant-time hash comparison, `last_used_at` at most once a minute. At most 20 active keys per workspace (proposed); with billing on, the plan's `api_keys` (D191) |
 | BR-INT-016 | **Public API v1.** Operations: `list`, `get`, `create`, `update` for leads, contacts and companies, with the same validation, rules and input fields as the internal operations (custom fields included). Every write needs `Idempotency-Key`. Pagination by cursor, at most 100 per page. Per-key limit: B6's default of 600 requests per minute (Platform §17) until measured, and twice that per client address, checked before the key (D182). Changes to v1 are additive only; removing or changing anything needs v2 and a deprecation period `[OPEN]` (proposed 6 months) |
 | BR-INT-017 | **Audit.** Every write through the public API is audited by the owner module with actor kind `INTEGRATION` and the key's ID; key creation and revocation are audited by Integrations (`api-key.created`, `api-key.revoked`), never with the secret |
-| BR-INT-018 | **Personal connections** (D133). For providers with the `mailbox` capability, a member with `mailbox.connect` creates a connection with `scope = PERSONAL` and themself as `owner_membership_id`. BR-INT-002 (Owner and Admin only) still applies to every other connection. The membership-deactivated consumer disconnects the owner's personal connections. Connection views carry `scope`, and Owners and Admins see personal connections marked as such (D173) |
+| BR-INT-018 | **Personal connections** (D133). For providers with the `mailbox` capability, a member with `mailbox.connect` creates a connection with `scope = PERSONAL` and themself as `owner_membership_id`. The same holds for the `calendar` capability with `meetings.write`; a calendar is only ever personal. BR-INT-002 (Owner and Admin only) still applies to every other connection. The membership-deactivated consumer disconnects the owner's personal connections. Connection views carry `scope`, and Owners and Admins see personal connections marked as such (D173) |
 
 ### Database
 
@@ -452,18 +452,37 @@ An Admin gives Folio a web address and picks events ("lead created", "deal won")
 
 | ID | Rule |
 |---|---|
-| BR-INT-019 | **Events** (closed list, each a catalogue event with Integrations as consumer): `lead.created`, `lead.converted`, `contact.created`, `deal.created`, `deal.stage-changed`, `deal.won`, `deal.lost`, `ticket.created`, `meeting.booked`, `invoice.paid`. Payload: event ID, type, time, and the record in its public API v1 shape, read when delivering with a `SYSTEM` principal of workspace visibility |
+| BR-INT-019 | **Events** (closed list, each a catalogue event with Integrations as consumer): `lead.created`, `lead.converted`, `contact.created`, `deal.created`, `deal.stage-changed`, `deal.won`, `deal.lost`, `ticket.created`, `meeting.booked`, `invoice.paid`. Payload: event ID, type, time, and the record in its public API v1 shape, read when delivering with a read-only delegated principal of workspace visibility |
 | BR-INT-020 | **Signature**: header `Folio-Signature: t=<unix>,v1=<HMAC-SHA256(secret, t + "." + body)>`; receivers should reject over 5 minutes old |
 | BR-INT-021 | **Delivery** through safe HTTP (B4: no private addresses, 10 s timeout, no redirects); 2xx is success; retries at 1 min, 5 min, 30 min, 2 h, 6 h, 12 h; after 24 h of failure or 50 failures in a row the subscription is `PAUSED`. Delivery log kept 30 days (proposed) |
 | BR-INT-022 | **Limits**: `api_keys` entitlement also caps subscriptions (proposed 10 per workspace) |
 
 ### Database
 
-`webhook_subscriptions` (`id`, `workspace_id`, `url`, `events` text[], `secret_encrypted`, `status`, `failure_count`, `version`), `webhook_deliveries` (`subscription_id`, `event_id`, `attempt`, `status_code`, `duration_ms`, `next_attempt_at`, `delivered_at`).
+`webhook_subscriptions` (`id`, `workspace_id`, `url`, `events` text[], the sealed secret (`key_version`, `wrapped_key`, `nonce`, `ciphertext`), `status`, `failure_count`, `paused_at`, `last_attempt_at`, `last_status_code`, `last_error_code`, `created_by_membership_id`, `version`), `webhook_deliveries` (`subscription_id`, `event_id`, `event`, `record_type`, `record_id`, `occurred_at`, `attempt`, `retry`, `failing_since`, `status`, `status_code`, `error_code`, `duration_ms`, `next_attempt_at`, `attempted_at`, `delivered_at`). One row per attempt; the next attempt of an event is its one `PENDING` row.
+
+### Rules settled while building
+
+| Topic | Rule |
+|---|---|
+| Events offered | A server offers the events whose module it has (`availableEvents`); any other is 400. `invoice.paid` waits for its module. Events are registered through `WebhookSources` |
+| Message | `{"id", "type", "occurredAt", "data"}`. `id` is the event's, the same at every attempt: delivery is at least once, and a receiver drops repeats by it. `data` is the record as it is when sent, or `null` when it is gone. Deals have no public v1 shape yet; the webhook's is `publicDeal`; the same holds for tickets (`publicTicket`) and meetings (`publicMeeting`, without the notes, which hold what a visitor wrote) |
+| Start | A webhook gets events that happen after it was created |
+| Order | An event waits for earlier undelivered events of its record, also those still in the outbox. An outbox event that gave up, or is over a day old, is not waited for |
+| Last retry | After the 12 h retry the next one is at 24 h from the first failure; if it fails, the webhook pauses |
+| Pause and resume | Events keep collecting while paused. Resume makes all of them due at once with a fresh day of retries. What is over 30 days old is purged undelivered |
+| Not an attempt | A `Retry-After` (429, 503) or an open circuit moves the event's time; it does not count as another failure |
+| Test | `webhook.test` works on a paused webhook, is logged and counts for nothing; 10 in 10 minutes for each member |
+| Secret | `whsec_` and 256 random bits, once in the creation answer; the HMAC key is that text. No rotation: delete and create again |
+| Fair share | Webhooks use at most 3 of a worker's 5 job slots, and one workspace 2 of them, so that slow receivers delay neither reminders nor other workspaces |
+| Address | HTTPS, a domain name, the standard port, no user name or fragment. Audit log, notifications and server log show the host only, because the path often gives access |
+| Limit | The plan's `api_keys` number, counted for webhooks apart from keys; 10 without a plan (409 `WEBHOOK_LIMIT`) |
+| Held workspace | Nothing is sent while the workspace is suspended, locked or without the API module; it waits. Delete works while locked |
+| Notification | `integrations.webhook-paused` → `INTEGRATION_ATTENTION` with subject `webhook`, to everyone with `integrations.manage` |
 
 ### API
 
-`listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`, `resumeWebhook`, `listWebhookDeliveries` under `/{workspaceId}/webhooks…` (`integrations.manage`).
+`listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`, `resumeWebhook`, `listWebhookAttempts` under `/{workspaceId}/webhooks…` (`integrations.manage`).
 
 ### Security
 

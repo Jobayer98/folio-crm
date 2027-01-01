@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { pick } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -100,7 +101,7 @@ test("TC-CFG-001 pick lists in Chromium", async (t) => {
     await dialog.getByRole("button", { name: "Save label" }).click();
     await toast(page, "Renamed to “Expo 2026”.");
     await dialog.waitFor({ state: "detached" });
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Actions for Expo 2026", "focus returns to the menu");
+    assert.equal(await hasFocus(page.getByRole("button", { name: "Actions for Expo 2026", exact: true })), true, "focus returns to the menu");
     await snap(page, "customization-added");
     await page.context().close();
   });
