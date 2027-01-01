@@ -18,6 +18,7 @@ A Manager builds a **segment** ("contacts in New Jersey tagged Retail") and writ
 | Release | M27 (wave E2) |
 | In scope | Segments on contacts or leads; email campaigns through the email service provider; WhatsApp broadcasts with approved marketing templates; consent check; unsubscribe page and one-click unsubscribe; suppression on bounce and complaint; scheduling; test send; click tracking; per-campaign statistics |
 | Out of scope | Own mail servers; open tracking; A/B tests; drip sequences (use Automation); SMS; drag-and-drop email designer (blocks editor only); buying lists |
+| Built | M27-C01: segments with live counts. Campaigns and everything after them: not yet |
 | Owned data | `segments`, `campaigns`, `campaign_recipients`, `campaign_links`, `suppressions` |
 
 ## B. Requirements
@@ -37,7 +38,7 @@ A Manager builds a **segment** ("contacts in New Jersey tagged Retail") and writ
 
 | ID | Rule |
 |---|---|
-| BR-MKT-001 | **Segment**: name 1–80, entity `CONTACT` or `LEAD`, a filter tree through the one condition engine (B8). At most 100 segments per workspace |
+| BR-MKT-001 | **Segment**: name 1–80, entity `CONTACT` or `LEAD`, a filter tree through the one condition engine (B8). At most 100 segments per workspace. As built: the kind of record never changes; names may repeat; everyone with `segments.manage` edits and deletes every segment of a kind of record they can read, and does not see the others. Counts and members are the active records the person asking can see, worked out each time. A condition that stopped working (its field is gone) is shown with the reason and holds nobody |
 | BR-MKT-002 | **Consent** is owned by Conversations (`channel_consents`). Marketing sends only to `SUBSCRIBED`. Whether `UNKNOWN` may receive email depends on the jurisdiction (W10): `[OPEN]`, proposed "never" |
 | BR-MKT-003 | **Footer**: the workspace's postal address (required before the first send) and the unsubscribe link are added to every email and cannot be removed |
 | BR-MKT-004 | **States**: `DRAFT → SCHEDULED → SENDING → SENT`; `DRAFT/SCHEDULED → CANCELED`; `SENDING → PAUSED` (limit reached or provider error) `→ SENDING`. A sent campaign never changes |
@@ -46,9 +47,9 @@ A Manager builds a **segment** ("contacts in New Jersey tagged Retail") and writ
 | BR-MKT-007 | **Tracking**: links are rewritten to a Folio redirect that records the first click per recipient; no open pixel. Redirects only go to the original URL stored on the campaign (no open redirect) |
 | BR-MKT-008 | **Suppression**: hard bounce, complaint or unsubscribe adds the address to `suppressions`; suppressed addresses are skipped and counted as "suppressed" |
 | BR-MKT-009 | **Provider**: email service provider `[OPEN]` (proposed: the same provider as D11 on a separate sending domain and stream, so marketing complaints cannot hurt sign-in email). Webhooks through B7 |
-| BR-MKT-010 | **Permissions**: `segments.manage`, `campaigns.manage` (Owner, Admin, Manager); `campaigns.send` (Owner, Admin; delegable to Managers by a custom role) |
+| BR-MKT-010 | **Permissions**: `segments.manage`, `campaigns.manage` (Owner, Admin, Manager); `campaigns.send` (Owner, Admin; delegable to Managers by a custom role). As built: `segments.manage` is not delegable to a custom role (`[OPEN]`, decided with `campaigns.send` in M27-C02) |
 
-Audited: `campaign.sent`, `campaign.canceled`, `segment.saved`, `consent.changed`.
+Audited: `campaign.sent`, `campaign.canceled`, `segment.saved`, `segment.deleted`, `consent.changed`. A changed condition is recorded without its values.
 
 ## F. Database design
 
@@ -56,7 +57,7 @@ All with `workspace_id`, composite keys and RLS.
 
 | Table | Columns (main) |
 |---|---|
-| `segments` | `id`, `name`, `entity`, `filter` jsonb, `created_by`, `version` |
+| `segments` (migration 0115) | `id`, `name`, `entity`, `filter` jsonb, `created_by_membership_id`, `version`, `created_at`, `updated_at` |
 | `campaigns` | `id`, `name`, `channel` (`EMAIL`, `WHATSAPP`), `segment_id`, `sender`, `subject`, `preheader`, `blocks` jsonb, `template_id`, `status`, `scheduled_at`, `sent_at`, `counts` jsonb, `version` |
 | `campaign_recipients` | `campaign_id`, `person_type`, `person_id`, `address`, `status` (`QUEUED`, `SENT`, `DELIVERED`, `BOUNCED`, `FAILED`, `SUPPRESSED`), `clicked_at`, `unsubscribed_at`, `provider_message_id` |
 | `campaign_links` | `campaign_id`, `link_id`, `url` |
@@ -66,7 +67,10 @@ All with `workspace_id`, composite keys and RLS.
 
 | Operation ID | Method and path | Permission |
 |---|---|---|
-| `listSegments`, `saveSegment`, `countSegment` | `/{workspaceId}/segments…` | `segments.manage` (list: `campaigns.manage`) |
+| `listSegments`, `createSegment` | GET, POST `/{workspaceId}/segments` | `segments.manage` |
+| `updateSegment`, `deleteSegment` | PATCH, DELETE `…/segments/{id}` with the version | `segments.manage` |
+| `countSegment` | POST `…/segments/count`: a condition that need not be saved | `segments.manage` |
+| `countSegments` | GET `…/segments/counts`: every listed segment | `segments.manage` |
 | `listCampaigns`, `getCampaign`, `saveCampaign` | `/{workspaceId}/campaigns…` | `campaigns.manage` |
 | `sendTestCampaign` | POST `…/campaigns/{id}/test` | `campaigns.manage` |
 | `sendCampaign`, `scheduleCampaign`, `cancelCampaign` | POST `…/campaigns/{id}/send` etc. | `campaigns.send` |
@@ -74,6 +78,8 @@ All with `workspace_id`, composite keys and RLS.
 | `trackClick` | GET `/c/{token}` | Public, B6; 302 to the stored URL |
 | `unsubscribe` | GET, POST `/u/{token}` | Public; one-click POST per RFC 8058 |
 | `receiveEmailEvents` | POST `/webhooks/email-events` | Provider signature |
+
+Segments also need the right to read the kind of record (`contacts.read` or `leads.read`): 403 to create or count, hidden or 404 otherwise. An invalid condition is 400 `INVALID_FILTER` naming the part; the 101st segment is 400 `SEGMENT_LIMIT`.
 
 ## H. Cross-module contracts
 
@@ -83,7 +89,7 @@ All with `workspace_id`, composite keys and RLS.
 | PLT B8 `compile` and `matches`; CUS, LEA list through their public query with a `SYSTEM` principal scoped to the campaign author's visibility | Recipients the author may see |
 | Entitlements port; B7; B6; mail provider adapter | Limits, webhooks, public endpoints |
 
-Offered: `Marketing.segmentMembers(uow, actor, segmentId)` for Automation. Events: none emitted.
+Offered: `segmentMembers(tx, actor, segmentId, {cursor, limit})`, a page of record IDs the actor can see, for campaigns and Automation (built, no caller yet). Events: none emitted.
 
 ## I. Security
 
@@ -96,7 +102,7 @@ Offered: `Marketing.segmentMembers(uow, actor, segmentId)` for Automation. Event
 
 ## J. UI
 
-Mockups: [campaigns.html](../../../design/mockups/campaigns.html) (list with statistics, segments tab) and [campaign-editor.html](../../../design/mockups/campaign-editor.html) (audience, content, review and send). The contact page shows consent per channel.
+Mockups: [campaigns.html](../../../design/mockups/campaigns.html) (list with statistics, segments tab) and [campaign-editor.html](../../../design/mockups/campaign-editor.html) (audience, content, review and send). The contact page shows consent per channel. Until campaigns are built, segments are a page of their own (`/w/{id}/segments`, under Customers) that does not mention campaigns. The mockup's example rule on consent is not built: consent is not a filter field of contacts.
 
 ## L. Tests
 

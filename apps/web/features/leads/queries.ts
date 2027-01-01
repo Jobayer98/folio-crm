@@ -30,11 +30,12 @@ export function useLeadPage(workspaceId: string, filters: LeadFilters, viewId?: 
   });
 }
 
-export function useLead(workspaceId: string, leadId: string) {
+export function useLead(workspaceId: string, leadId: string, enabled = true) {
   const { identity } = useSession();
   return useQuery({
     queryKey: keys.one(identity.id, workspaceId, leadId),
     queryFn: ({ signal }) => leadsApi.get(workspaceId, leadId, signal),
+    enabled,
   });
 }
 

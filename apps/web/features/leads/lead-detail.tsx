@@ -4,7 +4,7 @@ import { isCorrection, isFinalLead, leadName, leadTransitions } from "@folio/con
 import { Archive, ArrowRightLeft, Check, ChevronLeft, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Toast } from "../../components/shared/toast";
@@ -39,7 +39,7 @@ const progress: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED"];
  * lead offers Convert; a converted lead's banner links to the records it produced (BR-LEA-019).
  */
 /** `arrival`: how the lead arrived, given by the route (Acquisition owns it); shown under the details. */
-export function LeadDetail({ arrival, emails, files }: { arrival?: ReactNode; emails?: ReactNode; files?: ReactNode } = {}) {
+export function LeadDetail({ arrival, consent, emails, files }: { arrival?: ReactNode; consent?: ReactNode; emails?: ReactNode; files?: ReactNode } = {}) {
   const workspaceId = useWorkspaceId();
   const { leadId } = useParams<{ leadId: string }>();
   const lead = useLead(workspaceId, leadId);
@@ -305,6 +305,8 @@ export function LeadDetail({ arrival, emails, files }: { arrival?: ReactNode; em
           </section>
           {arrival}
           {me.permissions.includes("tasks.read") && <TasksPanel target={{ type: "lead", id: data.id }} targetName={name} />}
+          {/* Archiving, restoring and converting decide whether consent may be changed, so it is asked again. */}
+          <Fragment key={`${data.archivedAt} ${data.convertedContactId}`}>{consent}</Fragment>
           </>
         }
         main={<RecordTabs activity={me.permissions.includes("activities.read") ? <ActivityTimeline target={{ type: "lead", id: data.id }} /> : undefined} emails={me.modules.includes("conversations") && emails} files={me.modules.includes("files") && files} email={data.email} />}

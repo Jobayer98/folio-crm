@@ -65,7 +65,7 @@ test("TC-BIL-006 the export offer before a smaller plan", async (t) => {
     assert.equal(more.length, 0);
     assert.equal(message.Subject, `Your Folio CRM plan changes on ${longDay(at)}`);
     assert.ok(message.Text.includes(`The workspace "Smaller & Co" changes to the plan Small on ${longDay(at)}.`), message.Text);
-    assert.match(message.Text, /does not include: Deals & Pipelines; Activities & Tasks; .*; API; Calendar; Support\./);
+    assert.match(message.Text, /does not include: Deals & Pipelines; Activities & Tasks; .*; API; Calendar; Marketing; Support\./);
     assert.match(message.Text, /If you need your deals as files, export them before that day on the billing page\. The other parts have no export\./);
     assert.ok(message.Text.includes(`${origin}/w/${id}/settings/billing`));
   });

@@ -1,5 +1,5 @@
 "use client";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "../tenancy/public";
 import {
@@ -73,6 +73,20 @@ export function useCompany(workspaceId: string, companyId: string, enabled = tru
     enabled: enabled && Boolean(companyId),
   });
 }
+
+/** Names of companies by their ID, for those the viewer can see. Each is asked for once and then shared with its page. */
+export function useCompanyNames(workspaceId: string, companyIds: readonly string[]): ReadonlyMap<string, string> {
+  const { identity } = useSession();
+  return useQueries({
+    queries: companyIds.map((companyId) => ({
+      queryKey: keys.company(identity.id, workspaceId, companyId),
+      queryFn: ({ signal }: { signal: AbortSignal }) => companiesApi.get(workspaceId, companyId, signal),
+    })),
+    combine: namesOf,
+  });
+}
+// Named, so that the map keeps its identity while no answer changes.
+const namesOf = (results: Array<{ data: { id: string; name: string } | undefined }>) => new Map(results.flatMap(({ data }) => (data ? [[data.id, data.name] as const] : [])));
 
 /** Active, visible companies matching `q`, for the company picker (`listCompanies?q=`). */
 /** The contact picker's server search (active, visible contacts), loaded only once the picker opens. */

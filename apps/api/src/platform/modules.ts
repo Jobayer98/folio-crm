@@ -35,7 +35,7 @@ const modules: Record<ModuleKey, Facts> = {
   sales_operations: built("Products, Quotes & Targets", "Catalog, quotes and sales targets", ["deals"]),
   api: built("API", "Keys and the public API", ["contacts"]),
   calendar: built("Calendar", "Meetings, reminders and working hours", ["activities"]),
-  marketing: planned("Marketing", "Segments and email campaigns", ["contacts", "conversations"]),
+  marketing: built("Marketing", "Segments of contacts and leads", ["contacts", "conversations"]),
   whatsapp: planned("WhatsApp", "WhatsApp in the inbox", ["conversations"]),
   support: built("Support", "Tickets for customers of a business", ["conversations"]),
   assistant: planned("Assistant", "Drafts and summaries by AI", ["conversations"]),

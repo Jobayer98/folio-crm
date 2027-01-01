@@ -37,5 +37,8 @@ export { leadFacts } from "./references.js";
 export { leadAddress } from "./references.js";
 // Files lets a member attach a file to a lead as they may change it.
 export { leadAccess } from "./references.js";
+// Conversations keeps consent with the person: with the contact once the lead is converted.
+export { LeadConversions, type LeadConversionParticipant } from "./conversion-kind.js";
+export { convertedContacts, lockLead } from "./references.js";
 // The platform's console counts what a business has, never what it is.
 export { leadCount } from "./integration.js";

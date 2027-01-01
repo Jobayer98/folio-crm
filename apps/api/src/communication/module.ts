@@ -12,6 +12,9 @@ import { Attachments } from "./attachments.js";
 import { ConversationAudience } from "./audience.js";
 import { ChannelAccountsController, ConversationLinksController, ConversationsController, InboxesController, MessageBodyController } from "./controller.js";
 import { ConversationLinks } from "./conversations.js";
+import { ConsentController } from "./consent-controller.js";
+import { ConsentMerge } from "./consent-merge.js";
+import { Consents } from "./consent.js";
 import { CommunicationErasure } from "./erasure.js";
 import { Conversations } from "./inbox.js";
 import { Inboxes } from "./inboxes.js";
@@ -27,8 +30,8 @@ import { ConversationTimeline } from "./timeline.js";
 @Module({
   imports: [AuthModule, TenancyModule, IntegrationsModule, LeadsModule, FilesModule],
   // SendingController first: its fixed address "sending" would otherwise be read as an account's ID.
-  controllers: [SendingController, TemplatesController, ChannelAccountsController, InboxesController, ConversationsController, MessageBodyController, ConversationLinksController, AttachmentsController],
-  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Attachments, Conversations, ConversationReports, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, ConversationTimeline, CommunicationErasure],
+  controllers: [SendingController, TemplatesController, ChannelAccountsController, InboxesController, ConversationsController, MessageBodyController, ConversationLinksController, AttachmentsController, ConsentController],
+  providers: [ChannelAccounts, Inboxes, MailboxSync, ConversationAudience, Attachments, Conversations, ConversationReports, ConversationLinks, Sending, MessageTemplates, Gmail, Microsoft365, CommunicationMerge, ConversationTimeline, CommunicationErasure, Consents, ConsentMerge],
   exports: [Conversations, ConversationReports],
 })
 export class CommunicationModule {}

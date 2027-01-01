@@ -332,6 +332,7 @@ export const grantablePermissions = [
   { permission: "conversations.reply", scoped: false },
   { permission: "mailbox.connect", scoped: false },
   { permission: "templates.manage", scoped: false },
+  { permission: "consent.write", scoped: false },
   { permission: "meetings.read", scoped: false },
   { permission: "meetings.write", scoped: false },
   { permission: "tickets.read", scoped: false },

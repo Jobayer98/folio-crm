@@ -799,6 +799,20 @@
       "when": 1798796517480,
       "tag": "0113_platform_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1798796517481,
+      "tag": "0114_channel_consents",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798806793885,
+      "tag": "0115_segments",
+      "breakpoints": true
     }
   ]
 }

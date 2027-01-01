@@ -155,7 +155,7 @@ test("TC-CUS-009 merge contacts and companies", async (t) => {
     assert.equal(preview.body.data.survivor.email, "ann@old.test");
     assert.equal(preview.body.data.loser.customFields.code, "B-7");
     const counted = Object.fromEntries(preview.body.data.counts.map((c) => [c.participant, c.count]));
-    assert.deepEqual(counted, { "calendar.contact-meetings": 0, "communication.contact-conversations": 0, "engagement.contact-activities": 1, "engagement.contact-tasks": 1, "files.contact-files": 0, "leads.converted-contacts": 1, "sales-operations.quotes": 0, "sales.deal-contacts": 2, "support.requesters": 0 });
+    assert.deepEqual(counted, { "calendar.contact-meetings": 0, "communication.contact-consent-history": 0, "communication.contact-consents": 0, "communication.contact-conversations": 0, "engagement.contact-activities": 1, "engagement.contact-tasks": 1, "files.contact-files": 0, "leads.converted-contacts": 1, "sales-operations.quotes": 0, "sales.deal-contacts": 2, "support.requesters": 0 });
 
     const idem = key();
     const res = await mergeContacts(manager, body(), idem);

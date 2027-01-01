@@ -34,6 +34,11 @@ export interface ConditionTarget {
   workspaceId: string;
   timeZone: string;
   mandatory: SQL;
+  /**
+   * For a reference field, the IDs the principal may see among those the conditions name. Any other matches nothing,
+   * as in the record's list, so a count never confirms a hidden record.
+   */
+  visible?: Readonly<Record<string, ReadonlySet<string>>>;
 }
 
 /** Revalidates a stored condition against the owner's current fields, or throws `ConditionInvalid` with the path. */
@@ -51,7 +56,7 @@ const compile = (target: ConditionTarget, filter: unknown, limit: number, cursor
     target.fields,
     target.id,
     { filter: filter === null ? undefined : checkCondition(target.fields, filter), sort: [], limit, cursor, archived: "all" },
-    { workspaceId: target.workspaceId, timeZone: target.timeZone, defaultSort: [] },
+    { workspaceId: target.workspaceId, timeZone: target.timeZone, defaultSort: [], ...(target.visible ? { visible: target.visible } : {}) },
   );
 
 /**
@@ -128,4 +133,35 @@ export async function conditionSelect(
     .limit(compiled.fetch)) as Array<{ id: string; position: Array<string | null> }>;
   const next = compiled.nextCursor(rows);
   return { ids: rows.slice(0, limit).map((row) => row.id), ...(next ? { next } : {}) };
+}
+
+/** How many records meet the condition and the owner's mandatory rules: one query in the caller's unit of work. */
+export async function conditionCount(tx: Transaction, target: ConditionTarget, filter: unknown): Promise<number> {
+  const compiled = compile(target, filter, 1);
+  const [counted] = await tx.select({ total: sql<number>`count(*)::int` }).from(target.table).where(and(target.mandatory, compiled.where));
+  return counted?.total ?? 0;
+}
+
+/** Conditions counted by one query: each may bind about 2,000 values, and a statement holds 65,535. */
+const COUNTED_TOGETHER = 20;
+
+/**
+ * As `conditionCount`, for several conditions of one kind of record: the records are read once for every 20 of them.
+ * `null` for a condition that no longer validates.
+ */
+export async function conditionCounts(tx: Transaction, target: ConditionTarget, filters: readonly unknown[]): Promise<Array<number | null>> {
+  const totals: Array<number | null> = [];
+  for (let start = 0; start < filters.length; start += COUNTED_TOGETHER) {
+    const counts = filters.slice(start, start + COUNTED_TOGETHER).map((filter) => {
+      try {
+        return sql`count(*) filter (where ${compile(target, filter, 1).where ?? sql`true`})::int`;
+      } catch (error) {
+        if (error instanceof ConditionInvalid) return sql`null::int`;
+        throw error;
+      }
+    });
+    const [row] = await tx.select({ totals: sql<Array<number | null>>`array[${sql.join(counts, sql`, `)}]` }).from(target.table).where(target.mandatory);
+    totals.push(...(row?.totals ?? counts.map(() => null)));
+  }
+  return totals;
 }

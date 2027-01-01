@@ -260,3 +260,29 @@ export type RenderTemplateInput = z.infer<typeof renderTemplateInput>;
 
 /** `getMessageBody`: remote images only when asked for. */
 export const messageBodyQuery = z.strictObject({ images: z.literal("show", "Use show.").optional() });
+
+/** Whose consent is kept, as the API's address names them (BR-COM-022). */
+export const consentPersonPaths = { contacts: "CONTACT", leads: "LEAD" } as const;
+export type ConsentPersonType = (typeof consentPersonPaths)[keyof typeof consentPersonPaths];
+export const consentChannels = ["EMAIL", "WHATSAPP"] as const;
+export type ConsentChannel = (typeof consentChannels)[number];
+export const consentStatuses = ["SUBSCRIBED", "UNSUBSCRIBED", "UNKNOWN"] as const;
+export type ConsentStatus = (typeof consentStatuses)[number];
+/** What a change came from. MERGE and CONVERSION carry on what another record of the same person already held. */
+export const consentSources = ["MEMBER", "FORM", "IMPORT", "UNSUBSCRIBE_LINK", "KEYWORD", "BOOKING", "MERGE", "CONVERSION"] as const;
+export type ConsentSource = (typeof consentSources)[number];
+/** `setConsent`: one or more channels at once; `expectedVersion` is 0 for a channel nobody recorded yet. */
+export const setConsentInput = z.strictObject({
+  changes: z
+    .array(
+      z.strictObject({
+        channel: z.enum(consentChannels, "Choose email or WhatsApp."),
+        status: z.enum(consentStatuses, "Choose subscribed, unsubscribed or unknown."),
+        expectedVersion: z.number().int().min(0).max(2147483647),
+      }),
+    )
+    .min(1, "Change at least one channel.")
+    .max(consentChannels.length, "Name each channel once.")
+    .refine((changes) => new Set(changes.map((change) => change.channel)).size === changes.length, "Name each channel once."),
+});
+export type SetConsentInput = z.infer<typeof setConsentInput>;

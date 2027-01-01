@@ -24,6 +24,7 @@ import { PublicApiModule } from "./public-api/module.js";
 import { WorkerRuntime, WorkspaceErasure, frameworkLog, nameMetrics, nameService, readErasureRecords, startTracing, type RuntimeOptions } from "./platform/public.js";
 import { SalesModule } from "./sales/module.js";
 import { SupportModule } from "./support/module.js";
+import { MarketingModule } from "./marketing/module.js";
 import { TenancyModule } from "./tenancy/module.js";
 
 /**
@@ -53,6 +54,7 @@ import { TenancyModule } from "./tenancy/module.js";
     SalesOperationsModule,
     CalendarModule,
     SupportModule,
+    MarketingModule,
     OperatorConsoleModule,
   ],
 })

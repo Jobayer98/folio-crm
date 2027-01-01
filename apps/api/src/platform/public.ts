@@ -145,6 +145,8 @@ export {
   ConditionInvalid,
   MAX_CONDITION_BATCH,
   checkCondition,
+  conditionCount,
+  conditionCounts,
   conditionMatching,
   conditionMatches,
   conditionOutcomes,

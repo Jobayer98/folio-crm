@@ -1,6 +1,6 @@
 import { contactName } from "@folio/contracts/customers";
 import { companies, contacts } from "@folio/database/schema/customers";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { notFound, type Transaction } from "../platform/public.js";
 import { principalScope, recordScope, type ActorContext, type Caller } from "../tenancy/public.js";
 
@@ -183,4 +183,35 @@ export async function companyAccess(tx: Transaction, actor: ActorContext, id: st
   const [row] = await (lock ? query.for("key share") : query);
   if (!row) throw notFound();
   return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
+}
+
+/**
+ * `lockSurvivor`: for what arrives without a member, such as an unsubscribe link. The contact itself, or the one it was
+ * merged into, however often; undefined for a missing one. It is not merged before the caller's unit of work ends.
+ */
+export async function lockSurvivor(tx: Transaction, workspaceId: string, id: string): Promise<string | undefined> {
+  for (let current = id; ; ) {
+    const [row] = await tx
+      .select({ mergedIntoId: contacts.mergedIntoId })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, current)))
+      .for("key share");
+    if (!row?.mergedIntoId) return row && current;
+    current = row.mergedIntoId;
+  }
+}
+
+/** The contact each of these is now: itself, or the one it was merged into, however often. Nothing is locked. */
+export async function survivorsOf(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const survivors = new Map(ids.map((id) => [id, id]));
+  for (let open = [...survivors.keys()]; open.length > 0; ) {
+    const rows = await tx
+      .select({ id: contacts.id, mergedIntoId: contacts.mergedIntoId })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), inArray(contacts.id, open), isNotNull(contacts.mergedIntoId)));
+    const into = new Map(rows.map((row) => [row.id, row.mergedIntoId]));
+    for (const [id, current] of survivors) survivors.set(id, into.get(current) ?? current);
+    open = [...new Set([...into.values()].filter((id) => id !== null))];
+  }
+  return survivors;
 }

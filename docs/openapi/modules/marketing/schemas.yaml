@@ -1,0 +1,87 @@
+Segment:
+  type: object
+  description: >-
+    A saved group of contacts or leads (BR-MKT-001), kept as a condition. Who is in it is worked out each time, within
+    what the person asking can see.
+  required: [id, entity, name, filter, createdBy, problem, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    entity: {type: string, enum: [CONTACT, LEAD], description: "Never changes."}
+    name: {type: string, minLength: 1, maxLength: 80}
+    filter:
+      allOf: [{$ref: "../analytics/schemas.yaml#/FilterGroup"}]
+      description: The condition as it was saved.
+    createdBy:
+      $ref: "./schemas.yaml#/SegmentAuthor"
+    problem: {type: string, nullable: true, maxLength: 300, description: "Why the condition no longer works with the fields there are now, or null. Such a segment holds nobody."}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+SegmentAuthor:
+  type: object
+  description: The member who created the segment.
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string}
+SegmentResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Segment"
+SegmentListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/Segment"}
+CreateSegmentInput:
+  type: object
+  additionalProperties: false
+  required: [name, entity, filter]
+  properties:
+    name: {type: string, minLength: 1, maxLength: 80}
+    entity: {type: string, enum: [CONTACT, LEAD]}
+    filter: {$ref: "../analytics/schemas.yaml#/FilterGroup"}
+UpdateSegmentInput:
+  type: object
+  additionalProperties: false
+  minProperties: 2
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    name: {type: string, minLength: 1, maxLength: 80}
+    filter: {$ref: "../analytics/schemas.yaml#/FilterGroup"}
+CountSegmentInput:
+  type: object
+  additionalProperties: false
+  required: [entity, filter]
+  properties:
+    entity: {type: string, enum: [CONTACT, LEAD]}
+    filter: {$ref: "../analytics/schemas.yaml#/FilterGroup"}
+SegmentCount:
+  type: object
+  required: [count]
+  properties:
+    count: {type: integer, minimum: 0}
+SegmentCountResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/SegmentCount"
+SegmentSize:
+  type: object
+  required: [segmentId, count]
+  properties:
+    segmentId: {type: string, format: uuid}
+    count: {type: integer, minimum: 0, nullable: true, description: "Null when the segment's condition no longer works."}
+SegmentCountListResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: {$ref: "./schemas.yaml#/SegmentSize"}

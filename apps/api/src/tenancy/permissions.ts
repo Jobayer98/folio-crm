@@ -100,10 +100,14 @@ const matrix = {
   "mailbox.connect": ALL,
   "inboxes.manage": OWNER_ADMIN,
   "templates.manage": NOT_REP,
+  // BR-COM-024: on every contact and lead the member can see (enforced by the operation).
+  "consent.write": ALL,
   // Support (BR-SUP-008): every role, on the tickets the ticket scope shows them; none is delegable
   "tickets.read": ALL,
   "tickets.write": ALL,
   "sla.manage": OWNER_ADMIN,
+  // Marketing (BR-MKT-010); not delegable. Whom a segment counts is the contact or lead scope's.
+  "segments.manage": NOT_REP,
   // Automation (BR-AUT-014); none is delegable
   "automation.read": NOT_REP,
   "automation.manage": OWNER_ADMIN,
@@ -144,11 +148,12 @@ const moduleOf: Partial<Record<Permission, ModuleKey>> = {
   ...inModule("activities", "activities.read", "activities.log", "activities.update", "activities.archive", "tasks.read", "tasks.create", "tasks.update"),
   ...inModule("customization", "customization.manage", "tags.manage", "views.share"),
   ...inModule("imports", "data.import"),
-  ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage"),
+  ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage", "consent.write"),
   ...inModule("automation", "automation.read", "automation.manage", "routing.manage", "scoring.manage"),
   ...inModule("sales_operations", "products.manage", "targets.manage"),
   ...inModule("calendar", "meetings.read", "meetings.write", "booking-pages.manage"),
   ...inModule("support", "tickets.read", "tickets.write", "sla.manage"),
+  ...inModule("marketing", "segments.manage"),
 };
 function inModule(module: ModuleKey, ...held: Permission[]) {
   return Object.fromEntries(held.map((permission) => [permission, module]));

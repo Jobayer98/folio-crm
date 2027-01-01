@@ -69,11 +69,13 @@ test("TC-BIL-003 a locked workspace reads, exports and waits", async (t) => {
   await t.test("AC-BIL-010 reads and exports work, every write is refused, and nothing is deleted", async () => {
     // The system pick lists get their options when they are first read, so that is done before counting.
     ok(await call("GET", `${W}/option-sets`, { id, as }));
+    const condition = { op: "and", children: [{ field: "email", operator: "eq", value: "key@example.test" }] };
+    const segment = ok(await post(`${W}/segments`, { name: "Keys", entity: "LEAD", filter: condition }), 201);
     await lock(id);
     const before = await contents();
     // The commands that only read, export, take access away or erase. Any other must be refused, also one that is added later.
     const open = [
-      "approveSupportAccess", "createCheckout", "createExport", "createPortalSession", "createSupportRequest", "deleteWebhook", "denySupportAccess", "disconnectChannelAccount", "disconnectConnection", "dryRunAutomationRule", "endSupportAccess", "previewCompanyMerge", "previewContactMerge", "previewReassignment", "queryCompanies", "queryContacts", "queryDeals",
+      "approveSupportAccess", "countSegment", "createCheckout", "createExport", "createPortalSession", "createSupportRequest", "deleteWebhook", "denySupportAccess", "disconnectChannelAccount", "disconnectConnection", "dryRunAutomationRule", "endSupportAccess", "previewCompanyMerge", "previewContactMerge", "previewReassignment", "queryCompanies", "queryContacts", "queryDeals",
       "queryLeads", "renderTemplate", "replyToSupportRequest", "requestErasure", "revokeApiKey", "revokeInvitation", "revokeRecordShare", "searchRecords", "solveSupportRequest", "testCaptureMapping",
       "testRouting", "testScoringModel", "updateMembership",
     ];
@@ -102,6 +104,9 @@ test("TC-BIL-003 a locked workspace reads, exports and waits", async (t) => {
     const found = ok(await post(`${W}/leads/query`, { filter: { op: "and", children: [{ field: "email", operator: "eq", value: "key@example.test" }] } }));
     assert.equal(found.length, 1);
     assert.equal(ok(await call("GET", `${W}/leads/{leadId}`, { id, as, ids: { leadId: lead } })).id, lead);
+    assert.deepEqual(ok(await call("GET", `${W}/segments`, { id, as })), [segment]);
+    assert.deepEqual(ok(await call("GET", `${W}/segments/counts`, { id, as })), [{ segmentId: segment.id, count: 1 }]);
+    assert.deepEqual(ok(await post(`${W}/segments/count`, { entity: "LEAD", filter: condition })), { count: 1 });
     const exported = await post(`${W}/exports`, { entity: "LEAD", columns: ["lastName", "email"] }, { key: true, contract: false });
     assert.deepEqual([exported.status, exported.headers.get("content-type")?.split(";")[0]], [200, "text/csv"]);
     assert.equal((await byKey("GET")).status, 200);

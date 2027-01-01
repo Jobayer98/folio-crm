@@ -32,6 +32,7 @@
     "./platform-settings": "./dist/platform-settings.js",
     "./support": "./dist/support.js",
     "./tickets": "./dist/tickets.js",
+    "./marketing": "./dist/marketing.js",
     "./operator-console": "./dist/operator-console.js",
     "./notifications": "./dist/notifications.js",
     "./communication": "./dist/communication.js"

@@ -97,6 +97,10 @@
       "description": "Support: tickets for the problems of a workspace's customers, with their status and history."
     },
     {
+      "name": "marketing",
+      "description": "Marketing: segments of a workspace's contacts and leads, counted as they are now."
+    },
+    {
       "name": "operator-console",
       "description": "Operator console: Folio's own staff, on their own address and port."
     }
@@ -41912,6 +41916,276 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/{personType}/{recordId}/consent": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "getConsent",
+        "summary": "Read whether a contact or lead agreed to messages, per channel, with its history",
+        "description": "Workspace-scoped read for contacts.read or leads.read, on a contact or lead the caller can see (404 otherwise). Every channel is listed; one that nobody recorded is UNKNOWN with version 0. The history holds the latest 50 changes, newest first; hasOlder says that there are more. canChange says whether the caller may use setConsent here.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ConsentPersonType"
+          },
+          {
+            "$ref": "#/components/parameters/RecordId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The person's consent.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonConsentResponse"
+                },
+                "example": {
+                  "data": {
+                    "channels": [
+                      {
+                        "channel": "EMAIL",
+                        "status": "UNSUBSCRIBED",
+                        "source": "UNSUBSCRIBE_LINK",
+                        "changedBy": null,
+                        "changedAt": "2026-12-20T14:05:00.000Z",
+                        "version": 2
+                      },
+                      {
+                        "channel": "WHATSAPP",
+                        "status": "SUBSCRIBED",
+                        "source": "MEMBER",
+                        "changedBy": {
+                          "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                          "name": "Priya Nair"
+                        },
+                        "changedAt": "2026-12-22T09:30:00.000Z",
+                        "version": 1
+                      }
+                    ],
+                    "history": [
+                      {
+                        "id": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+                        "channel": "WHATSAPP",
+                        "status": "SUBSCRIBED",
+                        "source": "MEMBER",
+                        "changedBy": {
+                          "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                          "name": "Priya Nair"
+                        },
+                        "changedAt": "2026-12-22T09:30:00.000Z"
+                      },
+                      {
+                        "id": "8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a",
+                        "channel": "EMAIL",
+                        "status": "UNSUBSCRIBED",
+                        "source": "UNSUBSCRIBE_LINK",
+                        "changedBy": null,
+                        "changedAt": "2026-12-20T14:05:00.000Z"
+                      }
+                    ],
+                    "hasOlder": true,
+                    "canChange": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "setConsent",
+        "summary": "Record a change of a contact's or lead's consent",
+        "description": "Workspace-scoped command for consent.write, on a contact or lead the caller can see (404 otherwise); no right to edit the record is needed. The channels named change together or not at all; the others stay. Each names the version the caller saw, 0 for a channel nobody recorded: 409 VERSION_CONFLICT when it changed since, so an unsubscribe is never overwritten unseen. A channel that already has the wanted state stays as it is and adds nothing to the history. 409 RECORD_ARCHIVED for an archived or merged record and LEAD_CONVERTED for a converted lead, whose contact holds the consent. Audited as consent.changed per channel. Requires the configured Origin and CSRF proof. JSON only.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ConsentPersonType"
+          },
+          {
+            "$ref": "#/components/parameters/RecordId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetConsentInput"
+              },
+              "example": {
+                "changes": [
+                  {
+                    "channel": "WHATSAPP",
+                    "status": "SUBSCRIBED",
+                    "expectedVersion": 0
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The person's consent as it is now.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonConsentResponse"
+                },
+                "example": {
+                  "data": {
+                    "channels": [
+                      {
+                        "channel": "EMAIL",
+                        "status": "UNSUBSCRIBED",
+                        "source": "UNSUBSCRIBE_LINK",
+                        "changedBy": null,
+                        "changedAt": "2026-12-20T14:05:00.000Z",
+                        "version": 2
+                      },
+                      {
+                        "channel": "WHATSAPP",
+                        "status": "SUBSCRIBED",
+                        "source": "MEMBER",
+                        "changedBy": {
+                          "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                          "name": "Priya Nair"
+                        },
+                        "changedAt": "2026-12-22T09:30:00.000Z",
+                        "version": 1
+                      }
+                    ],
+                    "history": [
+                      {
+                        "id": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+                        "channel": "WHATSAPP",
+                        "status": "SUBSCRIBED",
+                        "source": "MEMBER",
+                        "changedBy": {
+                          "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                          "name": "Priya Nair"
+                        },
+                        "changedAt": "2026-12-22T09:30:00.000Z"
+                      },
+                      {
+                        "id": "8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a",
+                        "channel": "EMAIL",
+                        "status": "UNSUBSCRIBED",
+                        "source": "UNSUBSCRIBE_LINK",
+                        "changedBy": null,
+                        "changedAt": "2026-12-20T14:05:00.000Z"
+                      }
+                    ],
+                    "hasOlder": true,
+                    "canChange": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/products": {
       "get": {
         "tags": [
@@ -45293,6 +45567,508 @@
           },
           "413": {
             "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "listSegments",
+        "summary": "List the workspace's segments",
+        "description": "Workspace-scoped read for segments.manage (Owner, Admin, Manager). Every segment of the workspace by name, without pages: there are at most 100. Segments of a kind of record the caller cannot read, such as leads while the Leads module is closed, are left out. problem says why a segment's condition no longer works, for example because a field it uses was archived. The number of people is a separate read, countSegments.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The segments.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "createSegment",
+        "summary": "Save a segment of contacts or leads",
+        "description": "Workspace-scoped command for segments.manage. A name of 1 to 80 characters, a kind of record and a filter tree are required; the filter is checked against the fields that kind of record has now (400 INVALID_FILTER naming the path). A workspace has at most 100 segments (400 SEGMENT_LIMIT). 403 for a kind of record the caller cannot read. Who is in a segment is never stored. Audited as segment.saved. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSegmentInput"
+              },
+              "example": {
+                "name": "Customers",
+                "entity": "CONTACT",
+                "filter": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "lifecycleStage",
+                      "operator": "eq",
+                      "value": "CUSTOMER"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The segment.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments/count": {
+      "post": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "countSegment",
+        "summary": "Count who meets a condition now",
+        "description": "Workspace-scoped read for segments.manage, sent as POST for its body: how many active contacts or leads the caller can see meet a condition that need not be saved. The condition is checked like that of a new segment (400 INVALID_FILTER); a record the condition names and the caller cannot see matches nobody. 403 for a kind of record the caller cannot read. Writes nothing. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountSegmentInput"
+              },
+              "example": {
+                "entity": "CONTACT",
+                "filter": {
+                  "op": "and",
+                  "children": [
+                    {
+                      "field": "lifecycleStage",
+                      "operator": "eq",
+                      "value": "CUSTOMER"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The number.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCountResponse"
+                },
+                "example": {
+                  "data": {
+                    "count": 412
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments/counts": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "countSegments",
+        "summary": "Count who is in each segment now",
+        "description": "Workspace-scoped read for segments.manage: for every segment listSegments shows, how many active contacts or leads the caller can see meet its condition at this moment. Two members can get different numbers for one segment. count is null for a segment whose condition no longer works.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One number per segment.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCountListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/segments/{segmentId}": {
+      "patch": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "updateSegment",
+        "summary": "Rename a segment or change its condition",
+        "description": "Workspace-scoped command for segments.manage, for any segment of the workspace. The kind of record never changes. A new filter is checked like that of a new segment (400 INVALID_FILTER). Values equal to the stored ones write nothing; a stale expectedVersion is 409 VERSION_CONFLICT. 404 for a segment of a kind of record the caller cannot read. Audited as segment.saved with what changed, without the values of the condition. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SegmentId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSegmentInput"
+              },
+              "example": {
+                "expectedVersion": 1,
+                "name": "Customers in Leeds"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The segment.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "marketing"
+        ],
+        "operationId": "deleteSegment",
+        "summary": "Delete a segment",
+        "description": "Workspace-scoped command for segments.manage, for any segment of the workspace. Only the saved condition goes, never a contact or lead. expectedVersion is required as a query parameter (409 VERSION_CONFLICT when stale). Audited as segment.deleted. Requires the configured Origin and CSRF proof; no body.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SegmentId"
+          },
+          {
+            "name": "expectedVersion",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
           },
           "429": {
             "$ref": "#/components/responses/ApiRateLimited"
@@ -57273,6 +58049,236 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/SupportReport"
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "description": "A saved group of contacts or leads (BR-MKT-001), kept as a condition. Who is in it is worked out each time, within what the person asking can see.",
+        "required": [
+          "id",
+          "entity",
+          "name",
+          "filter",
+          "createdBy",
+          "problem",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ],
+            "description": "Never changes."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "filter": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilterGroup"
+              }
+            ],
+            "description": "The condition as it was saved."
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/SegmentAuthor"
+          },
+          "problem": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "Why the condition no longer works with the fields there are now, or null. Such a segment holds nobody."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SegmentAuthor": {
+        "type": "object",
+        "description": "The member who created the segment.",
+        "required": [
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SegmentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Segment"
+          }
+        }
+      },
+      "SegmentListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          }
+        }
+      },
+      "CreateSegmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "entity",
+          "filter"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FilterGroup"
+          }
+        }
+      },
+      "UpdateSegmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 2,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FilterGroup"
+          }
+        }
+      },
+      "CountSegmentInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity",
+          "filter"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "enum": [
+              "CONTACT",
+              "LEAD"
+            ]
+          },
+          "filter": {
+            "$ref": "#/components/schemas/FilterGroup"
+          }
+        }
+      },
+      "SegmentCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SegmentCountResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SegmentCount"
+          }
+        }
+      },
+      "SegmentSize": {
+        "type": "object",
+        "required": [
+          "segmentId",
+          "count"
+        ],
+        "properties": {
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Null when the segment's condition no longer works."
+          }
+        }
+      },
+      "SegmentCountListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentSize"
+            }
           }
         }
       },
@@ -69677,7 +70683,8 @@
               "QUOTES",
               "TICKETS",
               "FILES",
-              "MEETINGS"
+              "MEETINGS",
+              "CONSENTS"
             ]
           },
           "preview": {
@@ -69850,7 +70857,8 @@
               "QUOTES",
               "TICKETS",
               "FILES",
-              "MEETINGS"
+              "MEETINGS",
+              "CONSENTS"
             ]
           },
           "count": {
@@ -80103,6 +81111,233 @@
           }
         }
       },
+      "ChannelConsent": {
+        "type": "object",
+        "description": "Whether a person agreed to messages on one channel (BR-COM-022); source, changedBy and changedAt are null while nobody recorded it.",
+        "required": [
+          "channel",
+          "status",
+          "source",
+          "changedBy",
+          "changedAt",
+          "version"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIBED",
+              "UNSUBSCRIBED",
+              "UNKNOWN"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "MEMBER",
+              "FORM",
+              "IMPORT",
+              "UNSUBSCRIBE_LINK",
+              "KEYWORD",
+              "BOOKING",
+              "MERGE",
+              "CONVERSION"
+            ]
+          },
+          "changedBy": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "ConsentEvent": {
+        "type": "object",
+        "description": "One change, kept for good; changedBy is null when no member made it.",
+        "required": [
+          "id",
+          "channel",
+          "status",
+          "source",
+          "changedBy",
+          "changedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIBED",
+              "UNSUBSCRIBED",
+              "UNKNOWN"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "FORM",
+              "IMPORT",
+              "UNSUBSCRIBE_LINK",
+              "KEYWORD",
+              "BOOKING",
+              "MERGE",
+              "CONVERSION"
+            ]
+          },
+          "changedBy": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "membershipId",
+              "name"
+            ],
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PersonConsent": {
+        "type": "object",
+        "required": [
+          "channels",
+          "history",
+          "hasOlder",
+          "canChange"
+        ],
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelConsent"
+            }
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ConsentEvent"
+            }
+          },
+          "hasOlder": {
+            "type": "boolean"
+          },
+          "canChange": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PersonConsentResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PersonConsent"
+          }
+        }
+      },
+      "ConsentChange": {
+        "type": "object",
+        "required": [
+          "channel",
+          "status",
+          "expectedVersion"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "WHATSAPP"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIBED",
+              "UNSUBSCRIBED",
+              "UNKNOWN"
+            ]
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "SetConsentInput": {
+        "type": "object",
+        "description": "Each channel at most once.",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/ConsentChange"
+            }
+          }
+        }
+      },
       "QuotePdf": {
         "type": "object",
         "nullable": true,
@@ -81238,6 +82473,19 @@
           "format": "uuid"
         }
       },
+      "ConsentPersonType": {
+        "name": "personType",
+        "in": "path",
+        "required": true,
+        "description": "Whose consent: a contact's or a lead's.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contacts",
+            "leads"
+          ]
+        }
+      },
       "ProductId": {
         "name": "productId",
         "in": "path",
@@ -81258,6 +82506,15 @@
       },
       "TargetId": {
         "name": "targetId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SegmentId": {
+        "name": "segmentId",
         "in": "path",
         "required": true,
         "schema": {

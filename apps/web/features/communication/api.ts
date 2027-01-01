@@ -12,6 +12,12 @@ export type QuoteDocument = Schema["QuoteDocument"];
 export type SendingAccount = Schema["SendingAccount"];
 export type QueuedEmail = Schema["QueuedEmail"];
 export type MessageTemplate = Schema["MessageTemplate"];
+export type PersonConsent = Schema["PersonConsent"];
+export type ChannelConsent = Schema["ChannelConsent"];
+export type ConsentEvent = Schema["ConsentEvent"];
+export type SetConsentBody = Schema["SetConsentInput"];
+/** Whose consent, as the address names it. */
+export type ConsentPersonType = "contacts" | "leads";
 export type ConversationStatus = ConversationDetail["status"];
 export type LinkedRecordType = Schema["LinkConversationInput"]["recordType"];
 
@@ -121,6 +127,10 @@ export const communicationApi = {
   deleteTemplate: (workspaceId: string, templateId: string) => request<void>(at(workspaceId, `/message-templates/${templateId}`), { method: "DELETE" }),
   renderTemplate: (workspaceId: string, templateId: string, body: Schema["RenderTemplateInput"]) =>
     request<Schema["RenderedTemplateResponse"]>(at(workspaceId, `/message-templates/${templateId}/render`), { method: "POST", body }).then((r) => r.data),
+  consent: (workspaceId: string, type: ConsentPersonType, id: string, signal?: AbortSignal) =>
+    request<Schema["PersonConsentResponse"]>(at(workspaceId, `/${type}/${id}/consent`), { signal }).then((r) => r.data),
+  setConsent: (workspaceId: string, type: ConsentPersonType, id: string, body: SetConsentBody) =>
+    request<Schema["PersonConsentResponse"]>(at(workspaceId, `/${type}/${id}/consent`), { method: "PATCH", body }).then((r) => r.data),
   unlink: (workspaceId: string, conversationId: string, linkId: string) =>
     request<void>(at(workspaceId, `/conversations/${conversationId}/links/${linkId}`), { method: "DELETE" }),
 };

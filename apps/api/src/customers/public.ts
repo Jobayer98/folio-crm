@@ -31,3 +31,5 @@ export { companyConditionTarget, contactConditionTarget } from "./conditions.js"
 export { companyFacts, contactFacts } from "./references.js";
 // Files lets a member attach a file to a contact or company as they may change it.
 export { companyAccess, contactAccess } from "./references.js";
+// Conversations records what a merged contact says later with the contact it was merged into.
+export { lockSurvivor, survivorsOf } from "./references.js";

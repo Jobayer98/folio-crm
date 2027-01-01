@@ -10,7 +10,7 @@ import { billingPlanVersions as versions, billingPlans, type PlanModule } from "
 import { platformSettings } from "./schema/platform.js";
 
 /** What is sold until someone chooses otherwise: every module that is built. */
-const modules: PlanModule[] = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "support"];
+const modules: PlanModule[] = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "marketing", "support"];
 const NOTE = "From the plan file";
 
 const versionOf = ({ name, interval, priceMinor, entitlements, sample, providerPriceId }: PlanRow) => ({
