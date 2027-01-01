@@ -4337,3 +4337,11 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 3. Tabs and the Settings navigation stay in one row that scrolls sideways, with the chosen one in sight.
 
 **Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D253 · Looking at segments without changing them · 2027-01-02
+
+**Decision.** `segments.read` shows segments and their counts. Owners, Admins and Managers hold it as before; a custom role can be given it. Building segments stays with `segments.manage`. The demo visitor gets `segments.read`, and the demo company has three segments and answers about consent.
+
+**Why.** The demo could not show the page at all, since the only right to see it was the right to change it.
+
+**Status.** Proposed default, chosen under the owner's instruction of 2026-12-31 to take product ownership. It can be changed.

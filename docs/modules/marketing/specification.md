@@ -47,7 +47,7 @@ A Manager builds a **segment** ("contacts in New Jersey tagged Retail") and writ
 | BR-MKT-007 | **Tracking**: links are rewritten to a Folio redirect that records the first click per recipient; no open pixel. Redirects only go to the original URL stored on the campaign (no open redirect) |
 | BR-MKT-008 | **Suppression**: hard bounce, complaint or unsubscribe adds the address to `suppressions`; suppressed addresses are skipped and counted as "suppressed" |
 | BR-MKT-009 | **Provider**: email service provider `[OPEN]` (proposed: the same provider as D11 on a separate sending domain and stream, so marketing complaints cannot hurt sign-in email). Webhooks through B7 |
-| BR-MKT-010 | **Permissions**: `segments.manage`, `campaigns.manage` (Owner, Admin, Manager); `campaigns.send` (Owner, Admin; delegable to Managers by a custom role). As built: `segments.manage` is not delegable to a custom role (`[OPEN]`, decided with `campaigns.send` in M27-C02) |
+| BR-MKT-010 | **Permissions**: `segments.read`, `segments.manage`, `campaigns.manage` (Owner, Admin, Manager); `campaigns.send` (Owner, Admin; delegable to Managers by a custom role). As built: a custom role can hold `segments.read` and then sees segments and their counts within its own scope (D253); `segments.manage` is not delegable (`[OPEN]`, decided with `campaigns.send` in M27-C02) |
 
 Audited: `campaign.sent`, `campaign.canceled`, `segment.saved`, `segment.deleted`, `consent.changed`. A changed condition is recorded without its values.
 
@@ -67,10 +67,11 @@ All with `workspace_id`, composite keys and RLS.
 
 | Operation ID | Method and path | Permission |
 |---|---|---|
-| `listSegments`, `createSegment` | GET, POST `/{workspaceId}/segments` | `segments.manage` |
+| `listSegments` | GET `/{workspaceId}/segments` | `segments.read` |
+| `createSegment` | POST, same path | `segments.manage` |
 | `updateSegment`, `deleteSegment` | PATCH, DELETE `…/segments/{id}` with the version | `segments.manage` |
 | `countSegment` | POST `…/segments/count`: a condition that need not be saved | `segments.manage` |
-| `countSegments` | GET `…/segments/counts`: every listed segment | `segments.manage` |
+| `countSegments` | GET `…/segments/counts`: every listed segment | `segments.read` |
 | `listCampaigns`, `getCampaign`, `saveCampaign` | `/{workspaceId}/campaigns…` | `campaigns.manage` |
 | `sendTestCampaign` | POST `…/campaigns/{id}/test` | `campaigns.manage` |
 | `sendCampaign`, `scheduleCampaign`, `cancelCampaign` | POST `…/campaigns/{id}/send` etc. | `campaigns.send` |

@@ -7131,6 +7131,7 @@ M34-C18 (D249), M25-C01 (D250), M27-C01 (D251) and the known faults of wave 1 (D
 | GitHub run 53174988428, `b6b339b` | `verify` and images pass. Each of the four test jobs had one failing file: `audit-browser`, `ticket-parts-browser`, `security`, `demo-visitor`. All pass after the fixes |
 | Local, merged version: 20 test files of the changed parts, then 11 files again after the fixes | Pass |
 | GitHub run 53178858920, `90b67bc` | Images and three test jobs pass. `data-transfer-export` failed: the test expected the UTC date in a file name that rightly carries the workspace's own date, so it fails between 18:00 and 24:00 UTC; corrected. `verify` stops at `api:diff` only: 6 times the new value `CONSENTS` in the answers about a merge. Accepted: the only client is our own web app |
+| GitHub run 53181092480 | `verify` passes. `board-browser` failed once: it clicked within the 50 ms in which the drag library ignores clicks after a drop; the test now waits for that |
 | Build, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, `db:generate` | Pass |
 | Migrations 0113 to 0115 on a copy of staging's data | Each under 1 s, row counts unchanged, row security on every new table |
 
@@ -7139,3 +7140,15 @@ M34-C18 (D249), M25-C01 (D250), M27-C01 (D251) and the known faults of wave 1 (D
 **Known, not fixed.** The customer forms show the server's field errors without moving the focus. Plans that exist do not gain segments by themselves. Marketing pages and email texts keep the word "Folio" when the platform has another name. A very slow Outlook calendar can outlast its 10-minute lock.
 
 **Try it.** Admin: Platform Settings, change the platform name, reload the CRM. CRM: open a contact, Consent, Change. Open Segments, make one and watch the count while you add conditions.
+
+### 2027-01-02 · Wave 2 on staging, and segments in the demo · REVIEW
+
+**Staging.** `90b67bc`, after backup `folio-20270101T181439Z`. Migrations 0113 to 0115 applied. Seen from outside as the demo visitor at 1440 and 390 px: home, calendar, tickets, deals, reports, leads, contacts, a contact and a ticket load without errors; no errors in the logs.
+
+**Added.** The demo could only say that its role cannot see segments. `segments.read` (D253) shows them without a way to change them. The demo loader adds three segments and ten answers about consent, also to a demo that exists.
+
+| Check | Result |
+|---|---|
+| `segments` 16, `segment-rules` 10, `tenancy-permissions` 11, `tenancy-roles` 10, `demo-data` 4, `demo-visitor` 15 | Pass |
+| Browser: segments 14, demo visitor 10, shell 18, consent 13, roles 5 | Pass |
+| Build, `lint`, `architecture:check`, `api:check`, `docs:check` | Pass |
