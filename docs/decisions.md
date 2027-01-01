@@ -4167,6 +4167,8 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 3. Run every day by the server's own scheduler, it moves all dates forward by the days that have passed. The deal won last is always won today, because the dashboard opens on the current month. A second run on the same day changes nothing.
 4. Deal history stays as written. It is append-only for every role (BR-SAL-025), and the demo is no reason to switch that off. On a deal's page its entries keep the day of loading.
 
+5. Since 2027-01-01 the demo also has meetings and tickets, and its visitor may read both. A meeting two weeks past comes back four weeks later on the same weekday. A ticket with a recorded warning or missed target is not moved: the database keeps that record for everyone.
+
 **Rejected.** A date field in the API for creation times: a feature nobody asked for, open to misuse.
 
 **Consequences.** Deal history does not move, so after about six weeks its entries are older than the deals they belong to. Loading the demo into a fresh workspace corrects that.

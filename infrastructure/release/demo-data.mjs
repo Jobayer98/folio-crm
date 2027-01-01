@@ -11,7 +11,7 @@
 //
 // Every person, company, address and phone number is invented. Email addresses use the reserved .example domain and
 // phone numbers the UK range set aside for drama (020 7946 0xxx), so nothing reaches a real person.
-// Runs once per Owner: when the demo workspace exists it says so and changes nothing.
+// Runs once per Owner: when the demo workspace exists it only adds the meetings and tickets that it lacks.
 import { randomUUID } from "node:crypto";
 
 const env = (name, fallback) => {
@@ -78,6 +78,7 @@ class Session {
   get = (path) => this.request("GET", path);
   post = (path, body, headers) => this.request("POST", path, body, headers);
   put = (path, body) => this.request("PUT", path, body);
+  patch = (path, body) => this.request("PATCH", path, body);
 
   async start() {
     this.csrf = (await this.get("/api/v1/auth/csrf")).token;
@@ -205,6 +206,32 @@ const ACTIVITY_LINES = {
   MEETING: ["Kick-off meeting at their office", "Design workshop", "Proposal walkthrough", "Site visit"],
   NOTE: ["Prefers email over calls", "Decision expected after the board meeting", "Budget confirmed for this quarter", "Competitor quoted lower but slower"],
 };
+// Meetings by days from now (weekends move to Monday), start hour and minutes long; an outcome only for past ones.
+const MEETINGS = [
+  ["Kick-off meeting", -8, 10, 60, "COMPLETED"],
+  ["Design review", -6, 14, 45, "COMPLETED"],
+  ["Introduction call", -5, 11, 30, "NO_SHOW"],
+  ["Proposal walkthrough", -1, 15, 45, "COMPLETED"],
+  ["Site visit", 1, 9, 90],
+  ["Content planning", 2, 13, 60],
+  ["Contract questions", 3, 10, 30],
+  ["Homepage workshop", 5, 11, 120],
+  ["Launch check", 8, 14, 45],
+  ["Quarterly review", 12, 10, 60],
+];
+// Tickets with the statuses they pass through, in the order they came in.
+const TICKETS = [
+  ["Invoice shows the old address", "LOW", ["PENDING", "RESOLVED", "CLOSED"]],
+  ["Newsletter sign-up sends two emails", "NORMAL", ["RESOLVED"]],
+  ["How do I change our opening hours?", "LOW", ["RESOLVED"]],
+  ["Contact form does not arrive", "URGENT", []],
+  ["Photos look blurred on phones", "NORMAL", ["PENDING"]],
+  ["Please add a second user", "NORMAL", []],
+  ["Booking page shows the wrong prices", "HIGH", []],
+  ["Domain renewal: what do we need to do?", "LOW", ["PENDING"]],
+];
+// Targets in working minutes, long enough that the daily refresh of the dates keeps most tickets in time.
+const TARGETS = [["URGENT", 960, 2400], ["HIGH", 960, 2880], ["NORMAL", 1440, 3840], ["LOW", 2400, 4800]];
 const DESCRIPTIONS = [
   "Went through goals, timeline and who signs off. Next step agreed.",
   "They want to launch before the summer. Content is mostly ready.",
@@ -218,8 +245,10 @@ async function main() {
   console.log(`Loading the demo workspace through ${API}`);
   const owner = await new Session().signIn(OWNER.email, OWNER.password);
   const existing = await owner.get("/api/v1/workspaces");
-  if (existing.some((w) => w.name === WORKSPACE)) {
-    console.log(`"${WORKSPACE}" already exists for ${OWNER.email}. Nothing was changed.`);
+  const loaded = existing.find((w) => w.name === WORKSPACE);
+  if (loaded) {
+    console.log(`"${WORKSPACE}" already exists for ${OWNER.email}.`);
+    await addMeetingsAndTickets(owner, `/api/v1/workspaces/${loaded.id}`);
     return;
   }
 
@@ -447,10 +476,65 @@ async function main() {
     taskCount += 1;
   }
   console.log(`${taskCount} tasks.`);
+  await addMeetingsAndTickets(owner, ws);
 
   console.log("");
   console.log(`Done. Sign in at ${ORIGIN} as ${OWNER.email} and open "${WORKSPACE}".`);
   if (invites) console.log(`Teammates sign in with the same password: ${TEAMMATES.map((m) => m.email).join(", ")}.`);
+}
+
+/** Adds what is missing. A plan without these parts answers 403 or 404: the demo then does without. */
+async function addMeetingsAndTickets(owner, ws) {
+  const open = async (path) => {
+    try {
+      return await owner.get(path);
+    } catch (error) {
+      if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
+      throw error;
+    }
+  };
+  // 45 days, the most that one request may ask for.
+  const [from, to] = [-15, 29].map((days) => new Date(Date.now() + days * DAY).toISOString());
+  const planned = await open(`${ws}/meetings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+  const deals = (await owner.get(`${ws}/deals?limit=50`)).filter((d) => d.stage.category === "OPEN");
+  if (planned === null) console.log("The plan has no calendar: no meetings.");
+  else if (planned.length > 0 || deals.length === 0) console.log("Meetings are there already.");
+  else {
+    for (const [i, [title, days, hour, minutes, outcome]] of MEETINGS.entries()) {
+      const start = new Date(Date.now() + days * DAY);
+      start.setUTCHours(hour, 0, 0, 0);
+      if (start.getUTCDay() === 6 || start.getUTCDay() === 0) start.setTime(start.getTime() + (start.getUTCDay() === 6 ? 2 : 1) * DAY);
+      const deal = deals[i % deals.length];
+      const meeting = await owner.post(`${ws}/meetings`, {
+        title,
+        startsAt: start.toISOString(),
+        endsAt: new Date(start.getTime() + minutes * 60_000).toISOString(),
+        timeZone: "Europe/London",
+        location: i % 3 === 0 ? "Their office" : "Video call",
+        target: { type: "deal", id: deal.id },
+      });
+      if (outcome && start.getTime() < Date.now()) await owner.post(`${ws}/meetings/${meeting.id}/outcome`, { expectedVersion: meeting.version, outcome });
+    }
+    console.log(`${MEETINGS.length} meetings.`);
+  }
+
+  const tickets = await open(`${ws}/tickets?status=ALL`);
+  const contacts = await owner.get(`${ws}/contacts?limit=50`);
+  if (tickets === null) console.log("The plan has no support: no tickets.");
+  else if (tickets.length > 0 || contacts.length === 0) console.log("Tickets are there already.");
+  else {
+    const settings = await owner.get(`${ws}/support/settings`);
+    if (settings.policy.version === 0 && settings.businessHours.version === 0) {
+      await owner.put(`${ws}/support/settings/business-hours`, { expectedVersion: 0, days: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, startMinute: 540, endMinute: 1020 })), holidays: [] });
+      await owner.put(`${ws}/support/settings/targets`, { expectedVersion: 0, targets: TARGETS.map(([priority, firstResponseMinutes, resolutionMinutes]) => ({ priority, firstResponseMinutes, resolutionMinutes })) });
+    }
+    for (const [i, [subject, priority, statuses]] of TICKETS.entries()) {
+      const contact = contacts[(i * 3) % contacts.length];
+      let ticket = await owner.post(`${ws}/tickets`, { subject, requesterContactId: contact.id, priority, ...(i === 3 || i === 5 ? {} : { assigneeMembershipId: contact.ownerMembershipId }) });
+      for (const status of statuses) ticket = await owner.patch(`${ws}/tickets/${ticket.id}`, { expectedVersion: ticket.version, status });
+    }
+    console.log(`${TICKETS.length} tickets.`);
+  }
 }
 
 /** The invitation link's secret, read from the email the mail catcher received. */

@@ -76,6 +76,23 @@ const moves = [
   `update reminders set remind_at = remind_at + $2 * interval '1 day' where workspace_id = $1 and status = 'SCHEDULED'`,
 ];
 
+/**
+ * A meeting two weeks past comes back four weeks later, on the same weekday and hour, and one that is over has taken
+ * place: the calendar stays filled without meetings on a Sunday. Nobody is reminded of an invented meeting.
+ */
+const pastMeetings = `
+  update meetings set starts_at = (starts_at at time zone $2 + interval '28 days' * ceil(extract(epoch from now() - interval '14 days' - ends_at) / 2419200)) at time zone $2,
+     ends_at = (starts_at at time zone $2 + interval '28 days' * ceil(extract(epoch from now() - interval '14 days' - ends_at) / 2419200)) at time zone $2 + (ends_at - starts_at),
+     status = 'SCHEDULED', remind_at = null, reminder_done_at = now(), updated_at = now()
+   where workspace_id = $1 and status <> 'CANCELED' and ends_at < now() - interval '14 days'`;
+const overMeetings = "update meetings set status = 'COMPLETED' where workspace_id = $1 and status = 'SCHEDULED' and ends_at < now() - interval '12 hours'";
+// A recorded warning or missed target stays as it happened (the database refuses a change), and so does its ticket.
+const later = (...columns: string[]) => columns.map((column) => `${column} = ${column} + $2 * interval '1 day'`).join(", ");
+const ticketMove = `
+  update tickets set ${past("created_at", "updated_at", "first_responded_at", "resolved_at", "closed_at", "first_response_running_since", "resolution_running_since")},
+    ${later("first_response_due_at", "first_response_warn_at", "resolution_due_at", "resolution_warn_at", "next_alert_at")}
+  where workspace_id = $1 and first_response_warned_at is null and first_response_breached_at is null and resolution_warned_at is null and resolution_breached_at is null`;
+
 const wonToday = `
   update deals set closed_at = date_trunc('day', now(), $2), updated_at = date_trunc('day', now(), $2)
   where workspace_id = $1 and id = (
@@ -108,7 +125,11 @@ async function refresh(client: pg.Client, email: string): Promise<string> {
     await client.query(spreadDeals, [id, CYCLES]);
     for (const statement of others) await client.query(statement, [id]);
   }
-  if (days > 0) for (const statement of moves) await client.query(statement, [id, days]);
+  if (days > 0) {
+    for (const statement of [...moves, ticketMove]) await client.query(statement, [id, days]);
+    await client.query(pastMeetings, [id, zone]);
+    await client.query(overMeetings, [id]);
+  }
   if (spread && days <= 0) return "The demo's dates are up to date.";
   await client.query(wonToday, [id, zone]);
   return spread ? `The demo's dates moved forward by ${days} ${days === 1 ? "day" : "days"}.` : "The demo's dates are spread over the past weeks.";

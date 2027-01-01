@@ -24,7 +24,7 @@ const role: CreateRoleInput = {
   description: "Looks at every record and changes nothing.",
   grants: [
     ...(["companies.read", "contacts.read", "leads.read", "deals.read", "activities.read", "tasks.read"] as const).map((permission) => ({ permission, scope: "ALL" as const })),
-    ...(["pipelines.read", "members.read", "teams.read", "workspace.settings.read"] as const).map((permission) => ({ permission, scope: null })),
+    ...(["pipelines.read", "members.read", "teams.read", "workspace.settings.read", "meetings.read", "tickets.read"] as const).map((permission) => ({ permission, scope: null })),
   ],
 };
 

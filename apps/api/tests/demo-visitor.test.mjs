@@ -105,7 +105,7 @@ test("TC-IDN-014 the demo account: one click in, nothing to change", async (t) =
 
   const at = (path) => `/api/v1/workspaces/${id}${path}`;
   await t.test("AC-IDN-021 it reads and searches the demo workspace, and no other", async () => {
-    for (const path of ["/companies", "/contacts", "/leads", "/deals", "/memberships", "/teams"]) {
+    for (const path of ["/companies", "/contacts", "/leads", "/deals", "/memberships", "/teams", "/tickets"]) {
       assert.equal((await call("GET", `${ws}${path}`, { path: at(path), as: me, contract: false })).status, 200, path);
     }
     for (const kind of ["leads", "contacts", "companies", "deals"]) {

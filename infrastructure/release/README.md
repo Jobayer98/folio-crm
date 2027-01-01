@@ -68,7 +68,8 @@ docker compose run --rm demo
 
 This loads **Fernhill & Wren**, a fictional London design agency, in about 30 seconds: 12 companies, 22 contacts,
 12 leads (two converted, two disqualified), 17 deals across the pipeline (four won, two lost), about 75 activities
-over the last eight weeks, and tasks that are overdue, due today and upcoming. Sign in with `DEMO_EMAIL` and
+over the last eight weeks, tasks that are overdue, due today and upcoming, 10 meetings and 8 support tickets with
+working hours and targets. Sign in with `DEMO_EMAIL` and
 `DEMO_PASSWORD` from `.env` (by default `alex.morgan@fernhillwren.example`, the Owner).
 
 - On your machine three teammates also join, through the invitation emails that Mailpit catches: Priya Nandakumar
@@ -87,7 +88,9 @@ over the last eight weeks, and tasks that are overdue, due today and upcoming. S
   `visitor@fernhillwren.example`), run the command above, then `docker compose up -d --wait`. The home page and the
   sign-in page then let anyone look around the demo workspace without an account; the server refuses every change. Empty
   the setting and run `up` again to turn it off.
-- Running it again changes nothing once the workspace exists. To start over on a demo-only stack:
+- Running it again adds only the meetings and tickets a workspace from before them lacks, and nothing else. A plan
+  without the calendar or support gets none. Also run the "Try the demo" command again after an update: it brings the
+  visitor's rights up to date. To start over on a demo-only stack:
   `docker compose down --volumes`, `docker compose up -d --wait`, then run the demo again.
 - Keep demo data off an instance that real customers use.
 
