@@ -7,6 +7,7 @@ import { SelectField } from "../../components/shared/select-field";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { afterGesture } from "../../lib/after-gesture";
+import { useKeepFocus } from "../../lib/focus";
 import { ContactPicker } from "../customers/public";
 import { usePickList } from "../customization/public";
 import { ApiFailure } from "../tenancy/public";
@@ -72,6 +73,7 @@ export function TicketFormDialog({
     return ticketsApi.createFromConversation(workspaceId, conversation.id, { subject: subject.trim(), ...(asksRequester ? { requesterContactId: contactId } : {}), ...placement });
   });
   const pending = save.isPending;
+  const correct = useKeepFocus(pending);
   const clear = (field: keyof Errors) => setErrors(({ [field]: _stale, ...rest }) => rest);
 
   const submit = (event: FormEvent) => {
@@ -96,8 +98,7 @@ export function TicketFormDialog({
         const { details } = error;
         const refused = fields.filter((field) => details[field]);
         setErrors(Object.fromEntries(refused.map((field) => [field, details[field]])));
-        // The fields are usable again only after this render.
-        if (refused[0]) window.setTimeout(() => document.getElementById(`ticket-${refused[0]}`)?.focus());
+        if (refused[0]) correct(`ticket-${refused[0]}`);
       },
     });
   };
@@ -228,6 +229,7 @@ export function TicketSubjectDialog({
   const [error, setError] = useState<string | undefined>(undefined);
   const save = useTicketCommand(workspaceId, (next: string) => ticketsApi.update(workspaceId, ticket, { subject: next }));
   const pending = save.isPending;
+  useKeepFocus(pending);
   const failure = ticketFailure(save.error);
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
@@ -239,7 +241,7 @@ export function TicketSubjectDialog({
             event.preventDefault();
             const problem = subjectProblem(subject);
             setError(problem);
-            if (problem) return;
+            if (problem) return document.getElementById("ticket-new-subject")?.focus();
             if (subject.trim() === ticket.subject) return onClose();
             save.mutate(subject.trim(), {
               onSuccess: () => {

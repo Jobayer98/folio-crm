@@ -16835,7 +16835,7 @@ export interface components {
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting" | "webhook";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting" | "webhook" | "ticket";
             /** Format: uuid */
             id: string;
             title: string;

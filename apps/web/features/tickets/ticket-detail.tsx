@@ -13,6 +13,7 @@ import { ButtonSkeleton, FactsSkeleton, FieldSkeleton, RecordHeaderSkeleton, Tex
 import { Toast } from "../../components/shared/toast";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { useKeepFocus } from "../../lib/focus";
 import { isRecordId } from "../../lib/record-id";
 import { useRecordTitle } from "../../lib/title";
 import { usePickList } from "../customization/public";
@@ -49,6 +50,11 @@ export function TicketDetail({ conversation }: { conversation?: ReactNode }) {
   const change = useTicketCommand(workspaceId, ({ ticket, changes }: { ticket: Ticket; changes: TicketChanges; done: (saved: Ticket) => string }) =>
     ticketsApi.update(workspaceId, ticket, changes),
   );
+  // A status button goes away with its status, so the heading takes the focus; a list of choices has closed by then.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const control = useRef<string | null>(null);
+  const place = useCallback(() => (control.current ? document.getElementById(control.current) : null) ?? heading.current, []);
+  useKeepFocus(change.isPending, place);
 
   if (membership.data && !allowed) {
     return (
@@ -93,8 +99,10 @@ export function TicketDetail({ conversation }: { conversation?: ReactNode }) {
   const canOpenConversation = conversationsOpen && permissions.includes("conversations.read") && ticket.conversation?.id && !ticket.conversation.restricted;
   const failure = ticketFailure(change.error);
   // Controls stay in place while a change is saved, but take no second one.
-  const apply = (changes: TicketChanges, done: (saved: Ticket) => string) =>
+  const apply = (changes: TicketChanges, done: (saved: Ticket) => string, controlId?: string) => {
+    control.current = controlId ?? null;
     change.mutate({ ticket, changes, done }, { onSuccess: (saved, { done }) => setToast(done(saved)) });
+  };
   const when = (at: string | null) => at && <time dateTime={at}>{formatInZone(at, zone)}</time>;
 
   return (
@@ -103,7 +111,7 @@ export function TicketDetail({ conversation }: { conversation?: ReactNode }) {
       {failureScope(detail) === "refresh" && <RefreshFailure requestId={failureReference(detail.error)} onRetry={() => void detail.refetch()} />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid min-w-0 flex-[1_1_20rem] gap-2">
-          <h1 className="m-0 text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">
+          <h1 ref={heading} tabIndex={-1} className="m-0 text-xl font-semibold tracking-tight text-ink outline-none [overflow-wrap:anywhere]">
             {ticket.subject}
             {canWrite && (
               <Button ref={renameButton} variant="ghost" size="icon" className="ml-1 size-8 align-middle" aria-label="Edit subject" onClick={() => setRenaming(true)}>
@@ -231,7 +239,8 @@ function Handling({
   editable: boolean;
   busy: boolean;
   categories: ReturnType<typeof usePickList>;
-  onChange: (changes: TicketChanges, done: (saved: Ticket) => string) => void;
+  /** `controlId`: what the member changed it with. */
+  onChange: (changes: TicketChanges, done: (saved: Ticket) => string, controlId: string) => void;
 }) {
   const places = usePlaceChoices(workspaceId, ticket);
   return (
@@ -248,7 +257,7 @@ function Handling({
             value={ticket.assignee?.membershipId ?? ""}
             options={places.assignees}
             disabled={busy || !places.ready}
-            onValueChange={(next) => onChange({ assigneeMembershipId: next || null }, (saved) => (saved.assignee ? `Assigned to ${saved.assignee.name}.` : "Ticket unassigned."))}
+            onValueChange={(next) => onChange({ assigneeMembershipId: next || null }, (saved) => (saved.assignee ? `Assigned to ${saved.assignee.name}.` : "Ticket unassigned."), "ticket-assignee")}
             hint={places.failed ? "Members and teams could not be loaded. Reload the page to change them." : undefined}
           />
           <SelectField
@@ -258,7 +267,7 @@ function Handling({
             value={ticket.team?.id ?? ""}
             options={places.teams}
             disabled={busy || !places.ready}
-            onValueChange={(next) => onChange({ teamId: next || null }, (saved) => (saved.team ? `Given to ${saved.team.name}.` : "No team any more."))}
+            onValueChange={(next) => onChange({ teamId: next || null }, (saved) => (saved.team ? `Given to ${saved.team.name}.` : "No team any more."), "ticket-team")}
           />
           <SelectField
             id="ticket-priority"
@@ -266,7 +275,7 @@ function Handling({
             value={ticket.priority}
             options={priorityOptions}
             disabled={busy}
-            onValueChange={(next) => onChange({ priority: next as TicketPriority }, (saved) => `Priority set to ${ticketPriority[saved.priority].label.toLowerCase()}.`)}
+            onValueChange={(next) => onChange({ priority: next as TicketPriority }, (saved) => `Priority set to ${ticketPriority[saved.priority].label.toLowerCase()}.`, "ticket-priority")}
           />
           <SelectField
             id="ticket-category"
@@ -276,7 +285,7 @@ function Handling({
             // A category that is not known yet still shows, by its key.
             options={ticket.category && !categories.choicesWith(ticket.category).some((one) => one.value === ticket.category) ? [{ value: ticket.category, label: ticket.category }, ...categories.choices] : categories.choicesWith(ticket.category)}
             disabled={busy}
-            onValueChange={(next) => onChange({ category: next || null }, () => "Category saved.")}
+            onValueChange={(next) => onChange({ category: next || null }, () => "Category saved.", "ticket-category")}
           />
           {busy && <LoadingStatus label="Saving" />}
         </div>

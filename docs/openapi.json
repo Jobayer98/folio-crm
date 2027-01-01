@@ -87522,7 +87522,8 @@
               "automation-rule",
               "quote",
               "meeting",
-              "webhook"
+              "webhook",
+              "ticket"
             ]
           },
           "id": {

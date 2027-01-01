@@ -1,12 +1,13 @@
 "use client";
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { BadgeSkeleton, TextSkeleton } from "../../components/shared/skeletons";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { focusLost } from "../../lib/focus";
 import { failureMessage, failureReference, failureScope } from "../tenancy/public";
 import { ticketPriority, ticketStatus } from "./labels";
 import { useConversationTicket, useTicketSignal } from "./queries";
@@ -29,6 +30,14 @@ export function ConversationTicketPanel({
   const [creating, setCreating] = useState(false);
   const createButton = useRef<HTMLButtonElement>(null);
   const ticket = query.data;
+  // The new ticket takes the place of the button that made it, and the focus with it.
+  const link = useRef<HTMLAnchorElement>(null);
+  const made = useRef<string | null>(null);
+  useEffect(() => {
+    if (!made.current || ticket?.id !== made.current) return;
+    made.current = null;
+    if (focusLost()) link.current?.focus();
+  }, [ticket?.id]);
   // Without a linked contact the requester has to be picked, which needs to see contacts.
   const canCreate = permissions.includes("tickets.write") && (conversation.hasContact || permissions.includes("contacts.read"));
   const offer = canCreate && ticket !== undefined && (ticket === null || ticket.status === "CLOSED");
@@ -48,7 +57,7 @@ export function ConversationTicketPanel({
         </div>
       ) : ticket ? (
         <div className="grid justify-items-start gap-2 text-sm [overflow-wrap:anywhere]">
-          <Link href={`/w/${workspaceId}/tickets/${ticket.id}`} className="record-link">
+          <Link ref={link} href={`/w/${workspaceId}/tickets/${ticket.id}`} className="record-link">
             {ticket.number} {ticket.subject}
           </Link>
           <span className="flex flex-wrap items-center gap-2 text-ink-muted">
@@ -72,7 +81,10 @@ export function ConversationTicketPanel({
           conversation={conversation}
           returnFocusTo={createButton}
           onClose={() => setCreating(false)}
-          onSaved={(saved) => onDone(`Ticket ${saved.number} is linked to this conversation.`)}
+          onSaved={(saved) => {
+            made.current = saved.id;
+            onDone(`Ticket ${saved.number} is linked to this conversation.`);
+          }}
         />
       )}
     </section>
