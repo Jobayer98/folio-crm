@@ -24,6 +24,7 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
   for (const name of ["Clark", "Clarkson", "Dent"]) {
     await admin.query("insert into contacts (workspace_id, last_name, email, owner_membership_id) values ($1, $2, $3, $4)", [ws.id, name, `${name}@client.test`, raeId]);
   }
+  await admin.query("insert into leads (workspace_id, last_name, email, owner_membership_id) values ($1, 'Smith', 'smith@client.test', $2)", [ws.id, raeId]);
   const filter = (value) => ({ op: "and", children: [{ field: "lastName", operator: "contains", value }] });
   const add = async (name, condition = filter("clark")) =>
     (await admin.query("insert into segments (workspace_id, name, entity, filter, created_by_membership_id) values ($1, $2, 'CONTACT', $3, $4) returning id", [ws.id, name, condition, ownerId])).rows[0].id;
@@ -142,6 +143,178 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
     await mendLive();
     await press(page, problem.getByRole("button", { name: "Try again" }));
     await live(dialog, "2 contacts match now");
+  });
+
+  for (const width of [1440, 390]) {
+    await t.test(`AC-MKT-001 at ${width} px: a segment of leads built and changed by keyboard, and a condition that is not finished is refused where it is`, async (t) => {
+      const page = await open(t, olga, width);
+      await page.goto(at("/segments"));
+      await page.getByRole("heading", { name: "No segments yet" }).waitFor();
+      await press(page, newButton(page));
+      const dialog = page.getByRole("dialog", { name: "New segment" });
+      assert.ok(await focusWithin(dialog));
+      await type(page, dialog.getByRole("textbox", { name: "Name", exact: true }), "Smith leads");
+      await pick(page, select(dialog, "Field 1"), "Last name");
+      await type(page, dialog.getByRole("textbox", { name: "Value 1" }), "clark");
+      await live(dialog, "2 contacts match now");
+      // The other kind of record has fields of its own, so the conditions start again.
+      await pick(page, select(dialog, "People from"), "Leads");
+      await live(dialog, "Finish the conditions to see who matches");
+      await pick(page, select(dialog, "Field 1"), "Last name");
+      const value = dialog.getByRole("textbox", { name: "Value 1" });
+      assert.equal(await value.inputValue(), "");
+      await press(page, save(dialog));
+      await until(() => value.getAttribute("aria-invalid"), "true");
+      assert.ok(await hasFocus(value), "the keyboard goes to the unfinished condition");
+      await look(page, `condition-refused-${width}`, {});
+      await page.keyboard.type("smith");
+      await live(dialog, "1 lead matches now");
+      await press(page, dialog.getByRole("button", { name: "Add group" }));
+      const inGroup = select(dialog, "Field 2");
+      assert.ok(await hasFocus(inGroup), "the new condition is next");
+      await pick(page, inGroup, "Last name");
+      await type(page, dialog.getByRole("textbox", { name: "Value 2" }), "nobody");
+      await live(dialog, "No leads match now");
+      await look(page, `group-${width}`, {});
+      await press(page, dialog.getByRole("button", { name: "Remove condition 2" }));
+      await live(dialog, "1 lead matches now");
+      await press(page, save(dialog));
+      await dialog.waitFor({ state: "detached" });
+      await until(async () => /1$/.test(await peopleIn(page, "Smith leads").textContent()), true);
+
+      const again = await edit(page, "Smith leads");
+      await live(again, "1 lead matches now");
+      await type(page, again.getByRole("textbox", { name: "Value 1" }), "sm");
+      await live(again, "1 lead matches now");
+      await page.keyboard.press("Enter");
+      await again.waitFor({ state: "detached" });
+      assert.ok(await hasFocus(page.getByRole("button", { name: "Edit Smith leads" })), "back at the row");
+      assert.deepEqual(await stored(), [{ name: "Smith leads", filter: filter("sm"), version: 2 }]);
+    });
+
+    await t.test(`AC-MKT-001 at ${width} px: a hundred segments are the most, and the last place taken by someone else is told in the form`, async (t) => {
+      await admin.query("insert into segments (workspace_id, name, entity, filter, created_by_membership_id) select $1, 'Filler ' || lpad(g::text, 3, '0'), 'CONTACT', $2, $3 from generate_series(1, 99) g", [ws.id, filter("clark"), ownerId]);
+      const page = await open(t, olga, width);
+      await page.goto(at("/segments"));
+      await rows(page).nth(98).waitFor();
+      await press(page, newButton(page));
+      const dialog = page.getByRole("dialog", { name: "New segment" });
+      assert.ok(await focusWithin(dialog));
+      const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+      await type(page, name, "One too many");
+      await pick(page, select(dialog, "Field 1"), "Last name");
+      await type(page, dialog.getByRole("textbox", { name: "Value 1" }), "clark");
+      await add("Filler 100");
+      await press(page, save(dialog));
+      await dialog.getByRole("alert").filter({ hasText: "This workspace has 100 segments, the most it can have." }).waitFor();
+      assert.ok(await hasFocus(save(dialog)));
+      assert.equal(await name.inputValue(), "One too many");
+      await look(page, `limit-${width}`, {});
+      await page.keyboard.press("Escape");
+      const asked = page.getByRole("alertdialog", { name: "Discard your changes?" });
+      assert.ok(await focusWithin(asked));
+      await press(page, asked.getByRole("button", { name: "Discard changes" }));
+      await dialog.waitFor({ state: "detached" });
+      await page.getByText("100 of 100 segments.").waitFor();
+      assert.ok(await newButton(page).isDisabled());
+      // The button that opened the form can no longer take the focus.
+      assert.ok(await focusWithin(page.getByRole("main")), "the keyboard keeps a place on the page");
+      await look(page, `full-${width}`, {});
+      await press(page, page.getByRole("button", { name: "Delete Filler 001" }));
+      const sure = page.getByRole("alertdialog", { name: "Delete this segment?" });
+      assert.ok(await focusWithin(sure));
+      await press(page, sure.getByRole("button", { name: "Delete segment" }));
+      await sure.waitFor({ state: "detached" });
+      await page.getByText("99 of 100 segments.").waitFor();
+      assert.ok(await hasFocus(newButton(page)));
+      assert.ok(await newButton(page).isEnabled());
+      // Taking the last place disables the button that has the focus.
+      await page.keyboard.press("Enter");
+      const last = page.getByRole("dialog", { name: "New segment" });
+      assert.ok(await focusWithin(last));
+      await type(page, last.getByRole("textbox", { name: "Name", exact: true }), "The last");
+      await pick(page, select(last, "Field 1"), "Last name");
+      await type(page, last.getByRole("textbox", { name: "Value 1" }), "clark");
+      await press(page, save(last));
+      await page.getByText("100 of 100 segments.").waitFor();
+      await until(() => newButton(page).isDisabled(), true);
+      assert.ok(await focusWithin(page.getByRole("main")));
+    });
+  }
+
+  await t.test("AC-MKT-001 deleting that fails or comes too late says so, and the keyboard keeps its place", async (t) => {
+    const id = await add("The Clarks");
+    await add("The Dents", filter("dent"));
+    const page = await open(t, olga, 390);
+    await page.goto(at("/segments"));
+    await press(page, page.getByRole("button", { name: "Delete The Clarks" }));
+    const sure = page.getByRole("alertdialog", { name: "Delete this segment?" });
+    assert.ok(await focusWithin(sure));
+    const go = sure.getByRole("button", { name: "Delete segment" });
+    const mend = await fail(page, `${LIST}/*`, "req-delete", "DELETE");
+    await press(page, go);
+    await sure.getByRole("alert").filter({ hasText: "req-delete" }).waitFor();
+    assert.ok(await hasFocus(go));
+    await look(page, "delete-error-390", {});
+    await mend();
+    await admin.query("update segments set name = 'Theirs', version = 2 where id = $1", [id]);
+    await press(page, go);
+    await sure.getByRole("alert").filter({ hasText: "Someone else changed this segment." }).waitFor();
+    await page.keyboard.press("Escape");
+    await sure.waitFor({ state: "detached" });
+    await rows(page).filter({ hasText: "Theirs" }).waitFor();
+    assert.equal((await stored()).length, 2);
+    // Deleted by someone else while the question is open.
+    await press(page, page.getByRole("button", { name: "Delete Theirs" }));
+    assert.ok(await focusWithin(sure));
+    await admin.query("delete from segments where id = $1", [id]);
+    await press(page, go);
+    await sure.getByRole("alert").waitFor();
+    await until(() => page.locator("tbody tr").count(), 1);
+    await page.keyboard.press("Escape");
+    await sure.waitFor({ state: "detached" });
+    assert.ok(await hasFocus(newButton(page)));
+
+    // Gone while its form is open: the row goes, what was typed stays, and closing leaves the keyboard on the page.
+    const dialog = await edit(page, "The Dents");
+    await live(dialog, "1 contact matches now");
+    await type(page, dialog.getByRole("textbox", { name: "Name", exact: true }), "Mine");
+    await admin.query("delete from segments where name = 'The Dents'");
+    await press(page, save(dialog));
+    await dialog.getByRole("alert").filter({ hasText: "This segment was deleted in the meantime." }).waitFor();
+    await page.getByText("No segments yet").waitFor({ state: "attached" });
+    await page.keyboard.press("Escape");
+    const asked = page.getByRole("alertdialog", { name: "Discard your changes?" });
+    assert.ok(await focusWithin(asked));
+    await press(page, asked.getByRole("button", { name: "Discard changes" }));
+    await dialog.waitFor({ state: "detached" });
+    assert.ok(await focusWithin(page.getByRole("main")), "the row's button is gone, so the focus needs another place");
+  });
+
+  await t.test("BR-MKT-001 long names, many conditions and a failed refresh fit the page at 390 and 1440 px", async (t) => {
+    const long = "W".repeat(80);
+    const many = { op: "or", children: Array.from({ length: 20 }, (_, index) => ({ field: "lastName", operator: "contains", value: `${"x".repeat(60)}${index}` })) };
+    await add(long, many);
+    await add("The Clarks");
+    for (const width of [1440, 390]) {
+      const page = await open(t, olga, width);
+      await page.goto(at("/segments"));
+      await until(async () => /2$/.test(await peopleIn(page, "The Clarks").textContent()), true);
+      await look(page, `long-${width}`);
+      await press(page, page.getByRole("button", { name: `Delete ${long}` }));
+      const sure = page.getByRole("alertdialog", { name: "Delete this segment?" });
+      await settled(sure);
+      assert.ok(await sure.evaluate((node) => node.scrollWidth <= node.clientWidth), "a long name wraps in the question");
+      await look(page, `delete-long-${width}`, {});
+      await page.keyboard.press("Escape");
+      await sure.waitFor({ state: "detached" });
+      const dialog = await edit(page, long);
+      await live(dialog, "No contacts match now");
+      assert.ok(await dialog.getByRole("button", { name: "Add condition" }).isDisabled(), "twenty conditions are the most");
+      await look(page, `twenty-${width}`, {});
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    }
   });
 
   await t.test("AC-MKT-001 someone else's change is told and not written over; what was typed stays", async (t) => {

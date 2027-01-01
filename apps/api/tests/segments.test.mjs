@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { segmentMembers } from "../dist/marketing/public.js";
-import { Database } from "../dist/platform/public.js";
+import { Database, WorkspaceErasure } from "../dist/platform/public.js";
 import { startTickets } from "./ticket-stack.mjs";
 
 const S = "/api/v1/workspaces/{workspaceId}/segments";
@@ -228,5 +228,77 @@ test("TC-MKT-001 TC-MKT-002 segments and their counts", async (t) => {
       const answer = await change(Olive, contractless, { expectedVersion: 1, name: "x" });
       assert.ok([400, 404].includes(answer.status));
     }
+  });
+
+  await t.test("AC-MKT-001 the largest condition allowed is saved and counted, one step more is refused, and text the database cannot hold is a 400", async () => {
+    const clark = leaf("lastName", "contains", "o");
+    const ids = (count) => Array.from({ length: count }, () => randomUUID());
+    for (const filter of [all(...Array(20).fill(clark)), all(all(all(clark))), all(leaf("owner", "in", ids(100))), all(leaf("lastName", "contains", "x".repeat(100))), all(leaf("lastName", "eq", "x".repeat(254))), all(leaf("lastName", "eq", "a\u2028b"))]) {
+      const segment = await made(Olive, { filter });
+      assert.equal((await sizes(Olive)).get(segment.id), await matching(Olive, filter));
+    }
+    const kept = await stored();
+    for (const filter of [all(leaf("owner", "in", ids(101))), all(leaf("owner", "in", [])), all(leaf("lastName", "contains", "x".repeat(101))), all(leaf("lastName", "eq", "x".repeat(255))), all(leaf("lastName", "eq", "a\u0000b")), all(leaf("lastName", "eq", "a\ud800b")), all({ ...clark, extra: 1 }), all(leaf("phone", "isNull", "true"))]) {
+      refused(await make(Olive, { filter }), 400, "INVALID_FILTER");
+    }
+    assert.equal(await stored(), kept);
+  });
+
+  await t.test("BR-MKT-001 archived leads and contacts are in no segment, and come back when they are restored", async () => {
+    assert.equal(await matching(Max, clients, "LEAD"), 1);
+    await admin.query("update leads set archived_at = now() where owner_membership_id = $1", [members.Otto]);
+    assert.equal(await matching(Max, clients, "LEAD"), 0);
+    assert.equal(await matching(Olive, clients, "LEAD"), 1);
+    await admin.query("update leads set archived_at = null where owner_membership_id = $1", [members.Otto]);
+    assert.equal(await matching(Max, clients, "LEAD"), 1);
+    assert.equal(await matching(Olive, all(leaf("lastName", "eq", "Archie Archived"))), 0);
+  });
+
+  await t.test("BR-MKT-001 the same request twice makes two segments; a change and a delete at once end in one of them", async () => {
+    const [first, second] = await Promise.all([made(Mina), made(Mina)]);
+    assert.notEqual(first.id, second.id);
+    assert.equal(await stored(), 2);
+    for (let round = 0; round < 5; round += 1) {
+      const { id } = await made(Mina, { name: `Round ${round}` });
+      const [changed, removed] = await Promise.all([change(Max, id, { expectedVersion: 1, name: "Changed" }), remove(Ada, id, 1)]);
+      assert.ok((changed.status === 200 && removed.status === 409) || (changed.status === 404 && removed.status === 204), `${changed.status} ${removed.status}`);
+    }
+  });
+
+  await t.test("BR-MKT-010 without the Leads module its segments are hidden and refused, and are there when it is back", async () => {
+    const leads = await made(Olive, { name: "Open leads", entity: "LEAD" });
+    const people = await made(Olive);
+    await admin.query("insert into platform_modules (key, availability) values ('leads', 'PLANNED')");
+    try {
+      assert.deepEqual((await listed(Olive)).map(({ id }) => id), [people.id]);
+      assert.deepEqual([...(await sizes(Olive)).keys()], [people.id]);
+      refused(await make(Olive, { entity: "LEAD" }), 403, "FORBIDDEN");
+      refused(await ask(Olive, "POST", COUNT, { body: { entity: "LEAD", filter: clients } }), 403, "FORBIDDEN");
+      refused(await change(Olive, leads.id, { expectedVersion: 1, name: "x" }), 404, "NOT_FOUND");
+      refused(await remove(Olive, leads.id, 1), 404, "NOT_FOUND");
+    } finally {
+      await admin.query("delete from platform_modules where key = 'leads'");
+    }
+    assert.deepEqual((await listed(Olive)).map(({ id }) => id), [people.id, leads.id]);
+    await admin.query("insert into platform_modules (key, availability) values ('marketing', 'PLANNED')");
+    try {
+      refused(await ask(Olive, "GET", S), 404, "NOT_FOUND");
+      refused(await make(Olive), 404, "NOT_FOUND");
+    } finally {
+      await admin.query("delete from platform_modules where key = 'marketing'");
+    }
+    assert.equal((await listed(Olive)).length, 2);
+  });
+
+  await t.test("BR-MKT-001 erasing a workspace removes its segments and no other's", async () => {
+    const leaver = await stack.user("Lena Leaver");
+    const going = await stack.workspace("Going Co", [{ user: leaver, role: "OWNER" }]);
+    const kept = await made(Olive);
+    for (const entity of ["CONTACT", "LEAD"]) ok(await make(leaver, { entity }, { values: { workspaceId: going.id } }), 201);
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now() - interval '31 days', erasure_due_at = now(), erasure_requested_by = $2 where id = $1", [going.id, going.memberships[0]]);
+    await app.get(WorkspaceErasure).erase(going.id);
+    assert.equal(await count("select count(*) from workspaces where id = $1", [going.id]), 0);
+    assert.equal(await count("select count(*) from segments where workspace_id = $1", [going.id]), 0);
+    assert.deepEqual(await listed(Olive), [kept]);
   });
 });
