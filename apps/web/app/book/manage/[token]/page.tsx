@@ -12,8 +12,8 @@ const load = cache(async (token: string) => (/^[A-Za-z0-9_-]{43}$/.test(token) ?
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const booking = await load((await params).token);
   const robots = { index: false, follow: false };
-  if (booking === null) return { title: "Booking not found", robots };
-  return { title: booking === "unavailable" ? "Booking not available" : `Your meeting · ${booking.workspaceName}`, robots };
+  if (booking === null) return { title: { absolute: "Booking not found" }, robots };
+  return { title: { absolute: booking === "unavailable" ? "Booking not available" : `Your meeting · ${booking.workspaceName}` }, robots };
 }
 
 /** What the private link in a visitor's email opens: no session, no cookie. */

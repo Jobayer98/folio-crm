@@ -16,8 +16,9 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { Tooltip } from "../../components/ui/tooltip";
 import { initials } from "../../components/ui/avatar";
 import { cn } from "../../lib/cn";
+import { usePlatform } from "../../lib/platform-context";
 import { failureReference } from "./api";
-import { ownedWorkspaceCap, roleLabel } from "./labels";
+import { roleLabel } from "./labels";
 import { useWorkspaces } from "./queries";
 import { TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
 
@@ -56,7 +57,8 @@ export function WorkspaceSwitcher({
   const list = workspaces.data ?? [];
   const current = list.find((w) => w.id === workspaceId);
   // Mirrors BR-TEN-022 from the same list the server counts (every active Owner membership is listed).
-  const atCap = list.filter((w) => w.role === "OWNER").length >= ownedWorkspaceCap;
+  const { registration, workspacesPerUser } = usePlatform();
+  const atCap = list.filter((w) => w.role === "OWNER").length >= workspacesPerUser;
   const reference = workspaces.isError ? failureReference(workspaces.error) : undefined;
   // A retry without data puts the query back to pending; the menu stays mounted through it (loading rows, not an
   // unmount), and when the answer replaces the focused "Try again", focus moves to the first usable item.
@@ -193,24 +195,28 @@ export function WorkspaceSwitcher({
             })}
           </div>
         )}
-        <DropdownMenuSeparator className="mx-0 my-0" />
-        <div className="p-1">
-          <DropdownMenuItem
-            onSelect={onCreate}
-            disabled={atCap}
-            className="font-medium text-action [&_svg]:text-action data-disabled:[&_svg]:text-ink-subtle"
-          >
-            <Plus aria-hidden="true" />
-            <span className="grid min-w-0">
-              Create workspace
-              {atCap && (
-                <span className="text-xs font-normal text-ink-muted">
-                  You already own the maximum of {ownedWorkspaceCap} workspaces.
+        {registration === "OPEN" && (
+          <>
+            <DropdownMenuSeparator className="mx-0 my-0" />
+            <div className="p-1">
+              <DropdownMenuItem
+                onSelect={onCreate}
+                disabled={atCap}
+                className="font-medium text-action [&_svg]:text-action data-disabled:[&_svg]:text-ink-subtle"
+              >
+                <Plus aria-hidden="true" />
+                <span className="grid min-w-0">
+                  Create workspace
+                  {atCap && (
+                    <span className="text-xs font-normal text-ink-muted">
+                      You already own the maximum of {workspacesPerUser} {workspacesPerUser === 1 ? "workspace" : "workspaces"}.
+                    </span>
+                  )}
                 </span>
-              )}
-            </span>
-          </DropdownMenuItem>
-        </div>
+              </DropdownMenuItem>
+            </div>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

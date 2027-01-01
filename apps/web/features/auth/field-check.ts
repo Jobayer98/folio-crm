@@ -1,5 +1,6 @@
 "use client";
 import { loginInput, registration } from "@folio/contracts/auth";
+import { longEnough, passwordRule } from "@folio/contracts/platform-settings";
 import type { FieldErrors, FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { afterGesture } from "../../lib/after-gesture";
 
@@ -29,7 +30,8 @@ function firstIssue(result: { success: boolean; error?: { issues: { message: str
 export const rules = {
   name: (value: string) => firstIssue(registration.shape.name.safeParse(value), "Enter your name."),
   email: (value: string) => firstIssue(registration.shape.email.safeParse(value), "Enter a valid email address."),
-  newPassword: (value: string) => firstIssue(registration.shape.password.safeParse(value), "Use 12 to 128 characters."),
+  /** `minLength` is what the operator asks for, from `usePlatform`. */
+  newPassword: (minLength: number) => (value: string) => longEnough(value, minLength) || passwordRule(minLength),
   /**
    * Sign in: asks for a value first, then applies the same length rule as the submit-time contract check. The two must
    * agree: the blur check also runs right after a click on the submit button, and a looser rule would clear the

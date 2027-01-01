@@ -4,7 +4,7 @@ import styles from "../../../features/marketing/pages.module.css";
 import { CalendarCheck, ChartNoAxesCombined, Columns3, ContactRound, MessagesSquare, Users } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Features | Folio CRM",
+  title: { absolute: "Features | Folio CRM" },
   description: "Explore contact records, deal pipelines, follow-ups, team access and sales reporting in Folio.",
 };
 

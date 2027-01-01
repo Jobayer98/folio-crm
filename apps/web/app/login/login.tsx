@@ -16,6 +16,7 @@ import { fieldChecker, rules } from "../../features/auth/field-check";
 import { CodeRequired, type SessionAction, announceSessionChange, knownIdentity, loadSession, subscribeSession } from "../../features/auth/session";
 import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
 import { signedInPath } from "../../features/tenancy/entry";
+import { usePlatform } from "../../lib/platform-context";
 
 /**
  * Sign in, and with `demo` a way to look around without an account; `/login#demo` takes it at once. The form shows at once: the session check runs behind it and only navigates (signed in) or reports a
@@ -24,6 +25,7 @@ import { signedInPath } from "../../features/tenancy/entry";
  */
 export function Login({ demo }: { demo: boolean }) {
   const router = useRouter();
+  const { registration } = usePlatform();
   const [signedIn, setSignedIn] = useState(false);
   // The failure of the session check (offers a retry) or of signing in; a 401 on the check is "signed out", not one.
   const [failure, setFailure] = useState<{ cause: unknown; retry: boolean } | null>(null);
@@ -229,7 +231,13 @@ export function Login({ demo }: { demo: boolean }) {
         </div>
       )}
       <AuthFooter>
-        New to the platform? <Link href="/register">Create an account</Link>
+        {registration === "OPEN" ? (
+          <>
+            New to the platform? <Link href="/register">Create an account</Link>
+          </>
+        ) : (
+          "New accounts are by invitation."
+        )}
       </AuthFooter>
     </AuthCard>
   );

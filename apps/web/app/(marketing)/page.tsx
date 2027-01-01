@@ -9,7 +9,7 @@ import styles from "../../features/marketing/home.module.css";
 const description = "Folio CRM helps small sales teams track leads, deals and follow-ups in one shared workspace.";
 
 export const metadata: Metadata = {
-  title: "Folio CRM | Sales, beautifully organized.",
+  title: { absolute: "Folio CRM | Sales, beautifully organized." },
   description,
   openGraph: { title: "Folio CRM", description, type: "website" },
 };

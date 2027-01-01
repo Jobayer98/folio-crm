@@ -4,7 +4,7 @@ import styles from "../../../features/marketing/pages.module.css";
 import home from "../../../features/marketing/home.module.css";
 
 export const metadata: Metadata = {
-  title: "Pricing | Folio CRM",
+  title: { absolute: "Pricing | Folio CRM" },
   description: "Understand per-seat billing, monthly and annual options, plan limits and where to review your subscription.",
 };
 

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Loading from "./loading";
 import { Targets } from "../../../../features/sales-operations/public";
 
-export const metadata: Metadata = { title: "Targets · Folio CRM" };
+export const metadata: Metadata = { title: "Targets" };
 
 export default function TargetsPage() {
   // The period is read from the URL (useSearchParams), which needs a Suspense boundary.

@@ -24,8 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const form = await load((await params).publicId);
   // A form is reached from its owner's own link; search engines would only bring strangers to it.
   const robots = { index: false, follow: false };
-  if (form === null) return { title: "Form not found", robots };
-  return { title: form === "unavailable" ? "Form not available" : `${form.title} · ${form.workspaceName}`, robots };
+  if (form === null) return { title: { absolute: "Form not found" }, robots };
+  return { title: { absolute: form === "unavailable" ? "Form not available" : `${form.title} · ${form.workspaceName}` }, robots };
 }
 
 /** A web form's public page: no session, no cookie. `proxy.ts` limits which sites may frame it. */

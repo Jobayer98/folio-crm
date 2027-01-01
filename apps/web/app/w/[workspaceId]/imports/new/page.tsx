@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Loading from "./loading";
 import { ImportWizard } from "../../../../../features/data-transfer/public";
 
-export const metadata: Metadata = { title: "Import · Folio CRM" };
+export const metadata: Metadata = { title: "Import" };
 
 export default function ImportPage() {
   // The wizard reads its job from the URL (useSearchParams), which needs a Suspense boundary.

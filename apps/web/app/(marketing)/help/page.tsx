@@ -3,7 +3,7 @@ import { PageIntro, NextStep } from "../../../features/marketing/page-parts";
 import { GuideSearch } from "../../../features/marketing/guide-search";
 
 export const metadata: Metadata = {
-  title: "Help Center | Folio CRM",
+  title: { absolute: "Help Center | Folio CRM" },
   description: "Search guides for setting up a workspace, managing sales and getting back into your account.",
 };
 

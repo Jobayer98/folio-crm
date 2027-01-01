@@ -11,12 +11,12 @@
   --ink-muted: #4b4e58;        /* secondary text, 8.2:1 */
   --ink-subtle: #62656f;       /* tertiary text and icons, 5.7:1 on surface, 5.3:1 on the canvas */
   --on-brand: #fcfdff;
-  --action: #1f4fd1;           /* 6.7:1 with white */
-  --action-hover: #1a43b3;
-  --action-active: #163893;
+  --action: var(--accent, #1f4fd1);           /* 6.7:1 with white */
+  --action-hover: var(--accent-hover, #1a43b3);
+  --action-active: var(--accent-active, #163893);
   --action-disabled: #62656f;
-  --action-tint: #eaf0fd;
-  --action-ink: #1b45b8;       /* accent text on its tint, 7.1:1 */
+  --action-tint: var(--accent-tint, #eaf0fd);
+  --action-ink: var(--accent-ink, #1b45b8);       /* accent text on its tint, 7.1:1 */
   --border: #8b8e99;           /* control outlines, 3.2:1 on surface */
   --border-subtle: #e3e3e8;    /* dividers and panel edges, decorative */
   --info: #0e6377;
@@ -32,7 +32,7 @@
    * are tags' own. Each dot is at least 3:1 on surface.
    */
   --tag-gray: var(--ink-subtle);
-  --tag-blue: var(--action);
+  --tag-blue: #1f4fd1;
   --tag-teal: var(--info);
   --tag-green: var(--success);
   --tag-amber: var(--warning);
@@ -53,7 +53,7 @@
   --brand-mark: #1178ff;
   --brand-paper: #e7f1ff;
   /* 3 px, stronger than the mockups' 2 px: keyboard focus must stand out on dense tables and the canvas. */
-  --focus-ring: 3px solid #1f4fd1;
+  --focus-ring: 3px solid var(--accent, #1f4fd1);
   --focus-offset: 2px;
   /* One radius per nesting level: inline marks, controls, surfaces. */
   --radius-inline: 4px;

@@ -8,6 +8,7 @@ import { AuthLayout } from "../../features/auth/auth-layout";
 import { AuthStatusView } from "../../features/auth/auth-status-view";
 import { useAccountMutation } from "../../features/auth/mutation";
 import { authMessage, authReference, AuthFailure } from "../../features/auth/transport";
+import { usePlatform } from "../../lib/platform-context";
 
 export default function Verify() {
   const [token, setToken] = useState<string | null>(null);
@@ -74,6 +75,7 @@ export default function Verify() {
 }
 
 function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => void }) {
+  const platform = usePlatform().name;
   const mutation = useAccountMutation();
   if (mutation.error instanceof AuthFailure && mutation.error.code === "INVALID_VERIFICATION")
     // Invalid, expired and already used look the same on purpose (one code, so the response says nothing about a link
@@ -107,7 +109,7 @@ function ConfirmEmail({ token, onVerified }: { token: string; onVerified: () => 
       </span>
       <header className="auth-header">
         <h1>Verify your email address</h1>
-        <p className="auth-intro">Confirm your email address to activate your Folio CRM account.</p>
+        <p className="auth-intro">Confirm your email address to activate your {platform} account.</p>
       </header>
       <div className="auth-actions">
         {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}

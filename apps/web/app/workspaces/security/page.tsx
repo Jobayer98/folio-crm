@@ -3,7 +3,7 @@ import { AccountSecurityPage } from "../../../features/account/public";
 import { SignedIn } from "../../../features/tenancy/session";
 import { WorkspacesLoading } from "../../../features/tenancy/workspace-entry";
 
-export const metadata: Metadata = { title: "Security · Folio CRM" };
+export const metadata: Metadata = { title: "Security" };
 
 export default function SecurityPage() {
   return (

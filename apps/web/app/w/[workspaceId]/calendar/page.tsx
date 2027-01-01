@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Loading from "./loading";
 import { Calendar } from "../../../../features/calendar/public";
 
-export const metadata: Metadata = { title: "Calendar · Folio CRM" };
+export const metadata: Metadata = { title: "Calendar" };
 
 export default function CalendarPage() {
   // The view and the day are read from the URL (useSearchParams), which needs a Suspense boundary.

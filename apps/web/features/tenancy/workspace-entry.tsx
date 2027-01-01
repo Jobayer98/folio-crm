@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { Badge } from "../../components/ui/badge";
+import { usePlatform } from "../../lib/platform-context";
 import { AuthLayout } from "../auth/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "./api";
 import { canOpen, onlyChoice } from "./entry";
@@ -42,6 +43,7 @@ export function WorkspacesLoading({ label = "Loading your workspaces…" }: { la
 
 export function WorkspaceEntry() {
   const router = useRouter();
+  const { registration } = usePlatform();
   const workspaces = useWorkspaces();
   const list = workspaces.data;
   const only = list && onlyChoice(list);
@@ -114,9 +116,11 @@ export function WorkspaceEntry() {
           </li>
         ))}
       </ul>
-      <div className="mt-6">
-        <Link href="/onboarding">Create another workspace</Link>
-      </div>
+      {registration === "OPEN" && (
+        <div className="mt-6">
+          <Link href="/onboarding">Create another workspace</Link>
+        </div>
+      )}
     </AuthLayout>
   );
 }

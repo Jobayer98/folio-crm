@@ -157,6 +157,3 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
 
 const names = new Map(permissionAreas.flatMap((group) => group.permissions));
 export const permissionLabel = (permission: string) => names.get(permission) ?? permission;
-
-/** BR-TEN-022: a user may be the active Owner of at most this many workspaces. The server enforces it (403). */
-export const ownedWorkspaceCap = 10;

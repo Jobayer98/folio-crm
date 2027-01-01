@@ -1,6 +1,6 @@
 "use client";
 import { Lock, Mail, UserRound } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { registration } from "@folio/contracts/auth";
 import type { components } from "@folio/contracts";
@@ -13,8 +13,10 @@ import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { useAccountMutation } from "../../features/auth/mutation";
 import { PasswordRequirements } from "../../features/auth/password-requirements";
-import { authMessage, authReference } from "../../features/auth/transport";
+import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
 import { VerificationPending } from "../../features/auth/verification-pending";
+import { useFocusRefused } from "../../lib/focus";
+import { usePlatform } from "../../lib/platform-context";
 
 type RegisterInput = components["schemas"]["RegisterInput"];
 export default function Register() {
@@ -28,6 +30,9 @@ export default function Register() {
   } = form;
   const checked = fieldChecker(form);
   const mutation = useAccountMutation();
+  const { registration: mode, passwordMinLength } = usePlatform();
+  const formElement = useRef<HTMLFormElement>(null);
+  const focusRefused = useFocusRefused(mutation.isPending, () => formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null);
   // The details just sent, kept in memory only for "Resend" and "Use a different email address".
   const [sent, setSent] = useState<RegisterInput | null>(null);
   const [changingEmail, setChangingEmail] = useState(false);
@@ -51,6 +56,15 @@ export default function Register() {
         />
       </AuthLayout>
     );
+  if (mode !== "OPEN")
+    return (
+      <AuthCard mode="register" eyebrow="Create account" title="Registration is closed" description={authMessage(new AuthFailure("REGISTRATION_CLOSED"))}>
+        <p className="auth-note">An invitation comes by email. Its link creates your account and opens the workspace.</p>
+        <AuthFooter>
+          Already have an account? <Link href="/login">Sign in</Link>
+        </AuthFooter>
+      </AuthCard>
+    );
   return (
     <AuthCard
       mode="register"
@@ -60,6 +74,7 @@ export default function Register() {
     >
       <form
         noValidate
+        ref={formElement}
         onSubmit={handleSubmit((values) => {
           const result = registration.safeParse(values);
           if (!result.success) {
@@ -76,6 +91,16 @@ export default function Register() {
               onSuccess: () => {
                 setSent(result.data);
                 reset();
+              },
+              onError: (error) => {
+                if (!(error instanceof AuthFailure)) return;
+                for (const field of ["email", "password"] as const) {
+                  const message = error.details[field];
+                  if (message) {
+                    setError(field, { message });
+                    focusRefused();
+                  }
+                }
               },
             },
           );
@@ -111,7 +136,7 @@ export default function Register() {
           autoComplete="new-password"
           required
           hint={<PasswordRequirements value={watch("password")} />}
-          {...checked("password", rules.newPassword)}
+          {...checked("password", rules.newPassword(passwordMinLength))}
           error={errors.password?.message}
         />
         <SubmitButton

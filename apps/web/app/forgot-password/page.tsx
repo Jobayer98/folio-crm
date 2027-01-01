@@ -11,8 +11,10 @@ import { AuthStatusView } from "../../features/auth/auth-status-view";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { useAccountMutation } from "../../features/auth/mutation";
 import { authMessage, authReference } from "../../features/auth/transport";
+import { usePlatform } from "../../lib/platform-context";
 
 export default function ForgotPassword() {
+  const platform = usePlatform().name;
   const mutation = useAccountMutation();
   const form = useForm<components["schemas"]["ForgotPasswordInput"]>({ defaultValues: { email: "" } });
   const {
@@ -40,9 +42,8 @@ export default function ForgotPassword() {
     );
   return (
     <AuthLayout
-      
       title="Forgot your password?"
-      description="Enter the email address you use for Folio CRM and we’ll send you a link to reset your password."
+      description={`Enter the email address you use for ${platform} and we’ll send you a link to reset your password.`}
     >
       <form
         noValidate

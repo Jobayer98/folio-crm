@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DepartmentsSettings } from "../../../../../features/tenancy/departments-settings";
 import { TeamsSettings } from "../../../../../features/tenancy/teams-settings";
 
-export const metadata: Metadata = { title: "Teams · Folio CRM" };
+export const metadata: Metadata = { title: "Teams" };
 
 export default function TeamsPage() {
   return (
