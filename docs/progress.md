@@ -1,6 +1,6 @@
 # Progress
 
-Status: Living document. Last updated 2026-12-31.
+Status: Living document. Last updated 2027-01-01.
 
 ## At a glance
 
@@ -15,6 +15,8 @@ Status: Living document. Last updated 2026-12-31.
 What a user can do today, locally: register, verify their email, sign in and out, and reset a password; create and switch workspaces, invite members and organize teams; create, find, edit, reassign, archive and restore companies; and the same for contacts, linked to a company; capture, assign, qualify, disqualify and archive leads; set up pipelines and stages; create, edit, reassign, archive and restore deals; and convert a qualified lead into a contact, company and deal; and move deals between stages, close them as won or lost and reopen them from the deal page; and work the Deals board: deal cards per stage with counts and totals, drag or arrow keys to reorder and move them, drop on Won or Lost to close, and see deals closed in the last 30 days; and log calls, emails, meetings and notes on a lead, contact, company or deal, see them newest first on that record, edit their own and (Owner, Admin) archive any; and see on a contact the history of the lead it came from, on a deal its lead's history, and on a company the activities of its contacts and deals, each once and only where visible; and add tasks with a due time, priority and assignee on any record they can see, complete, cancel, reopen and edit them from the record's Tasks panel, and plan their day on My Tasks, grouped Overdue, Today and Upcoming in the workspace time zone (M06-C03). Contact, company and lead forms suggest possible duplicates while typing. Leads, contacts, companies and deals can be filtered by nested conditions, and the filtered list shared as a link (M08-C01). The header searches all four at once (M08-C02). A dashboard shows the open pipeline, won value, win rate, forecast and more for a chosen period (M08-C03). Reports show the funnel and how long deals stay in each stage (M08-C04). The whole product runs in Docker at https://localhost with one command, and `docker compose run --rm demo` fills a fictional demo workspace (D102, D103).
 
 ## In flight
+
+**Wave 1 · in progress** — On branch `integrate/wave-1`: M23-C01 and C02 two-step sign-in (D240), M34-C17 support access (D241), M26-C01 and C02 calendar (D242), M30-C01 team report (D243), M30-C02 webhooks (D244) and M28-C01 tickets (D245). Built and unit tested. Next: integration and browser tests of each, then `dev`, then staging. Agents finish M26-C03 on `lane/b` and M28-C02, C03 on `lane/c` (worktrees in `.claude/worktrees`); their migrations must be renumbered from 0110.
 
 **M10-C05 · REVIEW** — "Try the demo" on the home and sign-in pages opens the demo company with a read-only account (D238). Off unless `DEMO_VISITOR_EMAIL` is set. Live on staging since 2026-12-31. The demo command now also spreads the dates of its deals over the past weeks (D239) and moves them forward every day, on staging too.
 
@@ -63,6 +65,10 @@ Updated at every large step so that a new session can continue without guessing.
 | M20 | Automation and lead routing | Done (D186 to D189), approved 2026-12-31 |
 | M21 | Products, quotes, targets | Done: C01 to C04 (D196 to D198, D201), approved 2026-12-31 |
 | M22 | Release readiness | C01 security review (D202) and C02 load and soak tests (D204) done, approved 2026-12-31; C03, the release, waits for the owner |
+| M23 | Two-step sign-in | C01, C02 built (D240); integration and browser tests to come |
+| M26 | Calendar | C01, C02 built (D242); C03 booking pages in progress |
+| M28 | Support tickets | C01 built (D245); C02, C03 in progress |
+| M30 | Team report and webhooks | C01, C02 built (D243, D244); tests to come |
 | M24 | Billing | Done (D191, D194, D195), approved 2026-12-31; switched off, with sample plans, until the owner sets prices |
 | M34 | Platform admin | Phase 1 done: C01 to C07 (D206 to D214), approved 2026-12-26. Phase 2 done: C08 to C11 (D217, D218, D220, D223, D232), approved 2026-12-31. Disputed payments (D233) and the notices about them (D234, D235) approved the same day. Phase 3 done: C12 to C15 (D224 to D227), approved 2026-12-31. Of phase 4: C16 (D228), approved the same day, and so is the export offer before a smaller plan (D236) |
 

@@ -7042,3 +7042,18 @@ Locally: the scan finds no leaks in 620 commits, `rehearse-local.sh` ends with `
 Later the same day `f4d83eb` (backup `folio-20261231T165618Z`), with a daily entry in the server's `crontab` at 00:10 UTC. Run by hand the way the scheduler does, it ended with 0 and "up to date". **Not verified:** the first real move, due on 2027-01-01.
 
 **GitHub.** With the network fix all four test parts passed once (`3d420f7`). Then the secret scan stopped on two made-up Stripe keys, now listed in `.gitleaksignore`. On `2a51f8f` two keyboard tests failed: they pressed a key before the list had reacted. Every such place found now waits for the focus. The scoring test's miss was reproduced (1 of 91) and is gone after the fix (0 of 182): the page moves the focus one frame after an error message.
+
+### 2027-01-01 · M23-C01, M23-C02, M34-C17, M26-C01, M26-C02, M30-C01, M30-C02, M28-C01 (D240 to D245) · built, not ready for review
+
+**How.** Three agents in parallel, as the owner asked, with unit tests only; a second agent reviewed each chore and fixed what it confirmed. Merged on `integrate/wave-1`. Migrations renumbered: 0102 to 0104 sign-in and support access, 0105 and 0106 calendar, 0107 team report, 0108 webhooks, 0109 tickets. `drizzle-kit generate` finds no difference between schema and migrations.
+
+| Check | Result |
+|---|---|
+| New unit tests | 230 of 230, after the webhook list learned about tickets |
+| Migrations on an empty PostgreSQL | Apply |
+| `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, all builds | Pass |
+| Existing tests | Fixed lists (tables, routes, emails, notices, menus) extended; none removed or loosened. One test of Tab presses allows 60 instead of 40, because the menu is longer |
+
+**Bug found by the merge.** The worker did not load Analytics, so a team report export would never have finished. Fixed.
+
+**Not verified.** No integration test of the new features' own flows, no screen opened in a browser, migrations not run on a database with data. Until then nothing of this goes on staging.
