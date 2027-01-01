@@ -122,7 +122,7 @@ A separate website for the people who run Folio. They sign in with their own acc
 | BR-OPS-041 | **Scopes** (closed list): workspace configuration (settings, pipelines, roles, member list); integration and sync logs; job diagnostics (state and error codes); billing profile (invoices, billing contact). Never leads, deals, contacts, companies, activities, files or conversations. Each view during access is recorded, and the Owner sees the list |
 | BR-OPS-042 | **Settings** have three levels: ordinary (save), security-sensitive (reason), destructive (reason and typed word). Shortening a retention period needs "DELETE OLDER DATA"; maintenance mode needs "MAINTENANCE". A network list that excludes the operator's own address is refused. Folio works as its defaults and the server say until something is saved, and again for every value that cannot be read. While a test of the email settings runs, another change of them gets 409. New values count for new sessions, passwords and subscriptions; what runs keeps what it began with. Nobody can turn the code of administrators off or ask for a shorter password than Identity does. Invitations and the demo work under every registration policy. The login of the mail server stays on the server and is never stored or shown. Limits: [screens](screens.md#platform-settings) |
 | BR-OPS-043 | **Maintenance mode** either makes the CRM read-only or shows a page. The portal itself, health checks and payment webhooks keep working |
-| BR-OPS-044 | **Notices to operators**: failed payment, dispute that waits for an answer, and again 2 days before the last day (D234, D235), new business, suspension or reactivation, incident, dead job, access decision, unassigned ticket, weekly summary. Platform settings choose which exist; each operator chooses which arrive by email. An operator gets only notices they have the permission for |
+| BR-OPS-044 | **Notices to operators**: failed payment, dispute that waits for an answer, and again 2 days before the last day (D234, D235), new business, suspension or reactivation, incident, dead job, access decision, unassigned ticket, weekly summary. Platform settings choose which exist; each operator chooses which arrive by email. An operator gets only notices they have the permission for. `[OPEN]` Whether a kind that is switched on again also tells what happened while it was off: today it does for the last 3 days, and for failed payments and disputes that still wait, but not for suspensions and access decisions |
 
 ### Operator permissions and roles
 
@@ -302,7 +302,7 @@ Proposed until measured.
 | TC-OPS-015 | Integration, browser | Providers, secrets, the switch |
 | TC-OPS-016 | Integration, browser | System emails and announcements |
 | TC-OPS-017 | Integration | Tickets and support access, both sides |
-| TC-OPS-018 | Integration | Settings, retention, maintenance |
+| TC-OPS-018 | Integration, browser | Settings, retention, maintenance |
 | TC-OPS-019 | Browser | Shell, sign-in, tables, dialogs; keyboard; four widths; loading, empty, error, denied |
 | TC-OPS-020 | Browser | The CRM's side: suspended, maintenance, announcement, support, approval |
 
