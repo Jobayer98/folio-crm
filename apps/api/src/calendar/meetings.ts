@@ -11,9 +11,10 @@ import { leadAddress } from "../leads/public.js";
 import { Database, RateLimiter, apiError, notFound, type Transaction } from "../platform/public.js";
 import { primaryContactOf } from "../sales/public.js";
 import { MemberDirectory, assertActiveMember, can, membersOfTeam, resolveActor, teamExists, type ActorContext } from "../tenancy/public.js";
+import { lockHosts } from "./booking-hosts.js";
 import { requestCustomerMail, type CustomerMailKind } from "./events.js";
 import { ReminderDelivery } from "./reminder-delivery.js";
-import { attendeeChanges, busyTimes, customerHears, movedReminder, outcomeStep, remindAt, seesMeeting, shownCustomer, targetColumns, targetOf, type LinkedRecord, type ToldFacts } from "./rules.js";
+import { attendeeChanges, busyTimes, customerHears, movedReminder, outcomeStep, remindAt, seesMeeting, shownCustomer, targetColumns, targetOf, timeTakenOf, type LinkedRecord, type ToldFacts } from "./rules.js";
 import { CalendarSync } from "./sync.js";
 import type { BusyTime, Meeting } from "./types.js";
 
@@ -118,7 +119,6 @@ export class Meetings {
     return this.single(actor, known);
   }
 
-  /** BR-CAL-001: the caller organizes it; without other attendees it is their own. */
   /** One meeting as stored, for what the workspace itself sends out; null when it is gone. No visibility applies. */
   record(workspaceId: string, meetingId: string) {
     return this.database.run({ workspaceId }, async (tx) => {
@@ -130,6 +130,10 @@ export class Meetings {
     });
   }
 
+  /**
+   * BR-CAL-001: the caller organizes it; without other attendees it is their own. Members may plan over what they have;
+   * the lock is for visitors, whose booking at the same moment then finds the time taken.
+   */
   async create(actor: ActorContext, input: CreateMeetingInput, res: Response) {
     if (input.inviteCustomer) await this.limitCustomerMail(actor, res);
     const known = await this.run(actor, async (tx) => {
@@ -138,6 +142,7 @@ export class Meetings {
       if (input.target) await assertTargetVisible(tx, caller, input.target);
       const members = input.attendeeMembershipIds ?? [caller.membershipId];
       await this.assertMembers(tx, caller, members);
+      await lockHosts(tx, members);
       const startsAt = new Date(input.startsAt);
       const endsAt = new Date(input.endsAt);
       const address = input.inviteCustomer ? await this.customerAddress(tx, caller, input.target ?? null, endsAt, now) : null;
@@ -186,10 +191,10 @@ export class Meetings {
     if (input.inviteCustomer || (this.touchesInvitation(input) && (await this.hasCustomer(actor, meetingId)))) await this.limitCustomerMail(actor, res);
     const known = await this.run(actor, async (tx) => {
       const caller = await this.caller(tx, actor);
+      await this.holdTime(tx, caller, meetingId, input);
       const current = await this.lock(tx, caller, meetingId);
       const { row } = current;
-      if (row.status !== "SCHEDULED") throw ended();
-      if (row.version !== input.expectedVersion) throw versionConflict(row);
+      this.assertChangeable(row, input);
       const now = new Date();
       const next = {
         title: input.title ?? row.title,
@@ -357,6 +362,25 @@ export class Meetings {
       .where(and(eq(meetings.workspaceId, caller.workspaceId), eq(meetings.id, meetingId)))
       .for("update");
     return this.visible(tx, caller, row);
+  }
+
+  private assertChangeable(row: Row, input: UpdateMeetingInput) {
+    if (row.status !== "SCHEDULED") throw ended();
+    if (row.version !== input.expectedVersion) throw versionConflict(row);
+  }
+
+  /**
+   * Locks the members whose time the change takes, which comes before the lock on the meeting. Who attends is read
+   * without a lock: if that changes meanwhile, so does the version, and the change is refused.
+   */
+  private async holdTime(tx: Transaction, caller: ActorContext, meetingId: string, input: UpdateMeetingInput) {
+    if (!input.startsAt && !input.attendeeMembershipIds) return;
+    const [row] = await tx.select().from(meetings).where(and(eq(meetings.workspaceId, caller.workspaceId), eq(meetings.id, meetingId)));
+    const { members, row: seen } = await this.visible(tx, caller, row);
+    this.assertChangeable(seen, input);
+    const taken = timeTakenOf(members, input);
+    await this.assertMembers(tx, caller, attendeeChanges(members, taken).added);
+    await lockHosts(tx, taken);
   }
 
   /** In one order, so two requests that share attendees never wait for each other. */

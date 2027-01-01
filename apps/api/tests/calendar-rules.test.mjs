@@ -27,6 +27,7 @@ import {
   shownCustomer,
   targetColumns,
   targetOf,
+  timeTakenOf,
 } from "../dist/calendar/rules.js";
 import { PublicEndpointGuard } from "../dist/platform/public-endpoint.js";
 import { renderSystemEmail, systemEmailIssues } from "../dist/platform/system-emails.js";
@@ -222,6 +223,20 @@ test("TC-CAL-002 an invited customer hears of the title, time and place only", (
     assert.equal(customerHears(before, { ...before, ...change }), true, Object.keys(change)[0]);
   }
   assert.deepEqual(attendeeChanges([id(1), id(2)], [id(2), id(3)]), { added: [id(3)], removed: [id(1)] });
+});
+
+test("TC-CAL-004 BR-CAL-007 whose time a change of a meeting takes", () => {
+  const [a, b, c] = [id(1), id(2), id(3)];
+  const time = { startsAt: "2027-01-12T14:00:00Z", endsAt: "2027-01-12T14:45:00Z" };
+  for (const [what, input, expected] of [
+    ["a new title", { title: "Plan" }, []],
+    ["a new time", time, [a, b]],
+    ["someone who joins", { attendeeMembershipIds: [a, b, c] }, [c]],
+    ["someone who leaves", { attendeeMembershipIds: [a] }, []],
+    ["a new time for other attendees", { ...time, attendeeMembershipIds: [b, c] }, [b, c]],
+  ]) {
+    assert.deepEqual(timeTakenOf([a, b], input), expected, what);
+  }
 });
 
 test("TC-CAL-002 the calendar file keeps its lines whatever the title says", () => {

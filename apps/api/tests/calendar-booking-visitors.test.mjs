@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HOUR, PAGE, W, at, everyDay, intro, startCalendar } from "./calendar-stack.mjs";
+import { HOUR, PAGE, W, at, everyDay, intro, startCalendar, until } from "./calendar-stack.mjs";
 
 // TC-CAL-004 against a real database: who gets a time that several want, and what one form makes.
 test("TC-CAL-004 booking a time", async (t) => {
@@ -64,6 +64,46 @@ test("TC-CAL-004 booking a time", async (t) => {
     assert.deepEqual(statuses(answers), [201, 409]);
     assert.equal(await count("select count(*) from meetings where workspace_id = $1 and starts_at = $2", [id, time]), 1);
     await setHours(id, people.Otto);
+  });
+
+  const waiting = (wanted) => until(`${wanted} requests wait for a lock`, async () => (await count("select count(*) from pg_locks where locktype = 'advisory' and not granted")) >= wanted);
+  /** Two requests that want the same members: the first is in line before the second is sent. */
+  const inTurn = (hosts, first, second) => together(hosts, [first, () => waiting(1).then(second)]);
+  const plan = (as, startsAt, change = {}) =>
+    send("POST", `${W}/meetings`, { ids: { workspaceId: id }, as, body: { title: "By hand", startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + HOUR).toISOString(), timeZone: "UTC", ...change } });
+  const alter = (as, { id: meetingId, version }, change) => send("PATCH", `${W}/meetings/{meetingId}`, { ids: { workspaceId: id, meetingId }, as, body: { expectedVersion: version, ...change } });
+  const during = (time) => count("select count(*) from meetings where workspace_id = $1 and starts_at <= $2 and ends_at > $2", [id, time]);
+
+  await t.test("AC-CAL-008 a meeting a member plans by hand and a visitor's booking never take one time at once", async () => {
+    const time = at(20, 9);
+    const answers = await inTurn([rae], () => plan(people.Rae, time), () => book(page, form(page, time)));
+    assert.equal(answers[0].status, 201);
+    refused(answers[1], 409, "SLOT_TAKEN");
+    assert.equal(await during(time), 1);
+  });
+
+  await t.test("AC-CAL-008 nor does a meeting that is moved there, or one the member is added to", async () => {
+    const [moved, joined] = [at(21, 9), at(21, 13)];
+    const own = ok(await plan(people.Rae, at(21, 16)), 201);
+    const to = { startsAt: moved.toISOString(), endsAt: new Date(moved.getTime() + HOUR).toISOString() };
+    const first = await inTurn([rae], () => alter(people.Rae, own, to), () => book(page, form(page, moved)));
+    assert.equal(first[0].status, 200);
+    refused(first[1], 409, "SLOT_TAKEN");
+
+    const ottos = ok(await plan(people.Otto, joined), 201);
+    const second = await inTurn([rae], () => alter(people.Otto, ottos, { attendeeMembershipIds: [otto, rae] }), () => book(page, form(page, joined)));
+    assert.equal(second[0].status, 200);
+    refused(second[1], 409, "SLOT_TAKEN");
+    assert.deepEqual([await during(moved), await during(joined)], [1, 1]);
+  });
+
+  await t.test("BR-CAL-001 a member may still plan over their own meetings, and two who plan for each other both succeed", async () => {
+    const time = at(22, 9);
+    const answers = await inTurn([rae], () => book(page, form(page, time)), () => plan(people.Rae, time));
+    assert.deepEqual(answers.map(({ status }) => status), [201, 201]);
+    const both = await together([rae, otto], [[rae, otto], [otto, rae]].map((attendeeMembershipIds, turn) => () => plan(turn ? people.Otto : people.Rae, time, { attendeeMembershipIds })));
+    assert.deepEqual(statuses(both), [201, 201]);
+    assert.equal(await during(time), 4);
   });
 
   await t.test("AC-CAL-008 BR-CAL-006 members take turns: the one whose last booking is longest ago comes next", async () => {
