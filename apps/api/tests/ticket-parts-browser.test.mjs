@@ -379,6 +379,9 @@ test("TC-SUP-004 AC-SUP-012 tickets in the inbox, the settings and the reports i
     await page.goto(at("/settings/support"));
     const targets = page.getByRole("form", { name: "Response targets" });
     const hours = page.getByRole("form", { name: "Business hours" });
+    const days = hours.getByRole("group", { name: "Open days and hours, at least one day" });
+    await days.waitFor();
+    assert.equal(await days.getByRole("checkbox").count(), 7, "the seven days are one required group");
     const urgent = page.getByLabel("Urgent: First reply");
     await type(page, urgent, "1 h");
     await type(page, page.getByLabel("Urgent: Solve within"), "1001 h");
@@ -508,6 +511,7 @@ test("TC-SUP-004 AC-SUP-012 tickets in the inbox, the settings and the reports i
       assert.ok(await hasFocus(tab));
       await until(() => tab.getAttribute("aria-selected"), "true");
       await page.getByRole("status").filter({ hasText: "Loading the report" }).waitFor();
+      for (const part of ["By priority", "By assignee"]) await page.getByRole("tabpanel").getByText(part, { exact: true }).waitFor();
       await fits(page);
       await snap(page, `report-loading-${width}`);
       release();
