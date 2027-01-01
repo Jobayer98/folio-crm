@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { conversations, inboxes } from "./communication.js";
 import { companies, contacts } from "./customers.js";
 import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
@@ -11,7 +11,7 @@ export const ticketStatuses = ["NEW", "OPEN", "PENDING", "RESOLVED", "CLOSED"] a
 export type TicketStatus = (typeof ticketStatuses)[number];
 export const ticketPriorities = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
 export type TicketPriority = (typeof ticketPriorities)[number];
-export const ticketEventTypes = ["CREATED", "STATUS_CHANGED", "ASSIGNED", "TEAM_CHANGED", "PRIORITY_CHANGED", "CATEGORY_CHANGED", "SUBJECT_CHANGED"] as const;
+export const ticketEventTypes = ["CREATED", "STATUS_CHANGED", "ASSIGNED", "TEAM_CHANGED", "PRIORITY_CHANGED", "CATEGORY_CHANGED", "SUBJECT_CHANGED", "TARGET_MISSED"] as const;
 export type TicketEventType = (typeof ticketEventTypes)[number];
 export const ticketActorKinds = ["MEMBER", "CUSTOMER", "SYSTEM"] as const;
 export type TicketActorKind = (typeof ticketActorKinds)[number];
@@ -31,6 +31,11 @@ export const ticketNumberSequences = pgTable(
 /**
  * A customer's problem (BR-SUP-001, BR-SUP-002). `previous_ticket_id` is the closed ticket whose conversation went on;
  * a ticket never opens again after it closed.
+ *
+ * It has two clocks (BR-SUP-003), each with the same columns: `target_minutes` is the business time allowed, copied from
+ * the policy; `used_seconds` the business time counted before `running_since`; `due_at` and `warn_at` when the target
+ * and 80% of it are reached if the clock keeps running. `breached_at` is never cleared. `next_alert_at` is the first of
+ * these moments nobody was told about yet, for the job that looks for them.
  */
 export const tickets = pgTable(
   "tickets",
@@ -54,6 +59,21 @@ export const tickets = pgTable(
     firstRespondedAt: instant("first_responded_at"),
     resolvedAt: instant("resolved_at"),
     closedAt: instant("closed_at"),
+    firstResponseTargetMinutes: integer("first_response_target_minutes"),
+    firstResponseUsedSeconds: integer("first_response_used_seconds").notNull().default(0),
+    firstResponseRunningSince: instant("first_response_running_since"),
+    firstResponseDueAt: instant("first_response_due_at"),
+    firstResponseWarnAt: instant("first_response_warn_at"),
+    firstResponseWarnedAt: instant("first_response_warned_at"),
+    firstResponseBreachedAt: instant("first_response_breached_at"),
+    resolutionTargetMinutes: integer("resolution_target_minutes"),
+    resolutionUsedSeconds: integer("resolution_used_seconds").notNull().default(0),
+    resolutionRunningSince: instant("resolution_running_since"),
+    resolutionDueAt: instant("resolution_due_at"),
+    resolutionWarnAt: instant("resolution_warn_at"),
+    resolutionWarnedAt: instant("resolution_warned_at"),
+    resolutionBreachedAt: instant("resolution_breached_at"),
+    nextAlertAt: instant("next_alert_at"),
     createdAt: instant("created_at").defaultNow().notNull(),
     updatedAt: instant("updated_at").defaultNow().notNull(),
     version: integer("version").notNull().default(1),
@@ -99,6 +119,8 @@ export const tickets = pgTable(
     check("tickets_category_key", sql`${t.category} ~ '^[A-Z0-9_]{1,40}$'`),
     check("tickets_resolved_at", sql`(${t.status} in ('RESOLVED', 'CLOSED')) = (${t.resolvedAt} is not null)`),
     check("tickets_closed_at", sql`(${t.status} = 'CLOSED') = (${t.closedAt} is not null)`),
+    check("tickets_first_response_clock", sql`${t.firstResponseTargetMinutes} >= 1 and ${t.firstResponseUsedSeconds} >= 0 and (${t.firstResponseDueAt} is null or (${t.firstResponseTargetMinutes} is not null and ${t.firstResponseRunningSince} is not null)) and (${t.firstRespondedAt} is null or ${t.firstResponseRunningSince} is null)`),
+    check("tickets_resolution_clock", sql`${t.resolutionTargetMinutes} >= 1 and ${t.resolutionUsedSeconds} >= 0 and (${t.resolutionDueAt} is null or (${t.resolutionTargetMinutes} is not null and ${t.resolutionRunningSince} is not null)) and (${t.status} in ('NEW', 'OPEN') or ${t.resolutionRunningSince} is null)`),
     check("tickets_not_its_own_previous", sql`${t.previousTicketId} <> ${t.id}`),
     check("tickets_version_positive", sql`${t.version} >= 1`),
     // BR-SUP-001: one ticket that is not closed per conversation, also between two requests at once.
@@ -111,6 +133,7 @@ export const tickets = pgTable(
     index("tickets_company").on(t.workspaceId, t.companyId).where(sql`${t.companyId} is not null`),
     index("tickets_previous").on(t.workspaceId, t.previousTicketId).where(sql`${t.previousTicketId} is not null`),
     index("tickets_resolved").on(t.workspaceId, t.resolvedAt).where(sql`${t.status} = 'RESOLVED'`),
+    index("tickets_next_alert").on(t.nextAlertAt).where(sql`${t.nextAlertAt} is not null`),
   ],
 );
 
@@ -142,7 +165,7 @@ export const ticketEvents = pgTable(
       foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
     }).onDelete("restrict"),
     check("ticket_events_position_positive", sql`${t.position} >= 1`),
-    check("ticket_events_type", sql`${t.type} in ('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'TEAM_CHANGED', 'PRIORITY_CHANGED', 'CATEGORY_CHANGED', 'SUBJECT_CHANGED')`),
+    check("ticket_events_type", sql`${t.type} in ('CREATED', 'STATUS_CHANGED', 'ASSIGNED', 'TEAM_CHANGED', 'PRIORITY_CHANGED', 'CATEGORY_CHANGED', 'SUBJECT_CHANGED', 'TARGET_MISSED')`),
     check("ticket_events_values", sql`char_length(${t.from}) <= 200 and char_length(${t.to}) <= 200`),
     check("ticket_events_actor", sql`${t.actorKind} in ('MEMBER', 'CUSTOMER', 'SYSTEM') and (${t.actorKind} = 'MEMBER') = (${t.actorMembershipId} is not null)`),
   ],
@@ -181,5 +204,55 @@ export const ticketInboxes = pgTable(
     check("ticket_inboxes_enabled_at", sql`${t.enabled} = (${t.enabledAt} is not null)`),
     check("ticket_inboxes_priority", sql`${t.defaultPriority} in ('LOW', 'NORMAL', 'HIGH', 'URGENT')`),
     check("ticket_inboxes_version_positive", sql`${t.version} >= 1`),
+  ],
+);
+
+/** A day's opening hours in minutes after midnight in the workspace's time zone. `weekday` is 1 for Monday to 7. */
+export interface BusinessDay {
+  weekday: number;
+  startMinute: number;
+  endMinute: number;
+}
+
+/** The time allowed for each priority (BR-SUP-003). No value means no target; Folio suggests none. */
+export const slaPolicies = pgTable(
+  "sla_policies",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    priority: text("priority").$type<TicketPriority>().notNull(),
+    firstResponseMinutes: integer("first_response_minutes"),
+    resolutionMinutes: integer("resolution_minutes"),
+    /** The same on all four rows: they are saved together. */
+    version: integer("version").notNull().default(1),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "sla_policies_pkey", columns: [t.workspaceId, t.priority] }),
+    check("sla_policies_priority", sql`${t.priority} in ('LOW', 'NORMAL', 'HIGH', 'URGENT')`),
+    check("sla_policies_minutes", sql`${t.firstResponseMinutes} between 1 and 60000 and ${t.resolutionMinutes} between 1 and 60000`),
+    check("sla_policies_version_positive", sql`${t.version} >= 1`),
+  ],
+);
+
+/** When the workspace works, one row each. The clocks run only then. */
+export const businessHours = pgTable(
+  "business_hours",
+  {
+    workspaceId: uuid("workspace_id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    /** At most one entry per weekday; a weekday without one is closed. */
+    days: jsonb("days").$type<BusinessDay[]>().notNull(),
+    /** Closed days as `YYYY-MM-DD`, in order. */
+    holidays: jsonb("holidays").$type<string[]>().notNull(),
+    version: integer("version").notNull().default(1),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    check("business_hours_days", sql`jsonb_typeof(${t.days}) = 'array' and jsonb_array_length(${t.days}) between 1 and 7`),
+    check("business_hours_holidays", sql`jsonb_typeof(${t.holidays}) = 'array' and jsonb_array_length(${t.holidays}) <= 200`),
+    check("business_hours_version_positive", sql`${t.version} >= 1`),
   ],
 );
