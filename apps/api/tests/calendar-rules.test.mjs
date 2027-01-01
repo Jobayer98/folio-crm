@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MODULE_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
+import { GUARDS_METADATA, MODULE_METADATA, PATH_METADATA } from "@nestjs/common/constants.js";
 import {
   createMeetingInput,
   listMeetingsQuery,
@@ -28,6 +28,7 @@ import {
   targetColumns,
   targetOf,
 } from "../dist/calendar/rules.js";
+import { PublicEndpointGuard } from "../dist/platform/public-endpoint.js";
 import { renderSystemEmail, systemEmailIssues } from "../dist/platform/system-emails.js";
 import { permissions } from "../dist/tenancy/permissions.js";
 import { declaredCommandQuery, declaredPermissions } from "../dist/tenancy/pipeline.js";
@@ -282,7 +283,18 @@ test("TC-CAL-002 working hours are up to four separate stretches a day", () => {
 
 test("TC-CAL-002 every Calendar route runs the workspace pipeline with its permission", () => {
   const declared = [];
+  const open = [];
   for (const controller of Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, CalendarModule)) {
+    // A visitor has no workspace session: each of these routes must have the public guard instead.
+    if (Reflect.getMetadata(PATH_METADATA, controller).startsWith("public/")) {
+      for (const name of Object.getOwnPropertyNames(controller.prototype)) {
+        const handler = controller.prototype[name];
+        if (name === "constructor" || typeof Reflect.getMetadata(PATH_METADATA, handler) !== "string") continue;
+        assert.deepEqual(Reflect.getMetadata(GUARDS_METADATA, handler), [PublicEndpointGuard], name);
+        open.push(name);
+      }
+      continue;
+    }
     assert.match(Reflect.getMetadata(PATH_METADATA, controller), /:workspaceId/);
     for (const name of Object.getOwnPropertyNames(controller.prototype)) {
       const handler = controller.prototype[name];
@@ -294,9 +306,10 @@ test("TC-CAL-002 every Calendar route runs the workspace pipeline with its permi
     }
   }
   assert.deepEqual(declared.sort(), [
-    "create:meetings.write", "disconnect:meetings.read", "get:meetings.read", "list:meetings.read", "list:meetings.read", "outcome:meetings.write", "readHours:meetings.read",
-    "reauthorize:meetings.write", "setHours:meetings.write", "start:meetings.write", "update:meetings.write",
+    "create:meetings.write", "disconnect:meetings.read", "get:meetings.read", "list:booking-pages.manage", "list:meetings.read", "list:meetings.read", "outcome:meetings.write", "readHours:meetings.read",
+    "reauthorize:meetings.write", "save:booking-pages.manage", "setHours:meetings.write", "start:meetings.write", "update:meetings.write",
   ]);
+  assert.deepEqual(open.sort(), ["book", "cancel", "reschedule", "show", "show", "slots", "slots"]);
   for (const action of ["scheduled", "rescheduled", "updated", "completed", "no-show", "canceled"]) {
     assert.doesNotThrow(() => validateEntry({ action: `meeting.${action}`, entityType: "meeting", entityId: id(1), changes: { attendeeMembershipIds: Array.from({ length: 20 }, (_, n) => id(n)) } }));
   }

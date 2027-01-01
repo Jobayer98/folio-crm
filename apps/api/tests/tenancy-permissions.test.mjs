@@ -84,6 +84,7 @@ const expected = {
   "targets.manage": notRep,
   "meetings.read": all,
   "meetings.write": all,
+  "booking-pages.manage": all,
 };
 
 // TC-TEN-001 Role matrix. Covers AC-TEN-013, AC-TEN-016 (each role's permission list equals its column) and the

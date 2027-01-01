@@ -140,6 +140,7 @@ export function openapi(app: INestApplication) {
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "CreateQuoteLinkInput", "SetTargetInput", "UpdateTargetInput",
     "MeetingTarget", "CreateMeetingInput", "UpdateMeetingInput", "MeetingOutcomeInput", "WorkingHours", "SetAvailabilityInput", "StartCalendarConnectionInput", "CalendarVersionInput",
+    "BookingQuestion", "BookingTypeInput", "SaveBookingPageInput", "BookingAnswers", "BookSlotInput", "RescheduleBookingInput",
     "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
     "OperatorProfileInput", "OperatorPasswordInput", "OperatorPreferencesInput",
     "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput", "OperatorUserChangeInput", "OperatorNoticesReadInput",

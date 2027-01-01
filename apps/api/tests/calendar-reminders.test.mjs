@@ -5,6 +5,7 @@ import { InvitationMail } from "../dist/calendar/invitation-mail.js";
 import { CalendarParticipants } from "../dist/calendar/participants.js";
 import { ReminderDelivery } from "../dist/calendar/reminder-delivery.js";
 import { MergeParticipants } from "../dist/customers/public.js";
+import { OptionDefaultReferences } from "../dist/customization/public.js";
 import { ErasurePurgers, EventHandlers, Jobs, NotificationSubjects, Participants } from "../dist/platform/public.js";
 
 const DAY = 86_400_000;
@@ -76,9 +77,10 @@ test("TC-CAL-002 Calendar takes part in erasure, merges, notifications and mail 
   participants.freeze();
   const names = (kind) => participants.list(kind).map((one) => one.name);
   assert.deepEqual([names(ErasurePurgers), names(MergeParticipants), names(NotificationSubjects)], [["calendar.workspace"], ["calendar.contact-meetings"], ["calendar.meeting"]]);
+  assert.deepEqual(names(OptionDefaultReferences), ["calendar.booking-pages"]);
   const handlers = new EventHandlers();
   const registered = [];
   new InvitationMail(handlers, {}, { register: (email) => registered.push(email.key) }).onModuleInit();
   assert.deepEqual(handlers.for("calendar.customer-mail-requested", 1).map(({ name }) => name), ["calendar.customer-email"]);
-  assert.deepEqual(registered, ["meeting-invitation", "meeting-changed", "meeting-canceled"]);
+  assert.deepEqual(registered, ["meeting-invitation", "meeting-changed", "meeting-canceled", "meeting-booked", "booking-canceled"]);
 });
