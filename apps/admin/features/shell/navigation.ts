@@ -1,6 +1,6 @@
 import type { OperatorPermission } from "@folio/contracts/operator-console";
 import type { LucideIcon } from "lucide-react";
-import { Activity, Blocks, Building2, Cpu, Flag, LayoutDashboard, LifeBuoy, Mail, Megaphone, Package, Plug, ReceiptText, Repeat, ScrollText, TicketPercent, UserCog, Users, Webhook } from "lucide-react";
+import { Activity, Blocks, Building2, Cpu, Flag, LayoutDashboard, LifeBuoy, Mail, Megaphone, Package, Plug, ReceiptText, Repeat, ScrollText, Settings, TicketPercent, UserCog, Users, Webhook } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -65,6 +65,7 @@ export const navigation: readonly NavGroup[] = [
     items: [
       { href: "/admins", label: "Administrators & Roles", icon: UserCog, permission: "admins.view" },
       { href: "/audit", label: "Audit Logs", icon: ScrollText, permission: "audit.view" },
+      { href: "/settings", label: "Platform Settings", icon: Settings, permission: "settings.view" },
     ],
   },
 ];

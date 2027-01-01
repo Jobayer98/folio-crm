@@ -1,0 +1,64 @@
+"use client";
+import { type SettingsSection, sensitiveSections, settingsSections } from "@folio/contracts/platform-settings";
+import Link from "next/link";
+import { useState } from "react";
+import { ErrorState, PageHeader, RefreshFailure } from "../../components/ui";
+import { Page, PageSkeleton, useSession } from "../shell/public";
+import { useSettings } from "./data";
+import { pathOf, sections } from "./form";
+import { SectionForm } from "./section-form";
+
+const levels = [
+  { label: "Ordinary", of: settingsSections.filter((section) => !sensitiveSections.includes(section)) },
+  { label: "Security-sensitive", of: sensitiveSections },
+];
+
+/** The settings of the whole platform, one section at a time (BR-OPS-042). */
+export function SettingsPage({ section }: { section: SettingsSection }) {
+  const { can } = useSession();
+  const query = useSettings(can("settings.view"));
+  const [round, setRound] = useState(0);
+  const settings = query.data;
+  const { title } = sections[section];
+  return (
+    <Page title={section === "general" ? "Platform Settings" : title} permission="settings.view" {...(section !== "general" && { parent: { label: "Platform Settings", href: "/settings" } })}>
+      {settings ? (
+        <>
+          <PageHeader title="Platform Settings" description="Settings that apply to every business." />
+          {query.isError && <RefreshFailure what="The settings" error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />}
+          <div className="split">
+            <nav className="subnav" aria-label="Settings sections">
+              {levels.map(({ label, of }) => [
+                <span key={label} className="sep">
+                  {label}
+                </span>,
+                ...of.map((name) => (
+                  <Link key={name} href={pathOf(name)} aria-current={name === section ? "page" : undefined}>
+                    {sections[name].title}
+                  </Link>
+                )),
+              ])}
+            </nav>
+            <div className="stack settings-col">
+              <SectionForm
+                key={`${section} ${round}`}
+                section={section}
+                settings={settings}
+                onReload={async () => {
+                  const { isSuccess } = await query.refetch();
+                  if (isSuccess) setRound((count) => count + 1);
+                }}
+              />
+            </div>
+          </div>
+        </>
+      ) : query.isError ? (
+        <div className="panel">
+          <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
+        </div>
+      ) : (
+        <PageSkeleton />
+      )}
+    </Page>
+  );
+}
