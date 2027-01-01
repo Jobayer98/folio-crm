@@ -242,6 +242,7 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `products.manage` (from M21, Sales operations BR-SOP-013) | ✓ | ✓ | | |
 | `targets.manage` (from M21, Sales operations BR-SOP-013) | ✓ | ✓ | Teams they manage | |
 | `meetings.read`, `meetings.write` (from M26, Calendar BR-CAL-009; within BR-CAL-002) | ✓ | ✓ | ✓ | ✓ |
+| `booking-pages.manage` (from M26, Calendar BR-CAL-009): own page; a team's page for who leads the team | ✓ | ✓ | ✓ | ✓ own |
 
 Note on Admin role changes: requirements say only the Owner can appoint an Admin and an Admin cannot modify an Owner's membership. Whether an Admin may change or deactivate **another Admin** is not stated. *Settled by this specification (D30):* no; Admin-to-Admin changes need the Owner role.
 

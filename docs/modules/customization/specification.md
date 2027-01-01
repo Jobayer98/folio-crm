@@ -155,7 +155,8 @@ Owners' existing operations change additively: `create*` and `update*` for leads
 | `CustomFields.validate(uow, actor, entity, input, mode: "create" \| "update", current?)` → normalized values or field errors | CUS, LEA, SAL; DAT (S3); ACQ (S8b) | One validator for every write path (D107) |
 | `CustomFields.describe(uow, entity)` → descriptors (source `CUSTOM`) | ANL field registry; DAT; ACQ; AUT | Columns, filters, sorts, mapping targets |
 | `OptionSets.assertActive(uow, purpose \| setId, key)` and `labels(…)` | LEA (source), CUS (lifecycle), ACQ | Validation and display |
-| `OptionSets.registerDefaultReference(purpose, counter)` (B2 kind `option-default`) | ACQ registers a counter of sources and forms using an option as default | BR-CFG-002 without CFG reading ACQ tables |
+| `OptionSets.registerDefaultReference(purpose, counter)` (B2 kind `option-default`) | ACQ registers a counter of sources and forms using an option as default, CAL of published booking pages | BR-CFG-002 without CFG reading their tables |
+| `ensureOption(tx, workspaceId, purpose, {key, label}, actor)` | CAL adds the lead source "Booking page" when it is missing or archived; null when the list is full | Audited as the caller |
 | `Tags.assertActive(uow, ids)` | CUS, LEA, SAL | |
 | `SavedViews.resolve(uow, actor, viewId)` → `{filter, columns, sort, needsAttention}` | CUS, LEA, SAL list operations | Revalidation at use (BR-CFG-011) |
 
