@@ -7,6 +7,7 @@ import { Menu, type MenuEntry, Tip, useToast } from "../../components/overlays";
 import { Avatar, Crumb, Icon } from "../../components/ui";
 import { api, failureText } from "../../lib/api";
 import { number, plural } from "../../lib/format";
+import { showCurrent } from "../../lib/show-current";
 import { allowedNavigation, home } from "./navigation";
 import { Notifications } from "./notifications";
 import { StatusLink, usePlatformStatus } from "./platform-status";
@@ -31,6 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [showingShortcuts, setShowingShortcuts] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
+  const links = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const toast = useToast();
 
@@ -48,6 +50,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page closes the drawer.
   useEffect(() => setDrawer(false), [pathname]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each page has its own link, and the drawer shows it when it opens.
+  useEffect(() => showCurrent(links.current), [pathname, open]);
   useEffect(() => {
     if (!open) return;
     sidebar.current?.querySelector<HTMLElement>("a")?.focus();
@@ -107,7 +111,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </span>
             </Link>
           </div>
-          <nav className="sb-nav" aria-label="Main">
+          <nav className="sb-nav" aria-label="Main" ref={links}>
             {groups.map((group) => {
               const active = group.items.some((item) => isCurrent(item.href, pathname));
               const expanded = active || !closed.has(group.id);

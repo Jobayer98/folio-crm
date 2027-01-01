@@ -1,8 +1,9 @@
 "use client";
 import { type SettingsSection, sensitiveSections, settingsSections } from "@folio/contracts/platform-settings";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorState, PageHeader, RefreshFailure } from "../../components/ui";
+import { showCurrent } from "../../lib/show-current";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { useSettings } from "./data";
 import { pathOf, sections } from "./form";
@@ -19,6 +20,11 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
   const query = useSettings(can("settings.view"));
   const [round, setRound] = useState(0);
   const settings = query.data;
+  const shown = settings !== undefined;
+  const list = useRef<HTMLElement>(null);
+  // On a narrow screen the sections stand in one row that is wider than the screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each section has its own link, and the list comes with the settings.
+  useEffect(() => showCurrent(list.current), [section, shown]);
   const { title } = sections[section];
   return (
     <Page title={section === "general" ? "Platform Settings" : title} permission="settings.view" {...(section !== "general" && { parent: { label: "Platform Settings", href: "/settings" } })}>
@@ -27,7 +33,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
           <PageHeader title="Platform Settings" description="Settings that apply to every business." />
           {query.isError && <RefreshFailure what="The settings" error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />}
           <div className="split">
-            <nav className="subnav" aria-label="Settings sections">
+            <nav className="subnav" aria-label="Settings sections" ref={list}>
               {levels.map(({ label, of }) => [
                 <span key={label} className="sep">
                   {label}
