@@ -129,3 +129,20 @@ export function CalendarPageSkeleton() {
     </PageSkeleton>
   );
 }
+
+export function BookingPagesSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid max-w-work gap-4">
+      {times(2).map((row) => (
+        <div key={row} className={cn(card, "grid gap-3 px-4 py-4")}>
+          <div className="flex items-center gap-3">
+            <TextSkeleton className="w-40" />
+            <Skeleton className="h-5.5 w-20" />
+            <ControlSkeleton className="ml-auto w-20" />
+          </div>
+          <TextSkeleton className="w-64 max-w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}

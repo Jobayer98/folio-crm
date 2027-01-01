@@ -95,6 +95,8 @@ export function triggerText(trigger: Record<string, unknown>, nameOf: NameOf): s
       const inbox = named("inbox", "inboxId", "a chosen inbox");
       return `When an email arrives from a ${noun}${inbox ? ` in ${inbox}` : ""}`;
     }
+    case "meeting.booked":
+      return `When a ${noun} books a meeting`;
     case "daily":
       return `Every day at ${time}, for each ${noun}`;
     case "relative-date": {

@@ -92,6 +92,7 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     permissions: [
       ["meetings.read", "See meetings"],
       ["meetings.write", "Schedule and change meetings"],
+      ["booking-pages.manage", "Publish booking pages"],
     ],
   },
   {
