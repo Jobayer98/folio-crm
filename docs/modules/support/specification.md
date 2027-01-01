@@ -1,6 +1,6 @@
 # MOD-SUP Support: specification
 
-Status: Proposed 2026-12-21 (D144, expansion batch D138). Accepted 2026-12-21 (D150). Tickets (M28-C01) and targets with business hours (M28-C02) are built and in review; sorting by time left and the report are not.
+Status: Proposed 2026-12-21 (D144, expansion batch D138). Accepted 2026-12-21 (D150). Tickets (M28-C01), targets with business hours (M28-C02), and the queue, detail and report (M28-C03) are built and in review.
 Purpose: track customer problems after the sale, from first message to resolution, with clear response targets.
 Depends on: [Conversations](../conversations/specification.md), [Customers](../customers/specification.md), [Customization](../customization/specification.md), [Notifications](../notifications/specification.md), decisions D138, D144.
 Authoritative for (once accepted): `REQ-SUP-*`, `BR-SUP-*`, ticket states, SLA policies.
@@ -74,6 +74,17 @@ Audited: `ticket.created`, `ticket.updated` (subject, priority, category, team),
 | Warnings | A job looks every 30 seconds. Told: the assignee and the managers of the ticket's team. A ticket with neither tells nobody (`[OPEN]`). When a target is already missed, its warning is left out |
 | Breach | Recorded as of when it was due, in the ticket's history too. One that a reply, a pause, a solution or another priority ends or causes before the job looks is recorded without a notice. Nobody is told about what came while the workspace was suspended or had no Support module |
 
+### Settled while building the queue and the report
+
+| Topic | Behavior |
+|---|---|
+| Time left | The order goes by when the next running target is due, which is the same as the least business time left. A passed target comes first; tickets without a running target (paused, solved, no target) come last, newest first. The screen starts with it; the API's own default stays newest first |
+| Views | "Mine and unassigned", "My teams" and the others are sets of the filters status, assignee and team, which can also be chosen one by one |
+| Ticket and conversation | The ticket shows the latest 5 messages of its conversation to a member who can open that conversation. Answering happens in the inbox |
+| Report: which tickets | Created in the period, and visible to the viewer now. "By assignee" goes by who has the ticket now |
+| Report: times | Medians from creating the ticket to the first reply and to the resolution, as time passed, nights and weekends included (`[OPEN]`: business hours instead). A ticket that is open again has no resolution time |
+| Report: targets met | Met ÷ (met + missed), for each target and over both. A running or paused target that has not passed is not decided; a ticket solved without a reply owes none |
+
 ## F. Database design
 
 All with `workspace_id`, composite keys and RLS.
@@ -96,7 +107,7 @@ All with `workspace_id`, composite keys and RLS.
 | `createTicketFromConversation` | POST `/{workspaceId}/conversations/{id}/ticket` | `tickets.write` and conversation visibility |
 | `getInboxTicketSettings`, `saveInboxTicketSettings` | GET, PUT `/{workspaceId}/inboxes/{id}/tickets` | `inboxes.manage` |
 | `getSlaPolicy`, `saveSlaPolicy`, `saveBusinessHours` | GET `/{workspaceId}/support/settings`, PUT `…/targets`, PUT `…/business-hours` | `sla.manage` |
-| `getSupportReport` | GET `/{workspaceId}/reports/support` | `reports.read` |
+| `getSupportReport` | GET `/{workspaceId}/reports/support?from&to` | `tickets.read` (the permission catalogue has no `reports.read`); the Reports module must be open too |
 
 ### Input fields
 
@@ -115,6 +126,7 @@ All with `workspace_id`, composite keys and RLS.
 |---|---|
 | COM `onPublicReply`, `onInboundMessage` (B2 kind `conversation-observer`, defined in the Platform registry) | First response and reopen; `onContactLinked` starts a support inbox's ticket once the sender is known |
 | CUS `assertVisible`, merge participant | Requester visibility and merge |
+| `SupportReports` (exported) | Analytics serves the report beside the others, under their shared limit of 30 requests per minute |
 | CFG option sets; NTF `notify`; PLT jobs (SLA timers) | |
 
 Events: `EVT-support.ticket-status-changed.v1` (consumer: Automation trigger "A ticket changes status", not built); `EVT-support.ticket-created.v1` (consumer: webhook `ticket.created`); `EVT-support.business-hours-changed.v1` (consumer: Support itself). Consumed: `EVT-tenancy.workspace-timezone-changed.v1`.
@@ -137,8 +149,8 @@ Mockup: [tickets.html](../../../design/mockups/tickets.html) (queue with time-le
 |---|---|---|
 | TC-SUP-001 | Unit | Business-hours clock: weekends, holidays, time zones, pauses: `apps/api/tests/ticket-targets.test.mjs` |
 | TC-SUP-002 | Unit, integration | Tickets: creation paths, states, reopen, close job, visibility, merge. Unit part: `apps/api/tests/tickets.test.mjs`; the integration part is not written |
-| TC-SUP-003 | Integration | SLA timers, warnings once, breaches, report numbers. The rules are unit tested in `ticket-targets.test.mjs`; the integration part is not written |
-| TC-SUP-004 | Browser | Queue, detail, settings; 390 and 1440 px; keyboard. What the settings form reads and shows is unit tested in `support-settings-form.test.mjs`; the browser part is not written |
+| TC-SUP-003 | Integration | SLA timers, warnings once, breaches, report numbers. The rules are unit tested in `ticket-targets.test.mjs`; the report's rules in `ticket-queue-report.test.mjs`; the integration part is not written |
+| TC-SUP-004 | Browser | Queue, detail, settings; 390 and 1440 px; keyboard. What the settings form reads and shows is unit tested in `support-settings-form.test.mjs`, filters, order and paging in `ticket-queue-report.test.mjs`; the browser part is not written |
 
 ## D. Acceptance criteria
 
@@ -154,4 +166,4 @@ Mockup: [tickets.html](../../../design/mockups/tickets.html) (queue with time-le
 
 ## N. Readiness
 
-**Proposed.** `[OPEN]`: auto-close delay (proposed 7 days); the category list; whether a member may reopen a Resolved ticket by hand (built: no); whether mail older than the inbox setting gets tickets (built: no); whether Folio suggests SLA values (built: no); whether new targets reach tickets that are already open (built: no); who hears about a ticket without assignee and team (built: nobody). None blocks the build.
+**Proposed.** `[OPEN]`: auto-close delay (proposed 7 days); the category list; whether a member may reopen a Resolved ticket by hand (built: no); whether mail older than the inbox setting gets tickets (built: no); whether Folio suggests SLA values (built: no); whether new targets reach tickets that are already open (built: no); who hears about a ticket without assignee and team (built: nobody); whether the report's times count business hours (built: no). None blocks the build.
