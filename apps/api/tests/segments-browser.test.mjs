@@ -180,6 +180,7 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
       await live(dialog, "1 lead matches now");
       await press(page, save(dialog));
       await dialog.waitFor({ state: "detached" });
+      assert.ok(await hasFocus(newButton(page)), "back where the form was opened");
       await until(async () => /1$/.test(await peopleIn(page, "Smith leads").textContent()), true);
 
       const again = await edit(page, "Smith leads");
@@ -307,13 +308,15 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
       await until(async () => /2$/.test(await peopleIn(page, "The Clarks").textContent()), true);
       await look(page, `long-${width}`);
       assert.ok((await rows(page).first().locator("td").first().boundingBox()).width >= 224, "long conditions leave the name its room");
-      await press(page, page.getByRole("button", { name: `Delete ${long}` }));
+      const remove = page.getByRole("button", { name: `Delete ${long}` });
+      await press(page, remove);
       const sure = page.getByRole("alertdialog", { name: "Delete this segment?" });
       await settled(sure);
       assert.ok(await sure.evaluate((node) => node.scrollWidth <= node.clientWidth), "a long name wraps in the question");
       await look(page, `delete-long-${width}`, {});
       await page.keyboard.press("Escape");
       await sure.waitFor({ state: "detached" });
+      assert.ok(await hasFocus(remove), "the focus is back where the question was asked");
       const dialog = await edit(page, long);
       await live(dialog, "No contacts match now");
       assert.ok(await dialog.getByRole("button", { name: "Add condition" }).isDisabled(), "twenty conditions are the most");
