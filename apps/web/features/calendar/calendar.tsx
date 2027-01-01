@@ -60,16 +60,20 @@ export function Calendar() {
   const tabs = calendarPage.tabs.filter((one) => one.id !== "booking" || canPublish);
   const view = readView(params.get("view"));
   const day = today && readDay(params.get("date"), today);
-  const who = params.get("who") ?? "";
+  // The shared demo account has no meetings, so its visitors start with a colleague's calendar.
+  const other = identity.demo ? members.data?.pages[0]?.data.find((one) => one.status === "ACTIVE" && one.membershipId !== me?.membershipId) : undefined;
+  const home = other ? `member:${other.membershipId}` : "";
+  const who = params.get("who") ?? home;
+  const undecided = identity.demo && !params.has("who") && (!me || members.isPending);
   const openId = /^[0-9a-f-]{36}$/.test(params.get("meeting") ?? "") ? params.get("meeting") : null;
 
   const range = useMemo(() => {
-    if (!zone || !day) return null;
+    if (!zone || !day || undecided) return null;
     const days = daysOf(view, day);
     const from = fromZonedInput(`${days[0]}T00:00`, zone);
     const to = fromZonedInput(`${addDays(days.at(-1) ?? day, 1)}T00:00`, zone);
     return from && to ? { from, to, whose: readWhose(who) } : null;
-  }, [zone, day, view, who]);
+  }, [zone, day, view, who, undecided]);
   const list = useMeetings(workspaceId, range, allowed && tab === "calendar");
 
   const [creating, setCreating] = useState(false);
@@ -205,7 +209,7 @@ export function Calendar() {
                   emptyLabel="My calendar"
                   value={asked.kind === "me" ? "" : who}
                   options={whose}
-                  onValueChange={(next) => go({ who: next || null })}
+                  onValueChange={(next) => go({ who: next === home ? null : next || "me" })}
                 />
               )}
             </div>

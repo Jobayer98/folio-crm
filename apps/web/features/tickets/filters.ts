@@ -43,9 +43,9 @@ const pickRecord = (value: string | null, words: readonly string[]) => (value &&
 
 /**
  * Reads the filters from the URL: a view, or a status, assignee and team of the member's own. Anything unknown falls
- * back to the default, so a pasted address never breaks the page.
+ * back to the default, so a pasted address never breaks the page. `home` is the view of an address that names none.
  */
-export function readFilters(params: URLSearchParams): TicketFilters {
+export function readFilters(params: URLSearchParams, home: TicketView = "mine"): TicketFilters {
   const own = ["status", "assignee", "team"].some((name) => params.has(name));
   return {
     ...(own
@@ -54,18 +54,18 @@ export function readFilters(params: URLSearchParams): TicketFilters {
           assignee: pickRecord(params.get("assignee"), ["me", "unassigned", "mine-or-unassigned"]),
           team: pickRecord(params.get("team"), ["mine"]),
         }
-      : viewFilters[pick(params.get("view"), ticketViews, "mine")]),
+      : viewFilters[pick(params.get("view"), ticketViews, home)]),
     priority: pick<TicketPriority | "">(params.get("priority"), ticketPriorities, ""),
     sort: pick(params.get("sort"), ticketSorts, defaultFilters.sort),
   };
 }
 
-/** Only what differs from the default, so the plain list has a plain address. */
-export function writeFilters(filters: TicketFilters): string {
+/** Only what differs from the default, so the plain list has a plain address. `home` as in `readFilters`. */
+export function writeFilters(filters: TicketFilters, home: TicketView = "mine"): string {
   const params = new URLSearchParams();
   const view = viewOf(filters);
   if (view) {
-    if (view !== "mine") params.set("view", view);
+    if (view !== home) params.set("view", view);
   } else {
     if (filters.status !== "ACTIVE") params.set("status", filters.status);
     if (filters.assignee) params.set("assignee", filters.assignee);

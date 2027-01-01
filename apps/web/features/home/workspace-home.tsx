@@ -162,7 +162,7 @@ export function WorkspaceHome() {
         title={`Welcome, ${identity.name}`}
         description={
           <>
-            You are {/^[AEIOU]/.test(role) ? "an" : "a"} {role} in <span className="font-medium text-ink">{settings.data.name}</span>.
+            You {membership.data.role === "CUSTOM" ? "have a custom role" : `are ${/^[AEIOU]/.test(role) ? "an" : "a"} ${role}`} in <span className="font-medium text-ink">{settings.data.name}</span>.
           </>
         }
       />

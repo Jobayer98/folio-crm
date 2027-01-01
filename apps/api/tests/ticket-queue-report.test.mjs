@@ -93,6 +93,11 @@ test("AC-SUP-009 a view is a set of filters, and each address leads back to what
     assert.deepEqual(read(writeFilters(filters)), filters, JSON.stringify(change));
   }
   assert.equal(writeFilters(defaultFilters), "", "the plain list has a plain address");
+  for (const view of ticketViews) {
+    const filters = { ...defaultFilters, ...viewFilters[view] };
+    assert.deepEqual(readFilters(new URLSearchParams(writeFilters(filters, "open")), "open"), filters, `${view}, for a demo visitor`);
+  }
+  assert.deepEqual(readFilters(new URLSearchParams(""), "open"), { ...defaultFilters, ...viewFilters.open }, "a demo visitor starts with everybody's");
   assert.equal(defaultFilters.sort, "timeLeft");
   assert.deepEqual(read("view=team"), { ...defaultFilters, ...viewFilters.team }, "older links still work");
 });

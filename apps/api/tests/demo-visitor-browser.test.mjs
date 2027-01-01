@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
+import { pick } from "./controls.mjs";
 import { freePort } from "./free-port.mjs";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
@@ -23,6 +24,13 @@ test("TC-IDN-015 trying the demo in Chromium", async (t) => {
   const ws = await workspace("Fernhill & Wren", [{ user: sam, role: "OWNER" }]);
   const own = await workspace("Northwind Studio", [{ user: sam, role: "OWNER" }]);
   await admin.query("insert into companies (workspace_id, name, owner_membership_id) values ($1, 'Harbor Supply', $2)", [ws.id, ws.memberships[0]]);
+  const { rows: [contact] } = await admin.query("insert into contacts (workspace_id, first_name, last_name, email, owner_membership_id) values ($1, 'Rita', 'Moss', 'rita@harbor.example', $2) returning id", [ws.id, ws.memberships[0]]);
+  const { rows: [meeting] } = await admin.query(
+    "insert into meetings (workspace_id, title, starts_at, ends_at, time_zone, organizer_membership_id, contact_id) values ($1, 'Site visit', now(), now() + interval '30 minutes', 'UTC', $2, $3) returning id",
+    [ws.id, ws.memberships[0], contact.id],
+  );
+  await admin.query("insert into meeting_attendees (workspace_id, meeting_id, membership_id) values ($1, $2, $3)", [ws.id, meeting.id, ws.memberships[0]]);
+  await admin.query("insert into tickets (workspace_id, number, subject, requester_contact_id, assignee_membership_id) values ($1, 1, 'Wrong invoice', $2, $3)", [ws.id, contact.id, ws.memberships[0]]);
   // The command takes the one workspace of the Owner; the second one joins them afterwards.
   await admin.query("update workspace_memberships set role = 'ADMIN' where id = $1", [own.memberships[0]]);
   process.env.DEMO_VISITOR_EMAIL = visitor;
@@ -115,6 +123,34 @@ test("TC-IDN-015 trying the demo in Chromium", async (t) => {
     await loaded(page);
     assert.equal(await page.getByRole("button", { name: /^Edit/ }).count(), 0);
     await snap(page, "demo-company-1440");
+    assert.deepEqual(problems, []);
+  });
+
+  await t.test("AC-IDN-026 the calendar and the tickets start with what others do, and the visitor's own views can be chosen", async () => {
+    const { page, problems } = await open();
+    await page.goto(`${web.origin}/login#demo`);
+    await page.waitForURL(`${web.origin}/w/${ws.id}`);
+    await page.getByText("You have a custom role in Fernhill & Wren.").waitFor();
+    await page.goto(`${web.origin}/w/${ws.id}/calendar`);
+    await page.getByRole("button", { name: /Site visit/ }).first().waitFor();
+    const whose = page.getByRole("combobox", { name: "Whose calendar" });
+    assert.match(await whose.textContent(), /Sam Lee/);
+    await snap(page, "demo-calendar-1440");
+    await pick(page, whose, "My calendar");
+    await page.getByText("No meetings this week").waitFor();
+    await page.reload();
+    await page.getByText("No meetings this week").waitFor();
+    await pick(page, whose, "Sam Lee");
+    await page.getByRole("button", { name: /Site visit/ }).first().waitFor();
+    assert.equal(new URL(page.url()).search, "");
+
+    await page.goto(`${web.origin}/w/${ws.id}/tickets`);
+    await page.getByRole("link", { name: "Wrong invoice" }).first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "All open" }).getAttribute("aria-pressed"), "true");
+    await snap(page, "demo-tickets-1440");
+    await page.getByRole("button", { name: "Mine and unassigned" }).click();
+    await page.getByRole("link", { name: "Wrong invoice" }).first().waitFor({ state: "detached" });
+    assert.equal(new URL(page.url()).search, "?view=mine");
     assert.deepEqual(problems, []);
   });
 

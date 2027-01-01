@@ -70,7 +70,9 @@ function zoneName(instant: Date, zone: string) {
     format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" });
     zoneNames.set(zone, format);
   }
-  return format.formatToParts(instant).find((p) => p.type === "timeZoneName")?.value ?? zone;
+  const name = format.formatToParts(instant).find((p) => p.type === "timeZoneName")?.value ?? zone;
+  // Some versions of the zone data write Greenwich itself with an offset.
+  return name === "GMT+0" ? "GMT" : name;
 }
 const clock = { hour: "numeric", minute: "2-digit", hourCycle: "h12" } as const;
 /** `instant` in the zone with `options` and the 12-hour clock, "AM"/"PM" capitalised and the zone's US short name. */

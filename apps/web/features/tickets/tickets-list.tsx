@@ -17,7 +17,7 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
 import { setUrl } from "../../lib/url";
 import { formatInZone } from "../engagement/public";
-import { failureMessage, failureReference, failureScope, useMembership, useModule, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
+import { failureMessage, failureReference, failureScope, useMembership, useModule, useSession, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { Ticket } from "./api";
 import { usePlaceChoices } from "./choices";
 import { defaultFilters, readFilters, type TicketFilters, ticketViews, viewFilters, viewOf, writeFilters } from "./filters";
@@ -80,7 +80,10 @@ export function TicketsList() {
   const workspaceId = useWorkspaceId();
   const pathname = usePathname();
   const params = useSearchParams();
-  const filters = useMemo(() => readFilters(new URLSearchParams(params.toString())), [params]);
+  const { identity } = useSession();
+  // Nothing is assigned to the shared demo account, so its visitors start with everybody's tickets.
+  const home = identity.demo ? "open" : "mine";
+  const filters = useMemo(() => readFilters(new URLSearchParams(params.toString()), home), [params, home]);
   const membership = useMembership(workspaceId);
   const settings = useWorkspaceSettings(workspaceId);
   const open = useModule(workspaceId, "support");
@@ -103,7 +106,7 @@ export function TicketsList() {
     );
   }
 
-  const setFilters = (next: Partial<TicketFilters>) => setUrl(`${pathname}${writeFilters({ ...filters, ...next })}`);
+  const setFilters = (next: Partial<TicketFilters>) => setUrl(`${pathname}${writeFilters({ ...filters, ...next }, home)}`);
   const tickets = list.data?.pages.flatMap((page) => page.data) ?? [];
   const total = list.data?.pages.at(-1)?.total ?? 0;
   const zone = settings.data?.timezone;
@@ -191,7 +194,7 @@ export function TicketsList() {
           <h2 className="m-0 text-base font-semibold text-ink">{empty.title}</h2>
           <p className="m-0 max-w-md text-sm text-ink-muted">{empty.text}</p>
           {narrowed ? (
-            <Button className="mt-2" onClick={() => setFilters({ ...defaultFilters, sort: filters.sort })}>
+            <Button className="mt-2" onClick={() => setFilters({ ...defaultFilters, ...viewFilters[home], sort: filters.sort })}>
               Clear filters
             </Button>
           ) : (
