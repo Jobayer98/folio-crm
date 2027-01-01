@@ -148,9 +148,9 @@ Mockup: [tickets.html](../../../design/mockups/tickets.html) (queue with time-le
 | ID | Level | Covers |
 |---|---|---|
 | TC-SUP-001 | Unit | Business-hours clock: weekends, holidays, time zones, pauses: `apps/api/tests/ticket-targets.test.mjs` |
-| TC-SUP-002 | Unit, integration | Tickets: creation paths, states, reopen, close job, visibility, merge. Unit part: `apps/api/tests/tickets.test.mjs`; the integration part is not written |
-| TC-SUP-003 | Integration | SLA timers, warnings once, breaches, report numbers. The rules are unit tested in `ticket-targets.test.mjs`; the report's rules in `ticket-queue-report.test.mjs`; the integration part is not written |
-| TC-SUP-004 | Browser | Queue, detail, settings; 390 and 1440 px; keyboard. What the settings form reads and shows is unit tested in `support-settings-form.test.mjs`, filters, order and paging in `ticket-queue-report.test.mjs`; the browser part is not written |
+| TC-SUP-002 | Unit, integration | Tickets: creation paths, states, reopen, close job, visibility, merge. Unit: `apps/api/tests/tickets.test.mjs`. Integration: `ticket-access.test.mjs`, `ticket-conversations.test.mjs`, `ticket-records.test.mjs` (merge, erasure), `ticket-migrations.test.mjs` |
+| TC-SUP-003 | Integration | SLA timers, warnings once, breaches, report numbers. Integration: `ticket-clocks.test.mjs`, `ticket-report-data.test.mjs`. The rules are also unit tested in `ticket-targets.test.mjs`, the report's in `ticket-queue-report.test.mjs` |
+| TC-SUP-004 | Browser | Queue, detail, settings; 390 and 1440 px; keyboard: `ticket-screens-browser.test.mjs`. What the settings form reads and shows is unit tested in `support-settings-form.test.mjs`, filters, order and paging in `ticket-queue-report.test.mjs` |
 
 ## D. Acceptance criteria
 
