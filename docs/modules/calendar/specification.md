@@ -79,7 +79,7 @@ A member schedules a meeting with a contact or lead, and it shows in Folio's cal
 | What is made | In one unit of work: the meeting with its host and the visitor, the lead if needed (owned by the host), audit, `meeting-booked` and the email. The lead source is added when a page is published; it cannot be archived while one is |
 | Match | An active contact first, then an active lead, by email. Without the leads module no lead is made. The visitor's details are in the notes, which every attendee reads |
 | Refused | 400 `BOOKING_REFUSED` for a filled honeypot or a token that is forged, under 3 seconds or over 24 hours old; 409 `BOOKING_CLOSED`. The same form twice is one booking |
-| Limits | Booking: 10 a minute per address, 60 per page; 5 an hour per email address, 50 per page. Moving: 10 an hour per booking `[OPEN: confirm the limits]` |
+| Limits | Booking: 10 a minute per address, 60 per page; 5 an hour per email address, 50 per page, a time that is not free not counted. Moving: 10 an hour per booking `[OPEN: confirm the limits]` |
 | Visitor links | Made as the email is written, so the token is only in the email. Each move sends a new one; earlier ones go on working. Left out of the proxy's logs |
 | Moving | The same member, length and buffers; needs the page and the type still offered. Canceling needs neither |
 

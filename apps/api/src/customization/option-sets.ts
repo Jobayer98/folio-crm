@@ -84,10 +84,15 @@ export async function ensureOption(tx: Transaction, workspaceId: string, purpose
   return wanted.key;
 }
 
-/** The active option with this key, or else with this name: a workspace may have made one of its own already. */
+/**
+ * The active option with this key, or else with this name: a workspace may have made one of its own already. An archived
+ * option counts by the name the workspace gave it, which an active one may have since and two active ones never share.
+ */
 export function knownOption(rows: ReadonlyArray<{ key: string; label: string; archivedAt: Date | null }>, wanted: { key: string; label: string }): string | undefined {
   const active = rows.filter((row) => row.archivedAt === null);
-  return (active.find((row) => row.key === wanted.key) ?? active.find((row) => row.label.toLowerCase() === wanted.label.toLowerCase()))?.key;
+  const named = (label: string | undefined) => active.find((row) => row.label.toLowerCase() === label?.toLowerCase());
+  const renamed = rows.find((row) => row.key === wanted.key)?.label;
+  return (active.find((row) => row.key === wanted.key) ?? named(wanted.label) ?? named(renamed))?.key;
 }
 
 const lockOptions = (tx: Transaction, setId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`customization:option-set:${setId}`}, 0))`);

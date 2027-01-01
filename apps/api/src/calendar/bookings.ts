@@ -160,17 +160,24 @@ export class Bookings implements OnModuleInit {
       const page = await this.page(tx, workspaceId, target.id);
       const type = typeOf(page, input.typeId);
       if (!type) throw apiError(400, "INVALID_INPUT", "This kind of meeting is no longer offered.", { typeId: "Choose a meeting type." });
-      return { answers: checkBookingAnswers(type.questions, input.answers, (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion) };
+      const start = Date.parse(input.startsAt);
+      const calendars = await hostCalendars(tx, workspaceId, await hostsOf(tx, page), { from: start, to: start + 1 });
+      return {
+        answers: checkBookingAnswers(type.questions, input.answers, (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion),
+        free: [...calendars.values()].some((calendar) => isFreeAt(calendar, type, start, Date.now())),
+      };
     });
     if (before.earlier) return this.repeated(before.earlier);
     const { errors, values } = before.answers;
     if (Object.keys(errors).length > 0) {
       throw apiError(400, "INVALID_INPUT", "Check the form and try again.", Object.fromEntries(Object.entries(errors).map(([key, message]) => [`answers.${key}`, message])));
     }
+    // Asked before counting: else anyone could use up a page's hour with times that were never free, and book nothing.
+    if (!before.free) throw slotTaken();
     const hour = { windowSeconds: HOUR_SECONDS, failClosed: true };
     await this.limiter.limit(res, { name: "booking-email", key: `calendar:booking:email:${target.workspaceId}`, hashed: input.email.toLowerCase(), max: BOOKINGS_PER_EMAIL, ...hour });
     await this.limiter.limit(res, { name: "booking-page", key: `calendar:booking:page:${target.id}`, max: BOOKINGS_PER_PAGE, ...hour });
-    return this.answer(await this.run(target, (tx, workspaceId) => this.reserve(tx, workspaceId, target.id, token.id, input, values)));
+    return this.repeated(await this.run(target, (tx, workspaceId) => this.reserve(tx, workspaceId, target.id, token.id, input, values)));
   }
 
   async showBooking(target: PublicTarget): Promise<BookingResponse> {
@@ -403,7 +410,7 @@ export class Bookings implements OnModuleInit {
     return (await this.directory.namesOf(meeting.workspaceId, [meeting.organizerMembershipId])).get(meeting.organizerMembershipId) ?? "Our team";
   }
 
-  /** The same form again. Nobody is told that they are booked once the meeting was canceled. */
+  /** The booking this form made, now or when it was sent before. Nobody is told that they are booked once the meeting was canceled. */
   private repeated(meeting: MeetingRow): Promise<BookedSlotResponse> {
     if (meeting.status === "CANCELED") throw refused();
     return this.answer(meeting);

@@ -173,6 +173,28 @@ test("TC-CAL-004 a form sent again is one booking, and none once that one was ca
   await assert.rejects(bookings.book(open, request({ ...visit, token: tokens.issue(open.id, 1, Date.now() - 60_000) }), {}), status(400, "BOOKING_REFUSED"));
 });
 
+test("TC-CAL-004 AC-CAL-009 a time that is not free is refused before it counts against the page's hour", async () => {
+  const send = (free) => {
+    const counted = [];
+    let asked = 0;
+    const run = async () => {
+      asked += 1;
+      if (asked > 1) throw new Error("reserving");
+      return { answers: { errors: {}, values: {} }, free };
+    };
+    const limiter = { limit: async (_res, { name }) => void counted.push(name) };
+    const bookings = new Bookings({ run }, new Participants(), tokens, limiter, {}, {}, {}, {});
+    const booking = bookings.book(open, request({ ...visit, token: tokens.issue(open.id, 1, Date.now() - 60_000) }), {});
+    return { booking, counted };
+  };
+  const taken = send(false);
+  await assert.rejects(taken.booking, status(409, "SLOT_TAKEN"));
+  assert.deepEqual(taken.counted, []);
+  const free = send(true);
+  await assert.rejects(free.booking, /reserving/);
+  assert.deepEqual(free.counted, ["booking-email", "booking-page"]);
+});
+
 test("TC-CAL-004 what one request for times covers starts now at the earliest", () => {
   const now = Date.parse("2027-01-12T10:00:00Z");
   assert.deepEqual(windowFrom(undefined, now), { from: now, to: now + 32 * 86_400_000, now });
@@ -316,6 +338,9 @@ test("TC-CAL-004 AC-CAL-010 the lead source is found by key, then by name, and n
   assert.equal(knownOption([row("OWN", "booking PAGE")], wanted), "OWN");
   assert.equal(knownOption([row("BOOKING_PAGE", "Booking page", new Date())], wanted), undefined);
   assert.equal(knownOption([], wanted), undefined);
+  const renamed = row("BOOKING_PAGE", "Website", new Date());
+  assert.equal(knownOption([renamed, row("WEB", "website")], wanted), "WEB", "two active options cannot share a name, so the archived one cannot come back");
+  assert.equal(knownOption([renamed, row("WEB", "Web")], wanted), undefined, "its name is free: it is restored");
 });
 
 test("TC-CAL-004 a booked meeting starts rules for the lead or contact it is about", () => {
