@@ -99,7 +99,7 @@ test("TC-OPS-014 modules, feature flags and who can use a feature", async (t) =>
     }
     assert.ok(mapped.size > 120, `${mapped.size} routes belong to a module`);
     assert.deepEqual([...core].sort(), [
-      "AuditController", "BillingController", "CustomFieldsController", "DepartmentsController", "ExportsController", "IntegrationsController", "InvitationsController", "MemberAnnouncementsController", "MemberSupportController", "NotificationsController", "OptionSetsController",
+      "AuditController", "BillingController", "CustomFieldsController", "DepartmentsController", "ExportsController", "IntegrationsController", "InvitationsController", "MemberAccessController", "MemberAnnouncementsController", "MemberSupportController", "NotificationsController", "OptionSetsController",
       "ReassignmentsController", "RolesController", "SharesController", "SignalsController", "TagsController", "TeamsController", "TenancyController",
     ]);
   });
@@ -162,7 +162,7 @@ test("TC-OPS-014 modules, feature flags and who can use a feature", async (t) =>
     refused(await ask(olga, "GET", `${W}/reports/dashboard`, north.id), 404, "NOT_FOUND");
     good(await ask(olga, "GET", `${W}/contacts`, north.id));
     const told = await me(north.id);
-    assert.deepEqual(told.modules, ["contacts", "deals", "activities", "customization", "imports", "files", "conversations", "sales_operations", "api"]);
+    assert.deepEqual(told.modules, ["contacts", "deals", "activities", "customization", "imports", "files", "conversations", "sales_operations", "api", "calendar", "support"]);
     assert.equal(told.permissions.some((permission) => permission.startsWith("leads.")), false);
     const found = await ask(olga, "POST", `${W}/search`, north.id, { body: { q: "Lena" } });
     assert.equal(JSON.stringify(good(found)).includes("Lena"), false, "search does not show it either");
@@ -200,8 +200,8 @@ test("TC-OPS-014 modules, feature flags and who can use a feature", async (t) =>
     assert.deepEqual(listed.map(({ key }) => key), [...moduleKeys]);
     const contacts = listed.find(({ key }) => key === "contacts");
     assert.deepEqual([contacts.businesses, contacts.plans.map(({ code }) => code), contacts.requires, contacts.built], [2, ["basic", "all"], [], true]);
-    assert.deepEqual([listed.find(({ key }) => key === "files").businesses, listed.find(({ key }) => key === "calendar").availability], [1, "PLANNED"]);
-    refused(await setModule("calendar", "BETA"), 409, "MODULE_NOT_BUILT");
+    assert.deepEqual([listed.find(({ key }) => key === "files").businesses, listed.find(({ key }) => key === "whatsapp").availability], [1, "PLANNED"]);
+    refused(await setModule("whatsapp", "BETA"), 409, "MODULE_NOT_BUILT");
     refused(await setModule("files", "GENERAL"), 409, "NOTHING_CHANGED");
     refused(await setModule("files", "BETA", { version: 7 }), 409, "VERSION_CONFLICT");
     refused(await setModule("files", "BETA", {}, viewer), 403, "OPERATOR_FORBIDDEN");

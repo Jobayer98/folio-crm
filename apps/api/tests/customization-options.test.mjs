@@ -95,7 +95,7 @@ test("TC-CFG-001 pick lists", async (t) => {
     ]);
     // Reading again does not seed twice.
     await list(manager, "");
-    assert.equal(Number((await admin.query("select count(*) from option_sets where workspace_id = $1", [ws.id])).rows[0].count), 2);
+    assert.equal(Number((await admin.query("select count(*) from option_sets where workspace_id = $1", [ws.id])).rows[0].count), 3);
     const filtered = await list(rep, "?purpose=LIFECYCLE_STAGE");
     assert.deepEqual(filtered.body.data.map((set) => set.purpose), ["LIFECYCLE_STAGE"]);
     assert.equal((await list(rep, "?purpose=NOPE")).status, 400);

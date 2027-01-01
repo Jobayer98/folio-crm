@@ -132,7 +132,7 @@ test("TC-ACQ-011 the Lead sources report in Chromium", async (t) => {
     await page.goto(base);
     await page.getByRole("tab", { name: "Lead sources", selected: true }).waitFor();
     assert.ok(limited);
-    assert.equal(await page.getByRole("tab").count(), 1);
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Lead sources", "Team"], "the two reports a reader of leads may open");
     await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Reports" }).waitFor();
     await page.unroute(membership);
   });
