@@ -6,6 +6,7 @@ export const contactList: ListShape = {
   search: "Search name or email",
   filters: ["Any owner", "Any company", "Any stage"],
   table: {
+    foot: "pages",
     columns: [
       { label: "Name", cell: "titleAndDetail", sorted: "asc" },
       { label: "Email", className: "hidden lg:table-cell" },

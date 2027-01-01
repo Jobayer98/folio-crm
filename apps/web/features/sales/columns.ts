@@ -6,6 +6,7 @@ export const dealList: ListShape = {
   search: "Search deal titles",
   filters: ["Any stage", "Any state", "Any owner"],
   table: {
+    foot: "pages",
     columns: [
       { label: "Deal", cell: "titleAndDetail" },
       { label: "Amount", cell: "amount" },

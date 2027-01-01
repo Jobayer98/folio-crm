@@ -22,12 +22,13 @@ import type { Ticket } from "./api";
 import { usePlaceChoices } from "./choices";
 import { defaultFilters, readFilters, type TicketFilters, ticketViews, viewFilters, viewOf, writeFilters } from "./filters";
 import { emptyView, priorityOptions, requesterName, statusOptions, ticketPriority, ticketsDescription, ticketStatus, viewLabel } from "./labels";
+import { unlistedMember, unlistedTeam } from "./place-words";
 import { useTicketList, useTicketSignal } from "./queries";
 import { TargetBadge } from "./ticket-targets";
 import { TicketFormDialog } from "./ticket-form";
 
 const table: TableShape = {
-  pageSize: false,
+  foot: "count",
   columns: [
     { label: "Ticket", cell: "titleAndDetail" },
     { label: "Status", cell: "badge" },
@@ -299,8 +300,9 @@ export function TicketsList() {
 /** Whose tickets, and of which team. A member or team the lists don't know, such as in an old link, stays chosen. */
 function PlaceFilters({ workspaceId, filters, onChange }: { workspaceId: string; filters: TicketFilters; onChange: (next: Partial<TicketFilters>) => void }) {
   const places = usePlaceChoices(workspaceId);
+  const loading = !places.ready && !places.failed;
   const teams = [{ value: "mine", label: "My teams" }, ...places.teams];
-  if (filters.team && !teams.some(({ value }) => value === filters.team)) teams.push({ value: filters.team, label: "Another team" });
+  if (filters.team && !teams.some(({ value }) => value === filters.team)) teams.push({ value: filters.team, label: unlistedTeam(loading) });
   return (
     <>
       <ComboboxField
@@ -309,7 +311,7 @@ function PlaceFilters({ workspaceId, filters, onChange }: { workspaceId: string;
         hideLabel
         className="min-w-0 md:w-48"
         value={filters.assignee}
-        selectedLabel={filters.assignee ? "Another member" : undefined}
+        selectedLabel={unlistedMember(filters.assignee, places.me, loading)}
         onChange={(assignee) => onChange({ assignee })}
         options={[...assigneeWords, ...places.assignees.filter(({ value }) => value !== places.me)]}
         searchPlaceholder="Search members"
