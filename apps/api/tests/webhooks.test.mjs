@@ -194,7 +194,7 @@ function sourcesOn(script, events = ["lead.created", "lead.converted", "contact.
   return { sources, handlers, queued };
 }
 
-test("TC-INT-013 AC-INT-028 the public API's records give seven events, read as the whole workspace and nothing more", async () => {
+test("TC-INT-013 AC-INT-028 the public API's records and tickets give eight events, read as the whole workspace and nothing more", async () => {
   const registered = [];
   const seen = [];
   const reads = (result) => ({
@@ -220,6 +220,7 @@ test("TC-INT-013 AC-INT-028 the public API's records give seven events, read as 
     ["deal.stage-changed", "sales.deal-stage-changed", "dealId"],
     ["deal.won", "sales.deal-won", "dealId"],
     ["deal.lost", "sales.deal-lost", "dealId"],
+    ["ticket.created", "support.ticket-created", "ticketId"],
   ]);
   const won = registered.find((source) => source.event === "deal.won");
   const shown = await won.read(workspace, hook, record);
