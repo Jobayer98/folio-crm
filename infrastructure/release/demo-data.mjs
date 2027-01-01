@@ -11,7 +11,8 @@
 //
 // Every person, company, address and phone number is invented. Email addresses use the reserved .example domain and
 // phone numbers the UK range set aside for drama (020 7946 0xxx), so nothing reaches a real person.
-// Runs once per Owner: when the demo workspace exists it only adds the meetings and tickets that it lacks.
+// Runs once per Owner: when the demo workspace exists it only adds the meetings, tickets, segments and consents
+// that it lacks.
 import { randomUUID } from "node:crypto";
 
 const env = (name, fallback) => {
@@ -230,6 +231,25 @@ const TICKETS = [
   ["Booking page shows the wrong prices", "HIGH", []],
   ["Domain renewal: what do we need to do?", "LOW", ["PENDING"]],
 ];
+// Saved groups of people; the conditions are those of the form on the Segments page.
+const SEGMENTS = [
+  ["Decision makers", "CONTACT", "or", [["jobTitle", "contains", "Owner"], ["jobTitle", "contains", "Director"], ["jobTitle", "contains", "Partner"], ["jobTitle", "contains", "Founder"]]],
+  ["Marketing contacts", "CONTACT", "or", [["jobTitle", "contains", "Marketing"], ["jobTitle", "contains", "Creative"]]],
+  ["Open leads from the website and referrals", "LEAD", "and", [["source", "in", ["WEBSITE", "REFERRAL"]], ["status", "in", ["NEW", "CONTACTED", "QUALIFIED"]]]],
+];
+// Who said what about messages, by last name; several answers on a channel leave a history.
+const CONSENTS = [
+  ["Okafor", "EMAIL", ["SUBSCRIBED"]],
+  ["Okafor", "WHATSAPP", ["UNSUBSCRIBED"]],
+  ["Marchetti", "EMAIL", ["SUBSCRIBED"]],
+  ["Adeyemi", "EMAIL", ["SUBSCRIBED", "UNSUBSCRIBED"]],
+  ["Haddad", "EMAIL", ["SUBSCRIBED"]],
+  ["Haddad", "WHATSAPP", ["SUBSCRIBED"]],
+  ["Grant", "EMAIL", ["UNSUBSCRIBED"]],
+  ["Pemberton", "EMAIL", ["SUBSCRIBED"]],
+  ["Doyle", "EMAIL", ["UNSUBSCRIBED", "SUBSCRIBED"]],
+  ["Lin", "WHATSAPP", ["SUBSCRIBED"]],
+];
 // Targets in working minutes, long enough that the daily refresh of the dates keeps most tickets in time.
 const TARGETS = [["URGENT", 960, 2400], ["HIGH", 960, 2880], ["NORMAL", 1440, 3840], ["LOW", 2400, 4800]];
 const DESCRIPTIONS = [
@@ -248,7 +268,7 @@ async function main() {
   const loaded = existing.find((w) => w.name === WORKSPACE);
   if (loaded) {
     console.log(`"${WORKSPACE}" already exists for ${OWNER.email}.`);
-    await addMeetingsAndTickets(owner, `/api/v1/workspaces/${loaded.id}`);
+    await addLaterParts(owner, `/api/v1/workspaces/${loaded.id}`);
     return;
   }
 
@@ -476,7 +496,7 @@ async function main() {
     taskCount += 1;
   }
   console.log(`${taskCount} tasks.`);
-  await addMeetingsAndTickets(owner, ws);
+  await addLaterParts(owner, ws);
 
   console.log("");
   console.log(`Done. Sign in at ${ORIGIN} as ${OWNER.email} and open "${WORKSPACE}".`);
@@ -484,7 +504,7 @@ async function main() {
 }
 
 /** Adds what is missing. A plan without these parts answers 403 or 404: the demo then does without. */
-async function addMeetingsAndTickets(owner, ws) {
+async function addLaterParts(owner, ws) {
   const open = async (path) => {
     try {
       return await owner.get(path);
@@ -535,6 +555,26 @@ async function addMeetingsAndTickets(owner, ws) {
     }
     console.log(`${TICKETS.length} tickets.`);
   }
+
+  const segments = await open(`${ws}/segments`);
+  if (segments === null) console.log("The plan has no marketing: no segments.");
+  else if (segments.length > 0) console.log("Segments are there already.");
+  else {
+    for (const [name, entity, op, conditions] of SEGMENTS) {
+      await owner.post(`${ws}/segments`, { name, entity, filter: { op, children: conditions.map(([field, operator, value]) => ({ field, operator, value })) } });
+    }
+    console.log(`${SEGMENTS.length} segments.`);
+  }
+
+  let answers = 0;
+  for (const [lastName, channel, statuses] of CONSENTS) {
+    const contact = contacts.find((c) => c.lastName === lastName);
+    const consent = contact && (await open(`${ws}/contacts/${contact.id}/consent`));
+    if (!consent || consent.channels.find((c) => c.channel === channel).version > 0) continue;
+    for (const [expectedVersion, status] of statuses.entries()) await owner.patch(`${ws}/contacts/${contact.id}/consent`, { changes: [{ channel, status, expectedVersion }] });
+    answers += 1;
+  }
+  console.log(answers > 0 ? `${answers} consents.` : "Consents are there already.");
 }
 
 /** The invitation link's secret, read from the email the mail catcher received. */
