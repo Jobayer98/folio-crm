@@ -114,6 +114,7 @@ test("loading states: navigation, initial load, mutations and background refresh
     await loading("Loading leads").waitFor({ state: "attached" });
     assert.ok(await page.locator('[aria-busy="true"]').count(), "the skeleton region is busy");
     assert.equal(await page.getByText("No leads yet").count(), 0);
+    assert.equal(await page.getByText("Rows per page").count(), 1, "the list has pages, and so does its loading view");
     await snap("loading-list-skeleton-1440");
     held.open();
     await page.getByRole("link", { name: "Jordan Price" }).waitFor();
@@ -190,6 +191,73 @@ test("loading states: navigation, initial load, mutations and background refresh
     routes.open();
     routes = null;
     await page.getByRole("heading", { name: "Members" }).waitFor();
+  });
+
+  // Each with the request that fills its table. None of these tables has pages.
+  const plainTables = [
+    ["settings/integrations", "integrations/connections", "Loading integrations"],
+    ["settings/integrations", "capture-forms", "Loading forms"],
+    ["settings/automation", "automation-rules", "Loading rules"],
+    ["settings/automation?tab=routing", "routing-rules", "Loading lead routing"],
+    ["settings/automation?tab=runs", "automation-runs", "Loading the run history"],
+    ["settings/inboxes", "inboxes", "Loading inboxes"],
+    ["settings/inboxes", "message-templates", "Loading templates"],
+    ["settings/scoring", "scoring-model", "Loading the scoring rules"],
+    ["settings/api-keys", "api-keys", "Loading API keys"],
+    ["settings/webhooks", "webhooks", "Loading webhooks"],
+    ["mailbox", "channel-accounts", "Loading your mailbox"],
+  ];
+  for (const [path, request, label] of plainTables) {
+    await t.test(`a table without pages does not promise them while it loads: ${label}`, async (t) => {
+      const held = gate();
+      const requested = (url) => new RegExp(`/workspaces/[0-9a-f-]+/${request}$`).test(url.pathname);
+      t.after(async () => {
+        held.open();
+        await page.unroute(requested);
+      });
+      await page.route(requested, async (route) => {
+        await held.closed;
+        await route.continue();
+      });
+      await page.goto(`${base}/${path}`);
+      const region = page.locator('[aria-busy="true"]').filter({ has: loading(label) });
+      await region.locator("table").first().waitFor();
+      await snap(`loading-${label.replaceAll(" ", "-").toLowerCase()}-1440`);
+      assert.equal(await region.getByText("Rows per page").count(), 0);
+    });
+  }
+
+  await t.test("on a phone the tabs of a page stay in one row, with the chosen one in sight", async (t) => {
+    t.after(() => page.setViewportSize({ width: 1440, height: 900 }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const row = page.locator('main [role="tablist"]');
+    const chosen = row.locator('[aria-selected="true"]');
+    const lines = () => row.getByRole("tab").evaluateAll((tabs) => new Set(tabs.map((tab) => tab.getBoundingClientRect().top)).size);
+    const inSight = () =>
+      row.evaluate((node) => {
+        const [outer, inner] = [node, node.querySelector('[aria-selected="true"]')].map((one) => one.getBoundingClientRect());
+        // The browser scrolls by whole pixels, and the tabs are not whole pixels wide.
+        return inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      });
+    for (const [path, first, last] of [["calendar", "Calendar", "Booking pages"], ["reports", "Funnel", "Support"]]) {
+      await page.goto(`${base}/${path}`);
+      await row.getByRole("tab", { name: first, exact: true }).waitFor();
+      await snap(`tabs-${path}-first-390`);
+      assert.equal(await lines(), 1, `${path}: one row`);
+      assert.ok(await inSight(), `${path}: the first tab is in sight`);
+      // The tabs go round: the last one is before the first.
+      await chosen.focus();
+      await page.keyboard.press("ArrowLeft");
+      await row.getByRole("tab", { name: last, selected: true }).waitFor();
+      await snap(`tabs-${path}-last-390`);
+      assert.ok(await inSight(), `${path}: the last tab is in sight once chosen`);
+      assert.equal(await lines(), 1);
+      assert.ok((await overflow()) <= 0, `${path}: the page itself does not scroll sideways`);
+      // A link to that tab shows it too.
+      await page.reload();
+      await row.getByRole("tab", { name: last, selected: true }).waitFor();
+      assert.ok(await inSight(), `${path}: the last tab is in sight when the page opens on it`);
+    }
   });
 
   await t.test("a pending action disables at once, sends once, keeps typed input and recovers on failure", async (t) => {

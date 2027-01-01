@@ -1,6 +1,7 @@
 "use client";
-import type { KeyboardEvent } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { cn } from "../../lib/cn";
+import { scrollToShow } from "../../lib/scroll-to-show";
 
 export interface TabItem<T extends string> {
   id: T;
@@ -10,8 +11,8 @@ export interface TabItem<T extends string> {
 }
 
 /**
- * WAI-ARIA tabs: arrow keys move between them. The panels are the caller's: each needs `role="tabpanel"`, the ID
- * `{idPrefix}-panel-{id}` and `aria-labelledby="{idPrefix}-tab-{id}"`.
+ * WAI-ARIA tabs: arrow keys move between them. They stay in one row, which scrolls sideways where it does not fit.
+ * The panels are the caller's: each needs `role="tabpanel"`, the ID `{idPrefix}-panel-{id}` and `aria-labelledby="{idPrefix}-tab-{id}"`.
  */
 export function Tabs<T extends string>({
   idPrefix,
@@ -26,6 +27,15 @@ export function Tabs<T extends string>({
   value: T;
   onChange: (tab: T) => void;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  const shown = tabs.length;
+  // Not `scrollIntoView`, which would also scroll the page down to tabs further below.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run again when the tabs change.
+  useLayoutEffect(() => {
+    const tab = document.getElementById(`${idPrefix}-tab-${value}`);
+    if (!row.current || !tab) return;
+    row.current.scrollLeft = scrollToShow({ scrolled: row.current.scrollLeft, width: row.current.clientWidth }, { start: tab.offsetLeft, width: tab.offsetWidth });
+  }, [idPrefix, value, shown]);
   const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (step === 0) return;
@@ -36,7 +46,13 @@ export function Tabs<T extends string>({
     document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-b border-border-subtle">
+    <div
+      ref={row}
+      role="tablist"
+      aria-label={label}
+      // The line is a shadow inside: a row that scrolls would cut off a tab that lies over its border.
+      className="tab-row relative flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border-subtle)] [scrollbar-width:none]"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -49,7 +65,7 @@ export function Tabs<T extends string>({
           onKeyDown={onKey}
           onClick={() => onChange(tab.id)}
           className={cn(
-            "-mb-px h-10 cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-3 font-sans text-sm font-medium text-ink-muted hover:text-ink",
+            "h-10 shrink-0 cursor-pointer whitespace-nowrap focus-visible:-outline-offset-2 border-0 border-b-2 border-transparent bg-transparent px-3 font-sans text-sm font-medium text-ink-muted hover:text-ink",
             value === tab.id && "border-action text-ink",
           )}
         >

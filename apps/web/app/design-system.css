@@ -187,6 +187,19 @@ a:active { color: var(--action-active); }
 /* A label with an end-aligned action on the same row ("Forgot password?"). */
 .field-label-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); }
 .field-label-row a { font-size: var(--text-small); font-weight: var(--weight-label); }
+/*
+ * A row that scrolls sideways darkens at an edge with more behind it, since a phone may cut it exactly between two tabs.
+ * The covers scroll with the tabs and hide the shade at both ends.
+ */
+.tab-row {
+  --shade: color-mix(in srgb, var(--ink) 18%, transparent);
+  background:
+    linear-gradient(to right, var(--surface) 50%, transparent) 0 0 / 2rem 100% local,
+    linear-gradient(to left, var(--surface) 50%, transparent) 100% 0 / 2rem 100% local,
+    linear-gradient(to right, var(--shade), transparent) 0 0 / 0.75rem 100% scroll,
+    linear-gradient(to left, var(--shade), transparent) 100% 0 / 0.75rem 100% scroll;
+  background-repeat: no-repeat;
+}
 /* Every required field's label carries a red asterisk. CSS-generated with empty alternative text, so the
    label's accessible name stays "Email", not "Email *"; the input's `required` state is announced instead. */
 .label-required::after { content: "*" / ""; color: var(--danger); margin-inline-start: 0.125rem; }
