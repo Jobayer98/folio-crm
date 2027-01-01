@@ -123,14 +123,16 @@ export function startClocks(state: ClockState, rules: ClockRules): Clocks {
 
 /**
  * What a change of a ticket does to its clocks. Another priority brings its own target, except for a first response
- * already given. A target that had passed stays missed, whatever the change; `missed` names those nobody recorded yet.
+ * already given and a ticket already solved: what is done is judged by what was promised. A target that had passed stays
+ * missed, whatever the change; `missed` names those nobody recorded yet.
  */
 export function moveClocks(clocks: Clocks, before: ClockState, after: ClockState, rules: ClockRules): { clocks: Clocks; missed: TicketTarget[] } {
   const missed: TicketTarget[] = [];
+  const solved = after.status === "RESOLVED" || after.status === "CLOSED";
   const move = (target: TicketTarget): Clock => {
     let clock = clocks[target];
     const running = runs(target, after);
-    const retargeted = before.priority !== after.priority && !(target === "FIRST_RESPONSE" && before.answered);
+    const retargeted = before.priority !== after.priority && !solved && !(target === "FIRST_RESPONSE" && before.answered);
     if (running === Boolean(clock.runningSince) && !retargeted) return clock;
     if (!clock.breachedAt && clock.dueAt && clock.dueAt <= rules.now) {
       clock = { ...clock, breachedAt: clock.dueAt };
@@ -142,7 +144,14 @@ export function moveClocks(clocks: Clocks, before: ClockState, after: ClockState
     } else if (running && !clock.runningSince) {
       clock = { ...clock, runningSince: rules.now };
     }
-    if (retargeted) clock = { ...clock, targetMinutes: targetFor(rules, after.priority, target) };
+    if (retargeted) {
+      clock = { ...clock, targetMinutes: targetFor(rules, after.priority, target) };
+      // A resting clock has no due time, so no round would find that it has already used more than the new target.
+      if (!running && !clock.breachedAt && clock.targetMinutes !== null && clock.usedSeconds >= clock.targetMinutes * 60) {
+        clock = { ...clock, breachedAt: rules.now };
+        missed.push(target);
+      }
+    }
     return scheduled(clock, rules.calendar);
   };
   return { clocks: { FIRST_RESPONSE: move("FIRST_RESPONSE"), RESOLUTION: move("RESOLUTION") }, missed };

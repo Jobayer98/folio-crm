@@ -158,6 +158,31 @@ test("TC-SUP-001 another priority brings its own targets, counted from the start
   assert.deepEqual([none.RESOLUTION.targetMinutes, none.RESOLUTION.dueAt, nextAlert(none)], [null, null, null], "a priority without a target");
 });
 
+test("AC-SUP-007 a paused ticket that has used more than its new priority allows is missed, also once it is solved", () => {
+  const answered = { ...open, answered: true };
+  const waiting = { ...answered, status: "PENDING" };
+  const pausedAt = (time) => moveClocks(started("10:00", answered), answered, waiting, rules(time)).clocks;
+  const urgent = { ...waiting, priority: "URGENT" };
+  const late = moveClocks(pausedAt("13:00"), waiting, urgent, rules("14:00"));
+  assert.deepEqual([late.missed, iso(late.clocks.RESOLUTION.breachedAt), nextAlert(late.clocks)], [["RESOLUTION"], iso(monday("14:00")), null]);
+  const solved = moveClocks(late.clocks, urgent, { ...urgent, status: "RESOLVED" }, rules("15:00"));
+  assert.deepEqual([solved.missed, iso(solved.clocks.RESOLUTION.breachedAt)], [[], iso(monday("14:00"))], "recorded once");
+  assert.deepEqual(moveClocks(pausedAt("12:00"), waiting, urgent, rules("14:00")).missed, ["RESOLUTION"], "exactly used up");
+  const inTime = moveClocks(pausedAt("11:59"), waiting, urgent, rules("14:00"));
+  assert.deepEqual([inTime.missed, inTime.clocks.RESOLUTION.breachedAt, inTime.clocks.RESOLUTION.targetMinutes], [[], null, 120]);
+  assert.deepEqual(moveClocks(pausedAt("13:00"), waiting, { ...waiting, priority: "HIGH" }, rules("14:00")).missed, [], "a priority without a target");
+});
+
+test("TC-SUP-001 a solved ticket keeps the target it was solved under", () => {
+  const answered = { ...open, answered: true };
+  const urgent = { ...answered, status: "RESOLVED", priority: "URGENT" };
+  const together = moveClocks(started("10:00", answered), answered, urgent, rules("13:00"));
+  assert.deepEqual([together.clocks.RESOLUTION.targetMinutes, together.clocks.RESOLUTION.usedSeconds, together.missed], [240, 3 * H, []], "solved and raised in one change");
+  const resolved = { ...answered, status: "RESOLVED" };
+  const solved = moveClocks(started("10:00", answered), answered, resolved, rules("13:00")).clocks;
+  assert.deepEqual(moveClocks(solved, resolved, urgent, rules("14:00")), { clocks: solved, missed: [] }, "raised afterwards");
+});
+
 test("TC-SUP-001 a change that touches no clock leaves them as they are", () => {
   const clocks = started();
   const same = moveClocks(clocks, open, { ...open }, rules("12:00"));
