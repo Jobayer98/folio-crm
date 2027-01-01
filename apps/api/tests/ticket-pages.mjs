@@ -20,7 +20,7 @@ const unavailable = (requestId) => ({
  * The web app in Chromium for the application of `startTickets`, and the steps its screens are worked with. Everything a
  * person does goes through the keyboard; each step waits for the focus before a key is pressed.
  */
-export async function ticketPages({ base, ws, cleanup }) {
+export async function ticketPages({ base, ws, cleanup }, name = "tickets") {
   const web = await startWeb(new URL(base).port);
   cleanup.push(() => web.close());
   process.env.WEB_ORIGIN = web.origin;
@@ -37,8 +37,8 @@ export async function ticketPages({ base, ws, cleanup }) {
     return page;
   };
   const at = (path) => `${web.origin}/w/${ws.id}${path}`;
-  const snap = async (page, name, options = { fullPage: true }) => {
-    if (shots) await page.screenshot({ path: join(shots, `tickets-${name}.png`), ...options });
+  const snap = async (page, picture, options = { fullPage: true }) => {
+    if (shots) await page.screenshot({ path: join(shots, `${name}-${picture}.png`), ...options });
   };
   /** Neither the page nor an open dialog is wider than what holds it. */
   const fits = async (page) => {
