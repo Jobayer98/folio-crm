@@ -84,6 +84,7 @@ const expected = {
   "inboxes.manage": ownerAdmin,
   "templates.manage": notRep,
   "consent.write": all,
+  "segments.manage": notRep,
   "billing.read": ownerAdmin,
   "billing.manage": ["OWNER"],
   "products.manage": ownerAdmin,

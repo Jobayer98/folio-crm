@@ -1,5 +1,5 @@
 /** Every module that is built, as the plan file sells them. */
-export const BUILT_MODULES = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "support"];
+export const BUILT_MODULES = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "marketing", "support"];
 
 /** A plan on offer with one published version, written past the application. */
 export async function sellPlan(admin, { code, name, interval = "MONTH", price, yearly = null, currency = "EUR", entitlements = {}, sample = false, isDefault = false, trialDays = null, modules = BUILT_MODULES }) {

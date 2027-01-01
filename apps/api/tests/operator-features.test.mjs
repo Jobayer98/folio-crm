@@ -162,7 +162,7 @@ test("TC-OPS-014 modules, feature flags and who can use a feature", async (t) =>
     refused(await ask(olga, "GET", `${W}/reports/dashboard`, north.id), 404, "NOT_FOUND");
     good(await ask(olga, "GET", `${W}/contacts`, north.id));
     const told = await me(north.id);
-    assert.deepEqual(told.modules, ["contacts", "deals", "activities", "customization", "imports", "files", "conversations", "sales_operations", "api", "calendar", "support"]);
+    assert.deepEqual(told.modules, ["contacts", "deals", "activities", "customization", "imports", "files", "conversations", "sales_operations", "api", "calendar", "marketing", "support"]);
     assert.equal(told.permissions.some((permission) => permission.startsWith("leads.")), false);
     const found = await ask(olga, "POST", `${W}/search`, north.id, { body: { q: "Lena" } });
     assert.equal(JSON.stringify(good(found)).includes("Lena"), false, "search does not show it either");
