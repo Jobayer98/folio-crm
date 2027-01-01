@@ -465,8 +465,8 @@ An Admin gives Folio a web address and picks events ("lead created", "deal won")
 
 | Topic | Rule |
 |---|---|
-| Events offered | A server offers the events whose module it has (`availableEvents`); any other is 400. `ticket.created`, `meeting.booked` and `invoice.paid` wait for their modules, which register them through `WebhookSources` |
-| Message | `{"id", "type", "occurredAt", "data"}`. `id` is the event's, the same at every attempt: delivery is at least once, and a receiver drops repeats by it. `data` is the record as it is when sent, or `null` when it is gone. Deals have no public v1 shape yet; the webhook's is `publicDeal` |
+| Events offered | A server offers the events whose module it has (`availableEvents`); any other is 400. `invoice.paid` waits for its module. Events are registered through `WebhookSources` |
+| Message | `{"id", "type", "occurredAt", "data"}`. `id` is the event's, the same at every attempt: delivery is at least once, and a receiver drops repeats by it. `data` is the record as it is when sent, or `null` when it is gone. Deals have no public v1 shape yet; the webhook's is `publicDeal`; the same holds for tickets (`publicTicket`) and meetings (`publicMeeting`, without the notes, which hold what a visitor wrote) |
 | Start | A webhook gets events that happen after it was created |
 | Order | An event waits for earlier undelivered events of its record, also those still in the outbox. An outbox event that gave up, or is over a day old, is not waited for |
 | Last retry | After the 12 h retry the next one is at 24 h from the first failure; if it fails, the webhook pauses |

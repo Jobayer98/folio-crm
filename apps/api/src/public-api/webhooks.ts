@@ -1,4 +1,5 @@
 import { HttpException, Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import { Meetings, meetingBookedEvent } from "../calendar/public.js";
 import { Contacts, contactCreatedEvent } from "../customers/public.js";
 import { WebhookSources, type WebhookSource } from "../integrations/public.js";
 import { Leads, leadConvertedEvent, leadCreatedEvent } from "../leads/public.js";
@@ -6,13 +7,13 @@ import { Database, FeatureAccess } from "../platform/public.js";
 import { Deals, dealCreatedEvent, dealLostEvent, dealStageChangedEvent, dealWonEvent } from "../sales/public.js";
 import { Tickets, ticketCreatedEvent } from "../support/public.js";
 import type { DelegatedPrincipal, Permission } from "../tenancy/public.js";
-import { publicContact, publicDeal, publicLead, publicTicket } from "./views.js";
+import { publicContact, publicDeal, publicLead, publicMeeting, publicTicket } from "./views.js";
 
 type RecordType = "lead" | "contact" | "deal";
 /** The company and contacts of a record show only their IDs; the owner's read needs the permissions for them all the same. */
 const reads: readonly Permission[] = ["leads.read", "contacts.read", "companies.read", "deals.read"];
 
-/** The events of leads, contacts, deals and tickets for outbound webhooks, with each record in its public shape (BR-INT-019). */
+/** The events of leads, contacts, deals, tickets and meetings for outbound webhooks, with each record in its public shape (BR-INT-019). */
 @Injectable()
 export class RecordWebhooks implements OnModuleInit {
   constructor(
@@ -23,6 +24,7 @@ export class RecordWebhooks implements OnModuleInit {
     @Inject(Contacts) private readonly contacts: Contacts,
     @Inject(Deals) private readonly deals: Deals,
     @Inject(Tickets) private readonly tickets: Tickets,
+    @Inject(Meetings) private readonly meetings: Meetings,
   ) {}
 
   onModuleInit() {
@@ -46,6 +48,17 @@ export class RecordWebhooks implements OnModuleInit {
         if (!(await this.access.isOpen(workspaceId, "support"))) return null;
         const ticket = await this.tickets.record(workspaceId, recordId);
         return ticket && publicTicket(ticket);
+      },
+    });
+    this.sources.register({
+      event: "meeting.booked",
+      on: meetingBookedEvent,
+      recordType: "meeting",
+      recordKey: "meetingId",
+      read: async (workspaceId, _subscriptionId, recordId) => {
+        if (!(await this.access.isOpen(workspaceId, "calendar"))) return null;
+        const meeting = await this.meetings.record(workspaceId, recordId);
+        return meeting && publicMeeting(meeting);
       },
     });
   }

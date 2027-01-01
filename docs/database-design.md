@@ -25,6 +25,7 @@ Status: Proposed. 4 of 26 tables built (Identity, M02). The rest are added in th
 | Audit | `audit_logs` | Who changed what, when (redacted) | M03 | — |
 | Customers | `companies`, `contacts` | Customer organizations and people | M04 | — |
 | Leads | `leads` | Prospects before conversion | M04 | — |
+| Leads | `lead_assignments` | Who got a lead and when, append-only, for the team report | M30 | — |
 | Sales | `pipelines`, `pipeline_stages` | Configurable sales pipelines and their stages | M05 | — |
 | Sales | `deals`, `deal_contacts` | Opportunities and the contacts on them | M05 | — |
 | Sales | `deal_history` | Append-only deal lifecycle history (create, amount, stage, close, reopen) with snapshots, for history, reports and future historical reporting (D64) | M05 | — |
@@ -45,18 +46,19 @@ There are no custom-field tables or free-form JSON value columns in the MVP.
 | Identity | `users`, `auth_sessions`, `password_reset_tokens`, `email_verification_tokens`, `user_security_events`, `user_mfa`, `mfa_recovery_codes`, `mfa_challenges` |
 | Tenancy | `workspaces`, `workspace_memberships`, `teams`, `team_members`, `invitations` |
 | Customers | `companies`, `contacts` |
-| Leads | `leads` |
+| Leads | `leads`, `lead_assignments` |
 | Sales | `pipelines`, `pipeline_stages`, `deals`, `deal_contacts`, `deal_history` |
 | Engagement | `activities`, `tasks`, `reminders` |
 | Audit | `audit_logs` |
 | Reliability infrastructure | `idempotency_keys`, `outbox_events`, `processed_events`, `event_handler_failures`, `erasure_ledger`, `health_samples`, `health_traffic`, `incidents`, `incident_updates`, `platform_modules`, `feature_flags`, `feature_flag_targets`, `platform_providers`, `system_email_templates`, `system_email_versions` (M34, [Operator console §F](modules/operator-console/specification.md#f-database-design)), `inbound_deliveries` (M12, [Platform §18](modules/platform/specification.md#18-inbound-ledger-b7-req-plt-026)). The command owner defines key scope and result semantics. The producer owns the event contract; the consumer owns the effect |
-| Integrations (MOD-INT, from M13) | `integration_connections`, `integration_credentials`, `integration_account_routes`, `integration_oauth_states`, `integration_sync_runs`, `api_keys` ([specification](modules/integrations/specification.md#f-database-design)) |
+| Integrations (MOD-INT, from M13) | `integration_connections`, `integration_credentials`, `integration_account_routes`, `integration_oauth_states`, `integration_sync_runs`, `api_keys`, `webhook_subscriptions`, `webhook_deliveries` ([specification](modules/integrations/specification.md#f-database-design)) |
 | Acquisition (MOD-ACQ, from M13) | `capture_sources`, `capture_field_mappings`, `lead_submissions`, `capture_forms`, `capture_form_versions` ([specification](modules/acquisition/specification.md#f-database-design)) |
 | Automation (MOD-AUT, from M20) | `automation_rules`, `automation_rule_versions`, `automation_runs`, `automation_run_steps`, `automation_schedule_marks`, `routing_settings`, `routing_rules`, `routing_states` ([specification](modules/automation/specification.md)) |
 | Billing (MOD-BIL, from M24) | `billing_plans`, `billing_plan_versions`, `billing_addons`, `billing_coupons`, `billing_coupon_plans` (no tenant, read-only to the application; written by `folio_operator`, D217, D218), `billing_redemptions`, `subscriptions`, `subscription_addons`, `usage_meters`, `billing_events`, `billing_invoices`, `billing_payments`, `billing_refunds`, `billing_disputes`, `billing_erased_revenue` (no tenant), `subscription_events` ([specification](modules/billing/specification.md#f-database-design)) |
 | Files (MOD-FIL, from M17) | `files` ([specification](modules/files/specification.md#f-database-design)) |
 | Sales operations (MOD-SOP, from M21) | `products`, `quotes`, `quote_lines`, `quote_share_links`, `quote_number_sequences`, `sales_targets` ([specification](modules/sales-operations/specification.md#f-database-design)) |
 | Calendar (MOD-CAL, from M26) | `meetings`, `meeting_attendees`, `availability`, `calendar_links`, `calendar_events`, `busy_blocks`, `booking_addresses`, `booking_pages`, `booking_links` ([specification](modules/calendar/specification.md#f-database-design)) |
+| Support (MOD-SUP, from M28) | `tickets`, `ticket_events`, `sla_policies`, `business_hours` ([specification](modules/support/specification.md)) |
 
 Analytics and Health own no tables. Aggregates, relationships, lifecycles and invariants (`BR-*`) are in the [domain model](architecture/domain-model.md).
 
