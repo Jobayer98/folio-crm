@@ -79,3 +79,5 @@ export { Deals } from "./deals.js";
 export { dealAccess } from "./references.js";
 /** The platform's console counts what a business has, never what it is. */
 export { dealCount } from "./references.js";
+/** Folio's support reads how pipelines are set up, never what is in them, once an Owner allowed it. */
+export { pipelineOutlines, type PipelineOutline } from "./pipelines.js";

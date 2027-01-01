@@ -133,7 +133,7 @@ login:
     tags: [auth]
     operationId: login
     summary: Authenticate a verified account
-    description: Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. Reject query parameters.
+    description: Public global command. Trim and lowercase email (254 bytes maximum) and preserve password whitespace (12 to 128 Unicode code points). Verified accounts only. Each success starts a new family with 15-minute access and 30-day absolute refresh cookies. Limit 10 attempts per account and IP per 15 minutes. With two-step sign-in on, the right password answers 202 with a challenge for verifyMfaChallenge and sets no session cookie. Reject query parameters.
     security:
       - csrfCookie: []
     parameters:
@@ -157,6 +157,14 @@ login:
         content:
           application/json:
             schema: {$ref: "./schemas.yaml#/IdentityResponse"}
+      "202":
+        description: The password is right and a code is needed. No session yet.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MfaChallengeResponse"}
       "400":
         $ref: "../../shared/responses.yaml#/AuthBadRequest"
       "401":
@@ -376,6 +384,233 @@ resetPassword:
         $ref: "../../shared/responses.yaml#/AuthBadRequest"
       "403":
         $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+mfa:
+  get:
+    tags: [auth]
+    operationId: getMfaStatus
+    summary: Read whether two-step sign-in is on
+    description: "Read of the signed-in account. Says how many recovery codes are left, never the codes or the key. Reject query parameters."
+    security:
+      - accessCookie: []
+    responses:
+      "200":
+        description: The state of two-step sign-in.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MfaStatusResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+mfaSetup:
+  post:
+    tags: [auth]
+    operationId: startMfaSetup
+    summary: Make a key for an authenticator app
+    description: "Makes a new key and replaces one that was not confirmed. Two-step sign-in stays off until confirmMfaSetup. 409 MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters."
+    security:
+      - accessCookie: []
+        csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SessionCommand"}
+          example: {}
+    responses:
+      "200":
+        description: The key, shown only in this answer.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MfaSetupResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/AuthMfaConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+mfaConfirm:
+  post:
+    tags: [auth]
+    operationId: confirmMfaSetup
+    summary: Turn two-step sign-in on with a first code
+    description: "Accepts a current code of the new key, turns two-step sign-in on and answers 10 recovery codes, which are never shown again. A wrong code is 403 INVALID_CODE. 409 MFA_NOT_STARTED without a key, MFA_ALREADY_ON when it is on. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters."
+    security:
+      - accessCookie: []
+        csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/MfaCodeInput"}
+          example: {code: "123456"}
+    responses:
+      "200":
+        description: Two-step sign-in is on.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MfaRecoveryCodesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/AuthMfaConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+mfaChallenge:
+  post:
+    tags: [auth]
+    operationId: verifyMfaChallenge
+    summary: Finish a sign-in with a code
+    description: "Public global command, the second step after login answered 202. Send exactly one of code and recoveryCode. Success starts a session like login. A wrong code is 401 INVALID_CODE with details.attemptsLeft; the fifth ends the challenge. An unknown, expired or ended challenge is 401 MFA_CHALLENGE_OVER, and signing in starts again with the password. Wrong codes count as failed sign-ins. A recovery code works once, and its use is told to the account by email. Shares the limits of login. Requires configured Origin and CSRF proof. Reject query parameters."
+    security:
+      - csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/VerifyMfaChallengeInput"}
+          example: {challengeToken: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", code: "123456"}
+    responses:
+      "200":
+        description: Signed in.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          Set-Cookie:
+            description: HttpOnly SameSite=Lax access and refresh cookies. Secure on HTTPS. Logout expires both.
+            schema: {type: string}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/IdentityResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+mfaDisable:
+  post:
+    tags: [auth]
+    operationId: disableMfa
+    summary: Turn two-step sign-in off
+    description: "Needs a current code from the authenticator; anything else is 403 INVALID_CODE. Removes the key and the recovery codes and ends every other session of the account. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters."
+    security:
+      - accessCookie: []
+        csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/MfaCodeInput"}
+          example: {code: "123456"}
+    responses:
+      "204":
+        description: Two-step sign-in is off. Empty response body.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/AuthMfaConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/AuthRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/AuthUnavailable"
+mfaRecoveryCodes:
+  post:
+    tags: [auth]
+    operationId: regenerateRecoveryCodes
+    summary: Replace the recovery codes
+    description: "Needs a current code from the authenticator; anything else is 403 INVALID_CODE. The earlier recovery codes stop working and every other session of the account ends. 409 MFA_NOT_ON when it is off. Changes the signed-in account only. The demo account gets 403 DEMO_READ_ONLY (BR-IDN-012). Requires configured Origin and CSRF proof. Limit 10 of these commands per account per 15 minutes. JSON only, no query parameters."
+    security:
+      - accessCookie: []
+        csrfCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/MfaCodeInput"}
+          example: {code: "123456"}
+    responses:
+      "200":
+        description: The new codes, shown only in this answer.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/MfaRecoveryCodesResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/AuthBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/AuthUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/AuthForbidden"
+      "409":
+        $ref: "../../shared/responses.yaml#/AuthMfaConflict"
       "413":
         $ref: "../../shared/responses.yaml#/AuthPayloadTooLarge"
       "429":

@@ -381,6 +381,16 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorTicketReplies"
   "/api/v1/operator/tickets/{ticketId}/notes":
     $ref: "./modules/operator-console/paths.yaml#/operatorTicketNotes"
+  "/api/v1/operator/access-requests":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessRequests"
+  "/api/v1/operator/access-requests/{accessRequestId}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessRequest"
+  "/api/v1/operator/access-requests/{accessRequestId}/withdraw":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessWithdrawal"
+  "/api/v1/operator/access-requests/{accessRequestId}/end":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessEnd"
+  "/api/v1/operator/access-requests/{accessRequestId}/views":
+    $ref: "./modules/operator-console/paths.yaml#/operatorAccessViews"
   "/api/v1/operator/webhook-deliveries":
     $ref: "./modules/operator-console/paths.yaml#/webhookDeliveries"
   "/api/v1/operator/webhook-deliveries/export":
@@ -415,10 +425,24 @@ paths:
     $ref: "./modules/auth/paths.yaml#/forgotPassword"
   "/api/v1/auth/reset-password":
     $ref: "./modules/auth/paths.yaml#/resetPassword"
+  "/api/v1/auth/mfa":
+    $ref: "./modules/auth/paths.yaml#/mfa"
+  "/api/v1/auth/mfa/setup":
+    $ref: "./modules/auth/paths.yaml#/mfaSetup"
+  "/api/v1/auth/mfa/confirm":
+    $ref: "./modules/auth/paths.yaml#/mfaConfirm"
+  "/api/v1/auth/mfa/challenge":
+    $ref: "./modules/auth/paths.yaml#/mfaChallenge"
+  "/api/v1/auth/mfa/disable":
+    $ref: "./modules/auth/paths.yaml#/mfaDisable"
+  "/api/v1/auth/mfa/recovery-codes":
+    $ref: "./modules/auth/paths.yaml#/mfaRecoveryCodes"
   "/api/v1/workspaces":
     $ref: "./modules/tenancy/paths.yaml#/workspaces"
   "/api/v1/workspaces/{workspaceId}":
     $ref: "./modules/tenancy/paths.yaml#/workspace"
+  "/api/v1/workspaces/{workspaceId}/settings":
+    $ref: "./modules/tenancy/paths.yaml#/workspaceMfaPolicy"
   "/api/v1/workspaces/{workspaceId}/suspension":
     $ref: "./modules/tenancy/paths.yaml#/workspaceSuspension"
   "/api/v1/workspaces/{workspaceId}/erasure":
@@ -757,6 +781,14 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/supportRequestMessages"
   "/api/v1/workspaces/{workspaceId}/support-requests/{supportRequestId}/solve":
     $ref: "./modules/operator-console/paths.yaml#/supportRequestSolution"
+  "/api/v1/workspaces/{workspaceId}/support-access":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccess"
+  "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/approve":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccessApproval"
+  "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/deny":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccessDenial"
+  "/api/v1/workspaces/{workspaceId}/support-access/{accessRequestId}/end":
+    $ref: "./modules/operator-console/paths.yaml#/supportAccessEnd"
   "/api/v1/workspaces/{workspaceId}/channel-accounts":
     $ref: "./modules/communication/paths.yaml#/channelAccounts"
   "/api/v1/workspaces/{workspaceId}/channel-accounts/providers":
@@ -1327,6 +1359,16 @@ components:
       $ref: "./modules/auth/schemas.yaml#/IdentityResponse"
     ForgotPasswordInput: {$ref: "./modules/auth/schemas.yaml#/ForgotPasswordInput"}
     ResetPasswordInput: {$ref: "./modules/auth/schemas.yaml#/ResetPasswordInput"}
+    MfaChallenge: {$ref: "./modules/auth/schemas.yaml#/MfaChallenge"}
+    MfaChallengeResponse: {$ref: "./modules/auth/schemas.yaml#/MfaChallengeResponse"}
+    VerifyMfaChallengeInput: {$ref: "./modules/auth/schemas.yaml#/VerifyMfaChallengeInput"}
+    MfaCodeInput: {$ref: "./modules/auth/schemas.yaml#/MfaCodeInput"}
+    MfaStatus: {$ref: "./modules/auth/schemas.yaml#/MfaStatus"}
+    MfaStatusResponse: {$ref: "./modules/auth/schemas.yaml#/MfaStatusResponse"}
+    MfaSetup: {$ref: "./modules/auth/schemas.yaml#/MfaSetup"}
+    MfaSetupResponse: {$ref: "./modules/auth/schemas.yaml#/MfaSetupResponse"}
+    MfaRecoveryCodes: {$ref: "./modules/auth/schemas.yaml#/MfaRecoveryCodes"}
+    MfaRecoveryCodesResponse: {$ref: "./modules/auth/schemas.yaml#/MfaRecoveryCodesResponse"}
     ApiErrorDetail: {$ref: "./shared/schemas.yaml#/ApiErrorDetail"}
     ApiError: {$ref: "./shared/schemas.yaml#/ApiError"}
     WorkspaceRole: {$ref: "./modules/tenancy/schemas.yaml#/WorkspaceRole"}

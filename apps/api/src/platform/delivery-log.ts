@@ -25,13 +25,15 @@ export interface DeliveryFilter {
   text?: string | undefined;
   /** Workspaces the text also stands for, by their name. */
   namedWorkspaces?: readonly string[];
+  /** Those of one workspace only. */
+  workspaceId?: string | undefined;
   source?: readonly string[] | undefined;
   status?: readonly InboundStatus[] | undefined;
   from?: SQL | undefined;
   to?: SQL | undefined;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const matching = ({ text, namedWorkspaces = [], source, status, from, to }: DeliveryFilter): SQL | undefined =>
+const matching = ({ text, namedWorkspaces = [], workspaceId, source, status, from, to }: DeliveryFilter): SQL | undefined =>
   and(
     text === undefined
       ? undefined
@@ -40,6 +42,7 @@ const matching = ({ text, namedWorkspaces = [], source, status, from, to }: Deli
           uuid.test(text) ? or(eq(deliveries.id, text), eq(deliveries.replayOf, text)) : undefined,
           namedWorkspaces.length ? inArray(deliveries.workspaceId, [...namedWorkspaces]) : undefined,
         ),
+    workspaceId ? eq(deliveries.workspaceId, workspaceId) : undefined,
     source && inArray(deliveries.source, [...source]),
     status && inArray(deliveries.status, [...status]),
     from && gte(deliveries.receivedAt, from),

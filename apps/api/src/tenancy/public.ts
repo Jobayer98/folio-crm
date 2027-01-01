@@ -1,5 +1,7 @@
 // Tenancy's public interface. Other contexts import only from here.
 export { lockCurrency } from "./currency.js";
+/** What Folio's support may read of the settings, the roles and the member list once an Owner allowed it. */
+export { workspaceConfiguration, type WorkspaceConfiguration } from "./configuration.js";
 export { DeliveryAddresses } from "./delivery.js";
 export { workspaceNames, workspacesNamed } from "./names.js";
 export {
@@ -47,6 +49,7 @@ export {
   declaredCommandQuery,
   declaredPermissions,
   partOf,
+  reconfirmActor,
   resolveActor,
   workspaceSuspended,
   worksWhenLocked,

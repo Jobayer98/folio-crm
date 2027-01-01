@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { HttpException, Inject, Injectable } from "@nestjs/common";
-import { authSessions, emailVerificationTokens as tokens, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
+import { authSessions, emailVerificationTokens as tokens, mfaChallenges, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
 import { mailReady, readDemoVisitor } from "@folio/config/env";
 import { Database } from "../platform/public.js";
@@ -72,6 +72,8 @@ export class Registration {
         await tx.update(users).set({ passwordHash, failedCount: 0, lockedAt: null }).where(eq(users.id, account.id));
         await tx.update(authSessions).set({ revokedAt: sql`statement_timestamp()` })
           .where(and(eq(authSessions.userId, account.id), isNull(authSessions.revokedAt)));
+        // A sign-in that waits for its code was begun with the old password.
+        await tx.delete(mfaChallenges).where(eq(mfaChallenges.userId, account.id));
         await recordEvent(tx, account.id, "PASSWORD_RESET", source);
         if (account.lockedAt) await recordEvent(tx, account.id, "UNLOCKED", source);
       });

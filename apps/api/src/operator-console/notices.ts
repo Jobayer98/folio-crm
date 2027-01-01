@@ -1,12 +1,14 @@
 import { type OperatorNoticesRead, type OperatorPermission, type OperatorPreferences, defaultPreferences } from "@folio/contracts/operator-console";
 import {
-  type OperatorNoticeKind, operatorBusinessLives as lives, operatorBusinesses as businesses, operatorDisputes as disputes, operatorNoticeKinds, operatorNotifications as notifications, operatorPayments as payments, operatorRoles, operatorSubscriptions as subscriptions, operators, supportRequests as tickets,
+  type OperatorNoticeKind, operatorBusinessLives as lives, operatorBusinesses as businesses, operatorDisputes as disputes, operatorNoticeKinds, operatorNotifications as notifications, operatorPayments as payments, operatorRoles, operatorSubscriptions as subscriptions, operators, supportAccessRequests as accessRequests, supportRequests as tickets,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { EventHandlers, HealthRecords, JobBoard, Jobs, OperatorDatabase, Purges, failureCode, log, outbox, type StoredEvent, type Transaction } from "../platform/public.js";
 import { workspaceReactivatedEvent, workspaceSuspendedEvent } from "../tenancy/public.js";
+import { decisionOf, decisionSubject, stateAt } from "./access-rules.js";
 import type { OperatorContext } from "./sign-in.js";
+import { accessDecided } from "./support-access.js";
 
 const EVERY_SECONDS = 60;
 /** What happened longer ago is not news any more, also after the workers were away. */
@@ -32,9 +34,10 @@ const permissionFor: Record<OperatorNoticeKind, OperatorPermission> = {
   UNASSIGNED_TICKET: "support.view",
   DISPUTE: "billing.view",
   DISPUTE_DUE: "billing.view",
+  ACCESS_DECISION: "support.view",
 };
 /** The kinds that can also come by email, and the choice behind each. */
-const preferenceFor: Partial<Record<OperatorNoticeKind, keyof OperatorPreferences>> = { INCIDENT: "incidents", DISPUTE: "disputes", DISPUTE_DUE: "disputes", WEEKLY_SUMMARY: "weeklySummary" };
+const preferenceFor: Partial<Record<OperatorNoticeKind, keyof OperatorPreferences>> = { INCIDENT: "incidents", DISPUTE: "disputes", DISPUTE_DUE: "disputes", ACCESS_DECISION: "accessDecisions", WEEKLY_SUMMARY: "weeklySummary" };
 export const noticeEmailDue = { type: "operator-console.notice-email-due", version: 1 } as const;
 
 const kindsOf = ({ permissions }: Pick<OperatorContext, "permissions">) => operatorNoticeKinds.filter((kind) => permissions.has(permissionFor[kind]));
@@ -44,6 +47,8 @@ export interface Fact {
   /** The same for the same thing, however often it is found. */
   subject: string;
   businessId?: string;
+  /** Only for this operator, whom it concerns; else for everybody who may see it. */
+  operatorId?: string;
 }
 
 /** The Monday of the last whole week, once its summary is due. */
@@ -72,6 +77,7 @@ export class Notices implements OnModuleInit {
     this.jobs.every({ name: "operator-console.notices", everySeconds: EVERY_SECONDS, run: () => this.round() });
     this.handlers.register({ name: "operator.business-suspended", ...workspaceSuspendedEvent, handle: (_tx, event) => this.changed("BUSINESS_SUSPENDED", event) });
     this.handlers.register({ name: "operator.business-reactivated", ...workspaceReactivatedEvent, handle: (_tx, event) => this.changed("BUSINESS_REACTIVATED", event) });
+    this.handlers.register({ name: "operator.access-decided", ...accessDecided, handle: (_tx, event) => this.decided(event) });
     this.purges.register({ name: "operator-console.notices", purgeExpired: (limit) => this.purge(limit) });
   }
 
@@ -118,7 +124,7 @@ export class Notices implements OnModuleInit {
           items: rows.map(({ id, kind, subject, businessId, createdAt, readAt }) => ({
             id,
             kind,
-            target: kind === "UNASSIGNED_TICKET" ? subject : isDispute(kind) ? (invoices.get(disputeOf(subject)) ?? null) : businessId ?? (kind === "INCIDENT" ? subject : null),
+            target: kind === "UNASSIGNED_TICKET" ? subject : kind === "ACCESS_DECISION" ? (decisionOf(subject)?.requestId ?? null) : isDispute(kind) ? (invoices.get(disputeOf(subject)) ?? null) : businessId ?? (kind === "INCIDENT" ? subject : null),
             // Null once the business was erased.
             label: businessId ? (names.get(businessId) ?? null) : kind === "INCIDENT" ? (titles.get(subject) ?? null) : kind === "DEAD_JOB" ? (subject.split(" ")[1] ?? null) : subject,
             createdAt: createdAt.toISOString(),
@@ -145,6 +151,16 @@ export class Notices implements OnModuleInit {
     const { id: subject, workspaceId: businessId } = event;
     if (!this.console.configured || !businessId) return;
     await this.console.run((tx) => raise(tx, [{ kind, subject, businessId }]));
+  }
+
+  /** For the operator who asked, and nobody else. */
+  private async decided({ payload, workspaceId: businessId }: StoredEvent): Promise<void> {
+    const { requestId, decision } = (payload ?? {}) as { requestId?: unknown; decision?: unknown };
+    if (!this.console.configured || !businessId || typeof requestId !== "string" || (decision !== "ACTIVE" && decision !== "DENIED")) return;
+    await this.console.run(async (tx) => {
+      const [request] = await tx.select({ operatorId: accessRequests.operatorId }).from(accessRequests).where(and(eq(accessRequests.id, requestId), eq(accessRequests.workspaceId, businessId)));
+      if (request) await raise(tx, [{ kind: "ACCESS_DECISION", subject: decisionSubject(requestId, decision), businessId, operatorId: request.operatorId }]);
+    });
   }
 
   /** One notice a day for each kind of job: when a provider is away, hundreds of the same kind die together. */
@@ -230,6 +246,19 @@ export async function awaitedDispute(tx: Transaction, subject: string) {
   return found && subject.endsWith(` ${found.state}`) ? found : undefined;
 }
 
+/** The request behind a notice of its decision; undefined once the business was erased, or when the approved access is over again. */
+export async function decidedAccess(tx: Transaction, subject: string) {
+  const decided = decisionOf(subject);
+  if (!decided) return undefined;
+  const [found] = await tx
+    .select({ id: accessRequests.id, number: accessRequests.number, state: accessRequests.state, expiresAt: accessRequests.expiresAt, businessName: businesses.name })
+    .from(accessRequests)
+    .innerJoin(businesses, eq(businesses.id, accessRequests.workspaceId))
+    .where(eq(accessRequests.id, decided.requestId));
+  if (!found || stateAt(found, new Date()) !== decided.decision) return undefined;
+  return { id: found.id, number: found.number, businessName: found.businessName, decision: decided.decision };
+}
+
 /** Gives each active operator who may see it one notice of each fact that nobody was told about yet. */
 export async function raise(tx: Transaction, facts: readonly Fact[]): Promise<void> {
   const told = new Set(
@@ -243,8 +272,8 @@ export async function raise(tx: Transaction, facts: readonly Fact[]): Promise<vo
     .innerJoin(operatorRoles, eq(operatorRoles.id, operators.roleId))
     .where(eq(operators.status, "ACTIVE"))
     .orderBy(desc(operators.createdAt));
-  for (const { kind, subject, businessId } of fresh) {
-    const receivers = people.filter(({ permissions }) => permissions.includes(permissionFor[kind]));
+  for (const { kind, subject, businessId, operatorId } of fresh) {
+    const receivers = people.filter(({ id, permissions }) => (operatorId === undefined || id === operatorId) && permissions.includes(permissionFor[kind]));
     if (receivers.length === 0) continue;
     // Two workers may find the same thing at once: the second adds nothing, and so asks for no email.
     const added = await tx

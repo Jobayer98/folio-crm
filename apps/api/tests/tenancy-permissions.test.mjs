@@ -18,6 +18,8 @@ const expected = {
   "workspace.settings.read": all,
   "workspace.settings.update": ownerAdmin,
   "workspace.erase": ["OWNER"],
+  "workspace.mfa.manage": ["OWNER"],
+  "support.access.decide": ["OWNER"],
   "members.read": all,
   "members.email.read": ownerAdmin,
   "members.role.update": ownerAdmin,
@@ -145,7 +147,7 @@ test("TC-TEN-001 every workspace route declares permissions that exist in the ta
       }
     }
   }
-  assert.equal(workspaceRoutes, 37);
+  assert.equal(workspaceRoutes, 39);
   assert.deepEqual(ownResolution, ["TenancyController.cancelErasure"]);
   assert.deepEqual(outside.sort(), [
     "InvitationAcceptanceController.accept", "InvitationAcceptanceController.join", "InvitationAcceptanceController.preview",

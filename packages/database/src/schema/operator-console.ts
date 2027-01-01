@@ -188,7 +188,7 @@ export const subscriptionStatistics = pgTable("subscription_statistics", {
   check("subscription_statistics_counts", sql`least(${t.trialing}, ${t.active}, ${t.pastDue}, ${t.mrrMinor}) >= 0`),
 ]);
 
-export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE", "DISPUTE_DUE"] as const;
+export const operatorNoticeKinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE", "DISPUTE_DUE", "ACCESS_DECISION"] as const;
 export type OperatorNoticeKind = (typeof operatorNoticeKinds)[number];
 
 /**
@@ -333,6 +333,87 @@ export const supportMessages = pgTable("support_messages", {
   index("support_messages_request").on(t.workspaceId, t.requestId, t.createdAt, t.id),
   check("support_messages_author", sql`(${t.membershipId} is not null and ${t.operatorId} is null and ${t.supportName} is null and not ${t.internal}) or (${t.membershipId} is null and ${t.operatorId} is not null and ${t.supportName} is not null)`),
   check("support_messages_text", sql`char_length(${t.text}) between 1 and 2000`),
+]);
+
+export const accessScopes = ["CONFIGURATION", "INTEGRATIONS", "JOBS", "BILLING"] as const;
+export const storedAccessStates = ["PENDING_APPROVAL", "ACTIVE", "DENIED", "REVOKED"] as const;
+
+/**
+ * Folio asks a business for a look inside, and an Owner of it decides (BR-OPS-040). A request that waited or was open past
+ * `expires_at` has expired, whatever its state says: nothing has to run for that. The console may add and end a request,
+ * the CRM's role may answer and end one, and only for an Owner.
+ */
+export const supportAccessRequests = pgTable("support_access_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "restrict" }),
+  /** Said and written as SA-1001. Counted over all businesses. */
+  number: integer("number").notNull().generatedAlwaysAsIdentity({ startWith: 1001 }),
+  supportRequestId: uuid("support_request_id"),
+  operatorId: uuid("operator_id").notNull().references(() => operators.id, { onDelete: "restrict" }),
+  /** The operator's name as the Owner reads it; the CRM cannot look an operator up. */
+  operatorName: text("operator_name").notNull(),
+  scopes: text("scopes").array().$type<Array<(typeof accessScopes)[number]>>().notNull(),
+  hours: smallint("hours").$type<1 | 4 | 24>().notNull(),
+  reason: text("reason").notNull(),
+  state: text("state").$type<(typeof storedAccessStates)[number]>().notNull().default("PENDING_APPROVAL"),
+  /** Until when it can be answered; once approved, until when it is open. */
+  expiresAt: instant("expires_at").notNull(),
+  decidedBy: uuid("decided_by"),
+  decidedAt: instant("decided_at"),
+  denialNote: text("denial_note"),
+  endedAt: instant("ended_at"),
+  /** One of the two for a request that was withdrawn or ended early. */
+  endedByMembershipId: uuid("ended_by_membership_id"),
+  endedByOperatorId: uuid("ended_by_operator_id").references(() => operators.id, { onDelete: "restrict" }),
+  version: integer("version").notNull().default(1),
+  ...auditTimes(),
+}, (t) => [
+  uniqueIndex("support_access_requests_number").on(t.number),
+  unique("support_access_requests_workspace_id").on(t.workspaceId, t.id),
+  foreignKey({
+    name: "support_access_requests_ticket_fk",
+    columns: [t.workspaceId, t.supportRequestId],
+    foreignColumns: [supportRequests.workspaceId, supportRequests.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "support_access_requests_decided_fk",
+    columns: [t.workspaceId, t.decidedBy],
+    foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "support_access_requests_ended_fk",
+    columns: [t.workspaceId, t.endedByMembershipId],
+    foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+  }).onDelete("restrict"),
+  index("support_access_requests_workspace_latest").on(t.workspaceId, t.createdAt.desc(), t.id.desc()),
+  index("support_access_requests_open").on(t.expiresAt).where(sql`${t.state} in ('PENDING_APPROVAL', 'ACTIVE')`),
+  check("support_access_requests_name", sql`char_length(${t.operatorName}) between 1 and 80`),
+  check("support_access_requests_scopes", sql`${t.scopes} <@ array[${oneOf(accessScopes)}]::text[] and cardinality(${t.scopes}) between 1 and ${sql.raw(String(accessScopes.length))}`),
+  check("support_access_requests_hours", sql`${t.hours} in (1, 4, 24)`),
+  check("support_access_requests_reason", sql`char_length(${t.reason}) between 15 and 400`),
+  check("support_access_requests_state", sql`${t.state} in (${oneOf(storedAccessStates)})`),
+  check("support_access_requests_note", sql`${t.denialNote} is null or (${t.state} = 'DENIED' and char_length(${t.denialNote}) between 1 and 200)`),
+  // Nothing is open without the member who allowed it, nor for longer than was asked.
+  check("support_access_requests_decision", sql`(${t.decidedBy} is null) = (${t.decidedAt} is null) and (${t.state} = 'REVOKED' or (${t.state} = 'PENDING_APPROVAL') = (${t.decidedBy} is null))`),
+  check("support_access_requests_time", sql`${t.state} <> 'ACTIVE' or ${t.expiresAt} <= ${t.decidedAt} + make_interval(hours => ${t.hours})`),
+  check("support_access_requests_end", sql`(${t.state} = 'REVOKED') = (${t.endedAt} is not null) and num_nonnulls(${t.endedByMembershipId}, ${t.endedByOperatorId}) = case when ${t.state} = 'REVOKED' then 1 else 0 end`),
+]);
+
+/** One scope that an operator opened, and when. Never changed; the Owner sees the list (BR-OPS-041). */
+export const supportAccessViews = pgTable("support_access_views", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  scope: text("scope").$type<(typeof accessScopes)[number]>().notNull(),
+  viewedAt: instant("viewed_at").notNull().default(sql`clock_timestamp()`),
+}, (t) => [
+  foreignKey({
+    name: "support_access_views_request_fk",
+    columns: [t.workspaceId, t.requestId],
+    foreignColumns: [supportAccessRequests.workspaceId, supportAccessRequests.id],
+  }).onDelete("restrict"),
+  index("support_access_views_request").on(t.workspaceId, t.requestId, t.viewedAt.desc(), t.id.desc()),
+  check("support_access_views_scope", sql`${t.scope} in (${oneOf(accessScopes)})`),
 ]);
 
 /**

@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, inet, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, check, customType, foreignKey, index, inet, integer, pgTable, primaryKey, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 const auditTimes = () => ({
   createdAt: instant("created_at").defaultNow().notNull(),
   updatedAt: instant("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
@@ -65,6 +66,7 @@ export const authSessions = pgTable("auth_sessions", {
 export const securityEventKinds = [
   "SIGNED_IN", "SIGN_IN_FAILED", "SIGN_IN_REFUSED", "LOCKED", "UNLOCKED", "SIGNED_OUT", "SESSION_REPLAYED", "SESSION_ENDED", "SESSIONS_ENDED",
   "PASSWORD_RESET_REQUESTED", "PASSWORD_RESET", "EMAIL_VERIFIED", "DISABLED", "ENABLED",
+  "MFA_ENABLED", "MFA_DISABLED", "MFA_RECOVERY_USED", "MFA_CODES_REPLACED",
 ] as const;
 /** What happened to an account's sign-in. The application adds events and cannot change one; operators read them. */
 export const userSecurityEvents = pgTable("user_security_events", {
@@ -77,7 +79,7 @@ export const userSecurityEvents = pgTable("user_security_events", {
   occurredAt: instant("occurred_at").default(sql`clock_timestamp()`).notNull(),
 }, (t) => [
   index("user_security_events_recent").on(t.userId, t.occurredAt.desc(), t.id.desc()),
-  check("user_security_events_kind", sql`${t.kind} in ('SIGNED_IN', 'SIGN_IN_FAILED', 'SIGN_IN_REFUSED', 'LOCKED', 'UNLOCKED', 'SIGNED_OUT', 'SESSION_REPLAYED', 'SESSION_ENDED', 'SESSIONS_ENDED', 'PASSWORD_RESET_REQUESTED', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'DISABLED', 'ENABLED')`),
+  check("user_security_events_kind", sql`${t.kind} in ('SIGNED_IN', 'SIGN_IN_FAILED', 'SIGN_IN_REFUSED', 'LOCKED', 'UNLOCKED', 'SIGNED_OUT', 'SESSION_REPLAYED', 'SESSION_ENDED', 'SESSIONS_ENDED', 'PASSWORD_RESET_REQUESTED', 'PASSWORD_RESET', 'EMAIL_VERIFIED', 'DISABLED', 'ENABLED', 'MFA_ENABLED', 'MFA_DISABLED', 'MFA_RECOVERY_USED', 'MFA_CODES_REPLACED')`),
   check("user_security_events_device", sql`char_length(${t.device}) <= 300`),
 ]);
 
@@ -98,3 +100,43 @@ function tokenTable<T extends string>(name: T) {
 
 export const passwordResetTokens = tokenTable("password_reset_tokens");
 export const emailVerificationTokens = tokenTable("email_verification_tokens");
+
+/** An account's authenticator. Its key is sealed by the vault, and counts once a first code has confirmed it. */
+export const userMfa = pgTable("user_mfa", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "restrict" }),
+  secretKeyVersion: integer("secret_key_version").notNull(),
+  secretWrappedKey: bytea("secret_wrapped_key").notNull(),
+  secretNonce: bytea("secret_nonce").notNull(),
+  secretCiphertext: bytea("secret_ciphertext").notNull(),
+  enabledAt: instant("enabled_at"),
+  /** The time step of the last accepted code: no code of it or of an earlier one is accepted again. */
+  lastStep: bigint("last_step", { mode: "number" }),
+  ...auditTimes(),
+}, (t) => [
+  check("user_mfa_enabled", sql`(${t.enabledAt} is null) = (${t.lastStep} is null)`),
+]);
+
+export const mfaRecoveryCodes = pgTable("mfa_recovery_codes", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  codeHash: text("code_hash").notNull(),
+  usedAt: instant("used_at"),
+  createdAt: instant("created_at").defaultNow().notNull(),
+}, (t) => [
+  primaryKey({ name: "mfa_recovery_codes_pk", columns: [t.userId, t.codeHash] }),
+  check("mfa_recovery_codes_digest", sql`${t.codeHash} ~ '^[0-9a-f]{64}$'`),
+]);
+
+/** A sign-in whose password was right and whose code is still to come. It is no session and opens nothing. */
+export const mfaChallenges = pgTable("mfa_challenges", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  expiresAt: instant("expires_at").notNull(),
+  /** Wrong codes so far. */
+  attempts: smallint("attempts").notNull().default(0),
+  createdAt: instant("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("mfa_challenges_user").on(t.userId),
+  check("mfa_challenges_digest", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+  check("mfa_challenges_expiry", sql`${t.expiresAt} > ${t.createdAt}`),
+  check("mfa_challenges_attempts", sql`${t.attempts} between 0 and 5`),
+]);

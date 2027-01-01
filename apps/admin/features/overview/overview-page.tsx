@@ -1,7 +1,7 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
-import { Building2, ChevronRight, CircleCheck, Cpu, History, Hourglass, LifeBuoy, TriangleAlert, Wallet } from "lucide-react";
+import { Building2, ChevronRight, CircleCheck, Cpu, History, Hourglass, KeyRound, LifeBuoy, TriangleAlert, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
@@ -197,6 +197,7 @@ function alertsOf({ attention, revenue }: Overview, can: Session["can"]): Alert[
   if (attention.pastDue) alerts.push({ key: "past-due", icon: Wallet, tone: "warning", title: plural(attention.pastDue, "past-due subscription"), detail: unpaid.length ? `${unpaid.join(" and ")} unpaid` : "The last payment failed", href: subscriptions("PAST_DUE") });
   if (attention.trialsEnding) alerts.push({ key: "trials", icon: Hourglass, tone: "info", title: `${plural(attention.trialsEnding, "trial")} ${attention.trialsEnding === 1 ? "ends" : "end"} within 3 days`, detail: "Read-only afterwards, unless they choose a plan", href: subscriptions("TRIALING") });
   if (attention.unassignedTickets) alerts.push({ key: "tickets", icon: LifeBuoy, tone: "warning", title: plural(attention.unassignedTickets, "unassigned ticket"), detail: "Nobody at Folio has taken it yet", href: "/support?assignee=none&status=OPEN,PENDING,ON_HOLD" });
+  if (attention.accessRequests) alerts.push({ key: "access", icon: KeyRound, tone: "info", title: `${plural(attention.accessRequests, "access request")} waiting`, detail: "An Owner has not answered yet", href: "/support/access?state=PENDING_APPROVAL" });
   return alerts;
 }
 

@@ -17,6 +17,7 @@ import { BusinessInvoices } from "../billing/public";
 import { discountText } from "../coupons/public";
 import { Page, PageSkeleton, useSession } from "../shell/public";
 import { ManageSubscription } from "../subscriptions/public";
+import { BusinessAccess } from "../support/public";
 import { useBusinessActions } from "./actions";
 import { type BusinessDetail, type Usage, categories, roles } from "./data";
 import { type BusinessTab, businessTabs } from "./tabs";
@@ -57,9 +58,10 @@ export function BusinessPage({ tab }: { tab: BusinessTab }) {
 }
 
 function Frame({ business, tab }: { business: BusinessDetail; tab: BusinessTab }) {
-  const { entries, dialog } = useBusinessActions();
+  const { entries, askForAccess, dialog } = useBusinessActions();
   const { id, name, owner, planName, subscription, suspension, erasureDueAt } = business;
   const [action] = entries(business);
+  const access = askForAccess({ business });
   const content: Record<BusinessTab, ReactNode> = {
     overview: <Overview business={business} />,
     workspaces: <Workspaces id={id} />,
@@ -88,14 +90,20 @@ function Frame({ business, tab }: { business: BusinessDetail; tab: BusinessTab }
             <span className="mono">{id}</span>
           </>
         }
-        {...(action &&
-          !suspension && {
-            actions: (
+        actions={
+          <>
+            {access && (
+              <Button {...(access.icon && { icon: access.icon })} onClick={access.onSelect}>
+                {access.label}
+              </Button>
+            )}
+            {action && !suspension && (
               <Button {...(action.icon && { icon: action.icon })} variant="danger-soft" onClick={action.onSelect}>
                 {action.label}
               </Button>
-            ),
-          })}
+            )}
+          </>
+        }
       />
       {suspension && (
         <Callout
@@ -432,6 +440,7 @@ function Activity({ id, name }: { id: string; name: string }) {
         What administrators did to this business. What its members do stays in their own audit log.
       </Callout>
       <DataTable config={config} spec={entrySpec} filters={[]} />
+      {can("support.view") && <BusinessAccess businessId={id} name={name} />}
     </>
   );
 }

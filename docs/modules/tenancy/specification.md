@@ -85,7 +85,7 @@ Rules BR-TEN-001 to 011 are defined in the [domain model](../../architecture/dom
 | BR-TEN-022 | Workspace creation needs an `Idempotency-Key`, a per-user creation rate limit, and the per-user cap on Owner memberships: at most 10 workspaces in which the user holds an Owner membership (W3, set by the owner 2026-12-05, D45) | W3, D45 |
 | BR-TEN-023 | A workspace in Erasure requested is reachable only by its Owners, and only to cancel; all other workspace requests return 404 | W10 |
 | BR-TEN-024 | Invitations are also limited per inviting user across all workspaces: 50 per hour initially (D32, threat-model P-3) | TM-12 |
-| BR-TEN-025 | Audited actions and their change-set allowlist (BR-AUD-002): `workspace.created` {name, currency, timezone, defaultPhoneRegion}; `workspace.updated` {each changed settings field, old and new}; `membership.role-changed` {role, old and new}; `membership.deactivated` {status, old and new}. A request that changes nothing writes no entry. Added by D47: `membership.role-changed` also carries `managerFlagsCleared` (team IDs) when a Manager leaves the role; `invitation.issued` {email, role, replaced}; `invitation.resent` {expiresAt, old and new}; `invitation.revoked` {status, old and new}; `invitation.accepted` {status old and new, membershipId, role, reactivated, managerFlagsCleared when flags were cleared}, with the new or reactivated membership as actor; `team.created` {name}; `team.renamed` {name, old and new}; `team.deleted` {name}; `team.member-added` {membershipId, isManager}; `team.manager-changed` {membershipId, isManager old and new}; `team.member-removed` {membershipId, isManager} | D46, D47 |
+| BR-TEN-025 | Audited actions and their change-set allowlist (BR-AUD-002): `workspace.created` {name, currency, timezone, defaultPhoneRegion}; `workspace.updated` {each changed settings field, old and new}; `membership.role-changed` {role, old and new}; `membership.deactivated` {status, old and new}. A request that changes nothing writes no entry. Added by D47: `membership.role-changed` also carries `managerFlagsCleared` (team IDs) when a Manager leaves the role; `invitation.issued` {email, role, replaced}; `invitation.resent` {expiresAt, old and new}; `invitation.revoked` {status, old and new}; `invitation.accepted` {status old and new, membershipId, role, reactivated, managerFlagsCleared when flags were cleared}, with the new or reactivated membership as actor; `team.created` {name}; `team.renamed` {name, old and new}; `team.deleted` {name}; `team.member-added` {membershipId, isManager}; `team.manager-changed` {membershipId, isManager old and new}; `team.member-removed` {membershipId, isManager}. From M23: `workspace.mfa-required-changed` {requireMfa, old and new} | D46, D47 |
 | BR-TEN-030 | Role permissions follow the matrix in section I; anything not listed is denied | R03 |
 
 Retention and deletion follow [domain model §8](../../architecture/domain-model.md#8-deletion-archival-and-retention). Memberships and invitations are never deleted except by workspace erasure.
@@ -119,6 +119,7 @@ erDiagram
 | | `erasure_started_at` | timestamptz | yes | | Set by the Platform erasure runner when it starts; cancellation refused afterwards (TA-4, D37) |
 | | `suspended_at`, `suspension_category`, `suspension_note`, `suspended_by` | timestamptz, text, text, uuid | yes | | All or none; set and cleared by the platform admin (BR-OPS-014, D210) |
 | | `reactivated_at` | timestamptz | yes | | End of the last suspension; work due before it is not done late |
+| | `require_mfa` | boolean | no | `false` | Members need two-step sign-in (BR-IDN-011). Changing it leaves `version` alone |
 | | `created_by_user_id` | uuid | no | | FK `users(id)` |
 | | `version` | integer | no | 1 | Optimistic concurrency for settings |
 | `workspace_memberships` | `user_id` | uuid | no | | FK `users(id)`; unique `(workspace_id, user_id)` (BR-TEN-002) |
@@ -156,6 +157,8 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 | `listMyWorkspaces` | GET `/api/v1/workspaces` | Verified user | — | 200 `{data: WorkspaceSummary[]}` with role; workspaces awaiting erasure appear only for their Owners, flagged `erasureRequested` with `erasureDueAt` (V-10, D40) | 401 |
 | `getWorkspace` | GET `/{workspaceId}` | `workspace.settings.read` | — | 200 Workspace with `currencyLocked` | 404 |
 | `updateWorkspace` | PATCH `/{workspaceId}` | `workspace.settings.update` | `{expectedVersion, name?, timezone?, currency?, defaultPhoneRegion?}` (`null` clears the region) | 200 | 400, 409 `VERSION_CONFLICT`, 409 `CURRENCY_LOCKED` |
+| `getWorkspaceMfaPolicy` | GET `/{workspaceId}/settings` | `workspace.mfa.manage` | — | 200 `{requireMfa, ownMfa, memberCount, missingCount, missing[]}`, at most 20 names | 403, 404 |
+| `setWorkspaceMfaPolicy` | PATCH `/{workspaceId}/settings` | `workspace.mfa.manage` | `{requireMfa}` | 200, the same shape | 400, 403, 404, 409 `OWNER_MFA_NEEDED`, 409 `DEMO_MEMBER` |
 | `getMyMembership` | GET `/{workspaceId}/me` | Active member | — | 200 `{membershipId, role, permissions[], billingEnabled, readOnly, modules[], features[]}` (D195, D224). `permissions` leaves out those of a module the workspace does not have | 404 |
 | `listMemberships` | GET `/{workspaceId}/memberships` | `members.read` | `?status&cursor&limit` | 200 list, `nextCursor` | 400 |
 | `updateMembership` | PATCH `/{workspaceId}/memberships/{membershipId}` | `members.role.update` or `members.deactivate` | `{expectedVersion, role?, status?: "DEACTIVATED"}`, exactly one of role or status (D46) | 200 (an unchanged role returns 200 without a new version) | 400, 403, 404, 409 `LAST_OWNER`, 409 `VERSION_CONFLICT`, 409 `MEMBERSHIP_DEACTIVATED` (role change on a deactivated member, D46) |
@@ -182,6 +185,8 @@ Conventions from [API contracts](../../api-contracts.md#conventions). Workspace-
 |---|---|
 | Owner | `getWorkspace`, `getMyMembership`, billing, checkout, portal and invoices, `getFieldDescriptors`, exports, `requestErasure`, `cancelErasure` |
 | Everyone | `listMyWorkspaces` (flagged `suspended`), `getWorkspaceSuspension` |
+
+**While a workspace requires two-step sign-in** ([Identity BR-IDN-011](../identity/specification.md#rules)) every operation in it answers 403 `MFA_SETUP_REQUIRED` to a member without it, before the suspension is looked at. `listMyWorkspaces` still lists it.
 
 The invitation token travels in the URL fragment and is posted in the body, as verification does today. Initial rate limits, accepted with this specification (D30) and tunable from observed traffic: workspace creation 5 per hour per user; invitations 50 per hour per workspace and 50 per hour per inviting user across workspaces (BR-TEN-024); preview and accept 20 per 15 minutes per user; erasure requests 5 per hour per user. `requestErasure` and `cancelErasure` ship in the pre-customer erasure chore, not M03.
 
@@ -224,6 +229,8 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `workspace.settings.read` | ✓ | ✓ | ✓ | ✓ |
 | `workspace.settings.update` | ✓ | ✓ | | |
 | `workspace.erase` | ✓ | | | |
+| `workspace.mfa.manage` (from M23, Identity BR-IDN-011) | ✓ | | | |
+| `support.access.decide` (Operator console BR-OPS-040) | ✓ | | | |
 | `members.read` | ✓ | ✓ | ✓ | ✓ |
 | `members.email.read` | ✓ | ✓ | | |
 | `members.role.update` | ✓ (any role) | ✓ (between Manager and Rep only; see note) | | |
@@ -269,6 +276,7 @@ Sensitive data: member emails (restricted), invitation secrets (never stored in 
 | Create workspace | `/onboarding` | Verified user | Name, currency (searchable list of allowed codes), timezone (browser default), default phone country (suggested from the browser locale, optional). Submit disabled while pending |
 | Workspace switcher | Header | Member | Lists active memberships with role; "Create workspace" |
 | Settings → General | `/w/{workspaceId}/settings` | All read; Owner, Admin edit | Currency field disabled with explanation once locked; default phone country editable |
+| Settings → General, two-step sign-in | Section of General | Owner | Switch with a confirmation that names how many members it closes the workspace to, and who they are. Off and explained while the Owner has none |
 | Settings → Members | `/w/{workspaceId}/settings/members` | All | Table: name, role badge, status, teams; email column for Owner, Admin; role change and deactivate actions with confirmation dialogs |
 | Settings → Invitations | Section of Members | Owner, Admin | Pending list with expiry, Resend, Revoke |
 | Settings → Teams | `/w/{workspaceId}/settings/teams` | All read; Owner, Admin edit | Team list, member picker (active members), manager toggle shown only for Manager-role members |

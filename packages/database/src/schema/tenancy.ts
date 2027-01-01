@@ -57,6 +57,8 @@ export const workspaces = pgTable(
     suspendedBy: uuid("suspended_by"),
     // When the last suspension ended. What was due before it is not sent late (BR-OPS-015).
     reactivatedAt: instant("reactivated_at"),
+    // Members without two-step sign-in are kept out until they set it up (BR-IDN-011).
+    requireMfa: boolean("require_mfa").notNull().default(false),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),

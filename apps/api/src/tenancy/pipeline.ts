@@ -12,7 +12,7 @@ import type { WorkspaceRole } from "@folio/contracts/tenancy";
 import { customRoleGrants, workspaceMemberships as memberships, workspaces } from "@folio/database/schema/tenancy";
 import { and, eq } from "drizzle-orm";
 import type { Request } from "express";
-import { RequestAuthentication } from "../auth/public.js";
+import { RequestAuthentication, accountsWithMfa } from "../auth/public.js";
 import { Database, Entitlements, FeatureAccess, apiError, describeRequest, notFound, workspaceLocked, type ClosedModules, type Closure, type Transaction, type ModuleKey } from "../platform/public.js";
 import { can, isClosed, permissionModule, type Grants, type Permission } from "./permissions.js";
 
@@ -37,6 +37,17 @@ export type SuspendedAccess = "OWNER" | "MEMBER";
 
 /** Told only to an active member of the workspace, or to the holder of its key: for everyone else it does not exist. */
 export const workspaceSuspended = () => apiError(403, "WORKSPACE_SUSPENDED", "This workspace is suspended. Its Owner can sort this out with Folio.");
+
+/** The workspace asks for two-step sign-in and the member has none (BR-IDN-011). Told only to an active member. */
+export const mfaSetupRequired = () => apiError(403, "MFA_SETUP_REQUIRED", "This workspace requires two-step sign-in. Turn it on for your account to continue.");
+
+/**
+ * Refuses a member without two-step sign-in where the workspace requires it. Read on every request, so turning it off
+ * closes the workspace again at once. The demo account is not excepted: the policy can't be turned on where it is a member.
+ */
+export async function assertMfaPolicy(tx: Transaction, requireMfa: boolean, userId: string): Promise<void> {
+  if (requireMfa && !(await accountsWithMfa(tx, [userId])).has(userId)) throw mfaSetupRequired();
+}
 
 /** 402, so that an Owner knows it is a matter of the plan. */
 export const moduleNotIncluded = () => apiError(402, "MODULE_NOT_INCLUDED", "Your plan does not include this. An owner can change the plan in Billing.");
@@ -72,13 +83,14 @@ const PART_OF = "folio:part-of";
 const SAFE = new Set(["GET", "HEAD"]);
 
 /**
- * Active membership in an active workspace, or 404 (BR-TEN-023: hidden looks missing); 403 while the workspace is
- * suspended, except for those `whileSuspended` names. `tx` must carry the workspace's context, so RLS limits every read
+ * Active membership in an active workspace, or 404 (BR-TEN-023: hidden looks missing); 403 for a member without the
+ * two-step sign-in the workspace requires, on every route without exception; 403 while the workspace is suspended,
+ * except for those `whileSuspended` names. `tx` must carry the workspace's context, so RLS limits every read
  * to that workspace.
  */
 export async function resolveActor(tx: Transaction, { userId, workspaceId, whileSuspended, closed }: ActorReference): Promise<ActorContext> {
   const [row] = await tx
-    .select({ membershipId: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId, suspendedAt: workspaces.suspendedAt })
+    .select({ membershipId: memberships.id, role: memberships.role, customRoleId: memberships.customRoleId, suspendedAt: workspaces.suspendedAt, requireMfa: workspaces.requireMfa })
     .from(memberships)
     .innerJoin(workspaces, eq(workspaces.id, memberships.workspaceId))
     .where(
@@ -90,6 +102,8 @@ export async function resolveActor(tx: Transaction, { userId, workspaceId, while
       ),
     );
   if (!row) throw notFound();
+  // Before the suspension, whose own page is a request to the workspace too.
+  await assertMfaPolicy(tx, row.requireMfa, userId);
   if (row.suspendedAt && whileSuspended !== "MEMBER" && !(whileSuspended === "OWNER" && row.role === "OWNER")) throw workspaceSuspended();
   const actor: ActorContext = { workspaceId, userId, membershipId: row.membershipId, role: row.role as WorkspaceRole };
   if (row.role === "CUSTOM") actor.grants = await grantsOf(tx, workspaceId, row.customRoleId);
@@ -118,7 +132,8 @@ export function actorOf(req: Request): ActorContext {
 
 /**
  * Request pipeline for workspace routes: a well-formed workspace ID (400), Origin and CSRF on unsafe methods (403),
- * authentication (401), an active membership (404), a workspace that is not suspended (403), a module that is open to
+ * authentication (401), an active membership (404), two-step sign-in where the
+ * workspace requires it (403), a workspace that is not suspended (403), a module that is open to
  * the workspace (404 while nobody has it, 402 when the plan lacks it), the role permission (403), then, for a change, a
  * workspace that is not locked for payment (402). Runs before the controller, so a refused request never reaches it. Membership is re-read on every request, never cached.
  */

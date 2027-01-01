@@ -76,6 +76,8 @@ export class OperatorAttention {
   @ApiPropertyOptional(count) pastDue?: number;
   @ApiPropertyOptional(count) trialsEnding?: number;
   @ApiPropertyOptional(count) unassignedTickets?: number;
+  /** Requests for access that wait for an Owner. */
+  @ApiPropertyOptional(count) accessRequests?: number;
 }
 export class OperatorComponentState {
   @ApiProperty({ type: String, enum: componentIds }) id!: (typeof componentIds)[number];
@@ -162,7 +164,7 @@ export class OperatorSearchResponse {
   @ApiProperty({ type: OperatorSearchResults }) data!: OperatorSearchResults;
 }
 
-const kinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE", "DISPUTE_DUE"] as const;
+const kinds = ["NEW_BUSINESS", "PAYMENT_FAILED", "BUSINESS_SUSPENDED", "BUSINESS_REACTIVATED", "INCIDENT", "DEAD_JOB", "WEEKLY_SUMMARY", "UNASSIGNED_TICKET", "DISPUTE", "DISPUTE_DUE", "ACCESS_DECISION"] as const;
 export class OperatorNotice {
   @ApiProperty(uuid) id!: string;
   @ApiProperty({ type: String, enum: kinds }) kind!: (typeof kinds)[number];

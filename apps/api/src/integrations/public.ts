@@ -11,7 +11,7 @@ export { GrantRefused, ProviderThrottled, ProviderUnavailable, judgeCredentials,
 export type { ProviderDescriptor } from "./registry.js";
 // Consumers record provider-call outcomes for health, and backfill or reconcile runs.
 export { ConnectionHealth } from "./health.js";
-export { SyncRuns, type SyncRunEnd, type SyncRunKind, type SyncRunRequester } from "./sync-runs.js";
+export { SyncRuns, latestSyncRuns, type SyncRunEnd, type SyncRunKind, type SyncRunRequester } from "./sync-runs.js";
 // Acquisition checks the connection a capture source belongs to.
 export { connectionStates, connectionSummary, type ConnectionState } from "./connections.js";
 export { connectionAttentionEvent, type ConnectionAttentionPayloadV1 } from "./events.js";

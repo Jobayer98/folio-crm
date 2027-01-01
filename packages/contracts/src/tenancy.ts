@@ -89,6 +89,10 @@ export const updateWorkspaceInput = z
   .refine((input) => Object.keys(input).length > 1, { message: "Change at least one setting.", path: ["body"] });
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceInput>;
 
+/** `setWorkspaceMfaPolicy`: whether every member needs two-step sign-in (BR-IDN-011). */
+export const workspaceMfaPolicyInput = z.strictObject({ requireMfa: z.boolean("Choose on or off.") });
+export type WorkspaceMfaPolicyInput = z.infer<typeof workspaceMfaPolicyInput>;
+
 /** `Idempotency-Key` header: 1–64 characters from `[A-Za-z0-9_-]`. */
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 

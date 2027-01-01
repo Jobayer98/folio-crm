@@ -119,3 +119,68 @@ ResetPasswordInput:
   properties:
     token: {type: string, pattern: "^[A-Za-z0-9_-]{43}$", minLength: 43, maxLength: 43}
     password: {type: string, format: password, writeOnly: true, minLength: 12, maxLength: 128}
+MfaChallenge:
+  type: object
+  required: [status, challengeToken, expiresAt]
+  properties:
+    status: {type: string, enum: [MFA_REQUIRED]}
+    challengeToken: {type: string, pattern: "^[A-Za-z0-9_-]{43}$", minLength: 43, maxLength: 43, description: "Secret for POST /auth/mfa/challenge. It is not a session and opens nothing else."}
+    expiresAt: {type: string, format: date-time}
+MfaChallengeResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/MfaChallenge"}
+VerifyMfaChallengeInput:
+  type: object
+  additionalProperties: false
+  required: [challengeToken]
+  description: "Exactly one of code and recoveryCode."
+  properties:
+    challengeToken: {type: string, pattern: "^[A-Za-z0-9_-]{43}$", minLength: 43, maxLength: 43}
+    code: {type: string, pattern: "^[0-9]{6}$", minLength: 6, maxLength: 6, writeOnly: true}
+    recoveryCode: {type: string, minLength: 10, maxLength: 20, writeOnly: true, description: "10 characters. Case, spaces and hyphens do not matter."}
+MfaCodeInput:
+  type: object
+  additionalProperties: false
+  required: [code]
+  properties:
+    code: {type: string, pattern: "^[0-9]{6}$", minLength: 6, maxLength: 6, writeOnly: true}
+MfaStatus:
+  type: object
+  required: [enabled, enabledAt, recoveryCodesLeft]
+  properties:
+    enabled: {type: boolean}
+    enabledAt: {type: string, format: date-time, nullable: true}
+    recoveryCodesLeft: {type: integer, minimum: 0, maximum: 10}
+MfaStatusResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/MfaStatus"}
+MfaSetup:
+  type: object
+  required: [secret, uri]
+  properties:
+    secret: {type: string, description: "The key in Base32, to type where the code cannot be scanned."}
+    uri: {type: string, description: "otpauth:// address for a QR code."}
+MfaSetupResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/MfaSetup"}
+MfaRecoveryCodes:
+  type: object
+  required: [recoveryCodes]
+  properties:
+    recoveryCodes:
+      type: array
+      minItems: 10
+      maxItems: 10
+      items: {type: string}
+      description: "Shown only in this answer."
+MfaRecoveryCodesResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/MfaRecoveryCodes"}

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type CreateSupportRequestInput as NewRequest, type ListSupportRequestsQuery, type SupportState, createSupportRequestInput, listSupportRequestsQuery, replyToSupportRequestInput, supportNumber } from "@folio/contracts/support";
-import { supportMessages as messages, supportRequests as requests } from "@folio/database/schema/operator-console";
+import { supportAccessRequests as accessRequests, supportAccessViews as accessViews, supportMessages as messages, supportRequests as requests } from "@folio/database/schema/operator-console";
 import { Body, Controller, Get, HttpCode, Inject, Injectable, type OnModuleInit, Post, Req, Res, applyDecorators } from "@nestjs/common";
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
@@ -33,7 +33,7 @@ export class MemberSupport implements OnModuleInit {
 
   onModuleInit() {
     const name = "operator-console.support-requests";
-    this.participants.register(ErasurePurgers, { name, impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, [messages, requests], workspaceId, limit) } });
+    this.participants.register(ErasurePurgers, { name, impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, [accessViews, accessRequests, messages, requests], workspaceId, limit) } });
   }
 
   async list(actor: ActorContext, query: ListSupportRequestsQuery): Promise<SupportRequestListResponse> {

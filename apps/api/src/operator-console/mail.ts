@@ -1,3 +1,4 @@
+import { accessNumber } from "@folio/contracts/support";
 import { operatorAuditLogs as audit, operatorRoles, operators } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, eq, sql } from "drizzle-orm";
@@ -5,10 +6,11 @@ import { EventHandlers, HealthRecords, OperatorDatabase, SystemEmails, mailBody,
 import { amountText } from "../billing/public.js";
 import { latestText, samplesOf, systemEmailTestDue } from "./email-templates.js";
 import { adminOrigin } from "./http.js";
-import { awaitedDispute, isDispute, noticeEmailDue, noticeFor } from "./notices.js";
+import { awaitedDispute, decidedAccess, isDispute, noticeEmailDue, noticeFor } from "./notices.js";
 import { Overview } from "./overview.js";
 import { rangeOf } from "./periods.js";
 import { issueToken } from "./sign-in.js";
+import { accessRequestEmail, accessRequestMail, accessRequested } from "./support-access.js";
 import { answerMail, supportAnswerEmail, ticketReplied } from "./tickets.js";
 
 /**
@@ -28,6 +30,8 @@ export class OperatorMail implements OnModuleInit {
 
   onModuleInit() {
     this.emails.register(supportAnswerEmail);
+    this.emails.register(accessRequestEmail);
+    this.handlers.register({ name: "operator.access-request-email", ...accessRequested, prepare: (_tx, event) => this.accessRequest(event) });
     this.handlers.register({ name: "operator.support-answer-email", ...ticketReplied, prepare: (_tx, event) => this.answer(event) });
     this.handlers.register({ name: "operator.reset-email", type: "operator-console.password-reset-requested", version: 1, prepare: (_tx, event) => this.reset(event) });
     this.handlers.register({ name: "operator.invitation-email", type: "operator-console.operator-invited", version: 1, prepare: (_tx, event) => this.invitation(event) });
@@ -43,13 +47,20 @@ export class OperatorMail implements OnModuleInit {
     return this.database.run((tx) => answerMail(tx, this.emails, messageId));
   }
 
+  /** A request for access, to one Owner of the business (BR-OPS-040). */
+  private async accessRequest(event: StoredEvent): Promise<MailMessage | null> {
+    const { requestId, membershipId } = (event.payload ?? {}) as { requestId?: unknown; membershipId?: unknown };
+    if (typeof requestId !== "string" || typeof membershipId !== "string") return null;
+    return this.database.run((tx) => accessRequestMail(tx, this.emails, { requestId, membershipId }));
+  }
+
   /** A notice by email, for operators who chose it. */
   private async notice(event: StoredEvent): Promise<MailMessage | null> {
     const noticeId = (event.payload as { noticeId?: unknown } | null)?.noticeId;
     if (typeof noticeId !== "string") return null;
-    const { notice, title, dispute } = await this.database.run(async (tx) => {
+    const { notice, title, dispute, access } = await this.database.run(async (tx) => {
       const notice = await noticeFor(tx, noticeId);
-      return { notice, dispute: notice && isDispute(notice.kind) ? await awaitedDispute(tx, notice.subject) : undefined, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
+      return { notice, access: notice?.kind === "ACCESS_DECISION" ? await decidedAccess(tx, notice.subject) : undefined, dispute: notice && isDispute(notice.kind) ? await awaitedDispute(tx, notice.subject) : undefined, title: notice?.kind === "INCIDENT" ? (await this.records.titles(tx, [notice.subject])).get(notice.subject) : undefined };
     });
     const choice = "You chose to get this by email. Change that under Account settings.";
     if (notice?.kind === "INCIDENT" && title) {
@@ -57,6 +68,19 @@ export class OperatorMail implements OnModuleInit {
         to: notice.email,
         subject: `Incident: ${title}`,
         ...mailBody([`${title}. Two checks in a row failed.`, { label: "Open the incident", url: `${adminOrigin()}/health?incident=${notice.subject}` }, choice]),
+      };
+    }
+    if (notice && access) {
+      const number = accessNumber(access.number);
+      const approved = access.decision === "ACTIVE";
+      return {
+        to: notice.email,
+        subject: `${number} was ${approved ? "approved" : "denied"}: ${access.businessName}`,
+        ...mailBody([
+          approved ? `An Owner of ${access.businessName} approved your request ${number}. The time is running.` : `An Owner of ${access.businessName} denied your request ${number}.`,
+          { label: "Open the request", url: `${adminOrigin()}/support/access/${access.id}` },
+          choice,
+        ]),
       };
     }
     if (notice && dispute?.respondBy) {
