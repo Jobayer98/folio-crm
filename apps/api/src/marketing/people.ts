@@ -32,12 +32,18 @@ export function companiesIn(fields: readonly QueryField[], filters: readonly Fil
 /** The people of one kind that the actor can see: active ones, by the owner's own rules. */
 export const peopleOf = (tx: Transaction, actor: ActorContext, entity: SegmentEntity) => targets[entity](tx, actor);
 
+/** Companies looked up by one query: a full workspace's conditions can name more than a statement can bind. */
+const LOOKED_UP_TOGETHER = 10_000;
+
 /** As the contact list does it: a company the actor cannot see matches nobody, whatever a condition says. */
 export async function withVisible(tx: Transaction, actor: ActorContext, target: ConditionTarget, filters: readonly FilterGroup[]): Promise<ConditionTarget> {
   const companyIds = companiesIn(target.fields, filters);
   if (companyIds.length === 0) return target;
-  const { companies } = await summaries(tx, actor, { companyIds });
-  const seen = new Set([...companies.values()].flatMap((company) => (company.restricted ? [] : [company.id])));
+  const seen = new Set<string>();
+  for (let start = 0; start < companyIds.length; start += LOOKED_UP_TOGETHER) {
+    const { companies } = await summaries(tx, actor, { companyIds: companyIds.slice(start, start + LOOKED_UP_TOGETHER) });
+    for (const company of companies.values()) if (!company.restricted) seen.add(company.id);
+  }
   const keys = target.fields.filter((field) => field.reference === "company").map((field) => field.key);
   return { ...target, visible: Object.fromEntries(keys.map((key) => [key, seen])) };
 }

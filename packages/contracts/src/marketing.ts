@@ -13,7 +13,8 @@ export const segmentName = z
   .trim()
   .min(1, "Enter a name.")
   .refine((value) => Array.from(value).length <= segmentLimits.nameLength, `Use up to ${segmentLimits.nameLength} characters.`)
-  .refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value), "Remove control characters.");
+  // The database counts the line and paragraph separators (Zl, Zp) among the control characters.
+  .refine((value) => !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(value), "Remove control characters.");
 
 const entity = z.enum(segmentEntities, "Choose contacts or leads.");
 /** A filter tree; the server checks it against the fields of the kind of record. */

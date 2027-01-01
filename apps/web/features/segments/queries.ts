@@ -1,5 +1,5 @@
 "use client";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useMembers, useMembership, useSession } from "../tenancy/public";
 import { segmentsApi, type Segment, type SegmentCondition, type SegmentEntity } from "./api";
@@ -39,7 +39,6 @@ export function useLiveCount(workspaceId: string, entity: SegmentEntity, conditi
   const count = useQuery({
     queryKey: [...segmentsKey(identity.id, workspaceId), "count", settled.entity, settled.condition],
     queryFn: ({ signal }) => segmentsApi.count(workspaceId, settled.entity, JSON.parse(settled.condition as string) as SegmentCondition, signal),
-    placeholderData: keepPreviousData,
     enabled: settled.condition !== null,
   });
   return { count, counting: waiting || count.isFetching };
