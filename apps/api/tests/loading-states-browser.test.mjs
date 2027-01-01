@@ -302,6 +302,61 @@ test("loading states: navigation, initial load, mutations and background refresh
     }
   });
 
+  await t.test("the open section stays in sight in the Settings navigation after the screen turns, and the page does not jump", async (t) => {
+    t.after(() => page.setViewportSize({ width: 1440, height: 900 }));
+    const nav = page.getByRole("navigation", { name: "Settings" });
+    const inSight = () =>
+      page.waitForFunction(() => {
+        const row = document.querySelector('nav[aria-label="Settings"]');
+        const [outer, inner] = [row, row.querySelector("[aria-current]")].map((one) => one.getBoundingClientRect());
+        return inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      }, null, { timeout: 5_000 });
+    for (const [path, section] of [["webhooks", "Webhooks"], ["inboxes", "Inboxes"]]) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${base}/settings/${path}`);
+      await nav.locator("[aria-current]").filter({ hasText: section }).waitFor();
+      await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+      await page.setViewportSize({ width: 390, height: 500 });
+      await inSight().catch(() => assert.fail(`${section} is out of sight after the screen turned`));
+      await snap(`settings-nav-${path}-390`);
+      // Further down the page, a turn leaves the reader where they are.
+      await page.evaluate(() => window.scrollTo(0, 150));
+      assert.ok((await page.evaluate(() => window.scrollY)) > 100, "the page is long enough to scroll");
+      await page.setViewportSize({ width: 320, height: 500 });
+      await inSight();
+      assert.ok((await page.evaluate(() => window.scrollY)) > 100, "the page stays where it was");
+      // Opened straight at this width.
+      await page.reload();
+      await nav.locator("[aria-current]").waitFor();
+      await inSight();
+    }
+  });
+
+  await t.test("AC-SUP-010 the support report's loading view stays inside its cards on a narrow phone", async (t) => {
+    const held = gate();
+    const requested = /\/reports\/support/;
+    t.after(async () => {
+      held.open();
+      await page.unroute(requested);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+    await page.route(requested, async (route) => {
+      await held.closed;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`${base}/reports?view=support`);
+    const figure = page.locator('[aria-hidden="true"] span').filter({ hasText: "Targets met" });
+    await figure.waitFor();
+    await snap("loading-support-report-320");
+    const beyond = await figure.evaluate((node) => {
+      const cell = node.parentElement;
+      const inner = cell.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(cell).paddingRight);
+      return [...cell.querySelectorAll("div")].filter((bar) => bar.getBoundingClientRect().right > inner + 1).length;
+    });
+    assert.equal(beyond, 0, "no bar runs past its figure");
+  });
+
   await t.test("a pending action disables at once, sends once, keeps typed input and recovers on failure", async (t) => {
     // Whatever happens here, the next tests start with the request released, the route gone and motion reduced.
     let held = null;

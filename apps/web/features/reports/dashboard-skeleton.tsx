@@ -77,7 +77,7 @@ export function SupportReportSkeleton() {
     <div aria-hidden="true" className="grid gap-4">
       <div className={`grid grid-cols-2 lg:grid-cols-4 ${panel}`}>
         {supportFigureNames.map((name, place) => (
-          <div key={name} className="grid min-w-0 content-start gap-1 p-4 md:p-5">
+          <div key={name} className="grid min-w-0 grid-cols-1 content-start gap-1 p-4 md:p-5">
             <span className="text-meta text-ink-muted">{name}</span>
             <TextSkeleton line="h-8" className="w-28" />
             <TextSkeleton line="h-4" className={shortWidthAt(place)} />
@@ -111,7 +111,7 @@ export function DashboardContentSkeleton() {
       {metricNames.map((row) => (
         <div key={row[0]} className={`grid grid-cols-2 lg:grid-cols-4 ${panel}`}>
           {row.map((name, place) => (
-            <div key={name} className="grid min-w-0 content-start gap-1 p-4 md:p-5">
+            <div key={name} className="grid min-w-0 grid-cols-1 content-start gap-1 p-4 md:p-5">
               <span className="text-meta text-ink-muted">{name}</span>
               <TextSkeleton line="h-8" className="w-28" />
               <TextSkeleton line="h-4" className={shortWidthAt(place)} />

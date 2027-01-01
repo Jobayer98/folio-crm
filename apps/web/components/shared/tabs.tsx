@@ -1,7 +1,7 @@
 "use client";
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type KeyboardEvent, useRef } from "react";
 import { cn } from "../../lib/cn";
-import { scrollToShow } from "../../lib/scroll-to-show";
+import { useKeepInSight } from "../../lib/keep-in-sight";
 
 export interface TabItem<T extends string> {
   id: T;
@@ -28,22 +28,7 @@ export function Tabs<T extends string>({
   onChange: (tab: T) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
-  const shown = tabs.length;
-  // Not `scrollIntoView`, which would also scroll the page down to tabs further below.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: run again when the tabs change.
-  useLayoutEffect(() => {
-    const node = row.current;
-    const tab = document.getElementById(`${idPrefix}-tab-${value}`);
-    if (!node || !tab) return;
-    const show = () => {
-      node.scrollLeft = scrollToShow({ scrolled: node.scrollLeft, width: node.clientWidth }, { start: tab.offsetLeft, width: tab.offsetWidth });
-    };
-    show();
-    // A phone that is turned makes the row narrower.
-    const resized = new ResizeObserver(show);
-    resized.observe(node);
-    return () => resized.disconnect();
-  }, [idPrefix, value, shown]);
+  useKeepInSight(row, '[aria-selected="true"]', value, tabs.length);
   const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (step === 0) return;
