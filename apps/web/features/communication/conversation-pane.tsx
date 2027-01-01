@@ -16,6 +16,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../componen
 import { RadioGroup, RadioGroupOption } from "../../components/ui/radio-group";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/cn";
+import { focusLost } from "../../lib/focus";
 import { followInPage } from "../../lib/url";
 import { formatInZone, searchRecords } from "../engagement/public";
 import { type CreateLeadBody, LeadFormDialog, type LeadPrefill } from "../leads/public";
@@ -32,12 +33,6 @@ const recordIcon: Record<LinkedRecordType, LucideIcon> = { CONTACT: UserRound, L
 const searchKind = { CONTACT: "contact", LEAD: "lead", COMPANY: "company" } as const;
 const recordTypes = ["CONTACT", "LEAD", "COMPANY"] as const satisfies readonly LinkedRecordType[];
 const UNASSIGNED = "unassigned";
-
-/** Whether keyboard focus was lost, to the page or to an element that is no longer shown. */
-const focusLost = () => {
-  const active = document.activeElement;
-  return !(active instanceof HTMLElement) || active === document.body || active.getClientRects().length === 0;
-};
 
 /** The message a failed change shows; a version conflict says the latest is already on screen. */
 function changeFailure(error: unknown) {
@@ -177,7 +172,7 @@ function Loaded({
         <p className="m-0 text-sm text-ink-muted [overflow-wrap:anywhere]">{where}</p>
       </header>
       <div className="grid min-w-0 items-start gap-4 min-[100rem]:grid-cols-[minmax(0,1fr)_18rem]">
-        <aside aria-label="Conversation details" className="grid min-w-0 items-start gap-3 md:grid-cols-2 min-[100rem]:col-start-2 min-[100rem]:row-start-1 min-[100rem]:grid-cols-1">
+        <aside aria-label="Conversation details" className={cn("grid min-w-0 items-start gap-3 md:grid-cols-2 min-[100rem]:col-start-2 min-[100rem]:row-start-1 min-[100rem]:grid-cols-1", hasTickets && "md:max-[100rem]:[&>:first-child]:row-span-2")}>
           <AssignmentPanel workspaceId={workspaceId} conversation={conversation} zone={zone} onDone={onDone} />
           <LinksPanel workspaceId={workspaceId} conversation={conversation} permissions={permissions} onDone={onDone} />
           {hasTickets && (

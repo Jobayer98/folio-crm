@@ -13,6 +13,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
+import { useKeepFocus } from "../../lib/focus";
 import { formatDay, zoneAbbreviation, zonedDay } from "../engagement/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useMembership, useModule, useWorkspaceId } from "../tenancy/public";
 import { type SaveBusinessHoursBody, type SaveSlaPolicyBody, type SupportSettings as Settings, ticketsApi } from "./api";
@@ -116,6 +117,7 @@ function FormShell({
   onReset: () => void;
   children: ReactNode;
 }) {
+  useKeepFocus(pending);
   const overtaken = state.overtaken && !pending;
   const conflict = error instanceof ApiFailure && error.code === "VERSION_CONFLICT";
   return (
@@ -277,11 +279,13 @@ function HoursForm({ workspaceId, settings, onSaved }: { workspaceId: string; se
     });
   };
   const none = problems[dayFieldId(1, "open")];
+  const short = zoneAbbreviation(settings.timezone);
+  const zone = short === settings.timezone ? short : `${settings.timezone} (${short})`;
   return (
     <FormShell
       id="support-hours"
       {...copy.hours}
-      text={`${copy.hours.text} Times are in your workspace's time zone, ${settings.timezone} (${zoneAbbreviation(settings.timezone)}).`}
+      text={`${copy.hours.text} Times are in your workspace's time zone, ${zone}.`}
       state={state}
       pending={save.isPending}
       error={save.error}
@@ -353,7 +357,7 @@ function HoursForm({ workspaceId, settings, onSaved }: { workspaceId: string; se
           </h4>
           <p className="m-0 text-sm text-ink-muted">Holidays and other days you don't work. Targets skip them.</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           <DateField
             id="support-holiday"
             label="Date"
@@ -372,7 +376,7 @@ function HoursForm({ workspaceId, settings, onSaved }: { workspaceId: string; se
             }}
             error={holidayProblem}
           />
-          <Button onClick={add}>Add day</Button>
+          <Button className="md:mt-6.5" onClick={add}>Add day</Button>
         </div>
         {draft.holidays.length === 0 ? (
           <p className="m-0 text-sm text-ink-muted">No closed days yet.</p>
@@ -413,7 +417,7 @@ export function SupportSettingsSkeleton() {
       </div>
       <div className="grid overflow-hidden rounded-surface border border-border-subtle bg-surface">
         {rows.map((row) => (
-          <div key={row} className="grid min-h-14 grid-cols-[6rem_1fr_1fr] items-center gap-4 border-t border-border-subtle px-4 py-2 first:border-t-0">
+          <div key={row} className="grid min-h-14 items-center gap-x-4 gap-y-3 border-t border-border-subtle px-4 py-2 first:border-t-0 md:grid-cols-[6rem_1fr_1fr]">
             <TextSkeleton className="w-16" />
             <ControlSkeleton />
             <ControlSkeleton />

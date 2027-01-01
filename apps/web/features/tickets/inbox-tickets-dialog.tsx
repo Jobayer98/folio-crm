@@ -8,6 +8,7 @@ import { ButtonSkeleton, FieldSkeleton, TextSkeleton } from "../../components/sh
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
+import { useKeepFocus } from "../../lib/focus";
 import { ApiFailure, failureMessage, failureReference, useTeams } from "../tenancy/public";
 import type { InboxTicketSettings, TicketPriority } from "./api";
 import { priorityOptions, ticketFailure } from "./labels";
@@ -65,9 +66,13 @@ export function InboxTicketsDialog({ workspaceId, inbox, onClose, onDone, return
           <div aria-busy="true">
             <LoadingStatus label="Loading ticket settings" />
             <div aria-hidden="true" className="grid gap-5">
-              <TextSkeleton className="w-56" />
-              <FieldSkeleton label="Priority" required kind="select" />
-              <FieldSkeleton label="Team" kind="select" />
+              <div className="grid gap-1">
+                <TextSkeleton className="w-56" />
+                <TextSkeleton className="w-full" />
+                <TextSkeleton className="w-3/5" />
+              </div>
+              <FieldSkeleton label="Priority" required kind="select" hint />
+              <FieldSkeleton label="Team" kind="select" hint />
               <ButtonSkeleton primary className="w-24 justify-self-end" />
             </div>
           </div>
@@ -93,6 +98,7 @@ function SettingsForm({
   onSubmit: () => void;
 }) {
   const teams = useTeams(workspaceId);
+  useKeepFocus(pending);
   const refusal = error instanceof ApiFailure ? error : null;
   const teamError = refusal?.details.teamId;
   const conflict = refusal?.code === "VERSION_CONFLICT";

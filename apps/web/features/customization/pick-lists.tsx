@@ -10,6 +10,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
+import { useKeepFocus } from "../../lib/focus";
 import { ApiFailure, useWorkspaceId } from "../tenancy/public";
 import { customizationApi, type Option, type OptionSet, type OptionSetPurpose } from "./api";
 import { customizationFailure, setCopy } from "./labels";
@@ -221,6 +222,8 @@ function AddOptionForm({ set, copy, onDone }: { set: OptionSet; copy: ListCopy; 
   const server = add.error instanceof ApiFailure && add.error.code === "OPTION_EXISTS" ? add.error.details : null;
   const failure = server ? null : customizationFailure(add.error);
   const shownKey = keyEdited ? key : keyFromLabel(label);
+  const correct = useKeepFocus(add.isPending);
+  const focusField = (field: "label" | "key") => document.getElementById(`${id}-${field}`)?.focus();
   return (
     <form
       noValidate
@@ -231,6 +234,7 @@ function AddOptionForm({ set, copy, onDone }: { set: OptionSet; copy: ListCopy; 
         if (!parsed.success) {
           const issues = parsed.error.flatten().fieldErrors;
           setErrors({ label: issues.label?.[0], key: issues.key?.[0] });
+          focusField(issues.label ? "label" : "key");
           return;
         }
         setErrors({});
@@ -241,10 +245,14 @@ function AddOptionForm({ set, copy, onDone }: { set: OptionSet; copy: ListCopy; 
             setKey("");
             setKeyEdited(false);
           },
+          onError: (error) => {
+            const taken = error instanceof ApiFailure && error.code === "OPTION_EXISTS" ? error.details : null;
+            if (taken) correct(`${id}-${taken.label ? "label" : "key"}`);
+          },
         });
       }}
     >
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-3">
         <div className="min-w-0 flex-1 basis-48">
           <FormField
             id={`${id}-label`}
@@ -261,7 +269,7 @@ function AddOptionForm({ set, copy, onDone }: { set: OptionSet; copy: ListCopy; 
             error={errors.label ?? server?.label}
           />
         </div>
-        <div className="min-w-0 flex-1 basis-40">
+        <div className="min-w-0 flex-1 basis-40 max-md:basis-full">
           <FormField
             id={`${id}-key`}
             label="Key"
@@ -279,7 +287,7 @@ function AddOptionForm({ set, copy, onDone }: { set: OptionSet; copy: ListCopy; 
             error={errors.key ?? server?.key}
           />
         </div>
-        <Button type="submit" pending={add.isPending} pendingLabel="Adding…" disabled={full}>
+        <Button type="submit" className="md:mt-6.5" pending={add.isPending} pendingLabel="Adding…" disabled={full}>
           Add {copy.singular}
         </Button>
       </div>
