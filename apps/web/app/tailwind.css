@@ -63,6 +63,14 @@
 }
 
 @theme {
+  /* Widths of text and of small forms. A size that is missing here makes no class, and nothing warns about it. */
+  --container-xs: 20rem;
+  --container-sm: 24rem;
+  --container-md: 28rem;
+  --container-lg: 32rem;
+  --container-xl: 36rem;
+  --container-5xl: 64rem;
+  --container-prose: 65ch;
   --spacing: 0.25rem;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
