@@ -5,6 +5,8 @@ export { hintPhone, limitDuplicateHints } from "./records.js";
 export { assertVisible, summaries, type CustomerIds, type CustomerSummary } from "./references.js";
 // Conversations applies its scope through the contacts and companies a member can see (BR-COM-006).
 export { mergeValues, visibleCustomerIds } from "./references.js";
+// Calendar emails a contact the invitation to a meeting, and shows that address to who can see the contact.
+export { contactAddress, visibleAddresses } from "./references.js";
 // Engagement composes a company's timeline from its visible contacts through `contactIdsForCompany`.
 export { contactIdsForCompany } from "./references.js";
 // Leads converts leads through `assertReusable` and `createForConversion`.

@@ -132,6 +132,16 @@ export async function mergeValues(tx: Transaction, actor: ActorContext, leadId: 
   return lead;
 }
 
+/** The name and address of a lead the actor can see, to write to them as that member asks; null when hidden or missing. */
+export async function leadAddress(tx: Transaction, actor: ActorContext, id: string): Promise<{ name: string | null; email: string | null } | null> {
+  const scope = await recordScope(tx, actor, "leads.read");
+  const [row] = await tx
+    .select({ firstName: leads.firstName, lastName: leads.lastName, email: leads.email })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, actor.workspaceId), eq(leads.id, id), scope.condition(leads.ownerMembershipId, leads.id)));
+  return row ? { name: [row.firstName, row.lastName].filter(Boolean).join(" ") || null, email: row.email } : null;
+}
+
 /** What a rule needs to know of one lead the caller can see: how it is called, whose it is, and what an update starts from. */
 export async function leadFacts(tx: Transaction, caller: Caller, id: string) {
   const scope = await principalScope(tx, caller, "leads.read");

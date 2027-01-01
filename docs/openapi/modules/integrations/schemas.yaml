@@ -4,7 +4,7 @@ IntegrationProvider:
   properties:
     code: {type: string, pattern: "^[a-z]+(-[a-z]+)*$", maxLength: 50}
     name: {type: string}
-    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING]}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, CALENDAR, MESSAGING]}
     authKind: {type: string, enum: [OAUTH2, SHARED_SECRET]}
     capabilities:
       type: array

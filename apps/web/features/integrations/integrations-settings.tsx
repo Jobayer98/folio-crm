@@ -212,7 +212,7 @@ function Providers({
                     New webhook
                   </Button>
                 )}
-                {provider.authKind === "OAUTH2" && onConnect && (
+                {provider.authKind === "OAUTH2" && provider.category !== "CALENDAR" && onConnect && (
                   <Button
                     size="sm"
                     aria-label={`Connect ${provider.name}`}

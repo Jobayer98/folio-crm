@@ -14,7 +14,7 @@ import { can, permissionsOf, resolveActor, type ActorContext } from "../tenancy/
 import { Credentials } from "./credentials.js";
 import { ConnectionListeners } from "./listeners.js";
 import { type GrantedCredentials, ProviderUnavailable } from "./ports.js";
-import { IntegrationProviders, type RegisteredProvider } from "./registry.js";
+import { IntegrationProviders, type ProviderCategory, type RegisteredProvider } from "./registry.js";
 
 /** How long a member has to finish at the provider (Integrations §F). */
 const STATE_MINUTES = 10;
@@ -25,20 +25,41 @@ export type CallbackError = "OAUTH_STATE_INVALID" | "OAUTH_DENIED" | "EXTERNAL_A
 
 const notAvailable = () => apiError(400, "PROVIDER_NOT_AVAILABLE", "This provider is not available on this server.");
 const forbidden = () => apiError(403, "FORBIDDEN", "Only owners and admins can manage integrations.");
-const mailboxForbidden = () => apiError(403, "FORBIDDEN", "You can't connect a mailbox in this workspace.");
+/** What a member's own connection of a category takes, and what a refusal says. */
+const personal = {
+  MAILBOX: { permission: "mailbox.connect", refusal: "You can't connect a mailbox in this workspace." },
+  CALENDAR: { permission: "meetings.write", refusal: "You can't connect a calendar in this workspace." },
+} as const;
+type PersonalCategory = keyof typeof personal;
+const isPersonal = (category: ProviderCategory | undefined): category is PersonalCategory => category === "MAILBOX" || category === "CALENDAR";
+/** Who may connect a category for whom: a calendar only for oneself, a mailbox either way, anything else for the workspace. */
+export const scopeFits = (category: ProviderCategory, scope: "WORKSPACE" | "PERSONAL") => (scope === "PERSONAL" ? isPersonal(category) : category !== "CALENDAR");
 const revoked = () => apiError(409, "CONNECTION_REVOKED", "This connection was disconnected. Connect again instead.");
 const versionConflict = () => apiError(409, "VERSION_CONFLICT", "This connection changed since you loaded it. Reload and try again.");
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest();
 /** The route key: provider and external account, hashed for the routing lookup. */
 export const routeKey = (provider: string, accountId: string) => sha256(`${provider}|${accountId}`);
 const member = (caller: ActorContext) => ({ type: "MEMBER", workspaceId: caller.workspaceId, membershipId: caller.membershipId }) as const;
-/** A mailbox address as Folio stores it: trimmed, lower case, one `@`, at most 254 characters. */
-const mailboxAddress = (value: string | undefined) => {
+/** A mailbox or calendar address as Folio stores it: trimmed, lower case, one `@`, at most 254 characters. */
+const accountAddress = (value: string | undefined) => {
   const address = value?.trim().toLowerCase() ?? "";
   return address.length >= 3 && address.length <= 254 && /^[^@\s]+@[^@\s]+$/.test(address) ? address : null;
 };
 
 export type ConnectionScope = "WORKSPACE" | "PERSONAL";
+
+/**
+ * Where the member lands after the provider: where such connections are managed. A member's own mailbox is on My mailbox,
+ * the workspace's in Settings → Inboxes, a calendar beside the meetings, anything else in Settings → Integrations.
+ */
+export function returnPath(workspaceId: string, category: ProviderCategory | undefined, scope: ConnectionScope, result: { connectionId: string } | { error: CallbackError }): string {
+  const workspace = `/w/${workspaceId}`;
+  const [name, value] = "error" in result ? ["error", result.error] : ["connected", result.connectionId];
+  if (category === "CALENDAR") return `${workspace}/calendar?tab=connected&${name}=${value}`;
+  if (scope === "PERSONAL") return `${workspace}/mailbox?${name}=${value}`;
+  if (category === "MAILBOX") return `${workspace}/settings/inboxes?${name}=${value}`;
+  return "error" in result ? `${workspace}/settings/integrations?error=${value}` : `${workspace}/settings/integrations/${value}`;
+}
 
 /** Ends the return with a code; refusing the work, so the unit of work rolls back without counting as a failure. */
 class CallbackFailure extends WorkRefused {
@@ -81,7 +102,7 @@ export class OAuthConnections implements OnModuleInit {
 
   /**
    * `startOAuthConnection`, and `reauthorizeConnection` when `reauthorize` names a connection. A PERSONAL start
-   * (BR-INT-018) is a member connecting their own mailbox: it needs `mailbox.connect` and a MAILBOX provider, and may
+   * (BR-INT-018) is a member connecting their own mailbox or calendar: it needs that category's permission, and may
    * reauthorize only the member's own connection; everything else needs `integrations.manage`.
    */
   async start(
@@ -95,7 +116,8 @@ export class OAuthConnections implements OnModuleInit {
     const registered = await this.providers.usable(provider);
     const authorizer = registered?.adapter.authorizer;
     if (!registered || !authorizer) throw notAvailable();
-    if (scope === "PERSONAL" && registered.descriptor.category !== "MAILBOX") throw notAvailable();
+    const { category } = registered.descriptor;
+    if (!scopeFits(category, scope)) throw notAvailable();
     await this.limiter.limit(res, {
       name: "integrations-oauth",
       key: `integrations:oauth:${actor.membershipId}`,
@@ -106,14 +128,14 @@ export class OAuthConnections implements OnModuleInit {
     const state = randomBytes(32).toString("base64url");
     const verifier = authorizer.pkce ? randomBytes(32).toString("base64url") : undefined;
     const expiresAt = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = scope === "PERSONAL" ? await mailboxOwner(tx, actor) : await manager(tx, actor);
+      const caller = scope === "PERSONAL" && isPersonal(category) ? await accountOwner(tx, actor, category) : await manager(tx, actor);
       if (reauthorize) {
         const [row] = await tx
           .select({ provider: connections.provider, status: connections.status, version: connections.version, scope: connections.scope, owner: connections.ownerMembershipId })
           .from(connections)
           .where(and(eq(connections.workspaceId, caller.workspaceId), eq(connections.id, reauthorize.connectionId)))
           .for("update");
-        // A member's own mailbox is reauthorized by that member alone, and only through a personal start.
+        // A member's own account is reauthorized by that member alone, and only through a personal start.
         const fits = row?.scope === scope && (scope === "WORKSPACE" || row?.owner === caller.membershipId);
         if (!row || row.provider !== provider || !fits) throw notFound();
         if (row.status === "REVOKED") throw revoked();
@@ -164,9 +186,7 @@ export class OAuthConnections implements OnModuleInit {
     const [{ scope } = { scope: "WORKSPACE" as ConnectionScope }] = await this.database.run({ workspaceId: stored.workspace_id }, (tx) =>
       tx.select({ scope: states.scope }).from(states).where(and(eq(states.workspaceId, stored.workspace_id), eq(states.id, stored.id))),
     );
-    // Mailboxes are managed where they are used: a member's own on My mailbox, the workspace's in Settings → Inboxes.
-    const mailbox = this.providers.find(provider)?.category === "MAILBOX";
-    const list = `/w/${stored.workspace_id}${scope === "PERSONAL" ? "/mailbox" : mailbox ? "/settings/inboxes" : "/settings/integrations"}`;
+    const category = this.providers.find(provider)?.category;
     try {
       if (typeof query.error === "string" || typeof query.code !== "string" || query.code.length > 2048) throw new CallbackFailure("OAUTH_DENIED");
       const registered = await this.providers.usable(provider);
@@ -187,12 +207,12 @@ export class OAuthConnections implements OnModuleInit {
       const account = await call(() => authorizer.account(granted));
       const connectionId = await this.database.run({ workspaceId: stored.workspace_id }, (tx) =>
         stored.reauthorize_connection_id
-          ? this.reauthorized(tx, stored, userId, granted, account.id, scope)
+          ? this.reauthorized(tx, stored, userId, registered.descriptor.category, granted, account.id, scope)
           : this.connected(tx, stored, userId, registered, granted, account, scope),
       );
-      return mailbox ? `${list}?connected=${connectionId}` : `${list}/${connectionId}`;
+      return returnPath(stored.workspace_id, category, scope, { connectionId });
     } catch (error) {
-      if (error instanceof CallbackFailure) return `${list}?error=${error.code}`;
+      if (error instanceof CallbackFailure) return returnPath(stored.workspace_id, category, scope, { error: error.code });
       throw error;
     }
   }
@@ -206,11 +226,11 @@ export class OAuthConnections implements OnModuleInit {
     account: { id: string; name: string; address?: string },
     scope: ConnectionScope,
   ) {
-    const caller = await this.callerOf(tx, stored, userId, scope);
     const { descriptor } = registered;
-    const address = descriptor.category === "MAILBOX" ? mailboxAddress(account.address) : null;
-    // A mailbox Folio can't name by its address can't be matched or sent from.
-    if (descriptor.category === "MAILBOX" && !address) throw new CallbackFailure("PROVIDER_UNAVAILABLE");
+    const caller = await this.callerOf(tx, stored, userId, scope, descriptor.category);
+    const address = isPersonal(descriptor.category) ? accountAddress(account.address) : null;
+    // A mailbox Folio can't name by its address can't be matched or sent from, nor a calendar told from another.
+    if (isPersonal(descriptor.category) && !address) throw new CallbackFailure("PROVIDER_UNAVAILABLE");
     const held = new Set<string>(permissionsOf(caller));
     const ceiling = Object.values(descriptor.ceilingByCapability)
       .flat()
@@ -270,8 +290,8 @@ export class OAuthConnections implements OnModuleInit {
   }
 
   /** New credentials for every connection sharing the grant; the account must be the same one. */
-  private async reauthorized(tx: Transaction, stored: StoredState, userId: string, granted: GrantedCredentials, accountId: string, scope: ConnectionScope) {
-    const caller = await this.callerOf(tx, stored, userId, scope);
+  private async reauthorized(tx: Transaction, stored: StoredState, userId: string, category: ProviderCategory, granted: GrantedCredentials, accountId: string, scope: ConnectionScope) {
+    const caller = await this.callerOf(tx, stored, userId, scope, category);
     const connectionId = stored.reauthorize_connection_id as string;
     const [row] = await tx
       .select({ status: connections.status, externalAccountId: connections.externalAccountId, grantId: connections.grantId, scope: connections.scope, owner: connections.ownerMembershipId })
@@ -305,6 +325,7 @@ export class OAuthConnections implements OnModuleInit {
         entityId: one.id,
         changes: { status: { old: one.status, new: one.status === "SUSPENDED" ? "SUSPENDED" : "ACTIVE" }, scopes: [...granted.scopes] },
       });
+      for (const listener of this.participants.list(ConnectionListeners)) await listener.impl.reauthorized?.(tx, { workspaceId: caller.workspaceId, connectionId: one.id });
     }
     return connectionId;
   }
@@ -315,9 +336,9 @@ export class OAuthConnections implements OnModuleInit {
   }
 
   /** The member who started the flow, still active and still allowed to make this kind of connection. */
-  private async callerOf(tx: Transaction, stored: StoredState, userId: string, scope: ConnectionScope) {
+  private async callerOf(tx: Transaction, stored: StoredState, userId: string, scope: ConnectionScope, category: ProviderCategory) {
     const caller = await resolveActor(tx, { userId, workspaceId: stored.workspace_id }).catch(() => null);
-    const allowed = caller && can(caller, scope === "PERSONAL" ? "mailbox.connect" : "integrations.manage");
+    const allowed = caller && can(caller, scope === "PERSONAL" && isPersonal(category) ? personal[category].permission : "integrations.manage");
     if (!caller || caller.membershipId !== stored.membership_id || !allowed) {
       throw new CallbackFailure("OAUTH_STATE_INVALID");
     }
@@ -346,11 +367,11 @@ export async function manager(tx: Transaction, actor: ActorContext) {
   return caller;
 }
 
-/** Re-reads the caller for a personal mailbox: active, and holding `mailbox.connect`. */
-async function mailboxOwner(tx: Transaction, actor: ActorContext) {
+/** Re-reads the caller for an account of their own: active, and holding what its category takes. */
+async function accountOwner(tx: Transaction, actor: ActorContext, category: PersonalCategory) {
   const caller = await resolveActor(tx, actor);
   if (caller.membershipId !== actor.membershipId) throw notFound();
-  if (!can(caller, "mailbox.connect")) throw mailboxForbidden();
+  if (!can(caller, personal[category].permission)) throw apiError(403, "FORBIDDEN", personal[category].refusal);
   return caller;
 }
 

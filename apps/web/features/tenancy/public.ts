@@ -6,7 +6,7 @@ export { DemoBanner } from "./demo-banner";
 export { canOpen } from "./entry";
 export { permissionLabel, roleLabel } from "./labels";
 export { Choice, SignOutButton } from "./notice-parts";
-export { regions } from "./options";
+export { regions, timeZones } from "./options";
 export { useInvitations, useMembers, useMembership, useMfaRefusal, useModule, useSuspended, useTeams, useWorkspaceSettings, useWorkspaces } from "./queries";
 export { useSession } from "./session";
 export { ShareDialog } from "./share-dialog";

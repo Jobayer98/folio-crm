@@ -1,0 +1,230 @@
+MeetingStatus:
+  type: string
+  description: "SCHEDULED leads to one of the others and nothing leads back (BR-CAL-003)."
+  enum: [SCHEDULED, COMPLETED, NO_SHOW, CANCELED]
+MeetingTarget:
+  type: object
+  additionalProperties: false
+  description: "The one record a meeting is about. A meeting has at most one (BR-CAL-001)."
+  required: [type, id]
+  properties:
+    type: {type: string, enum: [lead, contact, deal]}
+    id: {type: string, format: uuid}
+MeetingAttendee:
+  type: object
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string, maxLength: 200}
+Meeting:
+  type: object
+  description: >-
+    A meeting as someone who may see it sees it: its attendees, its organizer and members who can see the linked record
+    (BR-CAL-002). An attendee who cannot see that record gets targetName and customer null. Every value is plain text;
+    a location may be a link.
+  required: [id, title, startsAt, endsAt, timeZone, location, notes, status, target, targetName, organizerMembershipId, organizerName, attendees, customer, reminderMinutes, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    title: {type: string, minLength: 1, maxLength: 200}
+    startsAt: {type: string, format: date-time}
+    endsAt: {type: string, format: date-time}
+    timeZone: {type: string, maxLength: 64}
+    location: {type: string, nullable: true, maxLength: 500}
+    notes: {type: string, nullable: true, maxLength: 5000}
+    status: {$ref: "#/MeetingStatus"}
+    target:
+      type: object
+      nullable: true
+      required: [type, id]
+      properties:
+        type: {type: string, enum: [lead, contact, deal]}
+        id: {type: string, format: uuid}
+    targetName: {type: string, nullable: true, maxLength: 401}
+    organizerMembershipId: {type: string, format: uuid}
+    organizerName: {type: string, maxLength: 200}
+    attendees:
+      type: array
+      maxItems: 20
+      items: {$ref: "#/MeetingAttendee"}
+    customer:
+      type: object
+      nullable: true
+      description: "The customer who was emailed an invitation, at the address it went to. For a deal, name and email are null unless the caller can see a contact with that address."
+      required: [name, email]
+      properties:
+        name: {type: string, nullable: true, maxLength: 401}
+        email: {type: string, nullable: true, maxLength: 254}
+    reminderMinutes: {type: integer, enum: [0, 5, 15, 30, 60]}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+MeetingResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Meeting"}
+BusyTime:
+  type: object
+  description: "A time at which one of the members asked for is in a meeting the caller may not see, or at which the caller's own linked calendar is busy. Nothing else is told."
+  required: [membershipId, startsAt, endsAt]
+  properties:
+    membershipId: {type: string, format: uuid}
+    startsAt: {type: string, format: date-time}
+    endsAt: {type: string, format: date-time}
+MeetingListResponse:
+  type: object
+  required: [data, busy, truncated]
+  properties:
+    data:
+      type: array
+      maxItems: 1000
+      description: "Soonest first."
+      items: {$ref: "#/Meeting"}
+    busy:
+      type: array
+      items: {$ref: "#/BusyTime"}
+    truncated: {type: boolean, description: "More than 1,000 meetings touch this time; the later ones are missing."}
+CreateMeetingInput:
+  type: object
+  additionalProperties: false
+  required: [title, startsAt, endsAt, timeZone]
+  properties:
+    title: {type: string, minLength: 1, maxLength: 200}
+    startsAt: {type: string, format: date-time}
+    endsAt: {type: string, format: date-time, description: "5 minutes to 12 hours after the start."}
+    timeZone: {type: string, maxLength: 64, description: "An IANA time zone."}
+    location: {type: string, nullable: true, maxLength: 500}
+    notes: {type: string, nullable: true, maxLength: 5000, description: "For the team. Never sent to the customer."}
+    attendeeMembershipIds:
+      type: array
+      minItems: 1
+      maxItems: 20
+      uniqueItems: true
+      description: "Active members. The caller alone when left out."
+      items: {type: string, format: uuid}
+    target: {$ref: "#/MeetingTarget"}
+    reminderMinutes: {type: integer, enum: [0, 5, 15, 30, 60], default: 15}
+    inviteCustomer: {type: boolean, default: false, description: "Emails the linked lead or contact, or the deal's primary contact, an invitation with a calendar file."}
+UpdateMeetingInput:
+  type: object
+  additionalProperties: false
+  minProperties: 2
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    title: {type: string, minLength: 1, maxLength: 200}
+    startsAt: {type: string, format: date-time, description: "Only together with endsAt."}
+    endsAt: {type: string, format: date-time, description: "Only together with startsAt."}
+    timeZone: {type: string, maxLength: 64}
+    location: {type: string, nullable: true, maxLength: 500}
+    notes: {type: string, nullable: true, maxLength: 5000}
+    attendeeMembershipIds:
+      type: array
+      minItems: 1
+      maxItems: 20
+      uniqueItems: true
+      items: {type: string, format: uuid}
+    reminderMinutes: {type: integer, enum: [0, 5, 15, 30, 60]}
+    inviteCustomer: {type: boolean, enum: [true], description: "Invites the customer now. An invitation cannot be taken back; canceling the meeting tells them."}
+MeetingOutcomeInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, outcome]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    outcome: {type: string, enum: [COMPLETED, NO_SHOW, CANCELED]}
+WorkingHours:
+  type: object
+  additionalProperties: false
+  description: "One stretch of working hours, in minutes from midnight on the wall clock of the zone."
+  required: [weekday, startMinute, endMinute]
+  properties:
+    weekday: {type: integer, minimum: 1, maximum: 7, description: "1 is Monday, 7 is Sunday."}
+    startMinute: {type: integer, minimum: 0, maximum: 1439}
+    endMinute: {type: integer, minimum: 1, maximum: 1440}
+Availability:
+  type: object
+  required: [timeZone, hours]
+  properties:
+    timeZone: {type: string, maxLength: 64, description: "The workspace's zone until the member saves working hours."}
+    hours:
+      type: array
+      maxItems: 28
+      description: "By weekday, then by start. Empty when the member has set none."
+      items: {$ref: "#/WorkingHours"}
+AvailabilityResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/Availability"}
+SetAvailabilityInput:
+  type: object
+  additionalProperties: false
+  required: [timeZone, hours]
+  properties:
+    timeZone: {type: string, maxLength: 64}
+    hours:
+      type: array
+      maxItems: 28
+      description: "The whole week. At most 4 stretches a day, which neither overlap nor touch."
+      items: {$ref: "#/WorkingHours"}
+CalendarConnection:
+  type: object
+  required: [id, provider, providerName, address, health, lastSyncedAt, lastErrorCode, version]
+  properties:
+    id: {type: string, format: uuid}
+    provider: {type: string, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$"}
+    providerName: {type: string, maxLength: 100}
+    address: {type: string, maxLength: 254, description: "The account, by its email address."}
+    health:
+      type: string
+      enum: [CONNECTING, OK, DELAYED, NEEDS_REAUTH, SUSPENDED]
+      description: "`DELAYED`: the last sync failed and Folio goes on trying. `SUSPENDED`: nothing syncs while the workspace is suspended."
+    lastSyncedAt: {type: string, format: date-time, nullable: true}
+    lastErrorCode:
+      type: string
+      nullable: true
+      maxLength: 50
+      pattern: "^[A-Z][A-Z_]*$"
+      description: "Why the last sync stopped, or `EVENT_REFUSED` when the provider did not accept one of the meetings."
+    version: {type: integer, minimum: 1, maximum: 2147483647}
+CalendarProvider:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$"}
+    name: {type: string, maxLength: 100}
+CalendarConnectionListResponse:
+  type: object
+  required: [data, providers]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/CalendarConnection"}
+    providers:
+      type: array
+      description: "The calendar providers this server offers; empty when none is set up."
+      items: {$ref: "#/CalendarProvider"}
+StartCalendarConnectionInput:
+  type: object
+  additionalProperties: false
+  required: [provider]
+  properties:
+    provider: {type: string, maxLength: 50, pattern: "^[a-z]+(-[a-z]+)*$"}
+CalendarVersionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+CalendarConnectionStart:
+  type: object
+  required: [authorizationUrl, expiresAt]
+  properties:
+    authorizationUrl: {type: string, format: uri, description: "Send the whole page here. Valid until expiresAt, once."}
+    expiresAt: {type: string, format: date-time}
+CalendarConnectionStartResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/CalendarConnectionStart"}

@@ -2412,7 +2412,7 @@ OperatorProvider:
   properties:
     code: {type: string}
     name: {type: string}
-    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING, PAYMENTS, EMAIL]}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, CALENDAR, MESSAGING, PAYMENTS, EMAIL]}
     status: {type: string, enum: [READY, FAILING, DISABLED, NOT_SET_UP, UNKNOWN]}
     connections:
       type: object
@@ -2443,7 +2443,7 @@ OperatorProviderDetail:
   properties:
     code: {type: string}
     name: {type: string}
-    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, MESSAGING, PAYMENTS, EMAIL]}
+    category: {type: string, enum: [LEAD_SOURCE, MAILBOX, CALENDAR, MESSAGING, PAYMENTS, EMAIL]}
     status: {type: string, enum: [READY, FAILING, DISABLED, NOT_SET_UP, UNKNOWN]}
     connections:
       type: object

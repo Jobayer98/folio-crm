@@ -6,6 +6,7 @@ import { AcquisitionModule } from "./acquisition/module.js";
 import { AuthModule } from "./auth/module.js";
 import { AutomationModule } from "./automation/module.js";
 import { BillingModule } from "./billing/module.js";
+import { CalendarModule } from "./calendar/module.js";
 import { SalesOperationsModule } from "./sales-operations/module.js";
 import { CommunicationModule } from "./communication/module.js";
 import { webOrigin } from "./auth/public.js";
@@ -44,6 +45,7 @@ import { TenancyModule } from "./tenancy/module.js";
     BillingModule,
     FilesModule,
     SalesOperationsModule,
+    CalendarModule,
     OperatorConsoleModule,
   ],
 })

@@ -14,6 +14,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Cancel",
   pendingLabel,
   pending,
   error,
@@ -26,6 +27,8 @@ export function ConfirmDialog({
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  /** Where the action itself is a cancellation, "Cancel" would say both. */
+  cancelLabel?: string;
   pendingLabel: string;
   pending: boolean;
   error?: { message: string; requestId?: string | undefined } | null;
@@ -51,7 +54,7 @@ export function ConfirmDialog({
         <DialogFooter>
           <DialogClose asChild>
             <Button disabled={pending} autoFocus>
-              Cancel
+              {cancelLabel}
             </Button>
           </DialogClose>
           <Button variant={tone} pending={pending} pendingLabel={pendingLabel} onClick={onConfirm}>

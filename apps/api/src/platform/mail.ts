@@ -11,6 +11,8 @@ export interface MailMessage {
   html: string;
   /** Which kind of email this is, as a metric label; the handler that sends it. */
   purpose?: string;
+  /** Small text files the server made itself, such as a calendar file. */
+  attachments?: ReadonlyArray<{ filename: string; contentType: string; content: string }>;
   /** The same for every attempt at one message, so a provider that recognises repeats can drop them. */
   idempotencyKey?: string;
 }
@@ -88,6 +90,7 @@ async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, 
       subject: message.subject,
       text: message.text,
       html: message.html,
+      ...(message.attachments ? { attachments: message.attachments.map((file) => ({ ...file })) } : {}),
       ...(message.idempotencyKey ? { messageId: `<${message.idempotencyKey}@${settings.fromAddress.split("@")[1]}>` } : {}),
     });
     const tooLong = new Promise<never>((_resolve, reject) => {
@@ -120,6 +123,9 @@ async function sendMailpit(settings: Extract<MailSettings, { transport: "mailpit
         Subject: message.subject,
         Text: message.text,
         HTML: message.html,
+        ...(message.attachments
+          ? { Attachments: message.attachments.map(({ filename, contentType, content }) => ({ Filename: filename, ContentType: contentType, Content: Buffer.from(content).toString("base64") })) }
+          : {}),
       }),
     });
     await response.body?.cancel();

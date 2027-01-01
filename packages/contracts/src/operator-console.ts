@@ -526,7 +526,7 @@ export const operatorFlagCheckQuery = z.strictObject({ environment: environment.
 export const operatorFlagVerdicts = ["BUSINESS_CLOSED", "MODULE_HIDDEN", "STOPPED", "ENVIRONMENT_OFF", "EXCLUDED", "OUTSIDE_ROLLOUT", "NOT_IN_PLAN", "INCLUDED", "IN_ROLLOUT"] as const;
 export type OperatorFlagVerdict = (typeof operatorFlagVerdicts)[number];
 
-export const operatorProviderCategories = ["LEAD_SOURCE", "MAILBOX", "MESSAGING", "PAYMENTS", "EMAIL"] as const;
+export const operatorProviderCategories = ["LEAD_SOURCE", "MAILBOX", "CALENDAR", "MESSAGING", "PAYMENTS", "EMAIL"] as const;
 /** `FAILING`: the credentials in use did not pass their last test, or the service does not answer. `UNKNOWN`: not measured. */
 export const operatorProviderStatuses = ["READY", "FAILING", "DISABLED", "NOT_SET_UP", "UNKNOWN"] as const;
 export type OperatorProviderStatus = (typeof operatorProviderStatuses)[number];

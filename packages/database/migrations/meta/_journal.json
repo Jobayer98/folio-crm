@@ -736,6 +736,20 @@
       "when": 1798734244594,
       "tag": "0104_support_access",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798734244595,
+      "tag": "0105_calendar",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798734244596,
+      "tag": "0106_calendar_links",
+      "breakpoints": true
     }
   ]
 }

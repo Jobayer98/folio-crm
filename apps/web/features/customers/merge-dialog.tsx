@@ -29,6 +29,7 @@ const recordWords: Record<string, [string, string]> = {
   ACTIVITIES: ["activity", "activities"],
   TASKS: ["task", "tasks"],
   QUOTES: ["quote", "quotes"],
+  MEETINGS: ["meeting", "meetings"],
   FILES: ["file", "files"],
 };
 
