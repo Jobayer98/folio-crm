@@ -127,6 +127,7 @@ export const tickets = pgTable(
     uniqueIndex("tickets_open_conversation").on(t.workspaceId, t.conversationId).where(sql`${t.conversationId} is not null and ${t.status} <> 'CLOSED'`),
     index("tickets_conversation").on(t.workspaceId, t.conversationId, t.number),
     index("tickets_status_created").on(t.workspaceId, t.status, t.createdAt.desc(), t.id.desc()),
+    index("tickets_created").on(t.workspaceId, t.createdAt),
     index("tickets_assignee").on(t.workspaceId, t.assigneeMembershipId, t.status),
     index("tickets_team").on(t.workspaceId, t.teamId, t.status),
     index("tickets_requester").on(t.workspaceId, t.requesterContactId),
