@@ -39,6 +39,7 @@ export const actionLabel: Record<string, string> = {
   "company.reassigned": "Changed a company's owner",
   "company.restored": "Restored a company",
   "company.updated": "Changed a company",
+  "consent.changed": "Recorded consent to messages",
   "contact.archived": "Archived a contact",
   "contact.created": "Created a contact",
   "contact.merge-undone": "Undid a contact merge",

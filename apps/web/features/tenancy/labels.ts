@@ -103,6 +103,7 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
       ["mailbox.connect", "Connect their own mailbox"],
       ["inboxes.manage", "Manage inboxes and shared mailboxes"],
       ["templates.manage", "Manage shared email templates"],
+      ["consent.write", "Record consent to messages"],
     ],
   },
   {

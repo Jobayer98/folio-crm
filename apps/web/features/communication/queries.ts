@@ -1,7 +1,7 @@
 "use client";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiFailure, useSession, useSignal } from "../tenancy/public";
-import { type ConversationDetail, type ConversationFilter, communicationApi, type EmailAttachment, type Inbox, type QuoteDocument, type QuoteDocumentsOf } from "./api";
+import { type ConversationDetail, type ConversationFilter, communicationApi, type ConsentPersonType, type EmailAttachment, type Inbox, type QuoteDocument, type QuoteDocumentsOf, type SetConsentBody } from "./api";
 
 /** How often what is being checked for malware is read again: the end of a check sends no signal. */
 const CHECKING_MS = 3000;
@@ -208,6 +208,37 @@ export function useTemplateCommand<I, O>(workspaceId: string, run: (input: I) =>
     mutationFn: run,
     onSettled: () => {
       void client.invalidateQueries({ queryKey: [...key(identity.id, workspaceId), "templates"] });
+    },
+  });
+}
+
+const consentKey = (identity: string, workspaceId: string, type: ConsentPersonType, id: string) => [...key(identity, workspaceId), "consent", type, id] as const;
+
+/** Whether a contact or lead agreed to messages. Asked again on every visit: customers change it themselves. */
+export function useConsent(workspaceId: string, type: ConsentPersonType, id: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: consentKey(identity.id, workspaceId, type, id),
+    queryFn: ({ signal }) => communicationApi.consent(workspaceId, type, id, signal),
+    enabled,
+    refetchOnMount: "always",
+  });
+}
+
+/** Records a change. After a refusal it stays pending until the latest state is on screen, so the member chooses on that. */
+export function useSetConsent(workspaceId: string, type: ConsentPersonType, id: string) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const queryKey = consentKey(identity.id, workspaceId, type, id);
+  return useMutation({
+    mutationFn: (body: SetConsentBody) => communicationApi.setConsent(workspaceId, type, id, body),
+    onSuccess: async (saved) => {
+      // A refresh that started before the change would put the old state back.
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, saved);
+    },
+    onError: async (error) => {
+      if (error instanceof ApiFailure && error.status === 409) await client.invalidateQueries({ queryKey });
     },
   });
 }

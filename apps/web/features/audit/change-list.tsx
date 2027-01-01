@@ -78,7 +78,9 @@ function Change({ field, value, names }: { field: string; value: unknown; names:
 
 const kinds: Record<string, string> = { contactId: "contact", contactIds: "contact", companyId: "company", dealId: "deal" };
 /** Fields that hold a code such as WALK_IN. Names, emails and the like are shown exactly as recorded. */
-const codes = new Set(["status", "role", "source", "priority", "type", "category", "contactMode", "companyMode", "reason", "origin"]);
+const codes = new Set(["status", "role", "source", "priority", "type", "category", "contactMode", "companyMode", "reason", "origin", "channel"]);
+/** Codes that are names with a spelling of their own. */
+const brands: Record<string, string> = { WHATSAPP: "WhatsApp" };
 
 function Value({ field, value, names }: { field: string; value: unknown; names: Names }): ReactNode {
   if (value === null || value === undefined || value === "") return field.endsWith("MembershipId") ? "Nobody" : "Empty";
@@ -110,7 +112,7 @@ function Value({ field, value, names }: { field: string; value: unknown; names: 
     if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return formatInZone(text, names.zone);
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDay(`${text}T00:00:00Z`, "UTC");
   }
-  return codes.has(field) && /^[A-Za-z][A-Za-z_-]*$/.test(text) ? sentence(text) : text;
+  return codes.has(field) && /^[A-Za-z][A-Za-z_-]*$/.test(text) ? (Object.hasOwn(brands, text) ? brands[text] : sentence(text)) : text;
 }
 
 function RecordLink({ type, id, names }: { type: string; id: string; names: Names }) {
