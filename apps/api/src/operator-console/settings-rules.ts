@@ -37,6 +37,9 @@ export const keptDefaultPlan = (values: SettingsValues["subscriptions"], stored:
 const TEST_MINUTES = 10;
 export const testIsOver = (askedAt: Date, now: Date): boolean => now.getTime() - askedAt.getTime() >= TEST_MINUTES * 60_000;
 
+/** Whether a test still waits for its answer. Until then nobody else can put other values in its place. */
+export const testRuns = (candidate: { state: "TESTING" | "FAILED"; at: Date } | null, now: Date): boolean => candidate?.state === "TESTING" && !testIsOver(candidate.at, now);
+
 /** Why a test email did not go out, in plain words. Never anything the mail service wrote. */
 const meanings: Record<string, string> = {
   MAIL_EENVELOPE: "The mail service refused the sender address. Check that it is verified there.",

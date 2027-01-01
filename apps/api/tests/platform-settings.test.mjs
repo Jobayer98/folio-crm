@@ -9,7 +9,7 @@ import {
 } from "@folio/contracts/platform-settings";
 import { operatorNoticeKinds } from "@folio/database/schema/operator-console";
 import { noticeSwitch } from "../dist/operator-console/notices.js";
-import { keptDefaultPlan, loggedChange, testIsOver, testMeaning } from "../dist/operator-console/settings-rules.js";
+import { keptDefaultPlan, loggedChange, testIsOver, testMeaning, testRuns } from "../dist/operator-console/settings-rules.js";
 import { branded, mailBody } from "../dist/platform/mail-content.js";
 import { sentAs } from "../dist/platform/mail.js";
 
@@ -146,6 +146,15 @@ test("AC-OPS-102 a test email without an answer is over after 10 minutes, and it
   assert.equal(testIsOver(asked, new Date("2026-05-04T10:10:00Z")), true);
   assert.match(testMeaning("MAIL_EENVELOPE"), /refused the sender address/);
   assert.equal(testMeaning("MAIL_550 secret@example.test"), "The mail service did not accept the test email.");
+});
+
+test("AC-OPS-108 while a test of the email settings runs, nobody else replaces it", () => {
+  const at = new Date("2026-05-04T10:00:00Z");
+  const soon = new Date("2026-05-04T10:09:59.999Z");
+  assert.equal(testRuns({ state: "TESTING", at }, soon), true);
+  assert.equal(testRuns({ state: "TESTING", at }, new Date("2026-05-04T10:10:00Z")), false, "a test without an answer blocks nobody for longer");
+  assert.equal(testRuns({ state: "FAILED", at }, soon), false);
+  assert.equal(testRuns(null, soon), false);
 });
 
 test("TC-OPS-018 the sender follows the settings and the login stays the server's own", () => {

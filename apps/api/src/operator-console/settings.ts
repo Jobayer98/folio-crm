@@ -11,7 +11,7 @@ import {
 import type { Source } from "./http.js";
 import { OperatorLog, writeLog, type LogEntry } from "./log.js";
 import { parse } from "./requests.js";
-import { keptDefaultPlan, loggedChange, sectionNames, testIsOver, testMeaning } from "./settings-rules.js";
+import { keptDefaultPlan, loggedChange, sectionNames, testIsOver, testMeaning, testRuns } from "./settings-rules.js";
 import type { OperatorEmailTest, OperatorSettings } from "./settings-types.js";
 import type { OperatorContext } from "./sign-in.js";
 
@@ -66,6 +66,8 @@ export class Settings implements OnModuleInit {
   private async apply(tx: Transaction, row: SettingsRow, values: SettingsValues[SettingsSection], entry: LogEntry, operatorId: string) {
     const { section } = row;
     if (section === "email") {
+      // The version moves only once the test is accepted, so a second editor is told here.
+      if (testRuns(row.candidate, new Date())) throw apiError(409, "VERSION_CONFLICT", "A test of other email settings is running. Load the latest and try again.");
       const changed = loggedChange(row.values, values);
       if (!changed) throw nothingChanged();
       const id = randomUUID();
