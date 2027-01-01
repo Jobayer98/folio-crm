@@ -11186,7 +11186,7 @@ export interface components {
         };
         NotificationSubject: {
             /** @enum {string} */
-            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting" | "webhook";
+            type: "lead" | "deal" | "task" | "import" | "export" | "integration" | "conversation" | "automation-step" | "automation-rule" | "quote" | "meeting" | "webhook" | "ticket";
             /** Format: uuid */
             id: string;
             title: string;
