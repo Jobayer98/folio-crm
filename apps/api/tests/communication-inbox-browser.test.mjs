@@ -140,17 +140,18 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await listbox.waitFor();
     // A key pressed before the list has the focus is lost.
     await onOption(page);
+    const options = await listbox.getByRole("option").allTextContents();
+    const wanted = options.findIndex((text) => option.test(text));
+    assert.notEqual(wanted, -1, `no option ${option}`);
+    // Each key waits for the last one to have moved, or an option is skipped.
     await page.keyboard.press("Home");
-    for (let i = 0; i < 20; i += 1) {
-      const highlighted = await page.locator("[role=option][data-highlighted]").textContent().catch(() => "");
-      if (option.test(highlighted ?? "")) {
-        await page.keyboard.press("Enter");
-        await listbox.waitFor({ state: "detached" });
-        return;
-      }
+    await onOption(page, options[0]);
+    for (const text of options.slice(1, wanted + 1)) {
       await page.keyboard.press("ArrowDown");
+      await onOption(page, text);
     }
-    assert.fail(`option ${option} never highlighted`);
+    await page.keyboard.press("Enter");
+    await listbox.waitFor({ state: "detached" });
   };
   /** Polls until `check` holds: for lists that settle after a debounced search. */
   const until = async (check, message) => {
