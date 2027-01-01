@@ -123,6 +123,15 @@ test("TC-IDN-014 the demo account: one click in, nothing to change", async (t) =
     }
   });
 
+  await t.test("AC-IDN-022 nobody can put a second step before the shared account", async () => {
+    const mfa = "/api/v1/auth/mfa";
+    for (const command of ["setup", "confirm", "disable", "recovery-codes"]) {
+      const answer = await call("POST", `${mfa}/${command}`, { as: me, body: command === "setup" ? {} : { code: "123456" } });
+      assert.deepEqual([answer.status, answer.body.error.code], [403, "DEMO_READ_ONLY"], command);
+    }
+    assert.equal(await count("select count(*) from user_mfa"), 0);
+  });
+
   await t.test("AC-IDN-022 every documented change is refused, whatever the route", async () => {
     const before = await count("select count(*) from audit_logs");
     const { paths } = JSON.parse(readFileSync(new URL("../../../docs/openapi/generated/openapi.json", import.meta.url), "utf8"));
