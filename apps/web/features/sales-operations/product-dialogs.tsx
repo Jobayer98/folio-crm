@@ -52,7 +52,7 @@ export function RestoreProductDialog({ workspaceId, product, onClose, onDone, re
         {failure && <ErrorState tone={failure.tone} message={failure.message} requestId={failure.requestId} />}
         <DialogFooter>
           <DialogClose asChild>
-            <Button disabled={restore.isPending} autoFocus>
+            <Button disabled={restore.isPending}>
               Cancel
             </Button>
           </DialogClose>

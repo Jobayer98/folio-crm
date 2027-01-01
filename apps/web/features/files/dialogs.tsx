@@ -73,7 +73,6 @@ export function RenameFileDialog({ workspaceId, file, onClose, onDone, returnFoc
             id="file-name"
             label="Name"
             required
-            autoFocus
             autoComplete="off"
             value={name}
             disabled={pending}
