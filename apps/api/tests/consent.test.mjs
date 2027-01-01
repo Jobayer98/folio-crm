@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createApp } from "../dist/app.js";
 import { consentOf, setConsent } from "../dist/communication/public.js";
 import { Merges } from "../dist/customers/merges.js";
-import { Database } from "../dist/platform/public.js";
+import { Database, WorkspaceErasure } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -29,7 +29,7 @@ test("TC-COM-011 AC-COM-029 consent against PostgreSQL and Redis", async (t) => 
   const [owner, rae, tom, cleo, outsider] = await Promise.all(["Olga Owner", "Rae Rep", "Tom Rep", "Cleo Custom", "Otis Out"].map((name) => user(name)));
   const ws = await workspace("Consent Co", [{ user: owner, role: "OWNER" }, { user: rae, role: "REP" }, { user: tom, role: "REP" }, { user: cleo, role: "REP" }]);
   const elsewhere = await workspace("Elsewhere", [{ user: outsider, role: "OWNER" }]);
-  const [ownerId, raeId, , cleoId] = ws.memberships;
+  const [ownerId, raeId, tomId, cleoId] = ws.memberships;
   const one = async (query, params) => (await admin.query(query, params)).rows[0];
   const path = (template, values) => Object.entries({ workspaceId: ws.id, ...values }).reduce((p, [k, v]) => p.replace(`{${k}}`, v), template);
 
@@ -52,13 +52,25 @@ test("TC-COM-011 AC-COM-029 consent against PostgreSQL and Redis", async (t) => 
   const system = (type, id, channel, status, source = "UNSUBSCRIBE_LINK") =>
     database.run({ workspaceId: ws.id }, (tx) => setConsent(tx, { workspaceId: ws.id, person: { type, id }, channel, status, source }));
   const asked = (type, channel, ids) => database.run({ workspaceId: ws.id }, async (tx) => Object.fromEntries(await consentOf(tx, ws.id, type, channel, ids)));
-  const merge = async (survivorId, loserId) => {
+  const startMerge = async (survivorId, loserId) => {
     const body = { survivorId, loserId, resolution: {}, expectedVersions: { survivor: 0, loser: 0 } };
     for (const side of ["survivor", "loser"]) body.expectedVersions[side] = (await one("select version from contacts where id = $1", [body[`${side}Id`]])).version;
-    const job = ok(await call("POST", T.merge, { path: path(T.merge), as: owner, body, headers: { "Idempotency-Key": randomUUID() } }), 202);
-    await app.get(Merges).run({ workspaceId: ws.id, jobId: job.id });
-    assert.equal((await one("select status from merge_jobs where id = $1", [job.id])).status, "COMPLETED");
-    return job.id;
+    return ok(await call("POST", T.merge, { path: path(T.merge), as: owner, body, headers: { "Idempotency-Key": randomUUID() } }), 202).id;
+  };
+  const finishMerge = async (jobId) => {
+    await app.get(Merges).run({ workspaceId: ws.id, jobId });
+    assert.equal((await one("select status from merge_jobs where id = $1", [jobId])).status, "COMPLETED");
+    return jobId;
+  };
+  const merge = async (survivorId, loserId) => finishMerge(await startMerge(survivorId, loserId));
+  /** Goes on once `work` waits for a row that another session holds. */
+  const waits = async (work) => {
+    let answered = false;
+    void work.finally(() => (answered = true)).catch(() => {});
+    while ((await one("select count(*)::int as n from pg_locks where not granted")).n === 0) {
+      assert.equal(answered, false, "it waited");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
   };
   const undo = (jobId) => call("POST", T.undo, { path: path(T.undo, { jobId }), as: owner });
   const convert = (leadId, contactId) =>
@@ -178,13 +190,7 @@ test("TC-COM-011 AC-COM-029 consent against PostgreSQL and Redis", async (t) => 
     await session.query("begin");
     await session.query("insert into channel_consents (workspace_id, contact_id, channel, status, source) values ($1, $2, 'EMAIL', 'UNSUBSCRIBED', 'UNSUBSCRIBE_LINK')", [ws.id, contactId]);
     const converting = convert(leadId, contactId);
-    // The conversion has to wait for the other change before that one is saved.
-    let answered = false;
-    void converting.finally(() => (answered = true));
-    while ((await one("select count(*)::int as n from pg_locks where not granted")).n === 0) {
-      assert.equal(answered, false, "the conversion waited");
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    await waits(converting);
     await session.query("commit");
     ok(await converting);
     assert.equal((await states("contacts", contactId)).EMAIL, "UNSUBSCRIBED");
@@ -222,5 +228,199 @@ test("TC-COM-011 AC-COM-029 consent against PostgreSQL and Redis", async (t) => 
     await assert.rejects(appRole.query("insert into channel_consents (workspace_id, contact_id, channel, status, source) values ($1, $2, 'WHATSAPP', 'SUBSCRIBED', 'FORM')", [ws.id, id]), { code: "42501" });
     // A contact of another workspace, under that workspace's own ID.
     await assert.rejects(admin.query("insert into channel_consents (workspace_id, contact_id, channel, status, source) values ($1, $2, 'WHATSAPP', 'SUBSCRIBED', 'FORM')", [elsewhere.id, id]), { code: "23503" });
+  });
+
+  await t.test("AC-COM-029 a refused request changes nothing: no session, wrong fields, wrong address", async () => {
+    const id = await contact();
+    const body = { changes: [{ channel: "EMAIL", status: "SUBSCRIBED", expectedVersion: 0 }] };
+    const send = (sent, to = at("contacts", id)) => call("PATCH", T.consent, { path: to, as: rae, body: sent });
+    refused(await call("GET", T.consent, { path: at("contacts", id) }), 401, "UNAUTHORIZED");
+    refused(await call("PATCH", T.consent, { path: at("contacts", id), body }), 401, "UNAUTHORIZED");
+    const [change] = body.changes;
+    for (const sent of [
+      {},
+      [],
+      { changes: null },
+      { changes: [{ ...change, channel: "SMS" }] },
+      { changes: [{ ...change, status: "NO" }] },
+      { changes: [{ ...change, status: null }] },
+      { changes: [{ ...change, expectedVersion: -1 }] },
+      { changes: [{ ...change, expectedVersion: "0" }] },
+      { changes: [{ channel: "EMAIL", status: "SUBSCRIBED" }] },
+      // Nobody says themselves where an answer came from, who recorded it or when.
+      { changes: [{ ...change, source: "FORM" }] },
+      { changes: [{ ...change, changedAt: "2020-01-01T00:00:00.000Z" }] },
+      { ...body, changedByMembershipId: ownerId },
+    ]) {
+      refused(await send(sent), 400, "INVALID_INPUT");
+    }
+    refused(await send(body, at("contacts", "1")), 400, "INVALID_INPUT");
+    refused(await send(body, `${at("contacts", id)}?force=1`), 400, "INVALID_INPUT");
+    refused(await call("GET", T.consent, { path: `${at("contacts", id)}?limit=5`, as: rae }), 400, "INVALID_INPUT");
+    const kept = await one("select (select count(*) from channel_consents where contact_id = $1)::int + (select count(*) from channel_consent_events where contact_id = $1)::int + (select count(*) from audit_logs where entity_id = $1)::int as n", [id]);
+    assert.equal(kept.n, 0);
+  });
+
+  await t.test("BR-COM-024 whoever sees the record records consent, also when it is only shared to read", async () => {
+    const mine = await contact(ownerId);
+    refused(await read(tom, "contacts", mine), 404, "NOT_FOUND");
+    await admin.query("insert into record_shares (workspace_id, entity, record_id, grantee_membership_id, access, created_by_membership_id) values ($1, 'CONTACT', $2, $3, 'READ', $4)", [ws.id, mine, tomId, ownerId]);
+    assert.equal(ok(await read(tom, "contacts", mine)).canChange, true);
+    const saved = ok(await change(tom, "contacts", mine, ["WHATSAPP", "SUBSCRIBED", 0]));
+    assert.equal(state(saved, "WHATSAPP").changedBy.name, "Tom Rep");
+    // Who left the workspace keeps their name in the history.
+    await admin.query("update workspace_memberships set status = 'DEACTIVATED', deactivated_at = now() where id = $1", [tomId]);
+    assert.equal(ok(await read(owner, "contacts", mine)).history[0].changedBy.name, "Tom Rep");
+    await admin.query("update workspace_memberships set status = 'ACTIVE', deactivated_at = null where id = $1", [tomId]);
+    refused(await change(rae, "leads", await lead(ownerId), ["EMAIL", "SUBSCRIBED", 0]), 404, "NOT_FOUND");
+
+    const archived = await lead();
+    await admin.query("update leads set archived_at = now() where id = $1", [archived]);
+    assert.equal(ok(await read(rae, "leads", archived)).canChange, false);
+    refused(await change(rae, "leads", archived, ["EMAIL", "SUBSCRIBED", 0]), 409, "RECORD_ARCHIVED");
+  });
+
+  await t.test("BR-COM-022 both channels save together or not at all, and every state can follow every other", async () => {
+    const id = await contact();
+    ok(await change(rae, "contacts", id, ["WHATSAPP", "SUBSCRIBED", 0], ["EMAIL", "UNSUBSCRIBED", 0]));
+    assert.deepEqual(await states("contacts", id), { EMAIL: "UNSUBSCRIBED", WHATSAPP: "SUBSCRIBED" });
+    refused(await change(rae, "contacts", id, ["EMAIL", "SUBSCRIBED", 1], ["WHATSAPP", "UNSUBSCRIBED", 9]), 409, "VERSION_CONFLICT");
+    assert.deepEqual(await states("contacts", id), { EMAIL: "UNSUBSCRIBED", WHATSAPP: "SUBSCRIBED" }, "the first of the two is not kept either");
+    const back = ok(await change(rae, "contacts", id, ["EMAIL", "UNKNOWN", 1]));
+    assert.deepEqual([state(back, "EMAIL").status, state(back, "EMAIL").source, state(back, "EMAIL").version], ["UNKNOWN", "MEMBER", 2]);
+    assert.equal(back.history.length, 3);
+    // Two members, one channel each, at the same moment: neither stops the other.
+    const both = await contact();
+    const answers = await Promise.all([change(rae, "contacts", both, ["EMAIL", "SUBSCRIBED", 0]), change(owner, "contacts", both, ["WHATSAPP", "UNSUBSCRIBED", 0])]);
+    assert.deepEqual(answers.map(({ status }) => status), [200, 200]);
+    assert.deepEqual(await states("contacts", both), { EMAIL: "SUBSCRIBED", WHATSAPP: "UNSUBSCRIBED" });
+  });
+
+  await t.test("BR-COM-022 the page shows the latest 50 changes, newest first, and says when there are more", async () => {
+    const id = await lead();
+    for (let version = 0; version < 50; version += 1) ok(await change(rae, "leads", id, ["EMAIL", version % 2 ? "UNSUBSCRIBED" : "SUBSCRIBED", version]));
+    const full = ok(await read(rae, "leads", id));
+    assert.deepEqual([full.history.length, full.hasOlder], [50, false]);
+    const more = ok(await change(rae, "leads", id, ["EMAIL", "SUBSCRIBED", 50]));
+    assert.deepEqual([more.history.length, more.hasOlder, more.history[0].status], [50, true, "SUBSCRIBED"]);
+    assert.equal(more.history.some((entry) => entry.id === full.history.at(-1).id), false, "the oldest is the one left out");
+    const times = more.history.map(({ changedAt }) => changedAt);
+    assert.deepEqual(times, [...times].sort().reverse());
+  });
+
+  await t.test("BR-COM-022 a merge that runs while the survivor answers for the first time ends, and the no stays", async () => {
+    const [survivor, loser] = [await contact(), await contact()];
+    ok(await change(rae, "contacts", loser, ["EMAIL", "SUBSCRIBED", 0]));
+    const job = await startMerge(survivor, loser);
+    const session = await adminSession();
+    await session.query("begin");
+    await session.query("insert into channel_consents (workspace_id, contact_id, channel, status, source) values ($1, $2, 'EMAIL', 'UNSUBSCRIBED', 'UNSUBSCRIBE_LINK')", [ws.id, survivor]);
+    const finishing = finishMerge(job);
+    await waits(finishing);
+    await session.query("commit");
+    await finishing;
+    assert.deepEqual(await states("contacts", survivor), { EMAIL: "UNSUBSCRIBED", WHATSAPP: "UNKNOWN" });
+    ok(await undo(job));
+    assert.deepEqual([(await states("contacts", survivor)).EMAIL, (await states("contacts", loser)).EMAIL], ["UNSUBSCRIBED", "SUBSCRIBED"]);
+  });
+
+  await t.test("BR-COM-022 a merge decides every pair of answers, and undo puts every pair back", async () => {
+    const pairs = [];
+    for (const own of [null, "UNKNOWN", "SUBSCRIBED", "UNSUBSCRIBED"]) for (const other of [null, "UNKNOWN", "SUBSCRIBED", "UNSUBSCRIBED"]) pairs.push([own, other]);
+    const rank = ["UNKNOWN", "SUBSCRIBED", "UNSUBSCRIBED"];
+    // UNKNOWN that somebody recorded: an answer taken back.
+    const record = async (id, status) => {
+      if (status === "UNKNOWN") await change(rae, "contacts", id, ["EMAIL", "SUBSCRIBED", 0]);
+      if (status) ok(await change(rae, "contacts", id, ["EMAIL", status, status === "UNKNOWN" ? 1 : 0]));
+    };
+    for (const [own, other] of pairs) {
+      const [survivor, loser] = [await contact(), await contact()];
+      await record(survivor, own);
+      await record(loser, other);
+      const before = [ok(await read(rae, "contacts", survivor)), ok(await read(rae, "contacts", loser))];
+      const job = await merge(survivor, loser);
+      const wanted = rank[Math.max(rank.indexOf(own ?? "UNKNOWN"), rank.indexOf(other ?? "UNKNOWN"))];
+      assert.equal((await states("contacts", survivor)).EMAIL, wanted, `${own} and ${other}`);
+      ok(await undo(job));
+      for (const [index, id] of [survivor, loser].entries()) {
+        const now = state(ok(await read(rae, "contacts", id)), "EMAIL");
+        const then = state(before[index], "EMAIL");
+        for (const key of ["status", "source", "changedBy", "changedAt"]) assert.deepEqual(now[key], then[key], `${own} and ${other}: ${key}`);
+      }
+    }
+  });
+
+  await t.test("BR-COM-022 what the survivor says later on a channel the other never answered stays with it after undo", async () => {
+    const [survivor, loser] = [await contact(), await contact()];
+    ok(await change(rae, "contacts", loser, ["WHATSAPP", "SUBSCRIBED", 0]));
+    const job = await merge(survivor, loser);
+    ok(await change(rae, "contacts", survivor, ["EMAIL", "UNSUBSCRIBED", 0]));
+    ok(await undo(job));
+    assert.deepEqual([await states("contacts", survivor), await states("contacts", loser)], [{ EMAIL: "UNSUBSCRIBED", WHATSAPP: "UNKNOWN" }, { EMAIL: "UNKNOWN", WHATSAPP: "SUBSCRIBED" }]);
+  });
+
+  await t.test("BR-COM-022 a conversion to a new contact takes every answer along, once, and is audited", async () => {
+    const leadId = await lead();
+    ok(await change(rae, "leads", leadId, ["EMAIL", "UNSUBSCRIBED", 0]));
+    const [key, email] = [randomUUID(), `new${++serial}@example.test`];
+    const send = () =>
+      call("POST", T.convert, { path: path(T.convert, { leadId }), as: owner, body: { contact: { mode: "create", fields: { lastName: "Person", email } }, company: { mode: "none" } }, headers: { "Idempotency-Key": key } });
+    ok(await send());
+    // The same request again, as after a lost answer.
+    ok(await send());
+    const { converted_contact_id: contactId } = await one("select converted_contact_id from leads where id = $1", [leadId]);
+    const carried = ok(await read(owner, "contacts", contactId));
+    assert.deepEqual([state(carried, "EMAIL").status, state(carried, "EMAIL").source, state(carried, "EMAIL").changedBy.name, carried.history.length], ["UNSUBSCRIBED", "CONVERSION", "Olga Owner", 1]);
+    const { rows } = await admin.query("select changes from audit_logs where action = 'consent.changed' and entity_id = $1", [contactId]);
+    assert.deepEqual(rows, [{ changes: { channel: "EMAIL", status: { old: "UNKNOWN", new: "UNSUBSCRIBED" }, source: "CONVERSION" } }]);
+    const old = ok(await read(rae, "leads", leadId));
+    assert.deepEqual([old.canChange, old.history.length], [false, 1], "the lead keeps its own history");
+  });
+
+  await t.test("BR-COM-022 a system change that the caller takes back leaves nothing, and a missing person is 404", async () => {
+    const id = await contact();
+    await assert.rejects(
+      database.run({ workspaceId: ws.id }, async (tx) => {
+        await setConsent(tx, { workspaceId: ws.id, person: { type: "CONTACT", id }, channel: "EMAIL", status: "UNSUBSCRIBED", source: "UNSUBSCRIBE_LINK" });
+        throw new Error("taken back");
+      }),
+      (error) => error.cause?.message === "taken back",
+    );
+    assert.equal(ok(await read(rae, "contacts", id)).history.length, 0);
+    await system("CONTACT", id, "EMAIL", "UNSUBSCRIBED");
+    await system("CONTACT", id, "EMAIL", "UNSUBSCRIBED");
+    const saved = ok(await read(rae, "contacts", id));
+    assert.deepEqual([state(saved, "EMAIL").source, state(saved, "EMAIL").changedBy, saved.history.length], ["UNSUBSCRIBE_LINK", null, 1], "the link opened twice counts once");
+    const { actor_type: actor } = await one("select actor_type from audit_logs where action = 'consent.changed' and entity_id = $1", [id]);
+    assert.equal(actor, "SYSTEM");
+    for (const type of ["CONTACT", "LEAD"]) await assert.rejects(system(type, randomUUID(), "EMAIL", "UNSUBSCRIBED"), (error) => error.getStatus() === 404);
+  });
+
+  await t.test("BR-COM-022 without Conversations both operations are refused, and the answers are there when it is back", async () => {
+    const id = await contact();
+    ok(await change(rae, "contacts", id, ["EMAIL", "UNSUBSCRIBED", 0]));
+    await admin.query("insert into platform_modules (key, availability) values ('conversations', 'PLANNED')");
+    refused(await read(rae, "contacts", id), 404, "NOT_FOUND");
+    refused(await change(rae, "contacts", id, ["EMAIL", "SUBSCRIBED", 1]), 404, "NOT_FOUND");
+    await admin.query("delete from platform_modules where key = 'conversations'");
+    assert.equal((await states("contacts", id)).EMAIL, "UNSUBSCRIBED");
+  });
+
+  await t.test("AC-COM-022 erasing a workspace removes its consent and history of contacts and leads, and no other's", async () => {
+    const leaver = await user("Lena Leaver");
+    const going = await workspace("Going Co", [{ user: leaver, role: "OWNER" }]);
+    const contactId = (await one("insert into contacts (workspace_id, last_name) values ($1, 'Person') returning id", [going.id])).id;
+    const leadId = (await one("insert into leads (workspace_id, last_name) values ($1, 'Lead') returning id", [going.id])).id;
+    for (const [type, id] of [["contacts", contactId], ["leads", leadId]]) {
+      ok(await call("PATCH", T.consent, { path: at(type, id, going.id), as: leaver, body: { changes: [{ channel: "EMAIL", status: "UNSUBSCRIBED", expectedVersion: 0 }] } }));
+    }
+    const rows = async (id) => (await one("select (select count(*)::int from channel_consents where workspace_id = $1) as states, (select count(*)::int from channel_consent_events where workspace_id = $1) as history", [id]));
+    const others = await rows(ws.id);
+    assert.deepEqual(await rows(going.id), { states: 2, history: 2 });
+    await admin.query("update workspaces set status = 'ERASURE_REQUESTED', erasure_requested_at = now() - interval '31 days', erasure_due_at = now(), erasure_requested_by = $2 where id = $1", [going.id, going.memberships[0]]);
+    await app.get(WorkspaceErasure).erase(going.id);
+    assert.equal(await one("select 1 from workspaces where id = $1", [going.id]), undefined);
+    assert.deepEqual(await rows(going.id), { states: 0, history: 0 });
+    assert.deepEqual(await rows(ws.id), others);
   });
 });
