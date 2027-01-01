@@ -146,7 +146,7 @@ test("TC-OPS-019 modules and feature flags in the platform admin", async (t) => 
     await dialog.getByRole("button", { name: "Change availability" }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.getByText("Planned → Generally available").waitFor();
-    await go(page, "/modules/marketing");
+    await go(page, "/modules/sites");
     await page.getByText("This module is not built yet.").waitFor();
     assert.equal(await button(page, "Change availability").count(), 0);
     await page.context().close();
