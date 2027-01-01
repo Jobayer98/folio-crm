@@ -23,7 +23,7 @@ export function CopyField({ id, label, value, hint }: { id: string; label: strin
           value={value}
           aria-describedby={hint ? `${id}-hint` : undefined}
           onFocus={(event) => event.currentTarget.select()}
-          className="h-9 min-w-0 flex-1 rounded-control border border-border bg-surface-subtle px-3 font-mono text-sm text-ink"
+          className="h-(--control-height) min-w-0 flex-1 rounded-control border border-border bg-surface-subtle px-3 font-mono text-sm text-ink"
         />
         <Button
           aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}

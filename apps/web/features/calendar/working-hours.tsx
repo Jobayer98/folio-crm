@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { clock12, parseClock } from "../../lib/clock";
+import { cn } from "../../lib/cn";
 import { ErrorState } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { Button } from "../../components/ui/button";
@@ -106,7 +107,7 @@ function HoursForm({ workspaceId, saved, canWrite, onSaved }: { workspaceId: str
   return (
     <form noValidate className="grid max-w-record gap-5" onSubmit={submit}>
       <p className="m-0 text-sm text-ink-muted">
-        {saved.hours.length === 0 ? "You have not set working hours yet. Switch on the days you work." : "The times you are available for meetings, week after week."}
+        {!canWrite ? "Your role in this workspace can't change your working hours." : saved.hours.length === 0 ? "You have not set working hours yet. Switch on the days you work." : "The times you are available for meetings, week after week."}
       </p>
       {save.error && <ErrorState message={failureMessage(save.error)} requestId={failureReference(save.error)} />}
       <div className="max-w-sm">
@@ -140,8 +141,8 @@ function HoursForm({ workspaceId, saved, canWrite, onSaved }: { workspaceId: str
                 />
                 <span className="text-sm font-medium text-ink">{name}</span>
               </div>
-              <div className="grid min-w-0 gap-2">
-                {day.length === 0 && <span className="flex h-(--control-height) items-center text-sm text-ink-subtle max-md:hidden">Not available</span>}
+              <div className={cn("grid min-w-0 gap-2", day.length === 0 && "max-md:hidden")}>
+                {day.length === 0 && <span className="flex h-(--control-height) items-center text-sm text-ink-subtle">Not available</span>}
                 {day.map((one, index) => (
                   <div key={one.key} className="flex min-w-0 items-center gap-2">
                     {(["start", "end"] as const).map((side) => (
@@ -172,6 +173,8 @@ function HoursForm({ workspaceId, saved, canWrite, onSaved }: { workspaceId: str
                         <X aria-hidden="true" />
                       </Button>
                     )}
+                    {/* Takes the place of the last row's add button, so that on a phone the times stay below each other. */}
+                    {index < day.length - 1 && day.length < maxHoursPerDay && <span aria-hidden="true" className="w-(--control-height) shrink-0 md:hidden" />}
                     {index === day.length - 1 && day.length < maxHoursPerDay && (
                       <Button variant="ghost" size="icon" aria-label={`Add a time on ${name}`} onClick={() => {
                         const added = row(weekday, "", "");

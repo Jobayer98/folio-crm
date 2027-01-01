@@ -112,11 +112,11 @@ export function WorkingHoursSkeleton() {
 
 export function ConnectedCalendarsSkeleton() {
   return (
-    <div aria-hidden="true" className={cn(card, "grid max-w-work overflow-hidden")}>
+    <div aria-hidden="true" className={cn(card, "grid max-w-work grid-cols-1 overflow-hidden")}>
       {times(2).map((row) => (
         <div key={row} className="flex items-center gap-4 border-t border-border-subtle px-4 py-3 first:border-t-0">
           <Skeleton className="size-8" />
-          <div className="grid min-w-0 flex-1">
+          <div className="grid min-w-0 flex-1 grid-cols-1">
             <TextSkeleton className="w-48 max-w-full" />
             <TextSkeleton line="h-4" className="w-32" />
           </div>
@@ -143,11 +143,11 @@ export function CalendarPageSkeleton() {
 
 export function BookingPagesSkeleton() {
   return (
-    <div aria-hidden="true" className="grid max-w-work gap-4">
+    <div aria-hidden="true" className="grid max-w-work grid-cols-1 gap-4">
       {times(2).map((row) => (
         <div key={row} className={cn(card, "grid gap-3 px-4 py-4")}>
           <div className="flex items-center gap-3">
-            <TextSkeleton className="w-40" />
+            <TextSkeleton className="w-28" />
             <Skeleton className="h-5.5 w-20" />
             <ControlSkeleton className="ml-auto w-20" />
           </div>

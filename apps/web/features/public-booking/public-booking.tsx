@@ -195,7 +195,6 @@ export function PublicBooking({ address, page }: { address: string; page: Public
         {page.meetingTypes.length > 1 && (
           <div>
             <Button
-              variant="ghost"
               onClick={() => {
                 setFailure(null);
                 setTypeId(null);
@@ -218,9 +217,9 @@ export function PublicBooking({ address, page }: { address: string; page: Public
       }}
     >
       {header(type.name, `${type.durationMinutes} minutes`)}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control bg-info-tint px-4 py-3 text-sm text-ink">
+      <div className="flex items-center gap-4 rounded-control bg-info-tint px-4 py-3 text-sm text-ink">
         <CalendarClock className="size-4 shrink-0 text-info" aria-hidden="true" />
-        <span className="min-w-0 flex-1 basis-56 font-medium">{periodOf(startsAt, new Date(Date.parse(startsAt) + type.durationMinutes * MINUTE).toISOString(), zone ?? "UTC")}</span>
+        <span className="min-w-0 flex-1 font-medium">{periodOf(startsAt, new Date(Date.parse(startsAt) + type.durationMinutes * MINUTE).toISOString(), zone ?? "UTC")}</span>
         <Button
           size="sm"
           variant="ghost"

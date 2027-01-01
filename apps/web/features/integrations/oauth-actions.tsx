@@ -32,7 +32,7 @@ export function useStartConnect() {
 }
 
 /** The provider's return, when it carried an error: shown once, and dismissing it clears it from the address. */
-export function ReturnBanner() {
+export function ReturnBanner({ onDismiss }: { onDismiss?: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const [code, setCode] = useState<string | null>(null);
@@ -54,6 +54,7 @@ export function ReturnBanner() {
         aria-label="Dismiss"
         onClick={() => {
           setCode(null);
+          onDismiss?.();
           // Where the page keeps its tab in the address, it stays on it.
           const rest = new URLSearchParams(window.location.search);
           rest.delete("error");

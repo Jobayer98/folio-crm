@@ -165,7 +165,7 @@ function TimeGrid({ view, day, today, nowWall, data, onOpen, onDay }: ViewProps)
                         type="button"
                         onClick={() => onOpen(meeting.id)}
                         className={cn(
-                          "block size-full cursor-pointer overflow-hidden rounded-inline border px-1.5 py-0.5 text-left font-sans text-xs leading-4.5 transition-colors duration-(--motion-fast) ease-standard motion-reduce:transition-none",
+                          "flex size-full cursor-pointer flex-col justify-start overflow-hidden rounded-inline border px-1.5 py-0.5 text-left font-sans text-xs leading-4.5 transition-colors duration-(--motion-fast) ease-standard motion-reduce:transition-none",
                           tone[meeting.status],
                         )}
                       >

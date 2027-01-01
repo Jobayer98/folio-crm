@@ -131,6 +131,9 @@ function ZoneSelect({ zone, onChange, disabled }: { zone: string; onChange: (zon
   // Browsers do not all know the same zones, so the list is made in the browser; until then the zone is its only entry.
   const [zones, setZones] = useState<string[]>([]);
   useEffect(() => setZones(Intl.supportedValuesOf("timeZone")), []);
+  // The browser's own zone may be missing in its list, as UTC is, and must still be there to come back to.
+  const [own] = useState(zone);
+  const others = [...new Set([own, zone])].filter((name) => !zones.includes(name));
   return (
     <div className="grid gap-1.5">
       <label htmlFor="booking-zone" className="text-meta font-medium text-ink">
@@ -144,8 +147,7 @@ function ZoneSelect({ zone, onChange, disabled }: { zone: string; onChange: (zon
           onChange={(event) => onChange(event.target.value)}
           className="h-(--control-height) w-full min-w-0 cursor-pointer appearance-none truncate rounded-control border border-border bg-surface pr-9 pl-3 font-sans text-[length:inherit] text-ink hover:enabled:border-ink-muted disabled:cursor-not-allowed disabled:bg-surface-muted"
         >
-          {!zones.includes(zone) && <option value={zone}>{zone.replaceAll("_", " ")}</option>}
-          {zones.map((name) => (
+          {[...others, ...zones].map((name) => (
             <option key={name} value={name}>
               {name.replaceAll("_", " ")}
             </option>

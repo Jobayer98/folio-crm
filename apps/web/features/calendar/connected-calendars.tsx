@@ -40,7 +40,7 @@ export function ConnectedCalendars({ workspaceId, zone, canWrite, justConnected,
   const providers = query.data?.providers ?? [];
   return (
     <div className="grid min-w-0 max-w-work gap-6">
-      <ReturnBanner />
+      <ReturnBanner onDismiss={() => rescueFocus("calendar-tab-connected")} />
       {failureScope(query) === "load" ? (
         <ErrorState message={failureMessage(query.error)} requestId={failureReference(query.error)} onRetry={() => void query.refetch()} />
       ) : !query.data || !zone ? (
@@ -152,10 +152,16 @@ function LinkedCalendar({ workspaceId, calendar, zone, canWrite, onDone }: { wor
         pending={disconnect.isPending}
         error={disconnect.error ? { message: failureMessage(disconnect.error), requestId: failureReference(disconnect.error) } : null}
         returnFocusTo={trigger}
-        onConfirm={() => disconnect.mutate(calendar, { onSuccess: () => {
-          onDone(`${calendar.address} was disconnected.`);
-          rescueFocus("calendar-tab-connected");
-        } })}
+        // The calendar leaves the list, and this row with it, before a callback given to `mutate` would run.
+        onConfirm={() =>
+          void disconnect.mutateAsync(calendar).then(
+            () => {
+              onDone(`${calendar.address} was disconnected.`);
+              rescueFocus("calendar-tab-connected");
+            },
+            () => undefined,
+          )
+        }
       />
     </li>
   );
@@ -181,7 +187,7 @@ function ConnectCalendar({ workspaceId, providers, label, variant = "secondary" 
         <Link2 aria-hidden="true" />
         {label}
       </Button>
-      {!choosing && failure && <div className="basis-full">{failure}</div>}
+      {!choosing && failure && <div className="basis-full text-left">{failure}</div>}
       <Dialog
         open={choosing}
         onOpenChange={(open) => {

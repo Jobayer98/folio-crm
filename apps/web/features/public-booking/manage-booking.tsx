@@ -16,6 +16,7 @@ export function ManageBooking({ token, booking }: { token: string; booking: Book
   const [state, setState] = useState<"shown" | "moving" | "moved" | "canceled">("shown");
   const [zone, setZone] = useOwnZone();
   const [picked, setPicked] = useState<string | null>(null);
+  const [lastPick, setLastPick] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [canceling, setCanceling] = useState(false);
@@ -40,6 +41,7 @@ export function ManageBooking({ token, booking }: { token: string; booking: Book
     try {
       setCurrent(await bookingApi.reschedule(token, { startsAt: picked, timeZone: zone }));
       setPicked(null);
+      setLastPick(null);
       setState("moved");
     } catch (error) {
       setFailure(bookingFailureText(error));
@@ -129,9 +131,11 @@ export function ManageBooking({ token, booking }: { token: string; booking: Book
                 horizonDays={bookingLimits.horizonDays}
                 zone={zone}
                 onZoneChange={setZone}
+                near={lastPick ?? current.startsAt}
                 onPick={(start) => {
                   setFailure(null);
                   setPicked(start);
+                  setLastPick(start);
                   heading.current?.focus();
                 }}
               />
@@ -140,7 +144,6 @@ export function ManageBooking({ token, booking }: { token: string; booking: Book
             )}
             <div>
               <Button
-                variant="ghost"
                 onClick={() => {
                   setFailure(null);
                   setState("shown");

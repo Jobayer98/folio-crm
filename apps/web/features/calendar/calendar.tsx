@@ -130,7 +130,7 @@ export function Calendar() {
   const refresh = [settings, list].find((query) => failureScope(query) === "refresh");
   const data: CalendarData | null =
     list.data && zone
-      ? { meetings: list.data.data, busy: list.data.busy, toWall: (iso) => toZonedInput(new Date(iso), zone), nameOf: (id) => (id === me?.membershipId ? "you" : colleagues.find((one) => one.id === id)?.name) }
+      ? { meetings: list.data.data, busy: list.data.busy, toWall: (iso) => toZonedInput(new Date(iso), zone), nameOf: (id) => (id === me?.membershipId ? (asked.kind === "me" ? undefined : "you") : colleagues.find((one) => one.id === id)?.name) }
       : null;
   const empty = data && data.meetings.length === 0 && data.busy.length === 0;
   const newMeeting = (
