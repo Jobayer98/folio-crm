@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { emailVerificationTokens as tokens, users } from "@folio/database/schema/auth";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { Database, apiError, type Transaction } from "../platform/public.js";
-import { hashPassword } from "./password.js";
+import { Database, PlatformSettings, apiError, type Transaction } from "../platform/public.js";
+import { checkNewPassword, hashPassword } from "./password.js";
 
 /**
  * Identity's account creation for an invitee. The caller has proof that the person reads the address (the secret sent
@@ -10,7 +10,10 @@ import { hashPassword } from "./password.js";
  */
 @Injectable()
 export class InvitedAccounts {
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(PlatformSettings) private readonly settings: PlatformSettings,
+  ) {}
 
   async isVerified(userId: string): Promise<boolean> {
     const [row] = await this.database.run({}, (tx) =>
@@ -19,8 +22,9 @@ export class InvitedAccounts {
     return Boolean(row?.verifiedAt);
   }
 
-  /** Hashing is slow on purpose: call it before opening the transaction. */
-  hash(password: string) {
+  /** Hashing is slow on purpose: call it before opening the transaction. 400 for a password that is too short here. */
+  async hash(password: string) {
+    await checkNewPassword(this.settings, password);
     return hashPassword(password);
   }
 

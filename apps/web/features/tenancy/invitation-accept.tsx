@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
+import { useKeepFocus } from "../../lib/focus";
+import { usePlatform } from "../../lib/platform-context";
 import {
   announceSessionChange,
   fieldChecker,
@@ -127,6 +129,7 @@ function Invitation({
   onSignedOut: () => void;
   onJoined: (workspaceId: string) => void;
 }) {
+  const platform = usePlatform().name;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [joining, setJoining] = useState(false);
@@ -239,7 +242,7 @@ function Invitation({
           <Link className="primary-action" href={`/login#invitation=${token}`}>
             Sign in to accept
           </Link>
-          <p className="auth-note [overflow-wrap:anywhere]">{preview.email} already has a Folio CRM account.</p>
+          <p className="auth-note [overflow-wrap:anywhere]">{preview.email} already has a {platform} account.</p>
         </div>
       ) : (
         <JoinForm token={token} email={preview.email} onJoined={onJoined} onAccountExists={retry} />
@@ -272,6 +275,8 @@ function JoinForm({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const busy = useRef(false);
+  const { passwordMinLength } = usePlatform();
+  const focusRefused = useKeepFocus(pending);
 
   const submit = handleSubmit(async (values) => {
     const input = joinInvitationInput.safeParse({ token, ...values });
@@ -295,6 +300,10 @@ function JoinForm({
       setPending(false);
       if (error instanceof ApiFailure && error.code === "ACCOUNT_EXISTS") onAccountExists();
       else setFailure(error);
+      if (error instanceof ApiFailure && error.details.password) {
+        setError("password", { message: error.details.password });
+        focusRefused("password");
+      }
       return;
     }
     try {
@@ -326,7 +335,7 @@ function JoinForm({
         autoComplete="new-password"
         required
         hint={<PasswordRequirements value={watch("password")} />}
-        {...checked("password", rules.newPassword)}
+        {...checked("password", rules.newPassword(passwordMinLength))}
         error={errors.password?.message}
       />
       <SubmitButton pending={pending} pendingLabel="Joining…">

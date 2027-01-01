@@ -409,6 +409,11 @@ OperatorProvider:
   in: path
   required: true
   schema: {type: string, maxLength: 50}
+OperatorSettingsSection:
+  name: section
+  in: path
+  required: true
+  schema: {type: string, enum: [general, branding, subscriptions, notifications, security, registration, email]}
 OperatorEmailKey:
   name: emailKey
   in: path

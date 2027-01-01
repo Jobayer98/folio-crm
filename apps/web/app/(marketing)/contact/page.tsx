@@ -4,7 +4,7 @@ import styles from "../../../features/marketing/pages.module.css";
 import { Enquiry } from "../../../features/marketing/enquiry";
 
 export const metadata: Metadata = {
-  title: "Contact | Folio CRM",
+  title: { absolute: "Contact | Folio CRM" },
   description: "Prepare a sales, pricing or support enquiry for Folio CRM and find account help.",
 };
 

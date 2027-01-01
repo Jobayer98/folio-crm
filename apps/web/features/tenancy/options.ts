@@ -49,10 +49,10 @@ export function timeZones(): Option[] {
   return zoneOptions;
 }
 
-/** The browser's zone if the server accepts it, otherwise UTC. */
-export function browserTimeZone() {
+/** The browser's zone if the server accepts it, otherwise the one given. */
+export function browserTimeZone(otherwise: string) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return zone && isTimeZone(zone) ? zone : "UTC";
+  return zone && isTimeZone(zone) ? zone : otherwise;
 }
 
 /**

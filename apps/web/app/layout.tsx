@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans } from "next/font/google";
+import { accentShades } from "@folio/contracts/platform-settings";
 import { connection } from "next/server";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { readPlatform } from "../lib/platform";
+import { PlatformProvider } from "../lib/platform-context";
 import "./design-system.css";
 import "./tailwind.css";
 
@@ -13,15 +16,28 @@ const plex = IBM_Plex_Sans({
   variable: "--font-plex",
 });
 
-export const metadata: Metadata = { title: "Folio CRM" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = await readPlatform();
+  return { title: { default: name, template: `%s · ${name}` } };
+}
+
+/** The operator's accent color over the one in design-system.css and auth-card.css. */
+function accentStyle(color: string | null): CSSProperties | undefined {
+  if (color === null) return undefined;
+  const { action, hover, active, ink, tint } = accentShades(color);
+  return { "--accent": action, "--accent-hover": hover, "--accent-active": active, "--accent-ink": ink, "--accent-tint": tint } as CSSProperties;
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Every page is rendered per request: one built ahead of time could not carry that request's script nonce, and the
   // browser would refuse all its scripts.
   await connection();
+  const platform = await readPlatform();
   return (
-    <html lang="en" className={plex.variable} data-scroll-behavior="smooth">
-      <body>{children}</body>
+    <html lang="en" className={plex.variable} data-scroll-behavior="smooth" style={accentStyle(platform.accentColor)}>
+      <body>
+        <PlatformProvider platform={platform}>{children}</PlatformProvider>
+      </body>
     </html>
   );
 }

@@ -86,7 +86,7 @@ Planned criteria for REQ-IDN-011 to 013 are written in the chores that build the
 | BR-IDN-006 | Recovery responses never reveal whether an address has an account |
 | BR-IDN-012 | **Demo account** (off unless `DEMO_VISITOR_EMAIL` is set): anyone enters it without a password, for at most 1 day. The server refuses each of its changes with 403 `DEMO_READ_ONLY`, on every route. It has no password sign-in, no lock and no recovery mail. Request limits count per address, not per account |
 
-Locked and disabled accounts, and what operators may do to them: [BR-OPS-017 and 018](../operator-console/specification.md) (D211). Both get the same 401 as a wrong password.
+Locked and disabled accounts, and what operators may do to them: [BR-OPS-017 and 018](../operator-console/specification.md) (D211). Both get the same 401 as a wrong password. Operators also set the smallest password length (never under 12), how long a session lasts, after how many wrong passwords an account locks, who can register and which email domains cannot ([BR-OPS-042](../operator-console/specification.md)).
 
 ## F. Database design (as built)
 
@@ -109,7 +109,8 @@ Canonical contract: `docs/openapi/modules/auth/paths.yaml`. All under `/api/v1/a
 | Operation ID | Method and path | Success | Errors |
 |---|---|---|---|
 | `getRegistrationCsrf` | GET `/csrf` | 200 token + cookie | 503 |
-| `register` | POST `/register` | 201 | 400, 403, 409 `REGISTRATION_CONFLICT`, 413, 429, 503 |
+| `getPlatformInfo` | GET `/api/v1/platform` | 200 name, look and registration rules, public | 400 |
+| `register` | POST `/register` | 201 | 400, 403 (also `REGISTRATION_CLOSED`), 409 `REGISTRATION_CONFLICT`, 413, 429, 503 |
 | `verifyEmail` | POST `/verify` | 200 | 400 `INVALID_VERIFICATION`, 403, 429, 503 |
 | `login` | POST `/login` | 200 identity + cookies | 400, 401, 403, 429, 503 |
 | `refresh` | POST `/refresh` | 200 identity + rotated cookies | 401, 403, 429, 503 |

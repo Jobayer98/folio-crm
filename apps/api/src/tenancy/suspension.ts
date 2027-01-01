@@ -1,11 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { readSupportEmail } from "@folio/config/env";
 import type { WorkspaceRole } from "@folio/contracts/tenancy";
 import { workspaceMemberships as memberships, workspaces, type SuspensionCategory } from "@folio/database/schema/tenancy";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import { IdentityDirectory } from "../auth/public.js";
-import { Database, apiError, notFound, outbox, type Transaction } from "../platform/public.js";
+import { Database, PlatformSettings, apiError, notFound, outbox, type Transaction } from "../platform/public.js";
 import { workspaceReactivatedEvent, workspaceSuspendedEvent } from "./events.js";
 import type { ActorContext } from "./pipeline.js";
 import type { WorkspaceSuspensionResponse } from "./types.js";
@@ -80,11 +79,10 @@ export async function reactivateWorkspace(tx: Transaction, change: SuspensionCha
 /** What a member of a suspended workspace is told: since when, and who can help. Never the category or the note. */
 @Injectable()
 export class Suspensions {
-  private readonly supportEmail = readSupportEmail(process.env);
-
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(IdentityDirectory) private readonly identity: IdentityDirectory,
+    @Inject(PlatformSettings) private readonly settings: PlatformSettings,
   ) {}
 
   /** 404 while the workspace is open. */
@@ -105,7 +103,7 @@ export class Suspensions {
           suspendedAt: row.suspendedAt.toISOString(),
           role: actor.role as WorkspaceRole,
           owners: owners.flatMap(({ userId }) => people.get(userId)?.name ?? []),
-          supportEmail: this.supportEmail,
+          supportEmail: (await this.settings.read("general", tx)).supportEmail,
         },
       };
     });

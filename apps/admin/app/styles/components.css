@@ -73,7 +73,8 @@ fieldset > legend { margin-bottom: var(--s-2); }
 .switch input:checked + span { background: var(--primary); }
 .switch input:checked + span::after { transform: translateX(1rem); }
 .switch input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
-.switch input:disabled, .switch input:disabled + span { cursor: not-allowed; opacity: 0.55; }
+.switch input:disabled { cursor: not-allowed; }
+.switch input:disabled + span { opacity: 0.55; }
 .range { width: 100%; accent-color: var(--primary); }
 .radio-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--s-2); }
 .radio-card { display: flex; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; font-size: var(--text-sm); }

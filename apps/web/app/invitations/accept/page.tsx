@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthLayout } from "../../../features/auth/public";
 import { InvitationAccept } from "../../../features/tenancy/invitation-accept";
 
-export const metadata: Metadata = { title: "Join a workspace · Folio CRM" };
+export const metadata: Metadata = { title: "Join a workspace" };
 
 export default function AcceptInvitationPage() {
   return (

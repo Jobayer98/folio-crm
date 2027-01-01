@@ -77,8 +77,9 @@ export function CheckMenu({ trigger, title, options, chosen, onChange }: { trigg
 /**
  * Gives the focus back to what opened a dialog. The dialogs here have no trigger of their own, and without one Radix
  * leaves the focus on nothing. For a choice in a menu, which is gone by then, that is the button of the menu.
+ * `instead` names another place when the dialog closes.
  */
-function useFocusReturn() {
+function useFocusReturn(instead?: () => HTMLElement | null) {
   const opener = useRef<HTMLElement | null>(null);
   return {
     onOpenAutoFocus: () => {
@@ -88,8 +89,9 @@ function useFocusReturn() {
     },
     onCloseAutoFocus: (event: Event) => {
       event.preventDefault();
-      // What opened it may be gone with the change it made.
-      (opener.current?.isConnected ? opener.current : document.getElementById("page"))?.focus();
+      // What opened it may be gone with the change it made, or disabled by it.
+      const back = instead?.() ?? opener.current;
+      (back?.isConnected && !back.matches(":disabled") ? back : document.getElementById("page"))?.focus();
     },
   };
 }
@@ -100,10 +102,12 @@ interface DialogProps {
   title: string;
   description?: string;
   size?: "lg" | "xl";
+  /** Where the focus goes when it closes, if not to what opened it. */
+  focusAfter?: () => HTMLElement | null;
   children: ReactNode;
 }
-export const Dialog = ({ open, onOpenChange, title, description, size, children }: DialogProps) => {
-  const focus = useFocusReturn();
+export const Dialog = ({ open, onOpenChange, title, description, size, focusAfter, children }: DialogProps) => {
+  const focus = useFocusReturn(focusAfter);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -176,6 +180,7 @@ export interface ConfirmProps {
   missing?: { name: string; message: string };
   /** What will happen is still being worked out, so nobody can agree to it yet. */
   waiting?: boolean;
+  focusAfter?: () => HTMLElement | null;
   /** The dialog closes when it succeeds, and keeps what was typed when it fails. */
   onConfirm: (values: Confirmed) => Promise<unknown>;
 }
@@ -183,7 +188,7 @@ export interface ConfirmProps {
 /** The one dialog of every risky action (BR-OPS-008). */
 export function ConfirmDialog(props: ConfirmProps) {
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange} title={props.title}>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange} title={props.title} {...(props.focusAfter && { focusAfter: props.focusAfter })}>
       <ConfirmForm {...props} />
     </Dialog>
   );

@@ -39,6 +39,7 @@ const rights = {
   subscriptions: ["SELECT"],
   platform_modules: ["INSERT", "SELECT", "UPDATE"],
   platform_providers: ["INSERT", "SELECT", "UPDATE"],
+  platform_settings: ["INSERT", "SELECT", "UPDATE"],
   announcements: ["INSERT", "SELECT", "UPDATE"],
   support_requests: ["SELECT", "UPDATE"],
   support_messages: ["INSERT", "SELECT"],
@@ -241,6 +242,10 @@ test("operator permissions and the console's database role", async (t) => {
     for (const table of ["billing_invoices", "billing_payments", "billing_refunds", "billing_disputes"]) await refused(appRole, `delete from ${table}`);
     // The CRM adds security events and can neither change nor remove one.
     for (const statement of ["update user_security_events set kind = 'ENABLED'", "delete from user_security_events", "truncate user_security_events"]) await refused(appRole, statement);
+    // The CRM reads the settings in use. What waits for a test and who saved what stay with the console, and only the console changes them.
+    await appRole.query("select section, values, version from platform_settings");
+    for (const statement of ["select candidate from platform_settings", "select updated_by from platform_settings", "insert into platform_settings (section) values ('general')", "update platform_settings set version = 1", "delete from platform_settings", "select choose_default_plan('starter')"]) await refused(appRole, statement);
+    await refused(console, "delete from platform_settings");
     assert.deepEqual((await console.query("select name from workspaces")).rows, [{ name: "Pat Co" }]);
     await refused(console, "update incidents set title = 'x'");
     await refused(console, "delete from incidents");

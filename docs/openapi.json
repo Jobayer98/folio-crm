@@ -1738,6 +1738,38 @@
         ]
       }
     },
+    "/api/v1/platform": {
+      "get": {
+        "operationId": "getPlatformInfo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformInfoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read the platform's name, look and registration rules",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/workspaces": {
       "get": {
         "operationId": "listMyWorkspaces",
@@ -73482,6 +73514,249 @@
           "operator-console"
         ]
       }
+    },
+    "/api/v1/operator/settings": {
+      "get": {
+        "operationId": "getPlatformSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Read the platform settings",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "settings.view"
+      }
+    },
+    "/api/v1/operator/settings/{section}": {
+      "put": {
+        "operationId": "updatePlatformSettings",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "general",
+                "branding",
+                "subscriptions",
+                "notifications",
+                "security",
+                "registration",
+                "email"
+              ]
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured console origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /operator/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperatorSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "operatorCsrfCookie": [],
+            "operatorCookie": []
+          }
+        ],
+        "summary": "Change one section of the platform settings",
+        "tags": [
+          "operator-console"
+        ],
+        "x-operator-permission": "settings.view"
+      }
     }
   },
   "info": {
@@ -74099,6 +74374,109 @@
         ],
         "additionalProperties": false
       },
+      "PlatformInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "accentColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "nullable": true
+          },
+          "poweredBy": {
+            "type": "boolean"
+          },
+          "statusPageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "defaultTimezone": {
+            "type": "string"
+          },
+          "registration": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "INVITATION",
+              "CLOSED"
+            ]
+          },
+          "passwordMinLength": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 128
+          },
+          "workspacesPerUser": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "name",
+          "productName",
+          "accentColor",
+          "poweredBy",
+          "statusPageUrl",
+          "defaultTimezone",
+          "registration",
+          "passwordMinLength",
+          "workspacesPerUser"
+        ]
+      },
+      "PlatformInfoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PlatformInfo"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ApiErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      },
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
       "WorkspaceRole": {
         "type": "string",
         "enum": [
@@ -74161,43 +74539,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "ApiErrorDetail": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "details": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "requestId"
-        ]
-      },
-      "ApiError": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/ApiErrorDetail"
-          }
-        },
-        "required": [
-          "error"
         ]
       },
       "CreateWorkspaceInput": {
@@ -105881,6 +106222,605 @@
             "maxLength": 200
           }
         }
+      },
+      "OperatorGeneralSettings": {
+        "type": "object",
+        "properties": {
+          "platformName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "supportEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "nullable": true
+          },
+          "defaultTimezone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "billingCurrency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "EUR",
+              "GBP"
+            ],
+            "nullable": true
+          },
+          "statusPageUrl": {
+            "type": "string",
+            "maxLength": 300,
+            "nullable": true
+          }
+        },
+        "required": [
+          "platformName",
+          "supportEmail",
+          "defaultTimezone",
+          "billingCurrency",
+          "statusPageUrl"
+        ]
+      },
+      "OperatorGeneralSection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorGeneralSettings"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values"
+        ]
+      },
+      "OperatorBrandingSettings": {
+        "type": "object",
+        "properties": {
+          "productName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "accentColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "nullable": true
+          },
+          "emailFooter": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "poweredBy": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "productName",
+          "accentColor",
+          "emailFooter",
+          "poweredBy"
+        ]
+      },
+      "OperatorBrandingSection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorBrandingSettings"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values"
+        ]
+      },
+      "OperatorSubscriptionSettings": {
+        "type": "object",
+        "properties": {
+          "defaultPlan": {
+            "type": "string",
+            "maxLength": 40,
+            "nullable": true
+          },
+          "trialDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "graceDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "defaultPlan",
+          "trialDays",
+          "graceDays"
+        ]
+      },
+      "OperatorSubscriptionSection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorSubscriptionSettings"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values"
+        ]
+      },
+      "OperatorNoticeSettings": {
+        "type": "object",
+        "properties": {
+          "paymentFailed": {
+            "type": "boolean"
+          },
+          "disputes": {
+            "type": "boolean"
+          },
+          "newBusiness": {
+            "type": "boolean"
+          },
+          "suspensions": {
+            "type": "boolean"
+          },
+          "incidents": {
+            "type": "boolean"
+          },
+          "deadJobs": {
+            "type": "boolean"
+          },
+          "accessDecisions": {
+            "type": "boolean"
+          },
+          "unassignedTickets": {
+            "type": "boolean"
+          },
+          "weeklySummary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paymentFailed",
+          "disputes",
+          "newBusiness",
+          "suspensions",
+          "incidents",
+          "deadJobs",
+          "accessDecisions",
+          "unassignedTickets",
+          "weeklySummary"
+        ]
+      },
+      "OperatorNoticeSection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorNoticeSettings"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values"
+        ]
+      },
+      "OperatorSecuritySettings": {
+        "type": "object",
+        "properties": {
+          "administratorCode": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "adminSessionHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "adminIdleMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 240
+          },
+          "allowedNetworks": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "userPasswordLength": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 128
+          },
+          "userSessionDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "userLockAfter": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "administratorCode",
+          "adminSessionHours",
+          "adminIdleMinutes",
+          "allowedNetworks",
+          "userPasswordLength",
+          "userSessionDays",
+          "userLockAfter"
+        ]
+      },
+      "OperatorSecuritySection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorSecuritySettings"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values"
+        ]
+      },
+      "OperatorRegistrationSettings": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "INVITATION",
+              "CLOSED"
+            ]
+          },
+          "blockedDomains": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workspacesPerUser": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "mode",
+          "blockedDomains",
+          "workspacesPerUser"
+        ]
+      },
+      "OperatorRegistrationSection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorRegistrationSettings"
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values"
+        ]
+      },
+      "OperatorEmailSettings": {
+        "type": "object",
+        "properties": {
+          "senderName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "nullable": true
+          },
+          "senderAddress": {
+            "type": "string",
+            "maxLength": 254,
+            "nullable": true
+          },
+          "replyTo": {
+            "type": "string",
+            "maxLength": 254,
+            "nullable": true
+          }
+        },
+        "required": [
+          "senderName",
+          "senderAddress",
+          "replyTo"
+        ]
+      },
+      "OperatorEmailSection": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "values": {
+            "$ref": "#/components/schemas/OperatorEmailSettings"
+          },
+          "test": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "state",
+              "message",
+              "askedAt",
+              "values"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "TESTING",
+                  "FAILED"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "nullable": true
+              },
+              "askedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "values": {
+                "type": "object",
+                "required": [
+                  "senderName",
+                  "senderAddress",
+                  "replyTo"
+                ],
+                "properties": {
+                  "senderName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "senderAddress": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "replyTo": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "version",
+          "updatedAt",
+          "updatedBy",
+          "values",
+          "test"
+        ]
+      },
+      "OperatorSettingsPlan": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "OperatorSettings": {
+        "type": "object",
+        "properties": {
+          "general": {
+            "$ref": "#/components/schemas/OperatorGeneralSection"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/OperatorBrandingSection"
+          },
+          "subscriptions": {
+            "$ref": "#/components/schemas/OperatorSubscriptionSection"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/OperatorNoticeSection"
+          },
+          "security": {
+            "$ref": "#/components/schemas/OperatorSecuritySection"
+          },
+          "registration": {
+            "$ref": "#/components/schemas/OperatorRegistrationSection"
+          },
+          "email": {
+            "$ref": "#/components/schemas/OperatorEmailSection"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatorSettingsPlan"
+            }
+          },
+          "yourAddress": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "general",
+          "branding",
+          "subscriptions",
+          "notifications",
+          "security",
+          "registration",
+          "email",
+          "plans",
+          "yourAddress"
+        ]
+      },
+      "OperatorSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/OperatorSettings"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OperatorSettingsInput": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "values": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OperatorGeneralSettings"
+              },
+              {
+                "$ref": "#/components/schemas/OperatorBrandingSettings"
+              },
+              {
+                "$ref": "#/components/schemas/OperatorSubscriptionSettings"
+              },
+              {
+                "$ref": "#/components/schemas/OperatorNoticeSettings"
+              },
+              {
+                "$ref": "#/components/schemas/OperatorSecuritySettings"
+              },
+              {
+                "$ref": "#/components/schemas/OperatorRegistrationSettings"
+              },
+              {
+                "$ref": "#/components/schemas/OperatorEmailSettings"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "version",
+          "values"
+        ]
       }
     }
   },

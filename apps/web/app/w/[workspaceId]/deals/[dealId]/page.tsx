@@ -6,7 +6,7 @@ import { RecordFiles } from "../../../../../features/files/public";
 import { DealDetail } from "../../../../../features/sales/public";
 import { DealQuotes } from "../../../../../features/sales-operations/public";
 
-export const metadata: Metadata = { title: "Deal · Folio CRM" };
+export const metadata: Metadata = { title: "Deal" };
 
 export default function DealPage() {
   // The detail keeps its tab in the URL (useSearchParams), which needs a Suspense boundary.

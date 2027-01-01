@@ -246,16 +246,16 @@ Columns: time, administrator, action, resource, resource ID, business, result, I
 | Section | Level | Fields |
 |---|---|---|
 | General | Ordinary | Platform name (60), support email, default time zone, billing currency (USD, EUR, GBP), status page address |
-| Branding | Ordinary | Product name (40), accent color, email footer (200), "Powered by Folio" on public pages. The logo is not configurable |
-| Subscription defaults | Ordinary | Default plan, trial 0–90 days, grace 0–60 days, retry days, cancel at period end or immediately |
-| Notification preferences | Ordinary | Failed payments, new businesses, suspensions, incidents, dead jobs, weekly summary |
-| Authentication & security | Sensitive | Code for administrators (locked on, O7), session 1–24 hours, idle 5–240 minutes, allowed networks; for users: password length 8–128, stay signed in 1–90 days, lock after 3–20 failures |
-| Registration policy | Sensitive | Open, by invitation, closed; verified email required; blocked domains; workspaces per user 1–50 |
-| Email configuration | Sensitive | Sender name (60), sender address, reply-to, delivery provider. Saved only after a test email was accepted |
+| Branding | Ordinary | Product name (40), accent color (readable with white text), email footer (200), Folio logo on public pages. The logo itself is not configurable |
+| Subscription defaults | Ordinary | Default plan, trial 0–90 days, grace 0–60 days. Retry days and what a cancellation does are set at Stripe |
+| Notification preferences | Ordinary | One switch for each kind of BR-OPS-044: failed payments, disputes, new businesses, suspensions, incidents, dead jobs, access decisions, unassigned tickets, weekly summary |
+| Authentication & security | Sensitive | Code for administrators (locked on, O7), session 1–24 hours, idle 5–240 minutes, allowed networks (up to 50, at least /8); for users: password length 12–128, stay signed in 1–90 days, lock after 3–20 failures |
+| Registration policy | Sensitive | Open, by invitation, closed; blocked domains (up to 500); workspaces per user 1–50. A verified email is always required |
+| Email configuration | Sensitive | Sender name (60), sender address, reply-to. The delivery provider and its login are set on the server. Saved only after a test email was accepted; no answer in 10 minutes counts as failed |
 | Data retention | Destructive | Audit log 90–3,650 days, webhook content 1–365 days, finished jobs 1–720 hours, deleted workspace 1–180 days |
 | Maintenance mode | Destructive | On or off, readable or page, message (200), planned start and end |
 
-Only one section is saved at a time; unsaved changes are shown and can be discarded. New defaults apply to new subscriptions only. The user password length never goes below what Identity requires.
+Only one section is saved at a time; unsaved changes are shown and can be discarded. Only settings that take effect are shown. `[OPEN]` "By invitation" and "closed" both refuse registration and new workspaces; what an invitation by staff to open a business would look like is not decided. New defaults apply to new subscriptions only. The user password length never goes below what Identity requires.
 
 ## My account
 

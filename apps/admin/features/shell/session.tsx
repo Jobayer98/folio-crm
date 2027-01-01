@@ -1,9 +1,10 @@
 "use client";
 import type { OperatorPermission } from "@folio/contracts/operator-console";
 import { useQuery } from "@tanstack/react-query";
+import { ShieldX } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
-import { DeniedState, ErrorState, Loading, Skeleton } from "../../components/ui";
-import { type Schema, api } from "../../lib/api";
+import { DeniedState, ErrorState, Loading, Skeleton, State } from "../../components/ui";
+import { ApiFailure, type Schema, api } from "../../lib/api";
 import { home } from "./navigation";
 
 export interface Session {
@@ -33,7 +34,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return (
       <main className="page">
         <div className="panel">
-          <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
+          {query.error instanceof ApiFailure && query.error.code === "NETWORK_NOT_ALLOWED" ? (
+            <State icon={ShieldX} title="Access denied" alert>
+              {query.error.message}
+            </State>
+          ) : (
+            <ErrorState error={query.error} onRetry={() => query.refetch()} retrying={query.isFetching} />
+          )}
         </div>
       </main>
     );

@@ -3,7 +3,7 @@ import { PageIntro, NextStep } from "../../../features/marketing/page-parts";
 import { Workflows } from "../../../features/marketing/workflows";
 
 export const metadata: Metadata = {
-  title: "Solutions | Folio CRM",
+  title: { absolute: "Solutions | Folio CRM" },
   description: "See how agencies, retailers and B2B sales teams use Folio from the first enquiry to the final decision.",
 };
 

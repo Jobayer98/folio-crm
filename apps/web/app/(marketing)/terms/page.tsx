@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageIntro, Reading, NextLink } from "../../../features/marketing/page-parts";
 
 export const metadata: Metadata = {
-  title: "Terms | Folio CRM",
+  title: { absolute: "Terms | Folio CRM" },
   description: "Check the status of Folio’s terms of service and find account and subscription information.",
 };
 

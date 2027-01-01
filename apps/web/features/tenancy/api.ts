@@ -1,6 +1,5 @@
 import type { components } from "@folio/contracts";
 import { announceSessionChange, loadSession } from "../auth/public";
-import { ownedWorkspaceCap } from "./labels";
 
 export type Schema = components["schemas"];
 export type MfaPolicy = Schema["WorkspaceMfaPolicy"];
@@ -58,7 +57,8 @@ const messages: Record<string, string> = {
   RULE_NOT_ACTIVE: "The rule isn't active. Activate it and try again.",
   RUN_NOT_FAILED: "This run no longer needs another try. Its latest outcome is shown.",
   AUTHOR_INACTIVE: "This rule's author is no longer an Owner or Admin. Save the rule to take it over, then activate it.",
-  WORKSPACE_LIMIT: `You already own the maximum of ${ownedWorkspaceCap} workspaces.`,
+  WORKSPACE_LIMIT: "You already own as many workspaces as one account can have.",
+  REGISTRATION_CLOSED: "New workspaces can't be created right now.",
   IDEMPOTENCY_CONFLICT: "This request was already used. Refresh the page and try again.",
   VERSION_CONFLICT: "Someone changed these settings while you were editing. The latest values are shown.",
   CURRENCY_LOCKED: "The currency can no longer change because deals already use it.",

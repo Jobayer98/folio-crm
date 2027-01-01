@@ -118,14 +118,25 @@ async function insertDraft(tx: Transaction, planCode: string, number: number, fi
   await writeAddons(tx, draft.id, fields.addons);
 }
 
-/** A plan that nobody can choose until its first draft is published. It is sold in the currency of the default plan. */
-export async function createPlan(tx: Transaction, fields: PlanFields): Promise<string> {
+/**
+ * Makes another plan the one new businesses start on; false when it is not on sale. Subscriptions that run keep theirs.
+ */
+export async function chooseDefaultPlan(tx: Transaction, code: string): Promise<boolean> {
+  const { rows } = await tx.execute<{ chosen: boolean }>(sql`select choose_default_plan(${code}) as chosen`);
+  return rows[0]?.chosen === true;
+}
+
+/** The plans on sale, by name, and which of them new businesses start on. */
+export const plansOnSale = (tx: Transaction) => tx.select({ code: plans.code, name: plans.name, isDefault: plans.isDefault }).from(plans).innerJoin(versions, and(eq(versions.planCode, plans.code), eq(versions.state, "PUBLISHED"))).where(eq(plans.active, true)).orderBy(asc(plans.name), asc(plans.code));
+
+/** A plan that nobody can choose until its first draft is published. Without a currency it takes that of the default plan. */
+export async function createPlan(tx: Transaction, fields: PlanFields, currency: string | null = null): Promise<string> {
   await inOrder(tx);
   await assertNameFree(tx, fields.name, null);
   const [standard] = await tx.select({ currency: plans.currency }).from(plans).where(eq(plans.isDefault, true));
   if (!standard) throw apiError(409, "NO_DEFAULT_PLAN", "This server has no plans yet. Run `pnpm billing:plans` once to set up the first ones.");
   const code = await freeCode(tx, fields.name);
-  await tx.insert(plans).values({ code, name: fields.name, currency: standard.currency, active: false });
+  await tx.insert(plans).values({ code, name: fields.name, currency: currency ?? standard.currency, active: false });
   await insertDraft(tx, code, 1, fields);
   return code;
 }

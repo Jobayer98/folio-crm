@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { usePlatform } from "../../lib/platform-context";
 import signInArt from "./artwork/sign-in.webp";
 import signUpArt from "./artwork/sign-up.webp";
 import { authFont } from "./auth-layout";
@@ -43,6 +44,7 @@ export function AuthCard({
   children: ReactNode;
 }) {
   const panel = panels[mode];
+  const platform = usePlatform().name;
   return (
     <div className={`auth-screen auth-card-screen ${authFont.className}`}>
       <div className={`auth-card auth-card--${mode}`}>
@@ -57,7 +59,7 @@ export function AuthCard({
             {children}
           </div>
         </main>
-        <aside className="auth-card-panel" aria-label="About Folio CRM">
+        <aside className="auth-card-panel" aria-label={`About ${platform}`}>
           <p className="auth-pill">{panel.pill}</p>
           <p className="auth-card-title">
             {panel.title[0]} <br />

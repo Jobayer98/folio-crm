@@ -447,3 +447,41 @@ export const systemEmailVersions = pgTable(
     check("system_email_versions_note", sql`char_length(${t.note}) between 1 and 120 and ${t.note} !~ '[[:cntrl:]]'`),
   ],
 );
+
+export const platformSettingsSections = ["general", "branding", "subscriptions", "notifications", "security", "registration", "email"] as const;
+export type PlatformSettingsSection = (typeof platformSettingsSections)[number];
+
+/**
+ * What the console set for the whole of Folio, one row for each section (BR-OPS-042); without a row, or for a field that
+ * is missing, the server's own settings count. It never holds a secret. The console's role writes it, the CRM's reads.
+ */
+export const platformSettings = pgTable(
+  "platform_settings",
+  {
+    section: text("section").$type<PlatformSettingsSection>().primaryKey(),
+    /** Null until something of the section was saved; the version is 0 until then. */
+    values: jsonb("values").$type<Record<string, unknown>>(),
+    version: integer("version").notNull().default(0),
+    /** The console does not show its people to the CRM, so this is no foreign key. */
+    updatedBy: uuid("updated_by"),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+    // Values that wait for a test before they take the place of the ones in use.
+    candidate: jsonb("candidate").$type<Record<string, unknown>>(),
+    /** A new one with each test, so that a late answer about an earlier candidate changes nothing. */
+    candidateId: uuid("candidate_id"),
+    candidateState: text("candidate_state").$type<"TESTING" | "FAILED">(),
+    candidateCode: text("candidate_code"),
+    candidateBy: uuid("candidate_by"),
+    candidateAt: instant("candidate_at"),
+  },
+  (t) => [
+    check("platform_settings_section", sql`${t.section} in (${quoted(platformSettingsSections)})`),
+    check("platform_settings_values", sql`jsonb_typeof(${t.values}) = 'object' and octet_length(${t.values}::text) <= 200000`),
+    check("platform_settings_version", sql`${t.version} >= 0 and (${t.version} = 0) = (${t.values} is null)`),
+    check(
+      "platform_settings_candidate",
+      sql`num_nonnulls(${t.candidate}, ${t.candidateId}, ${t.candidateState}, ${t.candidateBy}, ${t.candidateAt}) in (0, 5) and jsonb_typeof(${t.candidate}) = 'object' and octet_length(${t.candidate}::text) <= 10000 and ${t.candidateState} in ('TESTING', 'FAILED')`,
+    ),
+    check("platform_settings_candidate_code", sql`${t.candidateCode} is null or (${t.candidateState} = 'FAILED' and ${t.candidateCode} ~ '^[A-Z][A-Z0-9_]{0,49}$')`),
+  ],
+);

@@ -1,9 +1,10 @@
 import type { OperatorPermission } from "@folio/contracts/operator-console";
+import { inNetworks } from "@folio/contracts/platform-settings";
 import { type CanActivate, type ExecutionContext, Inject, Injectable, SetMetadata, UseGuards, applyDecorators } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { ApiExtension, ApiHeader, ApiSecurity } from "@nestjs/swagger";
 import type { Request, Response } from "express";
-import { RateLimiter, apiError, errors, isPortal } from "../platform/public.js";
+import { PlatformSettings, RateLimiter, apiError, clientAddress, errors, isPortal, log } from "../platform/public.js";
 import { isUnattended, proof, sessionToken, sourceOf } from "./http.js";
 import { OperatorLog } from "./log.js";
 import { SignIn, type OperatorContext } from "./sign-in.js";
@@ -25,8 +26,8 @@ export function currentOperator(req: Request): OperatorContext {
 }
 
 /**
- * The checks before every operation, in this order (BR-OPS-005): the console's own port, the browser's proof for a
- * change, the session with its code confirmed, an active operator, then the permission. An operation that does not say
+ * The checks before every operation, in this order (BR-OPS-005): the console's own port, an allowed network, the
+ * browser's proof for a change, the session with its code confirmed, an active operator, then the permission. An operation that does not say
  * what it needs is refused.
  */
 @Injectable()
@@ -36,6 +37,7 @@ export class OperatorGuard implements CanActivate {
     @Inject(SignIn) private readonly signIn: SignIn,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(OperatorLog) private readonly log: OperatorLog,
+    @Inject(PlatformSettings) private readonly settings: PlatformSettings,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -45,6 +47,11 @@ export class OperatorGuard implements CanActivate {
     if (!isPortal(req)) throw apiError(404, "NOT_FOUND", "Not found.");
     const requirement = this.reflector.get<Requirement | undefined>(REQUIREMENT, context.getHandler());
     if (!requirement) throw new Error("An operator operation must name what it requires.");
+    const { allowedNetworks } = await this.settings.read("security");
+    if (!inNetworks(allowedNetworks, clientAddress(req))) {
+      log.warn("The operator console was asked for from a network that is not allowed.", { errorCode: "NETWORK_NOT_ALLOWED", method: req.method });
+      throw apiError(403, "NETWORK_NOT_ALLOWED", "The platform admin cannot be used from this network.");
+    }
     const change = req.method !== "GET";
     if (change) proof.assert(req);
     if (requirement === "none") return true;

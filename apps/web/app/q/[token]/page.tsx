@@ -23,8 +23,8 @@ const load = cache(async (token: string): Promise<SharedQuote | null | "unavaila
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const quote = await load((await params).token);
   const robots = { index: false, follow: false };
-  if (quote === null) return { title: "Quote not found", robots };
-  return { title: quote === "unavailable" ? "Quote not available" : `Quote ${quote.number} · ${quote.workspaceName}`, robots };
+  if (quote === null) return { title: { absolute: "Quote not found" }, robots };
+  return { title: { absolute: quote === "unavailable" ? "Quote not available" : `Quote ${quote.number} · ${quote.workspaceName}` }, robots };
 }
 
 /** A shared quote's page: no session, no cookie. */

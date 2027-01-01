@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await load(await addressOf(params));
   // A page is reached from its owner's own link; search engines would only bring strangers to it.
   const robots = { index: false, follow: false };
-  if (page === null) return { title: "Booking page not found", robots };
-  return { title: page === "unavailable" ? "Booking page not available" : `Book a meeting · ${page.workspaceName}`, robots };
+  if (page === null) return { title: { absolute: "Booking page not found" }, robots };
+  return { title: { absolute: page === "unavailable" ? "Booking page not available" : `Book a meeting · ${page.workspaceName}` }, robots };
 }
 
 /** Where a visitor books a time: no session, no cookie. */

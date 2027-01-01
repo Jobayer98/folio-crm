@@ -14,6 +14,7 @@ import { PublicEndpointGuard } from "./public-endpoint.js";
 import { BlobStore, LocalBlobStore } from "./blobs.js";
 import { SafeHttp } from "./safe-http.js";
 import { SecretVault } from "./vault.js";
+import { PlatformSettings } from "./platform-settings.js";
 import { ProviderSettings } from "./provider-settings.js";
 import { Purges } from "./purges.js";
 import { JobQueues } from "./queues.js";
@@ -30,7 +31,7 @@ import { SignalHub, Signals } from "./signals.js";
 import { SystemEmails } from "./system-emails.js";
 
 const services = [
-  Database, RedisConnection, RateLimiter, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, FeatureAccess, ProviderSettings, SystemEmails, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
+  Database, RedisConnection, RateLimiter, PlatformSettings, MailSender, EventHandlers, Jobs, JobQueues, EventConsumer, RelayDatabase, OutboxRelay, Participants, Entitlements, FeatureAccess, ProviderSettings, SystemEmails, Purges, ErasureDatabase, WorkspaceErasure, OperatorDatabase, InboundLedger, PublicEndpointGuard, SecretVault, SafeHttp, WorkerRuntime, ServiceGauges, Signals, SignalHub, JobBoard, HealthMonitor, HealthRecords, DeliveryLog,
 ];
 
 /**

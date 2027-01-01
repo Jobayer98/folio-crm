@@ -9,11 +9,12 @@ import { MfaKeys } from "./mfa-keys.js";
 import { Mfa } from "./mfa.js";
 import { AuthRequests } from "./http.js";
 import { IdentityMail } from "./identity-mail.js";
+import { PlatformInfoController } from "./platform-info.js";
 import { IdentityPurge } from "./purge.js";
 import { Registration } from "./registration.js";
 
 @Module({
-  controllers: [AuthController, MfaController],
+  controllers: [AuthController, MfaController, PlatformInfoController],
   providers: [Sessions, Mfa, MfaKeys, AuthRequests, IdentityMail, IdentityPurge, Registration, RequestAuthentication, IdentityDirectory, InvitedAccounts],
   exports: [RequestAuthentication, IdentityDirectory, InvitedAccounts],
 })

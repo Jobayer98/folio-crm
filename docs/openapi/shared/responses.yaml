@@ -32,7 +32,7 @@ AuthBadRequest:
           message: "Invalid input."
           requestId: "00000000-0000-4000-8000-000000000001"
 AuthForbidden:
-  description: "CSRF cookie, header or origin check failed."
+  description: "CSRF cookie, header or origin check failed (FORBIDDEN), or registration is closed (REGISTRATION_CLOSED)."
   content:
     application/json:
       schema:
@@ -160,7 +160,7 @@ ApiPaymentRequired:
           message: "This workspace is read-only until its subscription is paid. An owner can do that in Billing."
           requestId: "00000000-0000-4000-8000-000000000001"
 ApiForbidden:
-  description: "CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). Every route of a workspace that requires two-step sign-in answers MFA_SETUP_REQUIRED to a member without it."
+  description: "CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), new workspaces are closed (REGISTRATION_CLOSED), the operator console is asked from a network that is not allowed (NETWORK_NOT_ALLOWED), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). Every route of a workspace that requires two-step sign-in answers MFA_SETUP_REQUIRED to a member without it."
   content:
     application/json:
       schema:

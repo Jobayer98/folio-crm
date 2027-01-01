@@ -5,6 +5,7 @@ const messages = new Map([
   ["INVALID_RESET", "This reset link is invalid, expired, or already used."],
   ["INVALID_VERIFICATION", "This verification link is invalid, expired, or already used."],
   ["REGISTRATION_CONFLICT", "Unable to register with these details."],
+  ["REGISTRATION_CLOSED", "New accounts are by invitation only. Ask the owner of your workspace to invite you."],
   ["UNAUTHORIZED", "Unable to authenticate with these credentials."],
   ["FORBIDDEN", "Refresh the page and try again."],
   ["RATE_LIMITED", "Too many attempts. Please wait before trying again."],
@@ -20,6 +21,7 @@ const selfExplanatory = new Set([
   "INVALID_RESET",
   "INVALID_VERIFICATION",
   "REGISTRATION_CONFLICT",
+  "REGISTRATION_CLOSED",
   "UNAUTHORIZED",
   "RATE_LIMITED",
   "INVALID_INPUT",
@@ -36,6 +38,8 @@ export class AuthFailure extends Error {
     readonly retryAfter?: number,
     /** Codes that may still be tried after a wrong one, on `INVALID_CODE`. */
     readonly attemptsLeft?: number,
+    /** What is wrong with a field, by its name. */
+    readonly details: Readonly<Record<string, string>> = {},
   ) {
     super(messages.get(code) ?? "Could not complete the request. Please try again.");
   }
@@ -93,5 +97,6 @@ export async function checkResponse(response: Response) {
     typeof body?.error?.requestId === "string" ? body.error.requestId : undefined,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     body?.error?.details?.attemptsLeft === undefined ? undefined : Number(body.error.details.attemptsLeft),
+    body?.error?.details,
   );
 }

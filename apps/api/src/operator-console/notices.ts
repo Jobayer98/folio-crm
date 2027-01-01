@@ -1,10 +1,11 @@
 import { type OperatorNoticesRead, type OperatorPermission, type OperatorPreferences, defaultPreferences } from "@folio/contracts/operator-console";
+import type { SettingsValues } from "@folio/contracts/platform-settings";
 import {
   type OperatorNoticeKind, operatorBusinessLives as lives, operatorBusinesses as businesses, operatorDisputes as disputes, operatorNoticeKinds, operatorNotifications as notifications, operatorPayments as payments, operatorRoles, operatorSubscriptions as subscriptions, operators, supportAccessRequests as accessRequests, supportRequests as tickets,
 } from "@folio/database/schema/operator-console";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
-import { EventHandlers, HealthRecords, JobBoard, Jobs, OperatorDatabase, Purges, failureCode, log, outbox, type StoredEvent, type Transaction } from "../platform/public.js";
+import { EventHandlers, HealthRecords, JobBoard, Jobs, OperatorDatabase, Purges, failureCode, log, outbox, settingsIn, type StoredEvent, type Transaction } from "../platform/public.js";
 import { workspaceReactivatedEvent, workspaceSuspendedEvent } from "../tenancy/public.js";
 import { decisionOf, decisionSubject, stateAt } from "./access-rules.js";
 import type { OperatorContext } from "./sign-in.js";
@@ -38,6 +39,20 @@ const permissionFor: Record<OperatorNoticeKind, OperatorPermission> = {
 };
 /** The kinds that can also come by email, and the choice behind each. */
 const preferenceFor: Partial<Record<OperatorNoticeKind, keyof OperatorPreferences>> = { INCIDENT: "incidents", DISPUTE: "disputes", DISPUTE_DUE: "disputes", ACCESS_DECISION: "accessDecisions", WEEKLY_SUMMARY: "weeklySummary" };
+/** The switch of the platform settings that decides whether a kind exists at all (BR-OPS-044). */
+export const noticeSwitch: Record<OperatorNoticeKind, keyof SettingsValues["notifications"]> = {
+  NEW_BUSINESS: "newBusiness",
+  PAYMENT_FAILED: "paymentFailed",
+  BUSINESS_SUSPENDED: "suspensions",
+  BUSINESS_REACTIVATED: "suspensions",
+  INCIDENT: "incidents",
+  DEAD_JOB: "deadJobs",
+  WEEKLY_SUMMARY: "weeklySummary",
+  UNASSIGNED_TICKET: "unassignedTickets",
+  DISPUTE: "disputes",
+  DISPUTE_DUE: "disputes",
+  ACCESS_DECISION: "accessDecisions",
+};
 export const noticeEmailDue = { type: "operator-console.notice-email-due", version: 1 } as const;
 
 const kindsOf = ({ permissions }: Pick<OperatorContext, "permissions">) => operatorNoticeKinds.filter((kind) => permissions.has(permissionFor[kind]));
@@ -259,12 +274,18 @@ export async function decidedAccess(tx: Transaction, subject: string) {
   return { id: found.id, number: found.number, businessName: found.businessName, decision: decided.decision };
 }
 
-/** Gives each active operator who may see it one notice of each fact that nobody was told about yet. */
+/**
+ * Gives each active operator who may see it one notice of each fact that nobody was told about yet. A kind that is
+ * switched off reaches nobody, and by email neither.
+ */
 export async function raise(tx: Transaction, facts: readonly Fact[]): Promise<void> {
+  const { values: switches } = await settingsIn(tx, "notifications");
+  const wanted = facts.filter(({ kind }) => switches[noticeSwitch[kind]]);
+  if (wanted.length === 0) return;
   const told = new Set(
-    (await tx.select({ kind: notifications.kind, subject: notifications.subject }).from(notifications).where(inArray(notifications.subject, facts.map(({ subject }) => subject)))).map(({ kind, subject }) => `${kind} ${subject}`),
+    (await tx.select({ kind: notifications.kind, subject: notifications.subject }).from(notifications).where(inArray(notifications.subject, wanted.map(({ subject }) => subject)))).map(({ kind, subject }) => `${kind} ${subject}`),
   );
-  const fresh = facts.filter(({ kind, subject }) => !told.has(`${kind} ${subject}`));
+  const fresh = wanted.filter(({ kind, subject }) => !told.has(`${kind} ${subject}`));
   if (fresh.length === 0) return;
   const people = await tx
     .select({ id: operators.id, permissions: operatorRoles.permissions, preferences: operators.preferences })
@@ -290,7 +311,7 @@ export async function raise(tx: Transaction, facts: readonly Fact[]): Promise<vo
   }
 }
 
-/** The notice behind an email, as long as its operator may still get it. */
+/** The notice behind an email, as long as its operator may still get it and the kind is still switched on. */
 export async function noticeFor(tx: Transaction, noticeId: string) {
   const [found] = await tx
     .select({ kind: notifications.kind, subject: notifications.subject, email: operators.email, status: operators.status, permissions: operatorRoles.permissions })
@@ -299,5 +320,7 @@ export async function noticeFor(tx: Transaction, noticeId: string) {
     .innerJoin(operatorRoles, eq(operatorRoles.id, operators.roleId))
     .where(eq(notifications.id, noticeId));
   if (found?.status !== "ACTIVE" || !found.permissions.includes(permissionFor[found.kind])) return undefined;
+  const { values: switches } = await settingsIn(tx, "notifications");
+  if (!switches[noticeSwitch[found.kind]]) return undefined;
   return { ...found, permissions: new Set(found.permissions as OperatorPermission[]) };
 }

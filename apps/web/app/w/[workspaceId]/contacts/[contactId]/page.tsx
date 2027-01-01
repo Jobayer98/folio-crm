@@ -5,7 +5,7 @@ import { RecordEmails } from "../../../../../features/communication/public";
 import { RecordFiles } from "../../../../../features/files/public";
 import { ContactDetail } from "../../../../../features/customers/public";
 
-export const metadata: Metadata = { title: "Contact · Folio CRM" };
+export const metadata: Metadata = { title: "Contact" };
 
 export default function ContactPage() {
   return (

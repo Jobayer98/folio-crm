@@ -13,6 +13,8 @@ import { useAccountMutation } from "../../features/auth/mutation";
 import { PasswordRequirements } from "../../features/auth/password-requirements";
 import { announceSessionChange } from "../../features/auth/session";
 import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
+import { useKeepFocus } from "../../lib/focus";
+import { usePlatform } from "../../lib/platform-context";
 
 const requestLink = (
   <Link className="primary-action" href="/forgot-password">
@@ -82,6 +84,8 @@ export default function ResetPassword() {
 
 function ResetForm({ token, onComplete }: { token: string; onComplete: () => void }) {
   const mutation = useAccountMutation();
+  const { passwordMinLength } = usePlatform();
+  const focusRefused = useKeepFocus(mutation.isPending);
   const form = useForm<{ password: string; confirmation: string }>({
     defaultValues: { password: "", confirmation: "" },
   });
@@ -121,7 +125,14 @@ function ResetForm({ token, onComplete }: { token: string; onComplete: () => voi
             setError("confirmation", { message: "Passwords must match." }, { shouldFocus: true });
             return;
           }
-          mutation.mutate({ route: "reset-password", input: result.data }, { onSuccess: onComplete });
+          mutation.mutate({ route: "reset-password", input: result.data }, {
+            onSuccess: onComplete,
+            onError: (error) => {
+              if (!(error instanceof AuthFailure) || !error.details.password) return;
+              setError("password", { message: error.details.password });
+              focusRefused("password");
+            },
+          });
         })}
       >
         {mutation.isError && <ErrorState message={authMessage(mutation.error)} requestId={authReference(mutation.error)} />}
@@ -132,7 +143,7 @@ function ResetForm({ token, onComplete }: { token: string; onComplete: () => voi
           autoComplete="new-password"
           required
           hint={<PasswordRequirements value={watch("password")} />}
-          {...checked("password", rules.newPassword)}
+          {...checked("password", rules.newPassword(passwordMinLength))}
           error={errors.password?.message}
         />
         <FormField

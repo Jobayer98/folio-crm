@@ -3,7 +3,7 @@ import { ErasurePending } from "../../../../features/tenancy/erasure-pending";
 import { SignedIn } from "../../../../features/tenancy/session";
 import { WorkspacesLoading } from "../../../../features/tenancy/workspace-entry";
 
-export const metadata: Metadata = { title: "Erasure requested · Folio CRM" };
+export const metadata: Metadata = { title: "Erasure requested" };
 
 export default function ErasurePendingPage() {
   return (

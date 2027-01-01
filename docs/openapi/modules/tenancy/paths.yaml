@@ -36,7 +36,8 @@ workspaces:
       Repeating the same key with the same body returns the stored result, including its status; the same key with a
       different body returns 409 IDEMPOTENCY_CONFLICT. Keys are kept for 24 hours. Limited to 5 creations per user per
       hour (fails closed with 503 when the limiter is unavailable); every attempt counts, including retries. A user may
-      hold the Owner role in at most 10 workspaces (403 WORKSPACE_LIMIT). JSON only, no query parameters.
+      hold the Owner role in at most 10 workspaces, or as many as staff set (403 WORKSPACE_LIMIT). While staff closed
+      registration nobody creates one (403 REGISTRATION_CLOSED). JSON only, no query parameters.
     security:
       - csrfCookie: []
         accessCookie: []

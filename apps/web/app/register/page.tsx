@@ -13,8 +13,10 @@ import { AuthFooter, AuthLayout } from "../../features/auth/auth-layout";
 import { fieldChecker, rules } from "../../features/auth/field-check";
 import { useAccountMutation } from "../../features/auth/mutation";
 import { PasswordRequirements } from "../../features/auth/password-requirements";
-import { authMessage, authReference } from "../../features/auth/transport";
+import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
 import { VerificationPending } from "../../features/auth/verification-pending";
+import { useKeepFocus } from "../../lib/focus";
+import { usePlatform } from "../../lib/platform-context";
 
 type RegisterInput = components["schemas"]["RegisterInput"];
 export default function Register() {
@@ -28,6 +30,8 @@ export default function Register() {
   } = form;
   const checked = fieldChecker(form);
   const mutation = useAccountMutation();
+  const { registration: mode, passwordMinLength } = usePlatform();
+  const focusRefused = useKeepFocus(mutation.isPending);
   // The details just sent, kept in memory only for "Resend" and "Use a different email address".
   const [sent, setSent] = useState<RegisterInput | null>(null);
   const [changingEmail, setChangingEmail] = useState(false);
@@ -50,6 +54,17 @@ export default function Register() {
           }}
         />
       </AuthLayout>
+    );
+  if (mode !== "OPEN")
+    return (
+      <AuthCard mode="register" eyebrow="Create account" title="Registration is closed" description={authMessage(new AuthFailure("REGISTRATION_CLOSED"))}>
+        <div className="auth-actions">
+          <p className="auth-note">An invitation comes by email. Its link creates your account and opens the workspace.</p>
+        </div>
+        <AuthFooter>
+          Already have an account? <Link href="/login">Sign in</Link>
+        </AuthFooter>
+      </AuthCard>
     );
   return (
     <AuthCard
@@ -76,6 +91,12 @@ export default function Register() {
               onSuccess: () => {
                 setSent(result.data);
                 reset();
+              },
+              onError: (error) => {
+                if (!(error instanceof AuthFailure)) return;
+                const refused = (["email", "password"] as const).filter((field) => error.details[field]);
+                for (const field of refused) setError(field, { message: error.details[field] });
+                if (refused[0]) focusRefused(refused[0]);
               },
             },
           );
@@ -111,7 +132,7 @@ export default function Register() {
           autoComplete="new-password"
           required
           hint={<PasswordRequirements value={watch("password")} />}
-          {...checked("password", rules.newPassword)}
+          {...checked("password", rules.newPassword(passwordMinLength))}
           error={errors.password?.message}
         />
         <SubmitButton

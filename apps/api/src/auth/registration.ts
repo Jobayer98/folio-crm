@@ -3,8 +3,9 @@ import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { authSessions, emailVerificationTokens as tokens, mfaChallenges, passwordResetTokens as resets, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNull, isNotNull, sql } from "drizzle-orm";
 import { mailReady, readDemoVisitor } from "@folio/config/env";
-import { Database } from "../platform/public.js";
-import { hashPassword, verifyPassword } from "./password.js";
+import { isBlockedDomain } from "@folio/contracts/platform-settings";
+import { Database, PlatformSettings } from "../platform/public.js";
+import { checkNewPassword, hashPassword, verifyPassword } from "./password.js";
 import { authError, unavailable } from "./http.js";
 import { requestResetMail, requestVerificationMail } from "./identity-mail.js";
 import { recordEvent, type RequestSource } from "./security-events.js";
@@ -18,7 +19,10 @@ const invalidReset = () => authError(400, "INVALID_RESET", "This reset link is i
 
 @Injectable()
 export class Registration {
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(PlatformSettings) private readonly settings: PlatformSettings,
+  ) {}
   // Global Identity tables: plain statements use the shared pool; transactions use the unit of work.
   private get db() {
     return this.database.db;
@@ -60,6 +64,7 @@ export class Registration {
       const target = and(eq(resets.id, challenge.id), active);
       const [valid] = await this.db.select({ id: resets.id }).from(resets).where(target);
       if (!valid) throw invalidReset();
+      await checkNewPassword(this.settings, password);
       const passwordHash = await hashPassword(password);
       await this.database.run({}, async (tx) => {
         const [account] = await tx.select({ id: users.id, lockedAt: users.lockedAt }).from(users)
@@ -83,13 +88,23 @@ export class Registration {
     }
   }
 
+  /**
+   * For people who come by themselves, as far as staff allow it. Somebody with an invitation takes another way
+   * (`InvitedAccounts`), which stays open.
+   */
   async register(input: RegisterInput) {
     if (!mailReady(process.env)) throw unavailable();
+    const { mode, blockedDomains } = await this.settings.read("registration");
+    if (mode !== "OPEN") throw authError(403, "REGISTRATION_CLOSED", "New accounts are by invitation only.");
+    if (isBlockedDomain(input.email, blockedDomains)) {
+      throw authError(400, "INVALID_INPUT", "Check the registration details.", { email: "You can't register with an address at this domain. Use another one." });
+    }
     try {
       // A pending account can request another delivery with its original credentials.
       const [existing] = await this.db.select().from(users).where(eq(users.normalizedEmail, input.email));
       if (existing && (existing.verifiedAt || !(await verifyPassword(existing.passwordHash, input.password))))
         throw duplicate();
+      if (!existing) await checkNewPassword(this.settings, input.password);
       const passwordHash = existing?.passwordHash ?? (await hashPassword(input.password));
       await this.database.run({}, async (tx) => {
         const [account] = existing

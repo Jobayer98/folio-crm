@@ -3279,3 +3279,177 @@ DenySupportAccessInput:
   type: object
   properties:
     note: {type: string, maxLength: 200}
+OperatorGeneralSettings:
+  type: object
+  required: [platformName, supportEmail, defaultTimezone, billingCurrency, statusPageUrl]
+  properties:
+    platformName: {type: string, minLength: 1, maxLength: 60}
+    supportEmail: {type: string, maxLength: 254, nullable: true}
+    defaultTimezone: {type: string, maxLength: 64}
+    billingCurrency: {type: string, enum: [USD, EUR, GBP], nullable: true}
+    statusPageUrl: {type: string, maxLength: 300, nullable: true}
+OperatorBrandingSettings:
+  type: object
+  required: [productName, accentColor, emailFooter, poweredBy]
+  properties:
+    productName: {type: string, minLength: 1, maxLength: 40}
+    accentColor: {type: string, pattern: '^#[0-9a-fA-F]{6}$', nullable: true}
+    emailFooter: {type: string, maxLength: 200}
+    poweredBy: {type: boolean}
+OperatorSubscriptionSettings:
+  type: object
+  required: [defaultPlan, trialDays, graceDays]
+  properties:
+    defaultPlan: {type: string, maxLength: 40, nullable: true}
+    trialDays: {type: integer, minimum: 0, maximum: 90}
+    graceDays: {type: integer, minimum: 0, maximum: 60}
+OperatorNoticeSettings:
+  type: object
+  required: [paymentFailed, disputes, newBusiness, suspensions, incidents, deadJobs, accessDecisions, unassignedTickets, weeklySummary]
+  properties:
+    paymentFailed: {type: boolean}
+    disputes: {type: boolean}
+    newBusiness: {type: boolean}
+    suspensions: {type: boolean}
+    incidents: {type: boolean}
+    deadJobs: {type: boolean}
+    accessDecisions: {type: boolean}
+    unassignedTickets: {type: boolean}
+    weeklySummary: {type: boolean}
+OperatorSecuritySettings:
+  type: object
+  required: [administratorCode, adminSessionHours, adminIdleMinutes, allowedNetworks, userPasswordLength, userSessionDays, userLockAfter]
+  properties:
+    administratorCode: {type: boolean, enum: [true]}
+    adminSessionHours: {type: integer, minimum: 1, maximum: 24}
+    adminIdleMinutes: {type: integer, minimum: 5, maximum: 240}
+    allowedNetworks: {type: array, maxItems: 50, items: {type: string}}
+    userPasswordLength: {type: integer, minimum: 12, maximum: 128}
+    userSessionDays: {type: integer, minimum: 1, maximum: 90}
+    userLockAfter: {type: integer, minimum: 3, maximum: 20}
+OperatorRegistrationSettings:
+  type: object
+  required: [mode, blockedDomains, workspacesPerUser]
+  properties:
+    mode: {type: string, enum: [OPEN, INVITATION, CLOSED]}
+    blockedDomains: {type: array, maxItems: 500, items: {type: string}}
+    workspacesPerUser: {type: integer, minimum: 1, maximum: 50}
+OperatorEmailSettings:
+  type: object
+  required: [senderName, senderAddress, replyTo]
+  properties:
+    senderName: {type: string, minLength: 1, maxLength: 60, nullable: true}
+    senderAddress: {type: string, maxLength: 254, nullable: true}
+    replyTo: {type: string, maxLength: 254, nullable: true}
+OperatorGeneralSection:
+  type: object
+  required: [version, updatedAt, updatedBy, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorGeneralSettings"}
+OperatorBrandingSection:
+  type: object
+  required: [version, updatedAt, updatedBy, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorBrandingSettings"}
+OperatorSubscriptionSection:
+  type: object
+  required: [version, updatedAt, updatedBy, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorSubscriptionSettings"}
+OperatorNoticeSection:
+  type: object
+  required: [version, updatedAt, updatedBy, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorNoticeSettings"}
+OperatorSecuritySection:
+  type: object
+  required: [version, updatedAt, updatedBy, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorSecuritySettings"}
+OperatorRegistrationSection:
+  type: object
+  required: [version, updatedAt, updatedBy, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorRegistrationSettings"}
+OperatorEmailSection:
+  type: object
+  required: [version, updatedAt, updatedBy, values, test]
+  properties:
+    version: {type: integer, minimum: 0}
+    updatedAt: {type: string, format: date-time, nullable: true}
+    updatedBy: {type: string, nullable: true}
+    values: {$ref: "#/OperatorEmailSettings"}
+    test:
+      type: object
+      nullable: true
+      description: Values that wait for their test email, or whose test failed. They are not in use.
+      required: [state, message, askedAt, values]
+      properties:
+        state: {type: string, enum: [TESTING, FAILED]}
+        message: {type: string, nullable: true}
+        askedAt: {type: string, format: date-time}
+        values:
+          type: object
+          required: [senderName, senderAddress, replyTo]
+          properties:
+            senderName: {type: string, nullable: true}
+            senderAddress: {type: string, nullable: true}
+            replyTo: {type: string, nullable: true}
+OperatorSettingsPlan:
+  type: object
+  required: [code, name]
+  properties:
+    code: {type: string}
+    name: {type: string}
+OperatorSettings:
+  type: object
+  required: [general, branding, subscriptions, notifications, security, registration, email, plans, yourAddress]
+  properties:
+    general: {$ref: "#/OperatorGeneralSection"}
+    branding: {$ref: "#/OperatorBrandingSection"}
+    subscriptions: {$ref: "#/OperatorSubscriptionSection"}
+    notifications: {$ref: "#/OperatorNoticeSection"}
+    security: {$ref: "#/OperatorSecuritySection"}
+    registration: {$ref: "#/OperatorRegistrationSection"}
+    email: {$ref: "#/OperatorEmailSection"}
+    plans: {type: array, items: {$ref: "#/OperatorSettingsPlan"}}
+    yourAddress: {type: string, nullable: true, description: Where this request came from.}
+OperatorSettingsResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/OperatorSettings"}
+OperatorSettingsInput:
+  type: object
+  required: [version, values]
+  properties:
+    version: {type: integer, minimum: 0}
+    values:
+      description: All fields of the section in the path.
+      oneOf:
+        - $ref: "#/OperatorGeneralSettings"
+        - $ref: "#/OperatorBrandingSettings"
+        - $ref: "#/OperatorSubscriptionSettings"
+        - $ref: "#/OperatorNoticeSettings"
+        - $ref: "#/OperatorSecuritySettings"
+        - $ref: "#/OperatorRegistrationSettings"
+        - $ref: "#/OperatorEmailSettings"
+    reason: {type: string, minLength: 10, maxLength: 500}

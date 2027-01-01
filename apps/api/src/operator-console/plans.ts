@@ -1,4 +1,3 @@
-import { readBillingSettings } from "@folio/config/env";
 import {
   operatorListLimit, type OperatorPage, type OperatorPlanArchive, type OperatorPlanContents, type OperatorPlanFields, type OperatorPlanFilter, type OperatorPlanPage, type OperatorPlanPublish, type OperatorPlanSave, type OperatorPlanSubscribersPage,
 } from "@folio/contracts/operator-console";
@@ -8,7 +7,7 @@ import { type SQL, and, asc, desc, eq, getViewSelectedFields, inArray, ne, sql }
 import {
   PlanPrices, archivePlan, checkPlan, createPlan, discardPlanDraft, entitlementFacts, planChanges, planRow, planVersions, publishPlan, publishableDraft, savePlanDraft, type PlanVersion,
 } from "../billing/public.js";
-import { OperatorDatabase, moduleAvailability, moduleFacts, notFound, textMatch, toCsv, type Transaction } from "../platform/public.js";
+import { OperatorDatabase, moduleAvailability, moduleFacts, notFound, settingsIn, textMatch, toCsv, type Transaction } from "../platform/public.js";
 import type { Source } from "./http.js";
 import { countRows, pageOf } from "./list.js";
 import { OperatorLog, writeLog, type LogEntry } from "./log.js";
@@ -18,20 +17,20 @@ import type { OperatorContext } from "./sign-in.js";
 /** A subscription that ended or ran out of time buys nothing, so it is not counted. */
 const current = ne(subscriptions.state, "LOCKED");
 const subscribers = sql<number>`(select count(*)::int from ${subscriptions} where ${subscriptions.planCode} = ${plans.code} and ${current})`;
-/** A plan that does not say how long its trial is follows the server's setting. */
-const usualTrial = () => readBillingSettings(process.env).trialDays;
+/** A plan that does not say how long its trial is follows the platform's settings. */
+const usualTrial = async (tx: Transaction) => (await settingsIn(tx, "subscriptions")).values.trialDays;
 
 const matching = ({ search, status }: Pick<OperatorPlanFilter, "search" | "status">): SQL | undefined =>
   and(search ? textMatch(search, [sql`${plans.name}`, sql`${plans.code}`]).contains : undefined, status ? inArray(plans.status, status) : undefined);
 
-function order(sort: OperatorPlanFilter["sort"]): SQL[] {
+function order(sort: OperatorPlanFilter["sort"], trial: number): SQL[] {
   const orders = {
     name: sql`lower(${plans.name})`,
     status: sql`array_position(array['ACTIVE', 'DRAFT', 'ARCHIVED'], ${plans.status})`,
     version: sql`${plans.number}`,
     monthly: sql`${plans.monthlyMinor}`,
     yearly: sql`${plans.yearlyMinor}`,
-    trial: sql`coalesce(${plans.trialDays}, ${usualTrial()})`,
+    trial: sql`coalesce(${plans.trialDays}, ${trial}::int)`,
     subscribers,
     updated: sql`${plans.updatedAt}`,
   };
@@ -42,22 +41,22 @@ function order(sort: OperatorPlanFilter["sort"]): SQL[] {
 const read = (tx: Transaction) => tx.select({ plan: { ...getViewSelectedFields(plans) }, subscribers }).from(plans).$dynamic();
 type Row = Awaited<ReturnType<typeof read>>[number];
 
-const summary = ({ plan, subscribers }: Row): OperatorPlanSummary => ({
+const summary = ({ plan, subscribers }: Row, trial: number): OperatorPlanSummary => ({
   code: plan.code, name: plan.name, status: plan.status, number: plan.number, draftNumber: plan.draftNumber, isDefault: plan.isDefault, sample: plan.sample, currency: plan.currency,
-  monthlyMinor: plan.monthlyMinor, yearlyMinor: plan.yearlyMinor, trialDays: plan.trialDays ?? usualTrial(), subscribers, updatedAt: plan.updatedAt.toISOString(), version: plan.version,
+  monthlyMinor: plan.monthlyMinor, yearlyMinor: plan.yearlyMinor, trialDays: plan.trialDays ?? trial, subscribers, updatedAt: plan.updatedAt.toISOString(), version: plan.version,
 });
 
 async function namesOf(tx: Transaction, versions: readonly PlanVersion[]): Promise<Map<string, string>> {
   const ids = [...new Set(versions.flatMap(({ publishedBy }) => publishedBy ?? []))];
   return new Map(ids.length === 0 ? [] : (await tx.select({ id: operators.id, name: operators.name }).from(operators).where(inArray(operators.id, ids))).map(({ id, name }) => [id, name]));
 }
-const shown = (version: PlanVersion, names: Map<string, string>): OperatorPlanVersion => ({
+const shown = (version: PlanVersion, names: Map<string, string>, trial: number): OperatorPlanVersion => ({
   number: version.number, state: version.state, name: version.name, description: version.description, note: version.note, monthlyMinor: version.monthlyMinor, yearlyMinor: version.yearlyMinor,
-  trialDays: version.trialDays ?? usualTrial(), modules: version.modules, entitlements: version.entitlements, addons: version.addons.map(({ id: _id, ...addon }) => addon), sample: version.sample, updatedAt: version.updatedAt.toISOString(),
+  trialDays: version.trialDays ?? trial, modules: version.modules, entitlements: version.entitlements, addons: version.addons.map(({ id: _id, ...addon }) => addon), sample: version.sample, updatedAt: version.updatedAt.toISOString(),
   publishedAt: version.publishedAt?.toISOString() ?? null, publishedBy: (version.publishedBy && names.get(version.publishedBy)) ?? null,
 });
-const changesBetween = (from: PlanVersion | undefined, to: PlanVersion) => {
-  const named = (version: PlanVersion) => ({ ...version, trialDays: version.trialDays ?? usualTrial() });
+const changesBetween = (from: PlanVersion | undefined, to: PlanVersion, trial: number) => {
+  const named = (version: PlanVersion) => ({ ...version, trialDays: version.trialDays ?? trial });
   return from ? planChanges(named(from), named(to)) : [];
 };
 const about = (code: string, label: string) => ({ type: "plan" as const, id: code, label });
@@ -75,16 +74,18 @@ export class Plans {
     const { limit, offset } = pageOf(filter);
     return this.console.run(async (tx) => {
       const where = matching(filter);
+      const trial = await usualTrial(tx);
       const counted = await countRows(tx, sql`${plans}`, where);
-      const rows = await read(tx).where(where).orderBy(...order(filter.sort)).limit(limit).offset(offset);
-      return { data: rows.map(summary), ...counted };
+      const rows = await read(tx).where(where).orderBy(...order(filter.sort, trial)).limit(limit).offset(offset);
+      return { data: rows.map((row) => summary(row, trial)), ...counted };
     });
   }
 
   /** The same rows as CSV, and the record that they were taken out, in one transaction (BR-OPS-010). */
   async export(filter: OperatorPlanFilter, actor: OperatorContext, source: Source) {
     return this.console.run(async (tx) => {
-      const found = (await read(tx).where(matching(filter)).orderBy(...order(filter.sort)).limit(operatorListLimit + 1)).map(summary);
+      const trial = await usualTrial(tx);
+      const found = (await read(tx).where(matching(filter)).orderBy(...order(filter.sort, trial)).limit(operatorListLimit + 1)).map((row) => summary(row, trial));
       const rows = found.slice(0, operatorListLimit);
       const complete = rows.length === found.length;
       const { sort: _order, ...filters } = filter;
@@ -118,16 +119,16 @@ export class Plans {
 
   /** What a plan can be made of. */
   async catalogue(): Promise<{ data: OperatorPlanCatalogue }> {
-    const [[standard], available] = await this.console.run(async (tx) => [await tx.select({ currency: plans.currency }).from(plans).where(eq(plans.isDefault, true)), await moduleAvailability(tx)] as const);
+    const [[standard], available, trial, { values }] = await this.console.run(async (tx) => [await tx.select({ currency: plans.currency }).from(plans).where(eq(plans.isDefault, true)), await moduleAvailability(tx), await usualTrial(tx), await settingsIn(tx, "general")] as const);
     return {
-      data: { modules: moduleFacts.map(({ key, name, description, requires }) => ({ key, name, description, requires: [...requires], availability: available[key] })), entitlements: [...entitlementFacts], currency: standard?.currency ?? null, trialDays: usualTrial() },
+      data: { modules: moduleFacts.map(({ key, name, description, requires }) => ({ key, name, description, requires: [...requires], availability: available[key] })), entitlements: [...entitlementFacts], currency: standard ? (values.billingCurrency ?? standard.currency) : null, trialDays: trial },
     };
   }
 
   /** What is on offer side by side or, with drafts, what would be if every draft were published. */
   async compare(drafts: boolean): Promise<{ data: OperatorComparedPlan[] }> {
     return this.console.run(async (tx) => {
-      const rows = await read(tx).where(inArray(plans.status, drafts ? ["ACTIVE", "DRAFT"] : ["ACTIVE"])).orderBy(...order("monthly"));
+      const rows = await read(tx).where(inArray(plans.status, drafts ? ["ACTIVE", "DRAFT"] : ["ACTIVE"])).orderBy(...order("monthly", 0));
       const found: Array<{ row: Row; version: PlanVersion }> = [];
       for (const row of rows) {
         const all = await planVersions(tx, row.plan.code);
@@ -135,7 +136,8 @@ export class Plans {
         if (version) found.push({ row, version });
       }
       const names = await namesOf(tx, found.map(({ version }) => version));
-      return { data: found.map(({ row: { plan }, version }) => ({ code: plan.code, isDefault: plan.isDefault, currency: plan.currency, contents: shown(version, names) })) };
+      const trial = await usualTrial(tx);
+      return { data: found.map(({ row: { plan }, version }) => ({ code: plan.code, isDefault: plan.isDefault, currency: plan.currency, contents: shown(version, names, trial) })) };
     });
   }
 
@@ -145,13 +147,14 @@ export class Plans {
       if (!row) throw notFound();
       const all = await planVersions(tx, code);
       const names = await namesOf(tx, all);
+      const trial = await usualTrial(tx);
       const published = all.find(({ state }) => state === "PUBLISHED");
       const draft = all.find(({ state }) => state === "DRAFT");
       return {
         data: {
-          ...summary(row),
-          ...(published && { published: shown(published, names) }),
-          ...(draft && { draft: { contents: shown(draft, names), issues: checkPlan(draft, await moduleAvailability(tx)), changes: changesBetween(published, draft) } }),
+          ...summary(row, trial),
+          ...(published && { published: shown(published, names, trial) }),
+          ...(draft && { draft: { contents: shown(draft, names, trial), issues: checkPlan(draft, await moduleAvailability(tx)), changes: changesBetween(published, draft, trial) } }),
         },
       };
     });
@@ -164,9 +167,10 @@ export class Plans {
       await planRow(tx, code);
       const all = await planVersions(tx, code);
       const names = await namesOf(tx, all);
+      const trial = await usualTrial(tx);
       const held = await tx.select({ number: subscriptions.planVersion, count: sql<number>`count(*)::int` }).from(subscriptions).where(and(eq(subscriptions.planCode, code), current)).groupBy(subscriptions.planVersion);
       const counted = new Map(held.map(({ number, count }) => [number, count]));
-      const entries = all.map((version, index) => ({ ...shown(version, names), changes: changesBetween(all[index + 1], version), subscribers: counted.get(version.number) ?? 0 }));
+      const entries = all.map((version, index) => ({ ...shown(version, names, trial), changes: changesBetween(all[index + 1], version, trial), subscribers: counted.get(version.number) ?? 0 }));
       return { data: entries.slice(offset, offset + limit), total: Math.min(all.length, operatorListLimit), more: all.length > operatorListLimit };
     });
   }
@@ -205,7 +209,7 @@ export class Plans {
     const entry: LogEntry = { actor, source, action: "plan.create", details: { name: fields.name } };
     const code = await this.log.attempt(entry, () =>
       this.console.run(async (tx) => {
-        const code = await createPlan(tx, fields);
+        const code = await createPlan(tx, fields, (await settingsIn(tx, "general")).values.billingCurrency);
         await writeLog(tx, "SUCCESS", { actor, source, action: "plan.create", resource: about(code, fields.name), after: { version: 1 } });
         return code;
       }),
@@ -218,7 +222,7 @@ export class Plans {
       const before = (await planVersions(tx, code))[0];
       const { number, started } = await savePlanDraft(tx, code, version, fields);
       const after = (await planVersions(tx, code))[0];
-      return { details: { version: number, started, changes: after ? changesBetween(before, after) : [] } };
+      return { details: { version: number, started, changes: after ? changesBetween(before, after, await usualTrial(tx)) : [] } };
     });
     return this.get(code);
   }
@@ -245,7 +249,7 @@ export class Plans {
         const { draft, published } = await publishPlan(tx, code, version, confirmName, prices, actor.id);
         return {
           label: draft.name, before: { version: published?.number ?? null }, after: { version: draft.number },
-          details: { note: draft.note, changes: changesBetween(published, draft), prices: prices ? this.prices.payments : "OFF" },
+          details: { note: draft.note, changes: changesBetween(published, draft, await usualTrial(tx)), prices: prices ? this.prices.payments : "OFF" },
         };
       },
       prepare,

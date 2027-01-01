@@ -3,10 +3,12 @@ import { Copy, Download, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { usePlatform } from "../../lib/platform-context";
 import { saveFile } from "../data-transfer/public";
 
 /** New recovery codes, the only time they can be seen. Leaving asks first until they are said to be saved. */
 export function RecoveryCodes({ codes, onDone }: { codes: readonly string[]; onDone: () => void }) {
+  const platform = usePlatform().name;
   const [saved, setSaved] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,7 +52,7 @@ export function RecoveryCodes({ codes, onDone }: { codes: readonly string[]; onD
           <Copy aria-hidden="true" />
           Copy codes
         </Button>
-        <Button size="sm" onClick={() => saveFile(new Blob([`Folio CRM recovery codes. Each works once.\n\n${text}\n`], { type: "text/plain" }), "folio-recovery-codes.txt")}>
+        <Button size="sm" onClick={() => saveFile(new Blob([`${platform} recovery codes. Each works once.\n\n${text}\n`], { type: "text/plain" }), "folio-recovery-codes.txt")}>
           <Download aria-hidden="true" />
           Download
         </Button>

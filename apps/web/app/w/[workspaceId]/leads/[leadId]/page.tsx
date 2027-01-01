@@ -6,7 +6,7 @@ import { RecordFiles } from "../../../../../features/files/public";
 import { LeadArrivalPanel } from "../../../../../features/acquisition/public";
 import { LeadDetail } from "../../../../../features/leads/public";
 
-export const metadata: Metadata = { title: "Lead · Folio CRM" };
+export const metadata: Metadata = { title: "Lead" };
 
 export default function LeadPage() {
   return (

@@ -5,9 +5,9 @@
  */
 .auth-screen.auth-card-screen {
   --control-height: 2.875rem;
-  --action: #1657de;
-  --action-hover: #1149bd;
-  --action-active: #0e3c9c;
+  --action: var(--accent, #1657de);
+  --action-hover: var(--accent-hover, #1149bd);
+  --action-active: var(--accent-active, #0e3c9c);
   --ink: #0b1538;
   --ink-muted: #454d66;
   --surface: #ffffff;

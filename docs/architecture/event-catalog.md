@@ -143,6 +143,7 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | EVT-tenancy.membership-deactivated.v1 | TEN | INT (revokes personal connections; COM marks their accounts through the connection listener), AUT (rule authors) | `membershipId` | Emitted and consumed from M18 (D173) |
 | EVT-tenancy.workspace-suspended.v1, EVT-tenancy.workspace-reactivated.v1 | TEN | OPS (notices to operators) | `workspaceId` | Emitted and consumed from M34 (D212) |
 | EVT-operator-console.notice-email-due.v1 | OPS | OPS (its own email) | `noticeId` | Emitted and consumed from M34 (D212). No workspace |
+| EVT-operator-console.email-settings-test-requested.v1 | OPS | OPS (sends the test and puts the new settings in use) | `testId` | Emitted and consumed from M34. No workspace |
 | EVT-tenancy.membership-role-changed.v1 | TEN | AUT (rule authors) | `membershipId`, from, to | Emitted and consumed from M20 (D186) |
 | EVT-tenancy.workspace-timezone-changed.v1 | TEN | SUP (works out due times again) | None | Emitted and consumed from M28 |
 | EVT-support.business-hours-changed.v1 | SUP | SUP (the same) | None | Emitted and consumed from M28 |

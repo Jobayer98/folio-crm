@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Loading from "./loading";
 import { ContactsList } from "../../../../../features/customers/public";
 
-export const metadata: Metadata = { title: "Contacts · Folio CRM" };
+export const metadata: Metadata = { title: "Contacts" };
 
 export default function ContactsPage() {
   // The list reads its filters from the URL (useSearchParams), which needs a Suspense boundary.

@@ -184,3 +184,21 @@ MfaRecoveryCodesResponse:
   required: [data]
   properties:
     data: {$ref: "./schemas.yaml#/MfaRecoveryCodes"}
+PlatformInfo:
+  type: object
+  required: [name, productName, accentColor, poweredBy, statusPageUrl, defaultTimezone, registration, passwordMinLength, workspacesPerUser]
+  properties:
+    name: {type: string}
+    productName: {type: string}
+    accentColor: {type: string, pattern: '^#[0-9a-f]{6}$', nullable: true}
+    poweredBy: {type: boolean}
+    statusPageUrl: {type: string, nullable: true}
+    defaultTimezone: {type: string}
+    registration: {type: string, enum: [OPEN, INVITATION, CLOSED]}
+    passwordMinLength: {type: integer, minimum: 12, maximum: 128}
+    workspacesPerUser: {type: integer, minimum: 1, maximum: 50}
+PlatformInfoResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/PlatformInfo"}

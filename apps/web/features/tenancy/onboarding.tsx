@@ -9,6 +9,7 @@ import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { SubmitButton } from "../../components/shared/submit-button";
+import { usePlatform } from "../../lib/platform-context";
 import { AuthLayout, SetupSteps } from "../auth/public";
 import { ApiFailure, failureMessage } from "./api";
 import {
@@ -40,6 +41,7 @@ export function Onboarding({ onFirstWorkspace }: { onFirstWorkspace: (workspace:
   const router = useRouter();
   const { identity, signOut } = useSession();
   const workspaces = useWorkspaces();
+  const { registration, defaultTimezone } = usePlatform();
   const create = useCreateWorkspace();
   const key = useRef<string>(crypto.randomUUID());
   const [failure, setFailure] = useState<ApiFailure | Error | null>(null);
@@ -64,15 +66,15 @@ export function Onboarding({ onFirstWorkspace }: { onFirstWorkspace: (workspace:
     watch,
     clearErrors,
     formState: { errors },
-  } = useForm<Values>({ defaultValues: { name: "", currency: "", timezone: "UTC", defaultPhoneRegion: "" } });
+  } = useForm<Values>({ defaultValues: { name: "", currency: "", timezone: defaultTimezone, defaultPhoneRegion: "" } });
 
   // Browser suggestions are applied after mount so server and client render the same markup.
   useEffect(() => {
-    setValue("timezone", browserTimeZone());
+    setValue("timezone", browserTimeZone(defaultTimezone));
     const region = browserRegion();
     setValue("defaultPhoneRegion", region ?? "");
     setCurrencyHint(suggestedCurrency(region));
-  }, [setValue]);
+  }, [setValue, defaultTimezone]);
 
   const hasWorkspaces = (workspaces.data?.length ?? 0) > 0;
   const firstWorkspace = workspaces.data?.length === 0;
@@ -126,6 +128,29 @@ export function Onboarding({ onFirstWorkspace }: { onFirstWorkspace: (workspace:
             <span />
           </div>
         </div>
+      </AuthLayout>
+    );
+
+  const account = (
+    <p className="mt-8 mb-0 text-sm text-ink-muted [overflow-wrap:anywhere]">
+      Signed in as {identity.email}.{" "}
+      <button
+        type="button"
+        className="cursor-pointer border-0 bg-transparent p-0 font-sans text-sm font-semibold text-action underline underline-offset-2 hover:text-action-hover"
+        onClick={() => void signOut().catch(() => setFailure(new Error("Could not sign out.")))}
+      >
+        Sign out
+      </button>
+    </p>
+  );
+  if (registration !== "OPEN")
+    return (
+      <AuthLayout>
+        <h1>New workspaces are closed</h1>
+        <p className="auth-intro">You can work in every workspace you are invited to. Ask its owner for an invitation, and open the link in the email.</p>
+        {failure && <ErrorState message={failureMessage(failure)} />}
+        {hasWorkspaces && <Link href="/workspaces">Back to your workspaces</Link>}
+        {account}
       </AuthLayout>
     );
 
@@ -229,16 +254,7 @@ export function Onboarding({ onFirstWorkspace }: { onFirstWorkspace: (workspace:
         </SubmitButton>
         {hasWorkspaces && <Link href="/workspaces">Back to your workspaces</Link>}
       </form>
-      <p className="mt-8 mb-0 text-sm text-ink-muted [overflow-wrap:anywhere]">
-        Signed in as {identity.email}.{" "}
-        <button
-          type="button"
-          className="cursor-pointer border-0 bg-transparent p-0 font-sans text-sm font-semibold text-action underline underline-offset-2 hover:text-action-hover"
-          onClick={() => void signOut().catch(() => setFailure(new Error("Could not sign out.")))}
-        >
-          Sign out
-        </button>
-      </p>
+      {account}
     </AuthLayout>
   );
 }
