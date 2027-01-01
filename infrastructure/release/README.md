@@ -89,8 +89,8 @@ working hours and targets. Sign in with `DEMO_EMAIL` and
   sign-in page then let anyone look around the demo workspace without an account; the server refuses every change. Empty
   the setting and run `up` again to turn it off.
 - Running it again adds only the meetings and tickets a workspace from before them lacks, and nothing else. A plan
-  without the calendar or support gets none. Also run the "Try the demo" command again after an update: it brings the
-  visitor's rights up to date. To start over on a demo-only stack:
+  without the calendar or support gets none. It also brings the demo visitor's rights up to date, so run it after an
+  update. To start over on a demo-only stack:
   `docker compose down --volumes`, `docker compose up -d --wait`, then run the demo again.
 - Keep demo data off an instance that real customers use.
 
