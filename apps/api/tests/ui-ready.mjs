@@ -16,6 +16,21 @@ export const hasFocus = (locator) =>
     LIMIT_MS,
   );
 
+/**
+ * Makes every page opened after this late with its work, as on a busy computer: what the page puts off until "right
+ * after this" comes only after several frames. A step that waits a frame or two for a field to be enabled then comes
+ * too early every time, not only now and then.
+ */
+export const drawLate = (page) =>
+  page.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage;
+    const later = window.setTimeout;
+    MessagePort.prototype.postMessage = function (...message) {
+      later(() => post.apply(this, message), 50);
+    };
+    window.setTimeout = (run, delay = 0, ...rest) => later(run, Math.max(delay, 50), ...rest);
+  });
+
 /** True once keyboard focus is inside the element: a dialog that has taken focus is ready for keys. */
 export const focusWithin = (locator) =>
   locator.evaluate(

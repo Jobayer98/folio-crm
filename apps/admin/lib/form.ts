@@ -1,12 +1,13 @@
 "use client";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { ApiFailure } from "./api";
 
 export type Errors = Record<string, string>;
 
 /**
  * One form that sends one request: fields are checked first, the first wrong one gets the focus, and a second press while
- * the first is on its way does nothing. A refusal keeps what was typed. The form itself says `method="post"`: sent
+ * the first is on its way does nothing. A refusal keeps what was typed, and its first field gets the focus once the
+ * request is over: while it runs, some fields are disabled and take none. The form itself says `method="post"`: sent
  * before the scripts are there, it must not put a password in the address.
  */
 export function useForm(check: (values: Record<string, string>) => Errors, send: (values: Record<string, string>) => Promise<void>) {
@@ -14,6 +15,12 @@ export function useForm(check: (values: Record<string, string>) => Errors, send:
   const [failed, setFailed] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const refused = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (pending) return;
+    refused.current?.focus();
+    refused.current = null;
+  }, [pending]);
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
@@ -22,17 +29,18 @@ export function useForm(check: (values: Record<string, string>) => Errors, send:
     const show = (problems: Errors) => {
       setErrors(problems);
       const first = Object.keys(problems).find((name) => form.elements.namedItem(name));
-      if (first) (form.elements.namedItem(first) as HTMLElement).focus();
-      return first !== undefined;
+      return first === undefined ? null : (form.elements.namedItem(first) as HTMLElement);
     };
     setFailed(undefined);
-    if (show(check(values))) return;
+    const wrong = show(check(values));
+    if (wrong) return wrong.focus();
     busy.current = true;
     setPending(true);
     try {
       await send(values);
     } catch (error) {
-      if (!(error instanceof ApiFailure && error.code === "INVALID_INPUT" && show(error.details))) setFailed(error);
+      refused.current = error instanceof ApiFailure && error.code === "INVALID_INPUT" ? show(error.details) : null;
+      if (!refused.current) setFailed(error);
     } finally {
       busy.current = false;
       setPending(false);
