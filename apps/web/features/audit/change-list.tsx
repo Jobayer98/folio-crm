@@ -78,7 +78,7 @@ function Change({ field, value, names }: { field: string; value: unknown; names:
 
 const kinds: Record<string, string> = { contactId: "contact", contactIds: "contact", companyId: "company", dealId: "deal" };
 /** Fields that hold a code such as WALK_IN. Names, emails and the like are shown exactly as recorded. */
-const codes = new Set(["status", "role", "source", "priority", "type", "category", "contactMode", "companyMode", "reason", "origin", "channel"]);
+const codes = new Set(["status", "role", "source", "priority", "type", "category", "contactMode", "companyMode", "reason", "origin", "channel", "entity"]);
 /** Codes that are names with a spelling of their own. */
 const brands: Record<string, string> = { WHATSAPP: "WhatsApp" };
 

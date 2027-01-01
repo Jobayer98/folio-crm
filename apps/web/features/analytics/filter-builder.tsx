@@ -79,17 +79,34 @@ interface ConditionProps extends Choices {
   check: () => boolean;
   /** Called with the finished condition as JSON. */
   onApply: (condition: string) => void;
+  /** The form's ID, for fields of the dialog's own that stay outside it (their `form` attribute). Its button is `<formId>-submit`. */
+  formId?: string;
+  /** Under the conditions, such as who meets them now. */
+  after?: ReactNode;
+  /** Told the condition as JSON when it opens and each time it changes; null while it is not finished. */
+  onCondition?: (condition: string | null) => void;
+  /** True while the finished condition is being saved. */
+  pending?: boolean;
+  pendingLabel?: string;
 }
 
 /** The builder for a condition that is stored rather than put in a link: at least one condition is required. */
 export function ConditionEditor({ children, ...props }: ConditionProps) {
-  return <Builder {...props} quick={[]} onDone={() => undefined} stored={{ before: children, submitLabel: props.submitLabel, check: props.check }} />;
+  const { submitLabel, check, formId, after, onCondition, pending, pendingLabel } = props;
+  return (
+    <Builder {...props} quick={[]} onDone={() => undefined} stored={{ before: children, submitLabel, check, formId, after, onCondition, pending, pendingLabel }} />
+  );
 }
 
 interface Stored {
   before: ReactNode;
   submitLabel: string;
   check: () => boolean;
+  formId: string | undefined;
+  after: ReactNode;
+  onCondition: ((condition: string | null) => void) | undefined;
+  pending: boolean | undefined;
+  pendingLabel: string | undefined;
 }
 type BuilderProps = Props & { exclude?: ReadonlySet<string>; stored?: Stored; onDone: () => void };
 
@@ -166,6 +183,13 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, stored, ex
     document.getElementById(focusNext.current)?.focus();
     focusNext.current = null;
   });
+  const onCondition = stored?.onCondition;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the fields are a new list on every render, and only a change of the conditions is news
+  useEffect(() => {
+    if (!onCondition) return;
+    const finished = finishDraft(draft, fields, false);
+    onCondition(("raw" in finished && finished.raw) || null);
+  }, [draft, onCondition]);
   const numbers = useMemo(() => conditionNumbers(draft), [draft]);
   const full = numbers.size >= filterLimits.leaves;
 
@@ -175,6 +199,7 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, stored, ex
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (stored?.pending) return;
     const ready = stored?.check() ?? true;
     const finished = finishDraft(draft, fields, !stored);
     const result = stored && "raw" in finished && !finished.raw ? { errors: { all: "Add at least one condition." } as Record<string, string> } : finished;
@@ -340,7 +365,7 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, stored, ex
   );
 
   return (
-    <form noValidate onSubmit={submit} className="grid min-w-0 gap-4">
+    <form id={stored?.formId} noValidate onSubmit={submit} className="grid min-w-0 gap-4">
       {stored?.before}
       {unusable && (
         <p role="status" className="m-0 rounded-control bg-warning-tint px-3 py-2 text-sm">
@@ -358,6 +383,7 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, stored, ex
           {errors.all}
         </p>
       )}
+      {stored?.after}
       <DialogFooter>
         {!stored && (
           <Button
@@ -372,9 +398,9 @@ function BuilderForm({ fields, value, quick, onApply, onDone, entity, stored, ex
           </Button>
         )}
         <DialogClose asChild>
-          <Button>Cancel</Button>
+          <Button disabled={stored?.pending}>Cancel</Button>
         </DialogClose>
-        <Button variant="primary" type="submit">
+        <Button id={stored?.formId && `${stored.formId}-submit`} variant="primary" type="submit" pending={stored?.pending ?? false} pendingLabel={stored?.pendingLabel}>
           {stored?.submitLabel ?? "Apply filters"}
         </Button>
       </DialogFooter>
