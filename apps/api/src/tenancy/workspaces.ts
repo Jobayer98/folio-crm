@@ -6,6 +6,7 @@ import { and, asc, count, eq, or, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
 import { Database, FeatureAccess, Participants, RateLimiter, apiError, defineKind, idempotent, notFound, type IdempotentResult, type Transaction, moduleKeys } from "../platform/public.js";
+import { workspaceTimezoneChanged } from "./events.js";
 import { can, permissionsOf } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
@@ -221,6 +222,7 @@ export class Workspaces {
         { type: "MEMBER", workspaceId: actor.workspaceId, membershipId: actor.membershipId },
         { action: "workspace.updated", entityType: "workspace", entityId: actor.workspaceId, changes },
       );
+      if (changes.timezone) await workspaceTimezoneChanged(tx, actor.membershipId);
       return { data: view(row) };
     });
   }

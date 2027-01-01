@@ -110,6 +110,7 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     permissions: [
       ["tickets.read", "See tickets"],
       ["tickets.write", "Create and change tickets"],
+      ["sla.manage", "Set support targets and business hours"],
     ],
   },
   {

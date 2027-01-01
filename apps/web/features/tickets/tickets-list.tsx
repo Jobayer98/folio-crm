@@ -1,9 +1,10 @@
 "use client";
-import type { TicketPriority, TicketSort } from "@folio/contracts/tickets";
+import type { TicketPriority, TicketSort, TicketStatusFilter } from "@folio/contracts/tickets";
 import { LifeBuoy, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { ComboboxField } from "../../components/shared/combobox-field";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
@@ -18,9 +19,11 @@ import { setUrl } from "../../lib/url";
 import { formatInZone } from "../engagement/public";
 import { failureMessage, failureReference, failureScope, useMembership, useModule, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { Ticket } from "./api";
-import { readFilters, type TicketFilters, type TicketView, ticketViews, writeFilters } from "./filters";
-import { emptyView, priorityOptions, requesterName, ticketPriority, ticketsDescription, ticketStatus, viewLabel } from "./labels";
+import { usePlaceChoices } from "./choices";
+import { defaultFilters, readFilters, type TicketFilters, ticketViews, viewFilters, viewOf, writeFilters } from "./filters";
+import { emptyView, priorityOptions, requesterName, statusOptions, ticketPriority, ticketsDescription, ticketStatus, viewLabel } from "./labels";
 import { useTicketList, useTicketSignal } from "./queries";
+import { TargetBadge } from "./ticket-targets";
 import { TicketFormDialog } from "./ticket-form";
 
 const table: TableShape = {
@@ -28,15 +31,26 @@ const table: TableShape = {
     { label: "Ticket", cell: "titleAndDetail" },
     { label: "Status", cell: "badge" },
     { label: "Priority", cell: "badge" },
+    { label: "Target", cell: "badge" },
     { label: "Assignee", className: "hidden lg:table-cell" },
     { label: "Created", className: "hidden xl:table-cell" },
   ],
 };
 const sortOptions: Array<{ value: TicketSort; label: string }> = [
+  { value: "timeLeft", label: "Least time left first" },
   { value: "newest", label: "Newest first" },
   { value: "oldest", label: "Oldest first" },
   { value: "priority", label: "Most urgent first" },
 ];
+/** Two filters beside each other on a phone, all in a row from 768 px. */
+const filterGrid = "grid w-full min-w-0 grid-cols-2 gap-3 md:flex md:flex-wrap";
+const assigneeWords = [
+  { value: "", label: "Any assignee" },
+  { value: "mine-or-unassigned", label: "Me or unassigned" },
+  { value: "me", label: "Me" },
+  { value: "unassigned", label: "Unassigned" },
+];
+const CUSTOM = "custom";
 const viewOptions = ticketViews.map((value) => ({ value, label: viewLabel[value] }));
 
 /** The list's route placeholder: its real title and view names, with the table still to come. */
@@ -49,8 +63,11 @@ export function TicketsListSkeleton() {
           <SegmentsSkeleton labels={viewOptions.map((view) => view.label)} />
         </span>
         <ControlSkeleton kind="select" text={viewLabel.mine} className="w-full lg:hidden" />
-        <ControlSkeleton kind="select" text="Any priority" className="w-44" />
-        <ControlSkeleton kind="select" text="Newest first" className="w-44" />
+        <div className={filterGrid}>
+          {["New, open or pending", "Any priority", "Me or unassigned", "Any team", "Least time left first"].map((text) => (
+            <ControlSkeleton key={text} kind="select" text={text} className="md:w-44" />
+          ))}
+        </div>
       </div>
       <TableSkeleton {...table} />
     </PageSkeleton>
@@ -93,7 +110,9 @@ export function TicketsList() {
   // The membership and the time zone come before any row can be shown; their failure is the list's.
   const blocking = [membership, settings, list].find((query) => failureScope(query) === "load");
   const refreshing = [settings, list].find((query) => failureScope(query) === "refresh");
-  const empty = filters.priority ? { title: `No ${ticketPriority[filters.priority].label.toLowerCase()} tickets here`, text: "Other priorities may hold tickets." } : emptyView[filters.view];
+  const view = viewOf(filters);
+  const narrowed = view === null || filters.priority !== "";
+  const empty = view && !narrowed ? emptyView[view] : { title: "No tickets match these filters", text: "Change a filter, or clear them to see your open tickets." };
 
   return (
     <div className="grid min-w-0 gap-6">
@@ -114,27 +133,43 @@ export function TicketsList() {
         <fieldset className="segmented max-lg:hidden">
           <legend className="sr-only">View</legend>
           {viewOptions.map(({ value, label }) => (
-            <button key={value} type="button" aria-pressed={filters.view === value} onClick={() => setFilters({ view: value })} className="segmented-item">
+            <button key={value} type="button" aria-pressed={view === value} onClick={() => setFilters(viewFilters[value])} className="segmented-item">
               {label}
             </button>
           ))}
         </fieldset>
         <div className="w-full lg:hidden">
-          <SelectField id="tickets-view" label="View" hideLabel value={filters.view} options={viewOptions} onValueChange={(next) => setFilters({ view: next as TicketView })} />
-        </div>
-        <div className="min-w-0 flex-1 md:max-w-44">
           <SelectField
-            id="tickets-priority"
-            label="Priority"
+            id="tickets-view"
+            label="View"
             hideLabel
-            emptyLabel="Any priority"
-            value={filters.priority}
-            options={priorityOptions}
-            onValueChange={(next) => setFilters({ priority: next as TicketPriority | "" })}
+            value={view ?? CUSTOM}
+            options={view ? viewOptions : [...viewOptions, { value: CUSTOM, label: "Your own filters" }]}
+            onValueChange={(next) => {
+              const chosen = ticketViews.find((one) => one === next);
+              if (chosen) setFilters(viewFilters[chosen]);
+            }}
           />
         </div>
-        <div className="min-w-0 flex-1 md:max-w-44">
-          <SelectField id="tickets-sort" label="Order" hideLabel value={filters.sort} options={sortOptions} onValueChange={(next) => setFilters({ sort: next as TicketSort })} />
+        <div className={filterGrid}>
+          <div className="min-w-0 md:w-48">
+            <SelectField id="tickets-status" label="Status" hideLabel value={filters.status} options={statusOptions} onValueChange={(next) => setFilters({ status: next as TicketStatusFilter })} />
+          </div>
+          <div className="min-w-0 md:w-40">
+            <SelectField
+              id="tickets-priority"
+              label="Priority"
+              hideLabel
+              emptyLabel="Any priority"
+              value={filters.priority}
+              options={priorityOptions}
+              onValueChange={(next) => setFilters({ priority: next as TicketPriority | "" })}
+            />
+          </div>
+          <PlaceFilters workspaceId={workspaceId} filters={filters} onChange={setFilters} />
+          <div className="min-w-0 max-md:col-span-2 md:w-52">
+            <SelectField id="tickets-sort" label="Order" hideLabel value={filters.sort} options={sortOptions} onValueChange={(next) => setFilters({ sort: next as TicketSort })} />
+          </div>
         </div>
       </search>
 
@@ -154,13 +189,13 @@ export function TicketsList() {
           <LifeBuoy className="box-content size-5 rounded-control border border-border-subtle bg-surface-subtle p-2.5 text-ink-subtle" aria-hidden="true" />
           <h2 className="m-0 text-base font-semibold text-ink">{empty.title}</h2>
           <p className="m-0 max-w-md text-sm text-ink-muted">{empty.text}</p>
-          {filters.priority ? (
-            <Button className="mt-2" onClick={() => setFilters({ priority: "" })}>
-              Show any priority
+          {narrowed ? (
+            <Button className="mt-2" onClick={() => setFilters({ ...defaultFilters, sort: filters.sort })}>
+              Clear filters
             </Button>
           ) : (
             canCreate &&
-            (filters.view === "mine" || filters.view === "open") && (
+            (view === "mine" || view === "open") && (
               <Button className="mt-2" onClick={() => setCreating(true)}>
                 New ticket
               </Button>
@@ -204,6 +239,9 @@ export function TicketsList() {
                     <td className="px-4 py-3">
                       <Badge tone={ticketPriority[ticket.priority].tone}>{ticketPriority[ticket.priority].label}</Badge>
                     </td>
+                    <td className="px-4 py-3">
+                      <TargetBadge ticket={ticket} />
+                    </td>
                     <td className="hidden max-w-48 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] lg:table-cell">{ticket.assignee?.name ?? "Unassigned"}</td>
                     <td className="hidden px-4 py-3 whitespace-nowrap text-ink-muted tabular-nums xl:table-cell">
                       <time dateTime={ticket.createdAt}>{formatInZone(ticket.createdAt, zone)}</time>
@@ -229,6 +267,7 @@ export function TicketsList() {
                 <span className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
                   <Badge tone={ticketStatus[ticket.status].tone}>{ticketStatus[ticket.status].label}</Badge>
                   <Badge tone={ticketPriority[ticket.priority].tone}>{ticketPriority[ticket.priority].label}</Badge>
+                  <TargetBadge ticket={ticket} compact />
                   {ticket.assignee?.name ?? "Unassigned"}
                 </span>
               </li>
@@ -250,5 +289,31 @@ export function TicketsList() {
       {creating && <TicketFormDialog workspaceId={workspaceId} onClose={() => setCreating(false)} onSaved={setCreated} returnFocusTo={newButton} />}
       <Toast message={created && `Ticket ${created.number} created.`} onDismiss={dismiss} />
     </div>
+  );
+}
+
+/** Whose tickets, and of which team. A member or team the lists don't know, such as in an old link, stays chosen. */
+function PlaceFilters({ workspaceId, filters, onChange }: { workspaceId: string; filters: TicketFilters; onChange: (next: Partial<TicketFilters>) => void }) {
+  const places = usePlaceChoices(workspaceId);
+  const teams = [{ value: "mine", label: "My teams" }, ...places.teams];
+  if (filters.team && !teams.some(({ value }) => value === filters.team)) teams.push({ value: filters.team, label: "Another team" });
+  return (
+    <>
+      <ComboboxField
+        id="tickets-assignee"
+        label="Assignee"
+        hideLabel
+        className="min-w-0 md:w-48"
+        value={filters.assignee}
+        selectedLabel={filters.assignee ? "Another member" : undefined}
+        onChange={(assignee) => onChange({ assignee })}
+        options={[...assigneeWords, ...places.assignees.filter(({ value }) => value !== places.me)]}
+        searchPlaceholder="Search members"
+        emptyText="No member matches."
+      />
+      <div className="min-w-0 md:w-40">
+        <SelectField id="tickets-team" label="Team" hideLabel emptyLabel="Any team" value={filters.team} options={teams} onValueChange={(team) => onChange({ team })} />
+      </div>
+    </>
   );
 }

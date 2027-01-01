@@ -1,8 +1,12 @@
 "use client";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useModule, useSession, useSignal } from "../tenancy/public";
-import { type InboxTicketSettings, type Ticket, type TicketDetail, ticketsApi } from "./api";
+import { type InboxTicketSettings, type SupportSettings, type Ticket, type TicketDetail, ticketsApi } from "./api";
 import { listQuery, type TicketFilters } from "./filters";
+
+/** Time left is counted by the server, so a page that shows some asks again every minute. */
+const COUNTING_MS = 60_000;
+const counts = (tickets: readonly Ticket[]) => tickets.some((ticket) => ticket.firstResponse?.state === "RUNNING" || ticket.resolution?.state === "RUNNING");
 
 const ticketsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "tickets"] as const;
 
@@ -22,16 +26,18 @@ export function useTicketList(workspaceId: string, filters: TicketFilters, allow
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => (counts(state.data?.pages.flatMap((page) => page.data) ?? []) ? COUNTING_MS : false),
     enabled: allowed,
   });
 }
 
-export function useTicket(workspaceId: string, ticketId: string) {
+export function useTicket(workspaceId: string, ticketId: string, allowed = true) {
   const { identity } = useSession();
-  const enabled = useModule(workspaceId, "support");
+  const enabled = useModule(workspaceId, "support") && allowed;
   return useQuery({
     queryKey: [...ticketsKey(identity.id, workspaceId), "one", ticketId],
     queryFn: ({ signal }) => ticketsApi.get(workspaceId, ticketId, signal),
+    refetchInterval: ({ state }) => (state.data && counts([state.data.ticket]) ? COUNTING_MS : false),
     enabled,
   });
 }
@@ -76,5 +82,27 @@ export function useInboxTicketSettings(workspaceId: string, inboxId: string) {
 export function useSaveInboxTicketSettings(workspaceId: string, inboxId: string) {
   return useMutation({
     mutationFn: ({ version, ...body }: InboxTicketSettings) => ticketsApi.saveInboxSettings(workspaceId, inboxId, { ...body, expectedVersion: version }),
+  });
+}
+
+const supportSettingsKey = (userId: string, workspaceId: string) => ["identity", userId, "workspace", workspaceId, "support-settings"] as const;
+
+export function useSupportSettings(workspaceId: string, allowed: boolean) {
+  const { identity } = useSession();
+  return useQuery({ queryKey: supportSettingsKey(identity.id, workspaceId), queryFn: ({ signal }) => ticketsApi.supportSettings(workspaceId, signal), enabled: allowed });
+}
+
+/** Saves one part of the support settings. After a refusal they are read again, so the page knows what is in force. */
+export function useSaveSupportSettings<I>(workspaceId: string, run: (input: I) => Promise<SupportSettings>) {
+  const { identity } = useSession();
+  const client = useQueryClient();
+  const key = supportSettingsKey(identity.id, workspaceId);
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (saved) => {
+      client.setQueryData(key, saved);
+      void client.invalidateQueries({ queryKey: ticketsKey(identity.id, workspaceId) });
+    },
+    onError: () => void client.invalidateQueries({ queryKey: key }),
   });
 }

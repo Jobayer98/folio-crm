@@ -1,10 +1,12 @@
-import type { TicketStatus } from "@folio/contracts/tickets";
+import type { TicketStatus, TicketTarget } from "@folio/contracts/tickets";
 import { ticketEvents, ticketNumberSequences as sequences, tickets } from "@folio/database/schema/support";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { append } from "../audit/public.js";
 import type { Transaction } from "../platform/public.js";
+import { clocksOf, columnsOf, moveClocks, startClocks } from "./clocks.js";
 import { ticketCreated, ticketStatusChanged } from "./events.js";
 import { changesBetween, ticketNumber, type TicketChange, type TicketFields } from "./rules.js";
+import { clockRules } from "./sla-rules.js";
 
 export type TicketRow = typeof tickets.$inferSelect;
 /** Who changes a ticket. The customer's own email reopens one. */
@@ -56,11 +58,17 @@ export interface NewTicket extends TicketFields {
   previousTicketId: string | null;
 }
 
+/** A missed target in the history. Folio records it, whoever's change brought it to light. */
+export const recordMissed = (tx: Transaction, ticket: Pick<TicketRow, "id" | "workspaceId">, missed: readonly TicketTarget[]) =>
+  record(tx, ticket, { kind: "SYSTEM" }, missed.map((target) => ({ type: "TARGET_MISSED", from: null, to: target })));
+
 /** Stores a ticket with its first history entries, audit entry and event. The caller has checked every reference. */
 export async function insertTicket(tx: Transaction, workspaceId: string, values: NewTicket, actor: TicketActor): Promise<TicketRow> {
+  const number = await takeNumber(tx, workspaceId);
+  const clocks = startClocks({ status: values.status, priority: values.priority, answered: false }, await clockRules(tx, workspaceId));
   const [ticket] = await tx
     .insert(tickets)
-    .values({ ...values, workspaceId, number: await takeNumber(tx, workspaceId) })
+    .values({ ...values, ...columnsOf(clocks), workspaceId, number })
     .returning();
   if (!ticket) throw new Error("A ticket insert returns its row.");
   const { status, priority, category, assigneeMembershipId, teamId, requesterContactId, conversationId, previousTicketId } = ticket;
@@ -81,26 +89,38 @@ const AUDITED = { PRIORITY_CHANGED: "priority", CATEGORY_CHANGED: "category", TE
 
 /**
  * Stores a ticket's new state with its history, audit entries and event; an equal state changes nothing. The caller
- * holds the ticket's lock and has checked the change.
+ * holds the ticket's lock and has checked the change. `answered` says that a member has now replied to the customer.
  */
-export async function changeTicket(tx: Transaction, ticket: TicketRow, next: TicketFields, actor: TicketActor): Promise<TicketRow> {
+export async function changeTicket(tx: Transaction, ticket: TicketRow, next: TicketFields, actor: TicketActor, { answered = false } = {}): Promise<TicketRow> {
   const changes = changesBetween(ticket, next);
-  if (changes.length === 0) return ticket;
+  const firstAnswer = answered && ticket.firstRespondedAt === null;
+  const timing = firstAnswer || ticket.status !== next.status || ticket.priority !== next.priority ? await moved(tx, ticket, next, firstAnswer) : null;
+  const chosen = and(eq(tickets.workspaceId, ticket.workspaceId), eq(tickets.id, ticket.id));
+  if (changes.length === 0) {
+    // A reply alone is no change of the ticket's fields, so the version a member loaded stays good.
+    if (!timing) return ticket;
+    const [timed] = await tx.update(tickets).set(timing.columns).where(chosen).returning();
+    if (!timed) throw new Error("A locked ticket can be updated.");
+    await recordMissed(tx, ticket, timing.missed);
+    return timed;
+  }
   const { subject, status, priority, category, assigneeMembershipId, teamId } = next;
   const now = sql`statement_timestamp()`;
   const resolved = status === "RESOLVED" || status === "CLOSED";
   const [saved] = await tx
     .update(tickets)
     .set({
+      ...timing?.columns,
       subject, status, priority, category, assigneeMembershipId, teamId,
       resolvedAt: resolved ? (ticket.resolvedAt ?? now) : null,
       closedAt: status === "CLOSED" ? (ticket.closedAt ?? now) : null,
       version: ticket.version + 1,
       updatedAt: now,
     })
-    .where(and(eq(tickets.workspaceId, ticket.workspaceId), eq(tickets.id, ticket.id)))
+    .where(chosen)
     .returning();
   if (!saved) throw new Error("A locked ticket can be updated.");
+  if (timing) await recordMissed(tx, ticket, timing.missed);
   await record(tx, ticket, actor, changes);
 
   const write = (action: string, fields: Record<string, unknown>) =>
@@ -119,6 +139,14 @@ export async function changeTicket(tx: Transaction, ticket: TicketRow, next: Tic
     }
   }
   return saved;
+}
+
+/** What a change does to the two clocks, as columns. */
+async function moved(tx: Transaction, ticket: TicketRow, next: TicketFields, firstAnswer: boolean) {
+  const rules = await clockRules(tx, ticket.workspaceId);
+  const before = { status: ticket.status, priority: ticket.priority, answered: ticket.firstRespondedAt !== null };
+  const { clocks, missed } = moveClocks(clocksOf(ticket), before, { status: next.status, priority: next.priority, answered: before.answered || firstAnswer }, rules);
+  return { columns: { ...columnsOf(clocks), ...(firstAnswer ? { firstRespondedAt: rules.now } : {}) }, missed };
 }
 
 /** The conversation's newest ticket, locked. At most that one is not closed (BR-SUP-001). */

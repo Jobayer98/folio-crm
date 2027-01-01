@@ -1,7 +1,7 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSession } from "../tenancy/public";
-import { reportsApi, type AttributionQuery, type ReportQuery, type TeamQuery } from "./api";
+import { reportsApi, type AttributionQuery, type ReportQuery, type SupportQuery, type TeamQuery } from "./api";
 
 const key = (userId: string, workspaceId: string, ...rest: unknown[]) => ["identity", userId, "workspace", workspaceId, "reports", ...rest];
 
@@ -52,6 +52,15 @@ export function useTeamReport(workspaceId: string, query: TeamQuery) {
   return useQuery({
     queryKey: key(identity.id, workspaceId, "team", query),
     queryFn: ({ signal }) => reportsApi.team(workspaceId, query, signal),
+    ...shown,
+  });
+}
+
+export function useSupportReport(workspaceId: string, query: SupportQuery) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: key(identity.id, workspaceId, "support", query),
+    queryFn: ({ signal }) => reportsApi.support(workspaceId, query, signal),
     ...shown,
   });
 }

@@ -3,6 +3,7 @@ export { InboxesSettings, InboxesSkeleton, inboxesDescription } from "./inboxes-
 export { MyMailbox, MyMailboxSkeleton } from "./my-mailbox";
 export { Inbox, InboxSkeleton } from "./inbox";
 
+export { TicketConversation } from "./ticket-conversation";
 export { RecordEmails } from "./record-emails";
 // The shared inboxes, for settings elsewhere that name one.
 export { useInboxes } from "./queries";

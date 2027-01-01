@@ -1,5 +1,5 @@
 "use client";
-import { CalendarClock, CirclePause, Download, FileCheck2, FileText, type LucideIcon, Mails, MessageSquareReply, SquareCheckBig, SquareKanban, TriangleAlert, UserPlus, Zap } from "lucide-react";
+import { CalendarClock, CirclePause, Download, FileCheck2, FileText, type LucideIcon, Mails, MessageSquareReply, SquareCheckBig, SquareKanban, Timer, TimerOff, TriangleAlert, UserPlus, Zap } from "lucide-react";
 import Link from "next/link";
 import { cn } from "../../lib/cn";
 import { formatDay } from "../engagement/public";
@@ -19,6 +19,8 @@ const icons: Record<NotificationKind, LucideIcon> = {
   AUTOMATION_PAUSED: CirclePause,
   QUOTE_STATUS_CHANGED: FileText,
   MEETING_REMINDER: CalendarClock,
+  SLA_WARNING: Timer,
+  SLA_BREACHED: TimerOff,
 };
 
 /** One notification: its sentence with the subject as a link, when it happened, and whether it is unread. */

@@ -3,7 +3,7 @@ import { maxHoursPerDay, workingHoursProblem, type WorkingHours as Stretch } fro
 import { Plus, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ComboboxField } from "../../components/shared/combobox-field";
-import { clock12, parseClock } from "../../components/shared/date-field";
+import { clock12, parseClock } from "../../lib/clock";
 import { ErrorState } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { Button } from "../../components/ui/button";

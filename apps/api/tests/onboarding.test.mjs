@@ -242,7 +242,9 @@ test("TC-ENG-006 the onboarding task of a won deal", async (t) => {
     const listed = await command("list");
     assert.equal(listed.code, 0);
     for (const [workspaceId, id] of bad) assert.ok(listed.out.includes(`${id}  engagement.onboarding-task  ${workspaceId}  5 attempts  INVALID_EVENT`), listed.out);
-    assert.match(listed.out, /4 failed events\./);
+    // The close that is not there fails for the webhooks too, which tell of the same deal.
+    assert.match(listed.out, /integrations\.webhook-deal-won/);
+    assert.match(listed.out, /5 failed events\./);
     for (const args of [[], ["replay"], ["replay", "not-an-id", "x"], ["replay", bad[0][1]], ["list", "extra"], ["drop", "everything"]]) {
       assert.equal((await command(...args)).code, 2, args.join(" "));
     }
@@ -260,6 +262,6 @@ test("TC-ENG-006 the onboarding task of a won deal", async (t) => {
     assert.deepEqual([replayed.code, /^Queued/m.test(replayed.out)], [0, true], replayed.out);
     await until("the task", async () => (await taskOf(d.id)).length === 1);
     assert.equal(await count("select count(*) from audit_logs where action = 'event.replayed' and entity_id = $1 and workspace_id = $2", [fixable, ws.id]), 1);
-    assert.equal(await count("select count(*) from event_handler_failures"), 3);
+    assert.equal(await count("select count(*) from event_handler_failures"), 4);
   });
 });

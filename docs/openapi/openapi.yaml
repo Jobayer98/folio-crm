@@ -649,6 +649,8 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/leadSources"
   "/api/v1/workspaces/{workspaceId}/reports/team":
     $ref: "./modules/analytics/paths.yaml#/teamReport"
+  "/api/v1/workspaces/{workspaceId}/reports/support":
+    $ref: "./modules/support/paths.yaml#/supportReport"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
   "/api/v1/billing/plans":
@@ -913,6 +915,12 @@ paths:
     $ref: "./modules/support/paths.yaml#/conversationTicket"
   "/api/v1/workspaces/{workspaceId}/inboxes/{inboxId}/tickets":
     $ref: "./modules/support/paths.yaml#/inboxTickets"
+  "/api/v1/workspaces/{workspaceId}/support/settings":
+    $ref: "./modules/support/paths.yaml#/supportSettings"
+  "/api/v1/workspaces/{workspaceId}/support/settings/targets":
+    $ref: "./modules/support/paths.yaml#/slaTargets"
+  "/api/v1/workspaces/{workspaceId}/support/settings/business-hours":
+    $ref: "./modules/support/paths.yaml#/businessHours"
   /api/v1/workspaces/{workspaceId}/files/usage:
     $ref: "./modules/files/paths.yaml#/usage"
   /api/v1/workspaces/{workspaceId}/{parentType}/{parentId}/files:
@@ -1403,6 +1411,8 @@ components:
       $ref: "./modules/support/schemas.yaml#/TicketConversation"
     TicketReference:
       $ref: "./modules/support/schemas.yaml#/TicketReference"
+    TicketClock:
+      $ref: "./modules/support/schemas.yaml#/TicketClock"
     Ticket:
       $ref: "./modules/support/schemas.yaml#/Ticket"
     TicketEvent:
@@ -1427,6 +1437,34 @@ components:
       $ref: "./modules/support/schemas.yaml#/InboxTicketSettingsResponse"
     SaveInboxTicketSettingsInput:
       $ref: "./modules/support/schemas.yaml#/SaveInboxTicketSettingsInput"
+    SlaTarget:
+      $ref: "./modules/support/schemas.yaml#/SlaTarget"
+    SlaPolicy:
+      $ref: "./modules/support/schemas.yaml#/SlaPolicy"
+    BusinessDay:
+      $ref: "./modules/support/schemas.yaml#/BusinessDay"
+    BusinessHours:
+      $ref: "./modules/support/schemas.yaml#/BusinessHours"
+    SupportSettings:
+      $ref: "./modules/support/schemas.yaml#/SupportSettings"
+    SupportSettingsResponse:
+      $ref: "./modules/support/schemas.yaml#/SupportSettingsResponse"
+    SaveSlaPolicyInput:
+      $ref: "./modules/support/schemas.yaml#/SaveSlaPolicyInput"
+    SaveBusinessHoursInput:
+      $ref: "./modules/support/schemas.yaml#/SaveBusinessHoursInput"
+    SupportReportTarget:
+      $ref: "./modules/support/schemas.yaml#/SupportReportTarget"
+    SupportReportFigures:
+      $ref: "./modules/support/schemas.yaml#/SupportReportFigures"
+    SupportReportPriority:
+      $ref: "./modules/support/schemas.yaml#/SupportReportPriority"
+    SupportReportAssignee:
+      $ref: "./modules/support/schemas.yaml#/SupportReportAssignee"
+    SupportReport:
+      $ref: "./modules/support/schemas.yaml#/SupportReport"
+    SupportReportResponse:
+      $ref: "./modules/support/schemas.yaml#/SupportReportResponse"
     BillingAddon:
       $ref: "./modules/billing/schemas.yaml#/BillingAddon"
     BillingHeldAddon:

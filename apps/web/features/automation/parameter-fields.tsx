@@ -2,7 +2,7 @@
 import { BY_ROUTING, automationLimits, noteMergeFields, type RuleEntity, type RuleParameter } from "@folio/contracts/automation";
 import { useEffect, useState } from "react";
 import { ComboboxField } from "../../components/shared/combobox-field";
-import { clock12, parseClock } from "../../components/shared/date-field";
+import { clock12, parseClock } from "../../lib/clock";
 import { FormField } from "../../components/shared/form-field";
 import { SelectField } from "../../components/shared/select-field";
 import { Checkbox } from "../../components/ui/checkbox";

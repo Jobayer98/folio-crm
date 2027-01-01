@@ -1,19 +1,18 @@
 "use client";
-import { ChartColumn, Info } from "lucide-react";
+import { ChartColumn } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { cn } from "../../lib/cn";
 import { formatDay } from "../engagement/public";
 import { formatMoney } from "../sales/public";
 import { failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
 import { closedFilter, type ClosedDeals, type DashboardData } from "./api";
 import { ClosedSkeleton, DashboardContentSkeleton, ToolbarSkeleton } from "./dashboard-skeleton";
+import { Figure, FigureRow } from "./figure";
 import { FunnelReport } from "./funnel";
 import { formatDays, percent } from "./period";
 import { useClosedDeals, useDashboard } from "./queries";
@@ -100,7 +99,7 @@ function Figures({ data, filtered, busy }: { data: DashboardData; filtered: bool
   const noneWon = "No deals won in this period";
   return (
     <section aria-label="Figures" aria-busy={busy || undefined} className={cn("grid min-w-0 gap-4", busy && "opacity-60")}>
-      <Row>
+      <FigureRow>
         <Figure label="Open pipeline value" definition={definitions.openPipelineValue} value={money(open.value)} note={`${open.count} open ${open.count === 1 ? "deal" : "deals"}, now`} />
         <Figure label="Weighted forecast" definition={definitions.weightedForecast} value={money(weightedForecast.value)} note="Amounts times probability, now" />
         <Figure label="Won value" definition={definitions.wonValue} value={money(won.value)} note={won.count ? `${dealCount(won.count)} won` : noneWon} />
@@ -110,8 +109,8 @@ function Figures({ data, filtered, busy }: { data: DashboardData; filtered: bool
           value={winRate.value === null ? null : percent.format(winRate.value)}
           note={winRate.value === null ? "No deals closed in this period" : `${winRate.won} won, ${winRate.lost} lost`}
         />
-      </Row>
-      <Row>
+      </FigureRow>
+      <FigureRow>
         <Figure
           label="Average deal size"
           definition={definitions.averageDealSize}
@@ -125,7 +124,7 @@ function Figures({ data, filtered, busy }: { data: DashboardData; filtered: bool
           note={cycle.days === null ? noneWon : "From creation to win, on average"}
         />
         <LeadConversion data={data.leadConversion} note={filtered ? ", all pipelines" : ""} />
-      </Row>
+      </FigureRow>
     </section>
   );
 }
@@ -138,48 +137,6 @@ function LeadConversion({ data, note }: { data: DashboardData["leadConversion"];
       value={data.value === null ? null : percent.format(data.value)}
       note={data.value === null ? "No leads created in this period" : `${data.converted} of ${data.created} ${data.created === 1 ? "lead" : "leads"} created${note}`}
     />
-  );
-}
-
-/** Figures side by side, divided by hairlines also where they wrap. */
-function Row({ children }: { children: ReactNode }) {
-  return (
-    <dl className="m-0 grid grid-cols-2 overflow-hidden rounded-surface border border-border-subtle bg-surface lg:grid-cols-4 [&>div]:-mt-px [&>div]:-ml-px [&>div]:border-t [&>div]:border-l [&>div]:border-border-subtle">
-      {children}
-    </dl>
-  );
-}
-
-function Figure({ label, definition, value, note }: { label: string; definition: string; value: string | null; note: string }) {
-  return (
-    <div className="grid min-w-0 content-start gap-1 p-4 md:p-5">
-      <dt className="flex min-w-0 items-center gap-1 text-meta text-ink-muted">
-        <span className="min-w-0">{label}</span>
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={`What ${label.toLowerCase()} means`}
-              className="inline-grid size-6 shrink-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-ink-subtle hover:bg-surface-muted hover:text-ink"
-            >
-              <Info className="size-3.5" aria-hidden="true" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-72 text-ink-muted" aria-label={label}>
-            {definition}
-          </PopoverContent>
-        </Popover>
-      </dt>
-      <dd className="m-0 text-lg font-semibold tracking-tight text-ink tabular-nums [overflow-wrap:anywhere] md:text-xl">
-        {value ?? (
-          <>
-            <span aria-hidden="true">—</span>
-            <span className="sr-only">No figure.</span>
-          </>
-        )}
-      </dd>
-      <dd className="m-0 text-xs text-ink-subtle">{note}</dd>
-    </div>
   );
 }
 
@@ -257,9 +214,9 @@ function NoDeals({ workspaceId, canCreate, data }: { workspaceId: string; canCre
         )}
       </div>
       {data.leadConversion.created > 0 && (
-        <Row>
+        <FigureRow>
           <LeadConversion data={data.leadConversion} note="" />
-        </Row>
+        </FigureRow>
       )}
     </>
   );

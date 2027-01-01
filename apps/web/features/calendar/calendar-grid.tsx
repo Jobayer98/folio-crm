@@ -1,6 +1,6 @@
 "use client";
 import { Check, Lock, UserX, X } from "lucide-react";
-import { clock12 } from "../../components/shared/date-field";
+import { clock12 } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import type { BusyTime, Meeting } from "./api";
 import { statusLabel } from "./labels";

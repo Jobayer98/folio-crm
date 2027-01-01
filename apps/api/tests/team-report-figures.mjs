@@ -32,12 +32,14 @@ export async function storeQuarter(admin, { workspaceId, rae, otto, mina, dana }
   const moved = await lead("Moved", [[rae, "2026-02-01T12:00:00Z"], [otto, "2026-02-02T12:00:00Z"]], { convertedAt: "2026-03-02T12:00:00Z" });
 
   let order = 0;
-  const deal = (owner, category, amount, closedAt, archived = false) =>
-    admin.query(
+  const deal = (owner, category, amount, closedAt, archived = false) => {
+    order += 1024;
+    return admin.query(
       `insert into deals (workspace_id, pipeline_id, stage_id, title, amount, closing_amount, owner_membership_id, sort_order, closed_at, archived_at)
        values ($1, $2, $3, $4, $5::numeric, case when $7::timestamptz is null then null else $5::numeric end, $6, $8, $7, $9)`,
-      [workspaceId, pipeline, stage[category], `${category} ${amount}`, amount, owner, closedAt, (order += 1024), archived ? new Date() : null],
+      [workspaceId, pipeline, stage[category], `${category} ${amount}`, amount, owner, closedAt, order, archived ? new Date() : null],
     );
+  };
   await deal(rae, "WON", "100.50", "2026-01-01T05:00:00Z");
   await deal(rae, "WON", "300.00", "2026-03-15T12:00:00Z");
   await deal(rae, "WON", "200.25", "2026-04-01T04:00:00Z");

@@ -15,6 +15,12 @@ export interface TicketStatusChangedPayloadV1 {
   to: TicketStatus;
 }
 
+/** EVT-support.business-hours-changed.v1: open tickets are due at other times now. */
+export const businessHoursChangedEvent = { type: "support.business-hours-changed", version: 1 } as const;
+export async function businessHoursChanged(tx: Transaction, actorMembershipId: string) {
+  await outbox.add(tx, { ...businessHoursChangedEvent, payload: {}, actorMembershipId });
+}
+
 export async function ticketCreated(tx: Transaction, payload: TicketCreatedPayloadV1, actorMembershipId: string | null) {
   await outbox.add(tx, { ...ticketCreatedEvent, payload: { ...payload }, actorMembershipId });
 }

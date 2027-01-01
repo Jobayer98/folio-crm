@@ -5948,6 +5948,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read ticket volume, response times and targets met for a period
+         * @description Workspace-scoped read for tickets.read. Covers the tickets created in the period that the viewer can see now: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. totals covers them all, byPriority every priority, the most urgent first, and byAssignee everyone who has one of them now, the most tickets first and the unassigned ones last. tickets counts them. In firstResponse, count is the tickets a member has replied to and medianMinutes the median time from the ticket's creation to that reply; in resolution, count is the tickets resolved or closed now and medianMinutes the median time from creation to resolution. Both are time as it passed, nights and weekends included. met and missed count the targets that are decided, in business hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. A recorded miss counts also after the ticket moved to a priority without a target. metRate is met divided by met plus missed, and slaMetRate the same over both targets. A median or rate without any case is null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getSupportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/audit": {
         parameters: {
             query?: never;
@@ -8637,7 +8657,7 @@ export interface paths {
         };
         /**
          * List the tickets the caller can see
-         * @description Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. A cursor is valid only for the same workspace, filters and sort.
+         * @description Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. timeLeft puts the ticket whose next running target is due first on top, so one past its target comes before one with time left; tickets without a running target come last, newest first. A cursor is valid only for the same workspace, filters and sort.
          */
         get: operations["listTickets"];
         put?: never;
@@ -8713,6 +8733,66 @@ export interface paths {
          * @description Workspace-scoped command for inboxes.manage. The whole setting. It applies to mail received from when it is turned on; a ticket needs a requester, so a conversation gets its ticket once a contact is linked. expectedVersion is 0 for the first save; a stale one is 409 VERSION_CONFLICT. Audited as inbox.ticket-settings-changed. Requires the configured Origin and CSRF proof.
          */
         put: operations["saveInboxTicketSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the response targets and business hours
+         * @description Workspace-scoped read for sla.manage (Owner and Admin). Nothing is set until somebody saves it: then the targets are null, there are no business days and both versions are 0. No query parameters.
+         */
+        get: operations["getSlaPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the response targets of every priority
+         * @description Workspace-scoped command for sla.manage. All four priorities at once; null is no target. They count for tickets made, or given another priority, from now on, and only while business hours are set. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveSlaPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings/business-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the weekly business hours and closed days
+         * @description Workspace-scoped command for sla.manage. The whole week and all closed days, in the workspace's time zone. Open tickets follow shortly after: the time since a clock last started counts in the new hours. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.
+         */
+        put: operations["saveBusinessHours"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11392,6 +11472,28 @@ export interface components {
             id: string;
             number: string;
         } | null;
+        /** @description How a ticket stands against one target (BR-SUP-003), or null when it has none. Time is counted in the workspace's business hours. Set by the server only. */
+        TicketClock: {
+            /**
+             * @description PAUSED while the customer is awaited; STOPPED once the reply or the solution is there.
+             * @enum {string}
+             */
+            state: "RUNNING" | "PAUSED" | "STOPPED";
+            /** @description The business time allowed. */
+            targetMinutes: number;
+            /** @description The business time used when this was answered; more than the target once it is missed. */
+            usedSeconds: number;
+            /**
+             * Format: date-time
+             * @description When the target is reached if the clock keeps running; null while it does not run.
+             */
+            dueAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the target was missed. Never cleared.
+             */
+            breachedAt: string | null;
+        } | null;
         /** @description A customer's problem and where it stands (BR-SUP-001, BR-SUP-002). Tickets are never deleted. */
         Ticket: {
             /** Format: uuid */
@@ -11411,6 +11513,8 @@ export interface components {
             team: components["schemas"]["TicketTeam"];
             conversation: components["schemas"]["TicketConversation"];
             previousTicket: components["schemas"]["TicketReference"];
+            firstResponse: components["schemas"]["TicketClock"];
+            resolution: components["schemas"]["TicketClock"];
             /**
              * Format: date-time
              * @description When a member first replied to the customer in the conversation.
@@ -11438,8 +11542,11 @@ export interface components {
         TicketEvent: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED";
+            /**
+             * @description TARGET_MISSED has FIRST_RESPONSE or RESOLUTION in to.
+             * @enum {string}
+             */
+            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED" | "TARGET_MISSED";
             from: string | null;
             to: string | null;
             fromName: string | null;
@@ -11528,6 +11635,96 @@ export interface components {
             defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
             /** Format: uuid */
             teamId: string | null;
+        };
+        /** @description The business time allowed for tickets of a priority; null is no target. */
+        SlaTarget: {
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            firstResponseMinutes: number | null;
+            resolutionMinutes: number | null;
+        };
+        SlaPolicy: {
+            /** @description 0 until the targets are first saved. */
+            version: number;
+            targets: components["schemas"]["SlaTarget"][];
+        };
+        /** @description A day's hours in minutes after midnight in the workspace's time zone. endMinute is later than startMinute; 1440 is the end of the day. */
+        BusinessDay: {
+            /** @description 1 is Monday. */
+            weekday: number;
+            startMinute: number;
+            endMinute: number;
+        };
+        BusinessHours: {
+            /** @description 0 until the hours are first saved. */
+            version: number;
+            /** @description A weekday that is not listed is closed. Empty until the hours are first saved. */
+            days: components["schemas"]["BusinessDay"][];
+            /** @description Closed days, in order. */
+            holidays: string[];
+        };
+        /** @description What the clocks of tickets go by (BR-SUP-003). Targets count only once business hours are set. */
+        SupportSettings: {
+            policy: components["schemas"]["SlaPolicy"];
+            businessHours: components["schemas"]["BusinessHours"];
+            /** @description The workspace's time zone, which the hours are in. */
+            timezone: string;
+        };
+        SupportSettingsResponse: {
+            data: components["schemas"]["SupportSettings"];
+        };
+        SaveSlaPolicyInput: {
+            expectedVersion: number;
+            /** @description Every priority once. */
+            targets: components["schemas"]["SlaTarget"][];
+        };
+        SaveBusinessHoursInput: {
+            expectedVersion: number;
+            /** @description Each weekday at most once. */
+            days: components["schemas"]["BusinessDay"][];
+            /** @description Each day once. */
+            holidays: string[];
+        };
+        /** @description How one of the two targets went, and how long it took. */
+        SupportReportTarget: {
+            count: number;
+            medianMinutes: number | null;
+            met: number;
+            missed: number;
+            metRate: number | null;
+        };
+        SupportReportFigures: {
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        SupportReportPriority: {
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        /** @description membershipId and name are null for the tickets nobody has. */
+        SupportReportAssignee: {
+            /** Format: uuid */
+            membershipId: string | null;
+            name: string | null;
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        SupportReport: {
+            period: components["schemas"]["ReportPeriod"];
+            totals: components["schemas"]["SupportReportFigures"];
+            byPriority: components["schemas"]["SupportReportPriority"][];
+            byAssignee: components["schemas"]["SupportReportAssignee"][];
+        };
+        SupportReportResponse: {
+            data: components["schemas"]["SupportReport"];
         };
         BillingAddon: {
             /** Format: uuid */
@@ -16634,7 +16831,7 @@ export interface components {
             data: components["schemas"]["ExportJobView"];
         };
         /** @enum {string} */
-        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER";
+        NotificationKind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "MEETING_REMINDER" | "SLA_WARNING" | "SLA_BREACHED";
         /** @description What the notification is about, as the caller may see it now; href is a path in the web app. */
         NotificationSubject: {
             /** @enum {string} */
@@ -31615,6 +31812,40 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    getSupportReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures of the tickets created in the period. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportReportResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listAuditEntries: {
         parameters: {
             query?: {
@@ -37888,7 +38119,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
-                sort?: "newest" | "oldest" | "priority";
+                sort?: "newest" | "oldest" | "priority" | "timeLeft";
                 /** @description ACTIVE means New, Open or Pending. */
                 status?: "ACTIVE" | "ALL" | "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
                 priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";
@@ -37941,6 +38172,20 @@ export interface operations {
                      *             "restricted": false
                      *           },
                      *           "previousTicket": null,
+                     *           "firstResponse": {
+                     *             "state": "RUNNING",
+                     *             "targetMinutes": 120,
+                     *             "usedSeconds": 4920,
+                     *             "dueAt": "2026-12-21T15:22:00.000Z",
+                     *             "breachedAt": null
+                     *           },
+                     *           "resolution": {
+                     *             "state": "RUNNING",
+                     *             "targetMinutes": 480,
+                     *             "usedSeconds": 4920,
+                     *             "dueAt": "2026-12-21T21:22:00.000Z",
+                     *             "breachedAt": null
+                     *           },
                      *           "firstRespondedAt": null,
                      *           "resolvedAt": null,
                      *           "closesAt": null,
@@ -38225,6 +38470,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveSlaPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "targets": [
+                 *         {
+                 *           "priority": "URGENT",
+                 *           "firstResponseMinutes": 120,
+                 *           "resolutionMinutes": 480
+                 *         },
+                 *         {
+                 *           "priority": "HIGH",
+                 *           "firstResponseMinutes": 240,
+                 *           "resolutionMinutes": null
+                 *         },
+                 *         {
+                 *           "priority": "NORMAL",
+                 *           "firstResponseMinutes": null,
+                 *           "resolutionMinutes": null
+                 *         },
+                 *         {
+                 *           "priority": "LOW",
+                 *           "firstResponseMinutes": null,
+                 *           "resolutionMinutes": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveSlaPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    saveBusinessHours: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 0,
+                 *       "days": [
+                 *         {
+                 *           "weekday": 1,
+                 *           "startMinute": 540,
+                 *           "endMinute": 1020
+                 *         }
+                 *       ],
+                 *       "holidays": [
+                 *         "2027-12-25"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SaveBusinessHoursInput"];
+            };
+        };
+        responses: {
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
                 };
             };
             400: components["responses"]["ApiBadRequest"];

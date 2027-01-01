@@ -112,7 +112,7 @@ const navigation: readonly NavGroup[] = [
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", module: "deals", record: "Deal", also: { href: "/quotes", record: "Quote", module: "sales_operations" } },
       { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read", module: "sales_operations" },
       { href: "/targets", label: "Targets", icon: Target, permission: "deals.read", module: "sales_operations" },
-      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"], module: "reports" },
+      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read", "tickets.read"], module: "reports" },
     ],
   },
   {
@@ -138,6 +138,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/api-keys", label: "API keys", permission: "integrations.manage", module: "api" },
           { href: "/webhooks", label: "Webhooks", permission: "integrations.manage", module: "api" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage", module: "conversations" },
+          { href: "/support", label: "Support", permission: "sla.manage", module: "support" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },
           { href: "/support-access", label: "Support access", permission: "support.access.decide" },

@@ -164,7 +164,8 @@ test("Every workspace operation refuses the wrong caller and the malformed reque
     const get = (as, id) => ask("GET", me, { path: `/api/v1/workspaces/${id}/me`, as });
     const key = `api:user:${owner.id}`;
     // A refused caller counts too: guessing workspace IDs uses up the same budget.
-    await redisCommand("DEL", key);
+    // The sweep before this made more requests than the limit, as both of them.
+    await redisCommand("DEL", key, `api:user:${outsider.id}`);
     for (let i = 0; i < 3; i += 1) assert.equal((await get(owner, i ? ws.id : randomUUID())).status, i ? 200 : 404);
     assert.equal((await redisCommand("GET", key)).stdout.trim(), "3");
     await redisCommand("SET", key, "299", "EX", "40");

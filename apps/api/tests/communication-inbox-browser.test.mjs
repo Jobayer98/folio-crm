@@ -8,6 +8,7 @@ import { createApp } from "../dist/app.js";
 import { MailboxSync } from "../dist/communication/sync.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { choose } from "./combobox.mjs";
+import { onOption } from "./controls.mjs";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
@@ -137,6 +138,8 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await page.keyboard.press("Enter");
     const listbox = page.getByRole("listbox");
     await listbox.waitFor();
+    // A key pressed before the list has the focus is lost.
+    await onOption(page);
     await page.keyboard.press("Home");
     for (let i = 0; i < 20; i += 1) {
       const highlighted = await page.locator("[role=option][data-highlighted]").textContent().catch(() => "");

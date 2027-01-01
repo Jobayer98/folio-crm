@@ -9,6 +9,10 @@ export type TicketPage = Schema["TicketListResponse"];
 export type CreateTicketBody = Schema["CreateTicketInput"];
 export type CreateConversationTicketBody = Schema["CreateConversationTicketInput"];
 export type TicketChanges = Omit<Schema["UpdateTicketInput"], "expectedVersion">;
+export type TicketClock = NonNullable<Ticket["resolution"]>;
+export type SupportSettings = Schema["SupportSettings"];
+export type SaveSlaPolicyBody = Schema["SaveSlaPolicyInput"];
+export type SaveBusinessHoursBody = Schema["SaveBusinessHoursInput"];
 export type InboxTicketSettings = Schema["InboxTicketSettings"];
 
 const at = (workspaceId: string, path: string) => `/api/v1/workspaces/${workspaceId}${path}`;
@@ -29,4 +33,9 @@ export const ticketsApi = {
     request<Schema["InboxTicketSettingsResponse"]>(at(workspaceId, `/inboxes/${inboxId}/tickets`), { signal }).then((r) => r.data),
   saveInboxSettings: (workspaceId: string, inboxId: string, body: Schema["SaveInboxTicketSettingsInput"]) =>
     request<Schema["InboxTicketSettingsResponse"]>(at(workspaceId, `/inboxes/${inboxId}/tickets`), { method: "PUT", body }).then((r) => r.data),
+  supportSettings: (workspaceId: string, signal?: AbortSignal) => request<Schema["SupportSettingsResponse"]>(at(workspaceId, "/support/settings"), { signal }).then((r) => r.data),
+  saveTargets: (workspaceId: string, body: SaveSlaPolicyBody) =>
+    request<Schema["SupportSettingsResponse"]>(at(workspaceId, "/support/settings/targets"), { method: "PUT", body }).then((r) => r.data),
+  saveBusinessHours: (workspaceId: string, body: SaveBusinessHoursBody) =>
+    request<Schema["SupportSettingsResponse"]>(at(workspaceId, "/support/settings/business-hours"), { method: "PUT", body }).then((r) => r.data),
 };

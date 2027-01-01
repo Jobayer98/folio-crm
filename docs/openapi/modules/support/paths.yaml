@@ -7,7 +7,9 @@ tickets:
       Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a
       team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100.
       status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then
-      newest. A cursor is valid only for the same workspace, filters and sort.
+      newest. timeLeft puts the ticket whose next running target is due first on top, so one past its target comes before
+      one with time left; tickets without a running target come last, newest first. A cursor is valid only for the same
+      workspace, filters and sort.
     security:
       - accessCookie: []
     parameters:
@@ -23,7 +25,7 @@ tickets:
       - name: sort
         in: query
         required: false
-        schema: {type: string, enum: [newest, oldest, priority], default: newest}
+        schema: {type: string, enum: [newest, oldest, priority, timeLeft], default: newest}
       - name: status
         in: query
         required: false
@@ -73,6 +75,8 @@ tickets:
                   team: null
                   conversation: {id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", restricted: false}
                   previousTicket: null
+                  firstResponse: {state: "RUNNING", targetMinutes: 120, usedSeconds: 4920, dueAt: "2026-12-21T15:22:00.000Z", breachedAt: null}
+                  resolution: {state: "RUNNING", targetMinutes: 480, usedSeconds: 4920, dueAt: "2026-12-21T21:22:00.000Z", breachedAt: null}
                   firstRespondedAt: null
                   resolvedAt: null
                   closesAt: null
@@ -389,6 +393,210 @@ inboxTickets:
         $ref: "../../shared/responses.yaml#/ApiConflict"
       "413":
         $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+supportSettings:
+  get:
+    tags: [support]
+    operationId: getSlaPolicy
+    summary: Get the response targets and business hours
+    description: >-
+      Workspace-scoped read for sla.manage (Owner and Admin). Nothing is set until somebody saves it: then the targets are
+      null, there are no business days and both versions are 0. No query parameters.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+    responses:
+      "200":
+        description: The settings.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SupportSettingsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+slaTargets:
+  put:
+    tags: [support]
+    operationId: saveSlaPolicy
+    summary: Set the response targets of every priority
+    description: >-
+      Workspace-scoped command for sla.manage. All four priorities at once; null is no target. They count for tickets made, or
+      given another priority, from now on, and only while business hours are set. A stale expectedVersion is 409
+      VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveSlaPolicyInput"}
+          example:
+            expectedVersion: 0
+            targets:
+              - {priority: URGENT, firstResponseMinutes: 120, resolutionMinutes: 480}
+              - {priority: HIGH, firstResponseMinutes: 240, resolutionMinutes: null}
+              - {priority: NORMAL, firstResponseMinutes: null, resolutionMinutes: null}
+              - {priority: LOW, firstResponseMinutes: null, resolutionMinutes: null}
+    responses:
+      "200":
+        description: The settings after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SupportSettingsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+businessHours:
+  put:
+    tags: [support]
+    operationId: saveBusinessHours
+    summary: Set the weekly business hours and closed days
+    description: >-
+      Workspace-scoped command for sla.manage. The whole week and all closed days, in the workspace's time zone. Open tickets
+      follow shortly after: the time since a clock last started counts in the new hours. A stale expectedVersion is 409
+      VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.
+    security:
+      - csrfCookie: []
+        accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - $ref: "../../shared/parameters.yaml#/BrowserOrigin"
+      - $ref: "../../shared/parameters.yaml#/CsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/SaveBusinessHoursInput"}
+          example:
+            expectedVersion: 0
+            days:
+              - {weekday: 1, startMinute: 540, endMinute: 1020}
+            holidays: ["2027-12-25"]
+    responses:
+      "200":
+        description: The settings after the change.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SupportSettingsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+supportReport:
+  get:
+    tags: [analytics]
+    operationId: getSupportReport
+    summary: Read ticket volume, response times and targets met for a period
+    description: >-
+      Workspace-scoped read for tickets.read. Covers the tickets created in the period that the viewer can see now:
+      assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. totals
+      covers them all, byPriority every priority, the most urgent first, and byAssignee everyone who has one of them now,
+      the most tickets first and the unassigned ones last. tickets counts them. In firstResponse, count is the tickets a
+      member has replied to and medianMinutes the median time from the ticket's creation to that reply; in resolution,
+      count is the tickets resolved or closed now and medianMinutes the median time from creation to resolution. Both are
+      time as it passed, nights and weekends included. met and missed count the targets that are decided, in business
+      hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. A
+      recorded miss counts also after the ticket moved to a priority without a target. metRate is
+      met divided by met plus missed, and slaMetRate the same over both targets. A median or rate without any case is
+      null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts
+      against the 30 report requests per minute per member.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, format: date}
+    responses:
+      "200":
+        description: The figures of the tickets created in the period.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/SupportReportResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
       "429":
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":

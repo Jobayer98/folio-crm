@@ -1,5 +1,6 @@
-import { ticketActorKinds, ticketEventTypes, ticketPriorities, ticketStatuses, type TicketActorKind, type TicketEventType, type TicketPriority, type TicketStatus } from "@folio/contracts/tickets";
+import { holidayLimit, targetMinutesLimit, ticketActorKinds, ticketEventTypes, ticketPriorities, ticketStatuses, type TicketActorKind, type TicketEventType, type TicketPriority, type TicketStatus } from "@folio/contracts/tickets";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import type { ClockView } from "./clocks.js";
 
 // Swagger mirrors of docs/openapi/modules/support/schemas.yaml for the migration bridge (pnpm api:check).
 // Runtime validation uses the Zod schemas in @folio/contracts/tickets, not these classes.
@@ -25,6 +26,13 @@ const assignee = nullableObject(["membershipId", "name"], { membershipId: id, na
 const team = nullableObject(["id", "name"], { id, name });
 const conversation = nullableObject(["id", "restricted"], { id: { ...id, nullable: true }, restricted: { type: "boolean" } });
 const previous = nullableObject(["id", "number"], { id, number: { type: "string", pattern: "^T-[1-9][0-9]*$" } });
+const target = nullableObject(["state", "targetMinutes", "usedSeconds", "dueAt", "breachedAt"], {
+  state: { type: "string", enum: ["RUNNING", "PAUSED", "STOPPED"] },
+  targetMinutes: { type: "integer", minimum: 1 },
+  usedSeconds: { type: "integer", minimum: 0 },
+  dueAt: { type: "string", format: "date-time", nullable: true },
+  breachedAt: { type: "string", format: "date-time", nullable: true },
+});
 
 export class TicketRequester {
   @ApiProperty(uuid) id!: string;
@@ -44,6 +52,8 @@ export class Ticket {
   @ApiProperty(team) team!: { id: string; name: string } | null;
   @ApiProperty(conversation) conversation!: { id: string | null; restricted: boolean } | null;
   @ApiProperty(previous) previousTicket!: { id: string; number: string } | null;
+  @ApiProperty(target) firstResponse!: ClockView | null;
+  @ApiProperty(target) resolution!: ClockView | null;
   @ApiProperty(nullableInstant) firstRespondedAt!: string | null;
   @ApiProperty(nullableInstant) resolvedAt!: string | null;
   @ApiProperty(nullableInstant) closesAt!: string | null;
@@ -117,4 +127,42 @@ export class SaveInboxTicketSettingsInput {
   @ApiProperty({ type: Boolean }) enabled!: boolean;
   @ApiProperty(priority) defaultPriority!: TicketPriority;
   @ApiProperty(nullableUuid) teamId!: string | null;
+}
+const nullableMinutes = { type: "integer", minimum: 1, maximum: targetMinutesLimit, nullable: true } as const;
+export class SlaTarget {
+  @ApiProperty(priority) priority!: TicketPriority;
+  @ApiProperty(nullableMinutes) firstResponseMinutes!: number | null;
+  @ApiProperty(nullableMinutes) resolutionMinutes!: number | null;
+}
+export class SlaPolicy {
+  @ApiProperty({ type: "integer", minimum: 0 }) version!: number;
+  @ApiProperty({ type: [SlaTarget], minItems: 4, maxItems: 4 }) targets!: SlaTarget[];
+}
+export class BusinessDay {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 7 }) weekday!: number;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 1439 }) startMinute!: number;
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 1440 }) endMinute!: number;
+}
+const holidays = { type: "array", items: { type: "string", format: "date" }, maxItems: holidayLimit } as const;
+export class BusinessHours {
+  @ApiProperty({ type: "integer", minimum: 0 }) version!: number;
+  @ApiProperty({ type: [BusinessDay], maxItems: 7 }) days!: BusinessDay[];
+  @ApiProperty(holidays) holidays!: string[];
+}
+export class SupportSettings {
+  @ApiProperty({ type: SlaPolicy }) policy!: SlaPolicy;
+  @ApiProperty({ type: BusinessHours }) businessHours!: BusinessHours;
+  @ApiProperty({ type: String }) timezone!: string;
+}
+export class SupportSettingsResponse {
+  @ApiProperty({ type: SupportSettings }) data!: SupportSettings;
+}
+export class SaveSlaPolicyInput {
+  @ApiProperty(settingsVersion) expectedVersion!: number;
+  @ApiProperty({ type: [SlaTarget], minItems: 4, maxItems: 4 }) targets!: SlaTarget[];
+}
+export class SaveBusinessHoursInput {
+  @ApiProperty(settingsVersion) expectedVersion!: number;
+  @ApiProperty({ type: [BusinessDay], minItems: 1, maxItems: 7 }) days!: BusinessDay[];
+  @ApiProperty(holidays) holidays!: string[];
 }

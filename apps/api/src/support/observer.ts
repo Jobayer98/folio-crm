@@ -1,6 +1,4 @@
-import { tickets } from "@folio/database/schema/support";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, eq, isNull, sql } from "drizzle-orm";
 import { ConversationObservers, conversationFacts, type ConversationFacts, type ConversationObserver } from "../communication/public.js";
 import { companyOfContact } from "../customers/public.js";
 import { FeatureAccess, Participants, type Transaction } from "../platform/public.js";
@@ -26,12 +24,8 @@ export class TicketConversations implements OnModuleInit, ConversationObserver {
   async onPublicReply(tx: Transaction, reply: { workspaceId: string; conversationId: string; authorMembershipId: string | null }) {
     const ticket = await latestOfConversation(tx, reply.workspaceId, reply.conversationId);
     if (!ticket || ticket.status === "CLOSED") return;
-    await tx
-      .update(tickets)
-      .set({ firstRespondedAt: sql`statement_timestamp()` })
-      .where(and(eq(tickets.workspaceId, ticket.workspaceId), eq(tickets.id, ticket.id), isNull(tickets.firstRespondedAt)));
     const actor: TicketActor = reply.authorMembershipId ? { kind: "MEMBER", membershipId: reply.authorMembershipId } : { kind: "SYSTEM" };
-    await changeTicket(tx, ticket, { ...ticket, status: afterMemberReply(ticket.status) }, actor);
+    await changeTicket(tx, ticket, { ...ticket, status: afterMemberReply(ticket.status) }, actor, { answered: true });
   }
 
   async onInboundMessage(tx: Transaction, { workspaceId, conversationId }: { workspaceId: string; conversationId: string }) {

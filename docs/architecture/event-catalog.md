@@ -144,6 +144,8 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | EVT-tenancy.workspace-suspended.v1, EVT-tenancy.workspace-reactivated.v1 | TEN | OPS (notices to operators) | `workspaceId` | Emitted and consumed from M34 (D212) |
 | EVT-operator-console.notice-email-due.v1 | OPS | OPS (its own email) | `noticeId` | Emitted and consumed from M34 (D212). No workspace |
 | EVT-tenancy.membership-role-changed.v1 | TEN | AUT (rule authors) | `membershipId`, from, to | Emitted and consumed from M20 (D186) |
+| EVT-tenancy.workspace-timezone-changed.v1 | TEN | SUP (works out due times again) | None | Emitted and consumed from M28 |
+| EVT-support.business-hours-changed.v1 | SUP | SUP (the same) | None | Emitted and consumed from M28 |
 | EVT-data-transfer.import-finished.v1, EVT-data-transfer.export-ready.v1 | DAT | NTF | `importJobId`, `entity`, `createdByMembershipId`, created, duplicate and error counts; `exportId`, `createdByMembershipId`, `rowCount` | Emitted from M15 (D164); consumed from M17 (D172) |
 | EVT-integrations.connection-attention.v1 | INT | NTF | `connectionId`, `status` (`ERROR` or `NEEDS_REAUTH`) | Emitted and consumed from M17 (D172) |
 | EVT-acquisition.lead-captured.v1 | ACQ | AUT | `submissionId`, `leadId`, `sourceId` | Emitted and consumed from M20 (D186) |

@@ -36,7 +36,7 @@ export function Tabs<T extends string>({
     document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-border-subtle">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 border-b border-border-subtle">
       {tabs.map((tab) => (
         <button
           key={tab.id}

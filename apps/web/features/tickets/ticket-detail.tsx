@@ -3,9 +3,10 @@ import { ticketTransitions } from "@folio/contracts/tickets";
 import { ChevronLeft, Mails, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
+import { PageHeader } from "../../components/shared/page-header";
 import { Fact, RecordColumns } from "../../components/shared/record-layout";
 import { SelectField } from "../../components/shared/select-field";
 import { ButtonSkeleton, FactsSkeleton, FieldSkeleton, RecordHeaderSkeleton, TextSkeleton, times, widthAt } from "../../components/shared/skeletons";
@@ -21,16 +22,21 @@ import { type Ticket, type TicketChanges, type TicketEvent, type TicketPriority,
 import { usePlaceChoices } from "./choices";
 import { eventActor, eventText, moveLabel, priorityOptions, requesterName, ticketFailure, ticketPriority, ticketStatus } from "./labels";
 import { useTicket, useTicketCommand, useTicketSignal } from "./queries";
+import { TicketTargets } from "./ticket-targets";
 import { TicketSubjectDialog } from "./ticket-form";
 
 const card = "min-w-0 rounded-surface border border-border-subtle bg-surface p-5";
 
-/** One ticket: who asked, where it stands, who handles it, and everything that happened to it. */
-export function TicketDetail() {
+/**
+ * One ticket: who asked, where it stands, who handles it, and everything that happened to it. `conversation` shows what
+ * was written; it appears only for a member who can open the ticket's conversation.
+ */
+export function TicketDetail({ conversation }: { conversation?: ReactNode }) {
   const workspaceId = useWorkspaceId();
   const { ticketId } = useParams<{ ticketId: string }>();
-  const detail = useTicket(workspaceId, ticketId);
   const membership = useMembership(workspaceId);
+  const allowed = membership.data?.permissions.includes("tickets.read") ?? false;
+  const detail = useTicket(workspaceId, ticketId, allowed);
   const settings = useWorkspaceSettings(workspaceId);
   const categories = usePickList(workspaceId, "TICKET_CATEGORY");
   const conversationsOpen = useModule(workspaceId, "conversations");
@@ -43,6 +49,15 @@ export function TicketDetail() {
   const change = useTicketCommand(workspaceId, ({ ticket, changes }: { ticket: Ticket; changes: TicketChanges; done: (saved: Ticket) => string }) =>
     ticketsApi.update(workspaceId, ticket, changes),
   );
+
+  if (membership.data && !allowed) {
+    return (
+      <div className="grid min-w-0 gap-6">
+        <PageHeader title="Ticket" />
+        <p className="m-0 text-sm text-ink-muted">Your role in this workspace can't see tickets. Ask an owner or admin if you need to.</p>
+      </div>
+    );
+  }
 
   const blocking = [detail, membership, settings].find((query) => failureScope(query) === "load");
   if (blocking) {
@@ -133,6 +148,7 @@ export function TicketDetail() {
       <RecordColumns
         rail={
           <>
+            <TicketTargets ticket={ticket} zone={zone} />
             <Handling workspaceId={workspaceId} ticket={ticket} editable={canWrite} busy={change.isPending} categories={categories} onChange={apply} />
             <section aria-labelledby="ticket-facts" className={card}>
               <h2 id="ticket-facts" className="m-0 mb-4 text-sm font-semibold">
@@ -166,7 +182,12 @@ export function TicketDetail() {
             </section>
           </>
         }
-        main={<HistorySection events={events} zone={zone} categoryLabel={categories.label} />}
+        main={
+          <>
+            {canOpenConversation && conversation}
+            <HistorySection events={events} zone={zone} categoryLabel={categories.label} />
+          </>
+        }
       />
 
       {renaming && <TicketSubjectDialog workspaceId={workspaceId} ticket={ticket} returnFocusTo={renameButton} onClose={() => setRenaming(false)} onSaved={() => setToast("Subject saved.")} />}
