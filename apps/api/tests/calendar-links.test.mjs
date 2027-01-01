@@ -6,7 +6,7 @@ import { CalendarSync } from "../dist/calendar/sync.js";
 import { SyncStore } from "../dist/calendar/sync-store.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
 import { JobQueues, WorkerRuntime } from "../dist/platform/public.js";
-import { DAY, MINUTE, W, at, startCalendar, until as eventually } from "./calendar-stack.mjs";
+import { DAY, MINUTE, W, at, intro, startCalendar, until as eventually } from "./calendar-stack.mjs";
 import { PROVIDER, PUSH_SECRET, fakeCalendar } from "./fake-calendar.mjs";
 import { reactivate, suspend } from "./stack.mjs";
 
@@ -18,7 +18,7 @@ const LINKS = `${W}/calendar-connections`;
 test("TC-CAL-003 linked calendars", async (t) => {
   const { TestRoot, account, revoked } = fakeCalendar();
   const calendar = await startCalendar(t, "folio_calendar_links_test", { root: TestRoot });
-  const { app, base, admin, user, workspace, count, send, ok, refused, rows, one, clearLimits } = calendar;
+  const { app, base, admin, user, workspace, count, send, ok, refused, rows, one, setHours, savePage, form, book, slots, clearLimits } = calendar;
   // The worker's own process knows no fake provider, so its work is done here.
   await app.get(WorkerRuntime).start({ relayIntervalMs: 50, retryBaseMs: 50 });
   const people = {};
@@ -144,6 +144,32 @@ test("TC-CAL-003 linked calendars", async (t) => {
     account("rae").busy = [span(at(13, 8), at(13, 9))];
     await sync(linkId);
     assert.deepEqual(await blocks(linkId), [iso(at(13, 8), at(13, 9))]);
+  });
+
+  await t.test("AC-CAL-007 BR-CAL-005 what a linked calendar holds on the last days a page may offer is not offered, and is once it is gone", async () => {
+    const [{ id: linkId }] = await list(Rae);
+    const mine = account("rae").busy;
+    await setHours(id, Rae);
+    await setHours(id, Otto);
+    const meetingTypes = [{ ...intro, horizonDays: 90 }];
+    const page = await savePage(id, Rae, { slug: "rae", meetingTypes });
+    const ottos = await savePage(id, Otto, { slug: "otto", meetingTypes });
+    refused(await send("PUT", `${W}/booking-pages`, { ids: { workspaceId: id }, as: Gil, body: { slug: "gil", active: true, meetingTypes: [{ ...intro, horizonDays: 91 }] } }), 400, "INVALID_INPUT");
+
+    // The days just before and after the 60 that were known once, one between, and the last whole day.
+    const days = [59, 60, 61, 75, 89];
+    account("rae").busy = days.map((day) => span(at(day, 9), at(day, 10)));
+    await sync(linkId);
+    const clock = async (of, day) => (await slots(of, at(day, 0))).filter((slot) => slot < at(day + 1, 0).toISOString()).map((slot) => slot.slice(11, 16)).slice(0, 5);
+    for (const day of days) {
+      assert.deepEqual(await clock(page, day), ["08:00", "08:30", "10:00", "10:30", "11:00"], `day ${day}`);
+      assert.deepEqual(await clock(ottos, day), ["08:00", "08:30", "09:00", "09:30", "10:00"], "a colleague's page is free then");
+    }
+    refused(await book(page, form(page, at(75, 9, 30))), 409, "SLOT_TAKEN");
+
+    account("rae").busy = mine;
+    await sync(linkId);
+    ok(await book(page, form(page, at(75, 9, 30))), 201);
   });
 
   await t.test("AC-CAL-006 a colleague, an owner and another workspace get 404 for somebody's calendar", async () => {

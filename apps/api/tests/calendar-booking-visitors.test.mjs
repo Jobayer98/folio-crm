@@ -106,6 +106,97 @@ test("TC-CAL-004 booking a time", async (t) => {
     assert.equal(await during(time), 4);
   });
 
+  await t.test("AC-CAL-008 BR-CAL-007 on a team's page the visitor gets whoever did not just plan something", async () => {
+    for (const [hour, planner, other] of [[9, "Rae", otto], [11, "Otto", rae]]) {
+      const time = at(23, hour);
+      const [planned, booked] = await inTurn([rae, otto], () => plan(people[planner], time), () => book(teamPage, form(teamPage, time)));
+      assert.deepEqual([planned.status, booked.status], [201, 201]);
+      const { host } = await one("select organizer_membership_id as host from meetings where workspace_id = $1 and starts_at = $2 and booking_page_id is not null", [id, time]);
+      assert.equal(host, other, `${planner} has no time then`);
+    }
+  });
+
+  await t.test("AC-CAL-003 AC-CAL-008 two moves of one meeting and a visitor at once: one move counts, and the visitor is told", async () => {
+    const [here, there] = [at(24, 9), at(24, 13)];
+    const own = ok(await plan(people.Rae, at(24, 16)), 201);
+    const to = (time) => ({ startsAt: time.toISOString(), endsAt: new Date(time.getTime() + HOUR).toISOString() });
+    const [won, late, visitor] = await together([rae], [() => alter(people.Rae, own, to(here)), () => waiting(1).then(() => alter(people.Rae, own, to(there))), () => waiting(2).then(() => book(page, form(page, here)))]);
+    assert.equal(won.status, 200);
+    refused(late, 409, "VERSION_CONFLICT");
+    refused(visitor, 409, "SLOT_TAKEN");
+    assert.deepEqual([await during(here), await during(there), await during(at(24, 16))], [1, 0, 0]);
+    ok(await book(page, form(page, there)), 201);
+  });
+
+  await t.test("AC-CAL-002 BR-CAL-007 only a change that takes time waits for it; who is refused is told at once", async () => {
+    const own = ok(await plan(people.Rae, at(25, 9)), 201);
+    const stranger = await user("Sten Elsewhere");
+    await workspace("Harbour", [{ user: stranger, role: "OWNER" }]);
+    const later = { startsAt: at(25, 12).toISOString(), endsAt: at(25, 13).toISOString() };
+    const before = await total();
+    const holder = await calendar.adminSession();
+    for (const member of [rae, otto]) await holder.query("select pg_advisory_lock(hashtextextended($1, 0))", [`calendar:booking:${member}`]);
+    const atOnce = (request) => Promise.race([request, new Promise((resolve) => setTimeout(resolve, 15_000, { status: "waits for the member's time" }).unref())]);
+    try {
+      refused(await atOnce(alter(stranger, own, later)), 404, "NOT_FOUND");
+      refused(await atOnce(plan(stranger, at(25, 12))), 404, "NOT_FOUND");
+      refused(await atOnce(alter(people.Otto, own, later)), 404, "NOT_FOUND");
+      refused(await atOnce(alter(people.Rae, { ...own, version: own.version + 1 }, later)), 409, "VERSION_CONFLICT");
+      refused(await atOnce(alter(people.Rae, own, { startsAt: later.startsAt })), 400, "INVALID_INPUT");
+      refused(await atOnce(plan(people.Rae, at(25, 12), { endsAt: at(25, 11).toISOString() })), 400, "INVALID_INPUT");
+      const unknown = await atOnce(plan(people.Rae, at(25, 12), { attendeeMembershipIds: [rae, "00000000-0000-4000-8000-000000000000"] }));
+      assert.ok(unknown.status >= 400 && unknown.status < 500, JSON.stringify(unknown));
+      const renamed = ok(await atOnce(alter(people.Rae, own, { title: "Renamed" })));
+      assert.deepEqual([renamed.title, renamed.startsAt], ["Renamed", at(25, 9).toISOString()]);
+    } finally {
+      await holder.query("select pg_advisory_unlock_all()");
+    }
+    assert.equal(await total(), before);
+  });
+
+  await t.test("AC-CAL-008 BR-CAL-007 who leaves a meeting, or whose meeting moves away, is free for visitors again", async () => {
+    const time = at(26, 9);
+    const offered = async () => (await slots(page, at(26, 0))).includes(time.toISOString());
+    const both = ok(await plan(people.Otto, time, { attendeeMembershipIds: [otto, rae] }), 201);
+    assert.equal(await offered(), false);
+    ok(await alter(people.Otto, both, { attendeeMembershipIds: [otto] }));
+    assert.equal(await offered(), true);
+    const own = ok(await plan(people.Rae, time), 201);
+    assert.equal(await offered(), false);
+    ok(await alter(people.Rae, own, { startsAt: at(26, 14).toISOString(), endsAt: at(26, 15).toISOString() }));
+    ok(await book(page, form(page, time)), 201);
+  });
+
+  await t.test("AC-CAL-008 a form sent again after the member planned over the booking is still that one booking", async () => {
+    const time = at(27, 9);
+    const body = form(page, time);
+    const first = ok(await book(page, body), 201);
+    ok(await plan(people.Rae, time), 201);
+    assert.deepEqual(ok(await book(page, body), 201), first);
+    refused(await book(page, form(page, time)), 409, "SLOT_TAKEN");
+    assert.equal(await during(time), 2);
+  });
+
+  await t.test("AC-CAL-008 a crowd of members and visitors who want the same hours: nobody fails, and no two visitors share a member's time", async () => {
+    const own = ok(await plan(people.Rae, at(28, 16), { attendeeMembershipIds: [rae, otto] }), 201);
+    const both = [[rae, otto], [otto, rae]];
+    const requests = [9, 10].flatMap((hour) => [
+      ...both.map((attendeeMembershipIds, turn) => () => plan(turn ? people.Otto : people.Rae, at(28, hour), { attendeeMembershipIds })),
+      () => book(page, form(page, at(28, hour))),
+      () => book(teamPage, form(teamPage, at(28, hour))),
+      () => book(teamPage, form(teamPage, at(28, hour, 30))),
+      () => alter(people.Otto, own, { startsAt: at(28, hour).toISOString(), endsAt: at(28, hour + 1).toISOString() }),
+    ]);
+    const answers = await Promise.all(requests.map((request) => request()));
+    for (const { status, body } of answers) assert.ok([200, 201, 409].includes(status), JSON.stringify(body));
+    assert.equal(answers.filter(({ status }) => status === 200).length, 1, "one of the two moves counts");
+    const shared = await rows(
+      "select a.id from meetings a join meetings b on a.organizer_membership_id = b.organizer_membership_id and a.id < b.id and a.starts_at < b.ends_at and b.starts_at < a.ends_at where a.workspace_id = $1 and a.booking_page_id is not null and b.booking_page_id is not null and a.status = 'SCHEDULED' and b.status = 'SCHEDULED'",
+      [id],
+    );
+    assert.deepEqual(shared, []);
+  });
+
   await t.test("AC-CAL-008 BR-CAL-006 members take turns: the one whose last booking is longest ago comes next", async () => {
     const hosts = [];
     for (const hour of [9, 10, 11, 12]) {
