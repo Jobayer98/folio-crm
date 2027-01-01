@@ -151,8 +151,8 @@ test("TC-TEN-013 custom roles", async (t) => {
     const res = await create(owner, { name: "Everything", grants: all });
     assert.equal(res.status, 201, JSON.stringify(res.body));
     assert.deepEqual(res.body.data.grants.map(({ permission }) => permission).sort(), all.map(({ permission }) => permission).sort());
-    await admin.query("delete from custom_role_grants where role_id = $1", [res.body.data.id]);
-    await admin.query("delete from custom_roles where id = $1", [res.body.data.id]);
+    await admin.query("delete from custom_role_grants where role_id = $1", [res.body.data.roleId]);
+    await admin.query("delete from custom_roles where id = $1", [res.body.data.roleId]);
   });
 
   await t.test("listRoles shows the read-only built-in roles and the custom roles to every member", async () => {

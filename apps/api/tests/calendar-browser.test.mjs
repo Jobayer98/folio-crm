@@ -22,7 +22,7 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
   const create = async (as, path, body) => ok(await send("POST", `${W}/${path}`, { ids: { workspaceId: id }, as, body }), 201);
   for (const [member, name, grants] of [[vicId, "Reader", ["meetings.read"]], [noraId, "Nothing", []]]) {
     const role = await create(sam, "roles", { name, grants: ["members.read", "workspace.settings.read", ...grants].map((permission) => ({ permission, scope: null })) });
-    await admin.query("update workspace_memberships set role = 'CUSTOM', custom_role_id = $2 where id = $1", [member, role.id]);
+    await admin.query("update workspace_memberships set role = 'CUSTOM', custom_role_id = $2 where id = $1", [member, role.roleId]);
   }
   const lead = await create(riya, "leads", { firstName: "Ines", lastName: "Carvalho", email: "ines@atlas.test" });
   const schedule = (as, title, startsAt, endsAt, more = {}) => create(as, "meetings", { title, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), timeZone: "UTC", ...more });
@@ -168,7 +168,7 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
     assert.ok(short.height >= 20, "its first line can be read");
     assert.equal(await column(at(wed + 1, 0)).getByRole("button", { name: /Night shift/ }).count(), 1);
     assert.equal(await column(at(wed + 2, 0)).getByRole("button", { name: /Night shift/ }).count(), 1, "also on the day it ends");
-    await column(at(wed + 2, 0)).getByRole("button", { name: /Budget round, canceled/ }).waitFor();
+    await column(at(wed + 2, 0)).getByRole("button", { name: /Budget round ?, canceled/ }).waitFor();
     assert.equal(await page.getByText("Secret supplier call").count(), 0);
     await looksRight(page, "calendar-week");
   });
@@ -178,7 +178,7 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
     await page.keyboard.press("Enter");
     await page.waitForURL(/view=day/);
     await block("Design review").first().waitFor();
-    assert.equal(await page.getByRole("button", { name: "Day", exact: true }).getAttribute("aria-pressed"), "true");
+    await page.getByRole("button", { name: "Day", exact: true, pressed: true }).waitFor();
     await looksRight(page, "calendar-day");
     await page.getByRole("button", { name: "Next day" }).focus();
     await page.keyboard.press("Enter");
@@ -204,7 +204,10 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
     const owner = await open(sam);
     await owner.goto(week);
     await pick(owner, owner.getByRole("combobox", { name: "Whose calendar" }), "Sales (team)");
-    await owner.getByRole("button", { name: /Design review/ }).first().waitFor();
+    // Sam sees the lead, and so the meeting about it; the others are only busy times.
+    await owner.getByRole("button", { name: /Kick-off/ }).first().waitFor();
+    await owner.locator("main").getByText("Busy, Riya Patel").first().waitFor();
+    assert.equal(await owner.getByText("Design review").count(), 0);
     await looksRight(owner, "calendar-team");
     await owner.context().close();
   });
@@ -251,7 +254,7 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
     await ask.getByRole("button", { name: "Cancel meeting" }).press("Enter");
     await toast("Meeting canceled.");
     await ask.waitFor({ state: "detached" });
-    await block("Quick call, canceled").first().waitFor();
+    await block(/Quick call ?, canceled/).first().waitFor();
     assert.ok(await hasFocus(opener));
     assert.equal((await stored("Quick call")).status, "CANCELED");
   });
@@ -322,6 +325,7 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
     await reader.goto(`${calendar}?tab=hours`);
     await reader.getByRole("switch", { name: "Available on Monday" }).waitFor();
     assert.ok(await reader.getByRole("switch", { name: "Available on Monday" }).isDisabled());
+    await reader.getByText("Your role in this workspace can't change your working hours.").waitFor();
     await looksRight(reader, "hours-reader");
     await reader.goto(`${calendar}?tab=connected`);
     await reader.getByText(/can't connect a calendar|No calendar provider/).waitFor();
@@ -356,7 +360,7 @@ test("TC-CAL-005 the calendar in the browser", async (t) => {
     assert.ok(await hasFocus(second), "ready for the second time");
     await page.keyboard.type("11:00 AM");
     await page.keyboard.press("Tab");
-    await page.keyboard.type("5pm");
+    await page.keyboard.type("5:00 PM");
     await page.keyboard.press("Enter");
     const alert = page.getByRole("alert").filter({ hasText: /./ });
     await alert.first().waitFor();

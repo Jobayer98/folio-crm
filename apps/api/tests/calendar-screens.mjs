@@ -88,7 +88,8 @@ export async function startScreens(t, database, { mail = false } = {}) {
       await page.setViewportSize({ width, height });
       const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok((await wide()) <= 0, `${name} is ${await wide()} px too wide at ${width} px`);
-      if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
+      // A dialog covers the window, not the page.
+      if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: (await page.locator("[role=dialog], [role=alertdialog]").count()) === 0 });
     }
     await page.setViewportSize(before);
   };
