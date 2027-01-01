@@ -7108,3 +7108,33 @@ One local run of `operator-console-browser` failed with `ERR_NETWORK_IO_SUSPENDE
 | Browser tests of the changed pages: calendar 13, its settings 10, booking 9, demo visitor 9, scoring 14, web forms 11, automation 19, routing 13 | Pass |
 | `operator-features`, `ticket-queue-report` | 30 of 30 |
 | Build, `lint`, `typecheck` | Pass |
+
+### 2027-01-02 · Wave 2: platform settings, consent, segments and the faults of wave 1 · REVIEW
+
+M34-C18 (D249), M25-C01 (D250), M27-C01 (D251) and the known faults of wave 1 (D252). Three agents built them side by side; each part was reviewed by an agent that had not written it, then tested against a real database and in Chromium at 390 and 1440 px. Migrations 0113 to 0115. Merged in `integrate/wave-2`.
+
+**Found by review and tests, and fixed.**
+
+| Where | Bug |
+|---|---|
+| Consent | An unsubscribe made while the lead was converted could be lost; a converted lead still showed "Subscribed" |
+| Merge of contacts | Ended as failed when the surviving contact answered for the first time meanwhile |
+| Segments | One member's very large segments made every count answer 503; a refused save on a phone showed its reason out of sight |
+| Platform settings | The log cut long lists, so a blocked domain could be added unseen; the demo and old verification links led to a closed registration |
+| Calendar | Linked calendars knew 60 of the 90 days a page offers; a meeting made by hand could land on a visitor's booking |
+| Whole app | Tabs wrapped on a phone; focus lost after a failed confirmation |
+
+**Found after the merge, and fixed.** With the platform's name in the settings, every change of page waited for it, so the new page stood there without a title. Only a whole page load asks for it now. The loading view for tables had changed its shape, which the new segments page did not know. Three tests did not know the new operations or did not wait for the focus.
+
+| Check | Result |
+|---|---|
+| GitHub run 53174988428, `b6b339b` | `verify` and images pass. Each of the four test jobs had one failing file: `audit-browser`, `ticket-parts-browser`, `security`, `demo-visitor`. All pass after the fixes |
+| Local, merged version: 20 test files of the changed parts, then 12 runs after the fixes | Pass |
+| Build, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, `db:generate` | Pass |
+| Migrations 0113 to 0115 on a copy of staging's data | Each under 1 s, row counts unchanged, row security on every new table |
+
+**Not verified.** A real mail server with a changed sender, real Google and Microsoft calendars over 91 days, browsers other than Chromium, screen readers, a campaign's recipients (AC-MKT-002, with M27-C02).
+
+**Known, not fixed.** The customer forms show the server's field errors without moving the focus. Plans that exist do not gain segments by themselves. Marketing pages and email texts keep the word "Folio" when the platform has another name. A very slow Outlook calendar can outlast its 10-minute lock.
+
+**Try it.** Admin: Platform Settings, change the platform name, reload the CRM. CRM: open a contact, Consent, Change. Open Segments, make one and watch the count while you add conditions.

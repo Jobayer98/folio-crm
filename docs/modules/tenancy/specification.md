@@ -248,6 +248,8 @@ Prohibited: other modules reading Tenancy tables, caching a scope across request
 | `data.export` (from M15, Data transfer BR-DAT-015) | ✓ | ✓ | ✓ | |
 | `products.manage` (from M21, Sales operations BR-SOP-013) | ✓ | ✓ | | |
 | `targets.manage` (from M21, Sales operations BR-SOP-013) | ✓ | ✓ | Teams they manage | |
+| `consent.write` (from M25, Conversations BR-COM-024): on records they can see | ✓ | ✓ | ✓ | ✓ |
+| `segments.manage` (from M27, Marketing BR-MKT-010) | ✓ | ✓ | ✓ | |
 | `meetings.read`, `meetings.write` (from M26, Calendar BR-CAL-009; within BR-CAL-002) | ✓ | ✓ | ✓ | ✓ |
 | `booking-pages.manage` (from M26, Calendar BR-CAL-009): own page; a team's page for who leads the team | ✓ | ✓ | ✓ | ✓ own |
 

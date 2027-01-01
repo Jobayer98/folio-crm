@@ -462,7 +462,7 @@ Integrations ([specification](modules/integrations/specification.md), D118, D119
 
 ### M34 — Operator console
 
-**Design accepted (D205). The owner ordered phase 1, C01 to C07, on 2026-12-24, and approved it and started phase 2, C08 to C11, on 2026-12-26. The owner started C12 to C16 on 2026-12-29; C17 and later wait for the owner's word, since the standing approval (D84, D150) covers M14 to M33 only.** [Specification](modules/operator-console/specification.md), [screens](modules/operator-console/screens.md). Five phases; each can be released alone. First version, before real customers: C01 to C07 and the review in C20.
+**Design accepted (D205). The owner ordered phase 1, C01 to C07, on 2026-12-24, and approved it and started phase 2, C08 to C11, on 2026-12-26. The owner started C12 to C16 on 2026-12-29. C17 and C18 were built under the owner's instruction of 2026-12-31 to take product ownership; C19 waits for W10.** [Specification](modules/operator-console/specification.md), [screens](modules/operator-console/screens.md). Five phases; each can be released alone. First version, before real customers: C01 to C07 and the review in C20.
 
 | Chore | Build | Specification | Criteria | Prerequisites |
 |---|---|---|---|---|

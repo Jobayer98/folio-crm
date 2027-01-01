@@ -120,7 +120,7 @@ The release stack runs the admin site when `compose.admin.yaml` is in `COMPOSE_F
 | The admin site has a fixed address, and `TRUSTED_PROXIES` lists it | Otherwise all administrators share its address: ten sign-in attempts in 15 minutes by anybody keep everyone out, and the log names no real address |
 | It is reached only through a proxy that replaces `X-Forwarded-For`, as Caddy does | The admin site passes the header on as it comes, so a visitor could otherwise choose their address |
 | `OPERATOR_API_PORT` is not published and Caddy has no route to it | The console answers on it. Other containers of the stack can still open it; signing in is required there too |
-| The proxy lets in only the networks administrators work from | The console's own list of allowed networks comes with M34-C18 (AC-OPS-098). Until then, whoever knows an administrator's email can lock the account with 8 wrong passwords |
+| The proxy lets in only the networks administrators work from | Whoever knows an administrator's email can otherwise lock the account with wrong passwords. The console has its own list of allowed networks too (Platform Settings, Security), but it is open until an operator fills it and while settings cannot be read |
 
 ## 5. Database operations
 

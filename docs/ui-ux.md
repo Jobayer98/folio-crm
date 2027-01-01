@@ -99,7 +99,7 @@ Include reusable components for:
 - Checkboxes, radio buttons and switches.
 - Dialogs, drawers and confirmation dialogs.
 - Dropdown menus, tooltips and popovers.
-- Tabs, badges and avatars.
+- Tabs, badges and avatars. Tabs stay in one row that scrolls sideways on a narrow screen, with the chosen tab in sight.
 - Data tables, pagination and filters.
 - Search bars and command menus.
 - Toast notifications and inline alerts.

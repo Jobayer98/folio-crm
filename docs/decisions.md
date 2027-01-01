@@ -4290,3 +4290,50 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **[OPEN]** Report times include nights and weekends, while targets count business hours.
 
 **Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D249 · Platform settings · 2027-01-01
+
+**Decision.**
+
+1. Settings are read from the database at every use, never cached, so the API and the worker follow a change at once. A missing or unreadable value falls back to the default or the server's environment.
+2. If the settings cannot be read, the list of allowed networks is open, so that nobody is locked out. `ADMIN_ALLOWED_IPS` in the proxy still protects the console.
+3. New values count for new sessions, passwords and subscriptions. Email settings take effect only after a test email was accepted. The mail server's login stays on the server.
+4. A blocked domain stops self-registration only, not an invitation by a business. `reset-security` on the server lifts a lock-out.
+
+**[OPEN]** "By invitation" and "Closed" behave the same today. Whether a notice that is switched on again tells what happened meanwhile (built: partly).
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D250 · Consent · 2027-01-01
+
+**Decision.**
+
+1. Consent is kept for each person and channel with source, member, time and history. Everyone who sees the record may change it.
+2. In a merge or a conversion a "no" wins. After a conversion the contact holds the answer.
+3. Undoing a merge is refused only when an answer that the merge moved or compared has changed since.
+
+**[OPEN]** Whether a form, import or booking may replace an unsubscribe (built: any system change may). Whether someone without an answer may get marketing email (W10). While a merge runs, the other contact's "no" does not count yet; campaigns must wait for it. Nothing sends by consent today.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D251 · Segments · 2027-01-01
+
+**Decision.**
+
+1. Segments have a page of their own under Customers, so that no screen promises campaigns. The module "Marketing" can now be sold; plans that exist do not gain it by themselves.
+2. Segments are shared by everyone with `segments.manage` (Owner, Admin, Manager). Counts hold only people the asker can see and are never stored, so two members can see different numbers.
+3. A segment whose field is gone stays listed as "Needs attention" and holds nobody.
+
+**[OPEN]** Whether a custom role can hold `segments.manage` (built: no); decided with campaigns in M27-C02.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
+
+## D252 · Linked calendars, meetings by hand and tabs · 2027-01-01
+
+**Decision.**
+
+1. Linked calendars keep busy times 91 days ahead: the 90 a page may offer plus one. This settles the first open point of D246. Cost: two Google requests for each sync instead of one, and up to 38 Outlook pages instead of 25.
+2. A meeting made or moved by hand takes the same lock as a visitor's booking. The member is never refused; the visitor is told the time is taken.
+3. Tabs and the Settings navigation stay in one row that scrolls sideways, with the chosen one in sight.
+
+**Status.** Proposed defaults, chosen under the owner's instruction of 2026-12-31 to take product ownership. Each can be changed.
