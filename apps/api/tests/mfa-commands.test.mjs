@@ -2,6 +2,7 @@ import "reflect-metadata";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { settingsDefaults } from "@folio/contracts/platform-settings";
 import { drizzle } from "drizzle-orm/pg-proxy";
 import { Mfa } from "../dist/auth/mfa.js";
 import { recoveryCodeDigest } from "../dist/auth/mfa-rules.js";
@@ -43,10 +44,12 @@ function setUp({ session = true, enabled = true, attempts = 0, expiresAt = soon(
       return result;
     },
   };
+  // Nobody saved platform settings: a session lasts 30 days, and the 8th failure locks.
+  const settings = { read: async (section) => settingsDefaults({ supportEmail: null, trialDays: 14, graceDays: 7 })[section] };
   const keys = { open: () => Buffer.from(key), seal: () => ({ secretKeyVersion: 1, secretWrappedKey: key, secretNonce: key, secretCiphertext: key }) };
   const written = () => statements.filter(({ kind }) => kind !== "select").map(({ kind, table }) => `${kind} ${table}`);
   const events = () => statements.filter(({ kind, table }) => kind === "insert" && table === "user_security_events").flatMap(({ params }) => params.filter((value) => /^[A-Z_]{5,}$/.test(value)));
-  return { mfa: new Mfa(database, new Sessions(database), keys), code: () => totpCode(key, step()), wrong: () => (totpCode(key, step()) === "000000" ? "999999" : "000000"), statements, written, events, committed: () => committed };
+  return { mfa: new Mfa(database, new Sessions(database, settings), keys), code: () => totpCode(key, step()), wrong: () => (totpCode(key, step()) === "000000" ? "999999" : "000000"), statements, written, events, committed: () => committed };
 }
 const refusal = (status, code, attemptsLeft) => (error) => {
   assert.equal(error.getStatus?.(), status, String(error.cause ?? error));
