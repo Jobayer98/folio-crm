@@ -303,7 +303,7 @@ export class ReassignmentListResponse {
 const grantScope = { type: String, enum: [...grantScopes, null], nullable: true } as const;
 const roleGrants: ApiPropertyOptions = { type: () => [RoleGrant], minItems: 1, maxItems: 100 };
 export class RoleGrant {
-  @ApiProperty({ type: String, pattern: "^[a-z]+([.][a-z]+)+$", maxLength: 60 }) permission!: string;
+  @ApiProperty({ type: String, pattern: "^[a-z]+(-[a-z]+)*([.][a-z]+)+$", maxLength: 60 }) permission!: string;
   @ApiProperty({ ...grantScope, description: "Set for record permissions only (BR-TEN-035)." }) scope!: GrantScope | null;
 }
 export class CustomRole {

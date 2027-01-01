@@ -568,7 +568,7 @@ RoleGrant:
   additionalProperties: false
   required: [permission, scope]
   properties:
-    permission: {type: string, pattern: "^[a-z]+([.][a-z]+)+$", maxLength: 60}
+    permission: {type: string, pattern: "^[a-z]+(-[a-z]+)*([.][a-z]+)+$", maxLength: 60}
     scope:
       type: string
       enum: [OWN, TEAM, DEPARTMENT, ALL, null]

@@ -181,7 +181,7 @@ export const customRoleGrants = pgTable(
       foreignColumns: [customRoles.workspaceId, customRoles.id],
     }).onDelete("cascade"),
     check("custom_role_grants_scope", sql`${t.scope} in ('OWN', 'TEAM', 'DEPARTMENT', 'ALL')`),
-    check("custom_role_grants_permission", sql`${t.permission} ~ '^[a-z]+([.][a-z]+)+$'`),
+    check("custom_role_grants_permission", sql`${t.permission} ~ '^[a-z]+(-[a-z]+)*([.][a-z]+)+$'`),
   ],
 );
 
