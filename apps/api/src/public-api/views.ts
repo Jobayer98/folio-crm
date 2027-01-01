@@ -1,3 +1,4 @@
+import type { StoredMeeting } from "../calendar/public.js";
 import type { CompanyView, ContactView } from "../customers/public.js";
 import type { LeadView } from "../leads/public.js";
 import type { DealView } from "../sales/public.js";
@@ -27,6 +28,10 @@ export const publicDeal = (view: DealView) => ({
   companyId: view.company?.id ?? null,
   contacts: view.contacts.map((contact) => pick(contact, ["contactId", "isPrimary"])),
 });
+
+/** What a webhook sends of a meeting, without the notes: they hold what a visitor wrote. v1 has no meetings yet; when it does, this is their shape. */
+export const publicMeeting = (view: StoredMeeting) =>
+  pick(view, ["id", "title", "startsAt", "endsAt", "timeZone", "location", "status", "organizerMembershipId", "leadId", "contactId", "dealId", "bookingPageId", "version", "createdAt", "updatedAt"]);
 
 /** What a webhook sends of a ticket. v1 has no tickets yet; when it does, this is their shape. */
 export const publicTicket = (view: StoredTicket) =>

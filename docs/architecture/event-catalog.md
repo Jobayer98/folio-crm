@@ -160,7 +160,7 @@ Retry: exponential backoff with jitter, at most 5 attempts by default, then `fai
 | Event | Producer | Consumers | Payload | Milestone |
 |---|---|---|---|---|
 | EVT-calendar.customer-mail-requested.v1 | CAL | CAL (email to the invited customer) | `meetingId`, `kind`, `sequence` | Emitted and consumed from M26-C01 |
-| EVT-calendar.meeting-booked.v1 | CAL | AUT (trigger), INT (webhook `meeting.booked`) | `meetingId`, `bookingPageId`, `targetType`, `targetId` (null without a record) | Emitted from M26-C03, consumed by AUT; INT later |
+| EVT-calendar.meeting-booked.v1 | CAL | AUT (trigger), INT (webhook `meeting.booked`) | `meetingId`, `bookingPageId`, `targetType`, `targetId` (null without a record) | Emitted from M26-C03, consumed by AUT and INT |
 | EVT-support.ticket-created.v1 | SUP | INT (webhook `ticket.created`) | `ticketId` | Emitted from M28, consumed from M30 |
 | EVT-support.ticket-status-changed.v1 | SUP | AUT (trigger, not built) | `ticketId`, from, to | M28 (D144) |
 | EVT-integrations.webhook-paused.v1 | INT | NTF | `webhookId` | Emitted and consumed from M30 (D244) |

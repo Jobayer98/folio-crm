@@ -4232,7 +4232,7 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 1. Delivery is at least once, in order for each record, retried for 24 hours; then the webhook pauses and Owners and Admins are told. The log is kept for 30 days.
 2. Webhooks use at most 3 of a worker's 5 job slots and one workspace 2, so that a slow receiver can't hold up reminders.
-3. Only events after a webhook was made are sent. `meeting.booked` and `invoice.paid` follow with their features.
+3. Only events after a webhook was made are sent. `meeting.booked` is sent since booking pages exist, without the meeting's notes; `invoice.paid` follows with its feature.
 
 **[OPEN]** One event that a receiver always refuses pauses the whole webhook. There is no way to replace a lost secret but to make a new webhook.
 

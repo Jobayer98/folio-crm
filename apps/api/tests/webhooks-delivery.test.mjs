@@ -183,6 +183,35 @@ test("TC-INT-013 webhooks are delivered to a real receiver", async (t) => {
     await remove(hook);
   });
 
+  await t.test("AC-INT-028 a booked meeting is sent without the visitor's notes, and only to its own workspace", async () => {
+    const hook = await hookFor(["meeting.booked"]);
+    const other = await hookFor(["meeting.booked"], { as: stranger, workspaceId: elsewhere.id });
+    const { rows: [meeting] } = await admin.query(
+      `insert into meetings (workspace_id, title, starts_at, ends_at, time_zone, notes, organizer_membership_id, contact_id)
+       values ($1, 'Intro call', now() + interval '1 day', now() + interval '1 day 30 minutes', 'UTC', 'My number is secret', $2, $3) returning id, starts_at`,
+      [ws.id, ws.memberships[0], person.body.data.id],
+    );
+    const { rows: [event] } = await admin.query(
+      "insert into outbox_events (workspace_id, type, version, payload, actor_kind) values ($1, 'calendar.meeting-booked', 1, $2, 'SYSTEM') returning id",
+      [ws.id, { meetingId: meeting.id, bookingPageId: randomUUID(), targetType: "contact", targetId: person.body.data.id }],
+    );
+    await consumer.consume({ eventId: event.id, handler: "integrations.webhook-meeting-booked", workspaceId: ws.id });
+    await send(hook);
+    await send(other);
+    assert.equal(other.got().length, 0);
+    assert.equal(hook.got().length, 1);
+    const [{ body, text }] = hook.got();
+    assert.equal(body.id, event.id);
+    assert.equal(body.type, "meeting.booked");
+    assert.equal(body.data.id, meeting.id);
+    assert.equal(body.data.contactId, person.body.data.id);
+    assert.equal(body.data.startsAt, meeting.starts_at.toISOString());
+    assert.equal(text.includes("secret"), false);
+    assert.equal((await log(hook))[0].status, "DELIVERED");
+    await remove(hook);
+    assert.equal((await call("DELETE", T.hook, { path: at(T.hook, { workspaceId: elsewhere.id, webhookId: other.id }), as: stranger })).status, 204);
+  });
+
   await t.test("AC-INT-030 a delivery is signed with the secret that only its creation shows", async () => {
     const idempotency = randomUUID();
     const body = { url: `https://${HOST}/in/once`, events: ["deal.created"] };

@@ -194,7 +194,7 @@ function sourcesOn(script, events = ["lead.created", "lead.converted", "contact.
   return { sources, handlers, queued };
 }
 
-test("TC-INT-013 AC-INT-028 the public API's records and tickets give eight events, read as the whole workspace and nothing more", async () => {
+test("TC-INT-013 AC-INT-028 the public API's records, tickets and meetings give nine events, read as the whole workspace and nothing more", async () => {
   const registered = [];
   const seen = [];
   const reads = (result) => ({
@@ -221,6 +221,7 @@ test("TC-INT-013 AC-INT-028 the public API's records and tickets give eight even
     ["deal.won", "sales.deal-won", "dealId"],
     ["deal.lost", "sales.deal-lost", "dealId"],
     ["ticket.created", "support.ticket-created", "ticketId"],
+    ["meeting.booked", "calendar.meeting-booked", "meetingId"],
   ]);
   const won = registered.find((source) => source.event === "deal.won");
   const shown = await won.read(workspace, hook, record);
@@ -236,6 +237,28 @@ test("TC-INT-013 AC-INT-028 the public API's records and tickets give eight even
   assert.equal(await won.read(workspace, hook, record), null, "an erased record");
   failure = new HttpException("no", 403);
   await assert.rejects(won.read(workspace, hook, record), "any other failure is not hidden");
+});
+
+test("TC-INT-013 a meeting is sent without its notes, and not at all once the calendar is closed or it is gone", async () => {
+  const registered = [];
+  const asked = [];
+  let open = true;
+  let stored = { id: record, title: "Intro call", status: "SCHEDULED", contactId: id(23), notes: "private", reminderMinutes: 15 };
+  const access = { isOpen: async (_workspaceId, module) => { asked.push(module); return open; } };
+  const meetings = { record: async (...place) => { asked.push(place); return stored; } };
+  new RecordWebhooks({ register: (source) => registered.push(source) }, null, access, null, null, null, null, meetings).onModuleInit();
+  const booked = registered.find((source) => source.event === "meeting.booked");
+  const shown = await booked.read(workspace, hook, record);
+  assert.deepEqual(asked, ["calendar", [workspace, record]]);
+  assert.equal(shown.title, "Intro call");
+  assert.deepEqual(Object.keys(shown).sort(), [
+    "bookingPageId", "contactId", "createdAt", "dealId", "endsAt", "id", "leadId", "location", "organizerMembershipId", "startsAt", "status", "timeZone", "title", "updatedAt", "version",
+  ]);
+  stored = null;
+  assert.equal(await booked.read(workspace, hook, record), null, "gone");
+  stored = { id: record };
+  open = false;
+  assert.equal(await booked.read(workspace, hook, record), null, "out of the plan");
 });
 
 test("TC-INT-013 a deal is sent in a closed shape", () => {

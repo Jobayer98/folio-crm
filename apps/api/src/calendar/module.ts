@@ -25,5 +25,6 @@ import { CalendarSync } from "./sync.js";
   imports: [AuthModule, TenancyModule, AcquisitionModule, EngagementModule, IntegrationsModule, NotificationsModule],
   controllers: [CalendarController, CalendarConnectionsController, BookingPagesController, PublicBookingPagesController, BookingLinksController],
   providers: [Meetings, Availability, ReminderDelivery, InvitationMail, CalendarParticipants, SyncStore, CalendarSync, CalendarConnections, BookingPages, Bookings, GoogleCalendar, MicrosoftCalendar],
+  exports: [Meetings],
 })
 export class CalendarModule {}
