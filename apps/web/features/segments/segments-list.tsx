@@ -168,7 +168,7 @@ export function SegmentsList() {
             <tbody className="max-md:block">
               {segments.map((segment) => (
                 <tr key={segment.id} className="border-t border-border-subtle max-md:grid max-md:gap-1.5 max-md:px-4 max-md:py-3 max-md:first:border-t-0">
-                  <td className={cell}>
+                  <td className={`${cell} md:min-w-56`}>
                     <span className="grid min-w-0 gap-0.5">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink [overflow-wrap:anywhere]">
                         {segment.name}

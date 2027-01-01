@@ -1,7 +1,7 @@
 "use client";
 import { segmentLimits } from "@folio/contracts/marketing";
 import { UsersRound } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SelectField } from "../../components/shared/select-field";
@@ -60,6 +60,11 @@ export function SegmentDialog({
   };
   const refusal = save.error instanceof ApiFailure ? refusals[save.error.code] : undefined;
   const many = people[entity].many;
+  const failure = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // On a phone it is below what the form shows, under its buttons.
+    if (save.error) failure.current?.scrollIntoView({ block: "center" });
+  }, [save.error]);
 
   return (
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
@@ -118,10 +123,9 @@ export function SegmentDialog({
             <>
               <LiveCount workspaceId={workspaceId} entity={entity} condition={condition.now} />
               {save.error && (
-                <ErrorState
-                  message={refusal ?? failureMessage(save.error)}
-                  requestId={failureReference(save.error)}
-                />
+                <div ref={failure}>
+                  <ErrorState message={refusal ?? failureMessage(save.error)} requestId={failureReference(save.error)} />
+                </div>
               )}
             </>
           }
