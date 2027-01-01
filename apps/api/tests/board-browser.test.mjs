@@ -252,6 +252,8 @@ test("TC-SAL-008 the deal board in Chromium", async (t) => {
   await carryTo(lost.x, at.y);
   await page.mouse.up();
   await close.waitFor();
+  // The drag library swallows clicks for 50 ms after a drop. Its timer started first, so it is over when this one is.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
   assert.equal(await close.getByRole("radio", { name: /^Lost/ }).isChecked(), true, "a column that started out of sight takes the drop");
   await close.getByRole("button", { name: "Cancel" }).click();
   await close.waitFor({ state: "detached" });
