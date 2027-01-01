@@ -197,6 +197,6 @@ Mockups: [calendar.html](../../../design/mockups/calendar.html) (week view, meet
 
 **Proposed.** `[OPEN]`: Google's and Microsoft's app review for calendars, and Microsoft's wide permission ([notes](../../integrations/providers/microsoft-calendar.md)); whether invitations to customers go from the member's own calendar or from Folio's mail (built as proposed: Folio's mail with ICS). The first blocks customers connecting a calendar, not the build.
 
-**M26-C01 and M26-C03 are built**, with unit and integration tests (TC-CAL-002, TC-CAL-004). The browser side of TC-CAL-005 still has to be written and run.
+**M26-C01 and M26-C03 are built**, with unit, integration and browser tests (TC-CAL-002, TC-CAL-004, TC-CAL-005).
 
 **M26-C02 is built** against the providers' documentation, with unit tests and integration tests on a fake provider (TC-CAL-003). No real account was used. The providers stay off until the server has their credentials.
