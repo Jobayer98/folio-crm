@@ -31,6 +31,7 @@ test("TC-OPS-018 the CRM follows the platform settings", async (t) => {
   await promisify(execFile)(process.execPath, [demoCommand], { env: { ...process.env, DEMO_EMAIL: sam.email } });
   const second = await workspace("Northwind Studio", [{ user: sam, role: "OWNER" }]);
   const nora = await user("Nora Newcomer");
+  const rita = await user("Rita Reset");
   const app = await createApp();
   await app.listen(await freePort(), "127.0.0.1");
   cleanup.push(() => app.close());
@@ -229,6 +230,47 @@ test("TC-OPS-018 the CRM follows the platform settings", async (t) => {
     await set("security", {});
   });
 
+  await t.test("AC-OPS-099 a new password and an account by invitation follow the longer length too: the refused field gets the focus", async () => {
+    const reset = async () => {
+      const before = (await mail.messages(rita.email)).length;
+      const page = await open();
+      await page.goto(`${web.origin}/forgot-password`);
+      await page.getByLabel("Email", { exact: true }).fill(rita.email);
+      await button(page, "Send reset link").click();
+      for (const end = Date.now() + 15_000; Date.now() < end; ) {
+        const found = await mail.messages(rita.email);
+        const token = found.length > before && /reset-password#token=([\w-]{43})/.exec(found[0].Text)?.[1];
+        if (token) return [page, token];
+      }
+      return assert.fail("No email with a reset link");
+    };
+    const [page, token] = await reset();
+    await page.goto(`${web.origin}/reset-password#token=${token}`);
+    const password = page.locator("#password");
+    await password.fill("fifteen letters");
+    await page.locator("#confirmation").fill("fifteen letters");
+    const guest = await open();
+    await guest.goto(`${web.origin}/invitations/accept#token=${invited.INVITATION}`);
+    await guest.getByLabel("Full name", { exact: true }).fill("Ivy Invited");
+    await guest.locator("#password").fill("fifteen letters");
+    await set("security", { userPasswordLength: 20 });
+    await page.keyboard.press("Enter");
+    await page.locator("#password-error").filter({ hasText: "Use 20 to 128 characters." }).waitFor();
+    assert.ok(await hasFocus(password));
+    await everyWidth(page, "crm-longer-reset");
+    await guest.locator("#password").press("Enter");
+    await guest.locator("#password-error").filter({ hasText: "Use 20 to 128 characters." }).waitFor();
+    assert.ok(await hasFocus(guest.locator("#password")));
+    await everyWidth(guest, "crm-longer-invited");
+    await guest.context().close();
+    await password.fill("a much longer password");
+    await page.locator("#confirmation").fill("a much longer password");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { level: 1, name: "Password updated" }).waitFor();
+    await page.context().close();
+    await set("security", {});
+  });
+
   await t.test("AC-OPS-100 registration that closes while the form is open says so", async () => {
     const page = await open();
     await page.goto(`${web.origin}/register`);
@@ -264,6 +306,25 @@ test("TC-OPS-018 the CRM follows the platform settings", async (t) => {
       await button(page, "Try the demo").click();
       await page.waitForURL(`${web.origin}/w/${ws.id}`);
       await page.getByRole("region", { name: "Demo", exact: true }).waitFor();
+      assert.equal(await button(page, "Create your own account").count(), 0);
+      await button(page, "Leave the demo").waitFor();
+      await quiet(page);
+      await everyWidth(page, `crm-${name}-demo`);
+      await button(page, "Leave the demo").focus();
+      await page.keyboard.press("Enter");
+      await page.waitForURL(/\/login$/);
+
+      // An old link of a registration leads nowhere near the closed form.
+      for (const [link, title] of [["/verify", "This verification link is incomplete"], [`/verify#token=${"a".repeat(43)}`, "This verification link can’t be used"]]) {
+        await page.goto("about:blank");
+        await page.goto(web.origin + link);
+        if (link !== "/verify") await button(page, "Verify email address").click();
+        await heading(page, title);
+        assert.equal(await page.locator('a[href="/register"]').count(), 0);
+        await page.getByRole("link", { name: "Sign in", exact: true }).waitFor();
+        await everyWidth(page, `crm-${name}-verify${link === "/verify" ? "" : "-used"}`);
+      }
+      await page.getByText("New accounts are by invitation only. Ask the owner of your workspace to invite you.").waitFor();
       await page.context().close();
 
       const guest = await open();
