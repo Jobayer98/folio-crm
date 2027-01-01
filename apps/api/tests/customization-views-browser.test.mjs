@@ -106,6 +106,8 @@ test("TC-CFG-007 the views bar in Chromium", async (t) => {
     await snap(page, "views-save-1440");
     await dialog.getByRole("button", { name: "Save view" }).click();
     await page.getByText("View “New this week” saved. It opens when you open leads.").waitFor();
+    // The message comes before the page has switched to the new view.
+    await current(page).filter({ hasText: "New this week" }).waitFor();
     assert.match(await current(page).textContent(), /New this week.*your default.*Everyone/);
     viewId = new URL(page.url()).searchParams.get("savedView");
     assert.ok(viewId, "the address names the view");
