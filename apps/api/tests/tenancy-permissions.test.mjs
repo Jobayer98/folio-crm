@@ -83,6 +83,7 @@ const expected = {
   "routing.manage": ownerAdmin,
   "inboxes.manage": ownerAdmin,
   "templates.manage": notRep,
+  "consent.write": all,
   "billing.read": ownerAdmin,
   "billing.manage": ["OWNER"],
   "products.manage": ownerAdmin,

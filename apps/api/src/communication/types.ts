@@ -396,3 +396,43 @@ export class RenderedTemplate {
 export class RenderedTemplateResponse {
   @ApiProperty({ type: RenderedTemplate }) data!: RenderedTemplate;
 }
+
+const consentChannelNames = ["EMAIL", "WHATSAPP"];
+const consentStates = ["SUBSCRIBED", "UNSUBSCRIBED", "UNKNOWN"];
+const consentOrigins = ["MEMBER", "FORM", "IMPORT", "UNSUBSCRIBE_LINK", "KEYWORD", "BOOKING", "MERGE", "CONVERSION"];
+const consentVersion = { type: "integer", minimum: 0, maximum: 2147483647 } as const;
+/** Whether a person agreed to messages on one channel (BR-COM-022). */
+export class ChannelConsent {
+  @ApiProperty({ type: String, enum: consentChannelNames }) channel!: "EMAIL" | "WHATSAPP";
+  @ApiProperty({ type: String, enum: consentStates }) status!: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+  @ApiProperty({ type: String, nullable: true, enum: consentOrigins }) source!: string | null;
+  @ApiProperty(accountOwner) changedBy!: { membershipId: string; name: string } | null;
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) changedAt!: string | null;
+  @ApiProperty(consentVersion) version!: number;
+}
+/** One change, kept for good. */
+export class ConsentEvent {
+  @ApiProperty(uuid) id!: string;
+  @ApiProperty({ type: String, enum: consentChannelNames }) channel!: "EMAIL" | "WHATSAPP";
+  @ApiProperty({ type: String, enum: consentStates }) status!: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+  @ApiProperty({ type: String, enum: consentOrigins }) source!: string;
+  @ApiProperty(accountOwner) changedBy!: { membershipId: string; name: string } | null;
+  @ApiProperty({ type: String, format: "date-time" }) changedAt!: string;
+}
+export class PersonConsent {
+  @ApiProperty({ type: [ChannelConsent] }) channels!: ChannelConsent[];
+  @ApiProperty({ type: [ConsentEvent], maxItems: 50 }) history!: ConsentEvent[];
+  @ApiProperty({ type: Boolean }) hasOlder!: boolean;
+  @ApiProperty({ type: Boolean }) canChange!: boolean;
+}
+export class PersonConsentResponse {
+  @ApiProperty({ type: PersonConsent }) data!: PersonConsent;
+}
+export class ConsentChange {
+  @ApiProperty({ type: String, enum: consentChannelNames }) channel!: string;
+  @ApiProperty({ type: String, enum: consentStates }) status!: string;
+  @ApiProperty(consentVersion) expectedVersion!: number;
+}
+export class SetConsentInput {
+  @ApiProperty({ type: [ConsentChange], minItems: 1, maxItems: 2 }) changes!: ConsentChange[];
+}

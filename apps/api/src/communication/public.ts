@@ -19,3 +19,6 @@ export { Conversations } from "./inbox.js";
 
 // The team report reads how soon each member first answers.
 export { ConversationReports } from "./reports.js";
+
+// Whether a contact or lead agreed to messages on a channel, and changes that no member made, such as an unsubscribe link.
+export { consentOf, setConsent, type ConsentPerson } from "./consent.js";

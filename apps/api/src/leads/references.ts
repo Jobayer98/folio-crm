@@ -154,15 +154,29 @@ export async function leadFacts(tx: Transaction, caller: Caller, id: string) {
 
 /**
  * Whether the actor may change this lead and whether it is archived, for what another context keeps with it; 404 when
- * they cannot see it. With `lock` the lead can be neither archived nor merged until the unit of work ends.
+ * they cannot see it. `contactId` is the contact a converted lead became. With `lock` the lead can be neither archived,
+ * merged nor converted until the unit of work ends.
  */
-export async function leadAccess(tx: Transaction, actor: ActorContext, id: string, lock = false): Promise<{ editable: boolean; archived: boolean }> {
+export async function leadAccess(tx: Transaction, actor: ActorContext, id: string, lock = false): Promise<{ editable: boolean; archived: boolean; contactId: string | null }> {
   const [readable, changeable] = [await recordScope(tx, actor, "leads.read"), await recordScope(tx, actor, "leads.update")];
   const query = tx
-    .select({ ownerMembershipId: leads.ownerMembershipId, archivedAt: leads.archivedAt })
+    .select({ ownerMembershipId: leads.ownerMembershipId, archivedAt: leads.archivedAt, contactId: leads.convertedContactId })
     .from(leads)
     .where(and(eq(leads.workspaceId, actor.workspaceId), eq(leads.id, id), readable.condition(leads.ownerMembershipId, leads.id)));
   const [row] = await (lock ? query.for("key share") : query);
   if (!row) throw notFound();
-  return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
+  return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null, contactId: row.contactId };
+}
+
+/**
+ * `lockLead`: for what arrives without a member, such as an unsubscribe link. Undefined for a missing lead, otherwise the
+ * contact it was converted into, or null. It is not converted before the caller's unit of work ends.
+ */
+export async function lockLead(tx: Transaction, workspaceId: string, id: string): Promise<{ contactId: string | null } | undefined> {
+  const [row] = await tx
+    .select({ contactId: leads.convertedContactId })
+    .from(leads)
+    .where(and(eq(leads.workspaceId, workspaceId), eq(leads.id, id)))
+    .for("key share");
+  return row;
 }

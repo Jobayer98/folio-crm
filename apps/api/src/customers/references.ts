@@ -184,3 +184,19 @@ export async function companyAccess(tx: Transaction, actor: ActorContext, id: st
   if (!row) throw notFound();
   return { editable: changeable.allows(row.ownerMembershipId, id), archived: row.archivedAt !== null };
 }
+
+/**
+ * `lockSurvivor`: for what arrives without a member, such as an unsubscribe link. The contact itself, or the one it was
+ * merged into, however often; undefined for a missing one. It is not merged before the caller's unit of work ends.
+ */
+export async function lockSurvivor(tx: Transaction, workspaceId: string, id: string): Promise<string | undefined> {
+  for (let current = id; ; ) {
+    const [row] = await tx
+      .select({ mergedIntoId: contacts.mergedIntoId })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, current)))
+      .for("key share");
+    if (!row?.mergedIntoId) return row && current;
+    current = row.mergedIntoId;
+  }
+}

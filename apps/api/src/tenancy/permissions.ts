@@ -100,6 +100,8 @@ const matrix = {
   "mailbox.connect": ALL,
   "inboxes.manage": OWNER_ADMIN,
   "templates.manage": NOT_REP,
+  // BR-COM-024: on every contact and lead the member can see (enforced by the operation).
+  "consent.write": ALL,
   // Support (BR-SUP-008): every role, on the tickets the ticket scope shows them; none is delegable
   "tickets.read": ALL,
   "tickets.write": ALL,
@@ -144,7 +146,7 @@ const moduleOf: Partial<Record<Permission, ModuleKey>> = {
   ...inModule("activities", "activities.read", "activities.log", "activities.update", "activities.archive", "tasks.read", "tasks.create", "tasks.update"),
   ...inModule("customization", "customization.manage", "tags.manage", "views.share"),
   ...inModule("imports", "data.import"),
-  ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage"),
+  ...inModule("conversations", "conversations.read", "conversations.reply", "mailbox.connect", "inboxes.manage", "templates.manage", "consent.write"),
   ...inModule("automation", "automation.read", "automation.manage", "routing.manage", "scoring.manage"),
   ...inModule("sales_operations", "products.manage", "targets.manage"),
   ...inModule("calendar", "meetings.read", "meetings.write", "booking-pages.manage"),

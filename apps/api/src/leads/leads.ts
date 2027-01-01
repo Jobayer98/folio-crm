@@ -22,12 +22,14 @@ import {
 import { leads, type ScoreReason } from "@folio/database/schema/leads";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
+import { LeadConversions } from "./conversion-kind.js";
 import { leadAssigned, leadConverted, leadCreated, leadStatusChanged } from "./events.js";
 import { assertReusable, createForConversion, hintPhone } from "../customers/public.js";
 import type { CustomValues } from "@folio/contracts/custom-values";
 import { SavedViews, assertOption, assertTags, customFieldSet, readCustomValues, writeCustomValues, withView } from "../customization/public.js";
 import {
   Database,
+  Participants,
   apiError,
   compileQuery,
   describeFields,
@@ -207,6 +209,7 @@ export class Leads {
     @Inject(MemberDirectory) private readonly members: MemberDirectory,
     @Inject(SavedViews) private readonly savedViews: SavedViews,
     @Inject(LeadRouting) private readonly routing: LeadRouting,
+    @Inject(Participants) private readonly participants: Participants,
   ) {}
 
   async list(actor: Caller, query: ListLeadsQuery) {
@@ -666,6 +669,9 @@ export class Leads {
           .returning({ id: leads.id });
         if (!converted) throw notFound();
         await recordShareEnded(tx, caller.workspaceId, "LEAD", [lead.id]);
+        for (const { impl } of this.participants.list(LeadConversions)) {
+          await impl.onConverted(tx, { workspaceId: caller.workspaceId, leadId: lead.id, contactId, membershipId: caller.membershipId });
+        }
         await append(tx, member(caller), {
           action: "lead.converted",
           entityType: "lead",

@@ -2740,6 +2740,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/{personType}/{recordId}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether a contact or lead agreed to messages, per channel, with its history */
+        get: operations["getConsent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Record a change of a contact's or lead's consent */
+        patch: operations["setConsent"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/integrations/connections/oauth": {
         parameters: {
             query?: never;
@@ -8277,7 +8295,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS" | "CONSENTS";
             count: number;
         };
         ContactMergePreview: {
@@ -8306,7 +8324,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS" | "CONSENTS";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -10177,6 +10195,58 @@ export interface components {
         CopyFileToAttachmentInput: {
             /** Format: uuid */
             fileId: string;
+        };
+        ChannelConsent: {
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            status: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+            /** @enum {string|null} */
+            source: "MEMBER" | "FORM" | "IMPORT" | "UNSUBSCRIBE_LINK" | "KEYWORD" | "BOOKING" | "MERGE" | "CONVERSION" | null;
+            changedBy: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            changedAt: string | null;
+            version: number;
+        };
+        ConsentEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            status: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+            /** @enum {string} */
+            source: "MEMBER" | "FORM" | "IMPORT" | "UNSUBSCRIBE_LINK" | "KEYWORD" | "BOOKING" | "MERGE" | "CONVERSION";
+            changedBy: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        PersonConsent: {
+            channels: components["schemas"]["ChannelConsent"][];
+            history: components["schemas"]["ConsentEvent"][];
+            hasOlder: boolean;
+            canChange: boolean;
+        };
+        PersonConsentResponse: {
+            data: components["schemas"]["PersonConsent"];
+        };
+        ConsentChange: {
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            status: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+            expectedVersion: number;
+        };
+        SetConsentInput: {
+            changes: components["schemas"]["ConsentChange"][];
         };
         StartOAuthInput: {
             provider: string;
@@ -33845,6 +33915,189 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                personType: "contacts" | "leads";
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonConsentResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+                personType: "contacts" | "leads";
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetConsentInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonConsentResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

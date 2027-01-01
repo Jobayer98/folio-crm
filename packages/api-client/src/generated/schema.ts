@@ -8256,6 +8256,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/{personType}/{recordId}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a contact or lead agreed to messages, per channel, with its history
+         * @description Workspace-scoped read for contacts.read or leads.read, on a contact or lead the caller can see (404 otherwise). Every channel is listed; one that nobody recorded is UNKNOWN with version 0. The history holds the latest 50 changes, newest first; hasOlder says that there are more. canChange says whether the caller may use setConsent here.
+         */
+        get: operations["getConsent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record a change of a contact's or lead's consent
+         * @description Workspace-scoped command for consent.write, on a contact or lead the caller can see (404 otherwise); no right to edit the record is needed. The channels named change together or not at all; the others stay. Each names the version the caller saw, 0 for a channel nobody recorded: 409 VERSION_CONFLICT when it changed since, so an unsubscribe is never overwritten unseen. A channel that already has the wanted state stays as it is and adds nothing to the history. 409 RECORD_ARCHIVED for an archived or merged record and LEAD_CONVERTED for a converted lead, whose contact holds the consent. Audited as consent.changed per channel. Requires the configured Origin and CSRF proof. JSON only.
+         */
+        patch: operations["setConsent"];
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/products": {
         parameters: {
             query?: never;
@@ -14787,7 +14811,7 @@ export interface components {
         MergeCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS" | "CONSENTS";
             /** @description What the merge counted when it started. */
             preview: number;
             moved: number;
@@ -14838,7 +14862,7 @@ export interface components {
         MergePreviewCount: {
             participant: string;
             /** @enum {string} */
-            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS";
+            records: "CONTACTS" | "DEALS" | "DEAL_CONTACTS" | "LEADS" | "ACTIVITIES" | "TASKS" | "CONVERSATIONS" | "QUOTES" | "TICKETS" | "FILES" | "MEETINGS" | "CONSENTS";
             count: number;
         };
         CompanyMergePreview: {
@@ -17539,6 +17563,61 @@ export interface components {
         RenderedTemplateResponse: {
             data: components["schemas"]["RenderedTemplate"];
         };
+        /** @description Whether a person agreed to messages on one channel (BR-COM-022); source, changedBy and changedAt are null while nobody recorded it. */
+        ChannelConsent: {
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            status: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+            /** @enum {string|null} */
+            source: "MEMBER" | "FORM" | "IMPORT" | "UNSUBSCRIBE_LINK" | "KEYWORD" | "BOOKING" | "MERGE" | "CONVERSION" | null;
+            changedBy: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            changedAt: string | null;
+            version: number;
+        };
+        /** @description One change, kept for good; changedBy is null when no member made it. */
+        ConsentEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            status: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+            /** @enum {string} */
+            source: "MEMBER" | "FORM" | "IMPORT" | "UNSUBSCRIBE_LINK" | "KEYWORD" | "BOOKING" | "MERGE" | "CONVERSION";
+            changedBy: {
+                /** Format: uuid */
+                membershipId: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        PersonConsent: {
+            channels: components["schemas"]["ChannelConsent"][];
+            history: components["schemas"]["ConsentEvent"][];
+            hasOlder: boolean;
+            canChange: boolean;
+        };
+        PersonConsentResponse: {
+            data: components["schemas"]["PersonConsent"];
+        };
+        ConsentChange: {
+            /** @enum {string} */
+            channel: "EMAIL" | "WHATSAPP";
+            /** @enum {string} */
+            status: "SUBSCRIBED" | "UNSUBSCRIBED" | "UNKNOWN";
+            expectedVersion: number;
+        };
+        /** @description Each channel at most once. */
+        SetConsentInput: {
+            changes: components["schemas"]["ConsentChange"][];
+        };
         /** @description The PDF of a sent version, null for a draft. PREPARING right after it was sent, DELAYED while the server tries again, READY with the file to download, UNAVAILABLE on a server that keeps no files. */
         QuotePdf: {
             /** @enum {string} */
@@ -18184,6 +18263,8 @@ export interface components {
         MessageId: string;
         AttachmentId: string;
         TemplateId: string;
+        /** @description Whose consent: a contact's or a lead's. */
+        ConsentPersonType: "contacts" | "leads";
         ProductId: string;
         QuoteId: string;
         TargetId: string;
@@ -36970,6 +37051,196 @@ export interface operations {
             402: components["responses"]["ApiPaymentRequired"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Whose consent: a contact's or a lead's. */
+                personType: components["parameters"]["ConsentPersonType"];
+                recordId: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person's consent. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "channels": [
+                     *           {
+                     *             "channel": "EMAIL",
+                     *             "status": "UNSUBSCRIBED",
+                     *             "source": "UNSUBSCRIBE_LINK",
+                     *             "changedBy": null,
+                     *             "changedAt": "2026-12-20T14:05:00.000Z",
+                     *             "version": 2
+                     *           },
+                     *           {
+                     *             "channel": "WHATSAPP",
+                     *             "status": "SUBSCRIBED",
+                     *             "source": "MEMBER",
+                     *             "changedBy": {
+                     *               "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *               "name": "Priya Nair"
+                     *             },
+                     *             "changedAt": "2026-12-22T09:30:00.000Z",
+                     *             "version": 1
+                     *           }
+                     *         ],
+                     *         "history": [
+                     *           {
+                     *             "id": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+                     *             "channel": "WHATSAPP",
+                     *             "status": "SUBSCRIBED",
+                     *             "source": "MEMBER",
+                     *             "changedBy": {
+                     *               "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *               "name": "Priya Nair"
+                     *             },
+                     *             "changedAt": "2026-12-22T09:30:00.000Z"
+                     *           },
+                     *           {
+                     *             "id": "8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a",
+                     *             "channel": "EMAIL",
+                     *             "status": "UNSUBSCRIBED",
+                     *             "source": "UNSUBSCRIBE_LINK",
+                     *             "changedBy": null,
+                     *             "changedAt": "2026-12-20T14:05:00.000Z"
+                     *           }
+                     *         ],
+                     *         "hasOlder": true,
+                     *         "canChange": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PersonConsentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    setConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: components["parameters"]["BrowserOrigin"];
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description Whose consent: a contact's or a lead's. */
+                personType: components["parameters"]["ConsentPersonType"];
+                recordId: components["parameters"]["RecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "changes": [
+                 *         {
+                 *           "channel": "WHATSAPP",
+                 *           "status": "SUBSCRIBED",
+                 *           "expectedVersion": 0
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["SetConsentInput"];
+            };
+        };
+        responses: {
+            /** @description The person's consent as it is now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": {
+                     *         "channels": [
+                     *           {
+                     *             "channel": "EMAIL",
+                     *             "status": "UNSUBSCRIBED",
+                     *             "source": "UNSUBSCRIBE_LINK",
+                     *             "changedBy": null,
+                     *             "changedAt": "2026-12-20T14:05:00.000Z",
+                     *             "version": 2
+                     *           },
+                     *           {
+                     *             "channel": "WHATSAPP",
+                     *             "status": "SUBSCRIBED",
+                     *             "source": "MEMBER",
+                     *             "changedBy": {
+                     *               "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *               "name": "Priya Nair"
+                     *             },
+                     *             "changedAt": "2026-12-22T09:30:00.000Z",
+                     *             "version": 1
+                     *           }
+                     *         ],
+                     *         "history": [
+                     *           {
+                     *             "id": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+                     *             "channel": "WHATSAPP",
+                     *             "status": "SUBSCRIBED",
+                     *             "source": "MEMBER",
+                     *             "changedBy": {
+                     *               "membershipId": "2b4d6f80-1a3c-4e5f-8a9b-0c1d2e3f4a5b",
+                     *               "name": "Priya Nair"
+                     *             },
+                     *             "changedAt": "2026-12-22T09:30:00.000Z"
+                     *           },
+                     *           {
+                     *             "id": "8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a",
+                     *             "channel": "EMAIL",
+                     *             "status": "UNSUBSCRIBED",
+                     *             "source": "UNSUBSCRIBE_LINK",
+                     *             "changedBy": null,
+                     *             "changedAt": "2026-12-20T14:05:00.000Z"
+                     *           }
+                     *         ],
+                     *         "hasOlder": true,
+                     *         "canChange": true
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PersonConsentResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];

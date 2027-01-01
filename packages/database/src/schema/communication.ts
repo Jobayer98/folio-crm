@@ -565,3 +565,86 @@ export const channelSyncStates = pgTable(
     check("channel_sync_states_lag", sql`${t.lagSeconds} >= 0`),
   ],
 );
+
+export const consentChannels = ["EMAIL", "WHATSAPP"] as const;
+export type ConsentChannel = (typeof consentChannels)[number];
+export const consentStatuses = ["SUBSCRIBED", "UNSUBSCRIBED", "UNKNOWN"] as const;
+export type ConsentStatus = (typeof consentStatuses)[number];
+export const consentSources = ["MEMBER", "FORM", "IMPORT", "UNSUBSCRIBE_LINK", "KEYWORD", "BOOKING", "MERGE", "CONVERSION"] as const;
+export type ConsentSource = (typeof consentSources)[number];
+
+/** One contact or one lead, a channel, and the state it got, from what, by whom and when. */
+const consentColumns = {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull(),
+  contactId: uuid("contact_id"),
+  leadId: uuid("lead_id"),
+  channel: text("channel").$type<ConsentChannel>().notNull(),
+  status: text("status").$type<ConsentStatus>().notNull(),
+  source: text("source").$type<ConsentSource>().notNull(),
+  changedByMembershipId: uuid("changed_by_membership_id"),
+  changedAt: instant("changed_at").defaultNow().notNull(),
+};
+
+/**
+ * Whether a contact or lead agreed to messages on a channel, as it is now (BR-COM-022). No row means UNKNOWN. Rows are
+ * never deleted: a merged contact keeps its own beside the survivor's.
+ */
+export const channelConsents = pgTable(
+  "channel_consents",
+  { ...consentColumns, version: integer("version").notNull().default(1) },
+  (t) => [
+    foreignKey({
+      name: "channel_consents_contact_fk",
+      columns: [t.workspaceId, t.contactId],
+      foreignColumns: [contacts.workspaceId, contacts.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "channel_consents_lead_fk",
+      columns: [t.workspaceId, t.leadId],
+      foreignColumns: [leads.workspaceId, leads.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "channel_consents_changed_by_fk",
+      columns: [t.workspaceId, t.changedByMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    check("channel_consents_one_person", sql`num_nonnulls(${t.contactId}, ${t.leadId}) = 1`),
+    check("channel_consents_channel", sql`${t.channel} in ('EMAIL', 'WHATSAPP')`),
+    check("channel_consents_status", sql`${t.status} in ('SUBSCRIBED', 'UNSUBSCRIBED', 'UNKNOWN')`),
+    check("channel_consents_source", sql`${t.source} in ('MEMBER', 'FORM', 'IMPORT', 'UNSUBSCRIBE_LINK', 'KEYWORD', 'BOOKING', 'MERGE', 'CONVERSION')`),
+    check("channel_consents_member", sql`${t.source} <> 'MEMBER' or ${t.changedByMembershipId} is not null`),
+    check("channel_consents_version_positive", sql`${t.version} >= 1`),
+    uniqueIndex("channel_consents_contact_key").on(t.workspaceId, t.contactId, t.channel).where(sql`${t.contactId} is not null`),
+    uniqueIndex("channel_consents_lead_key").on(t.workspaceId, t.leadId, t.channel).where(sql`${t.leadId} is not null`),
+  ],
+);
+
+/**
+ * Every change of a consent, append-only (BR-COM-022). Only whose event it is may change, when a contact is merged into
+ * another.
+ */
+export const channelConsentEvents = pgTable("channel_consent_events", consentColumns, (t) => [
+  foreignKey({
+    name: "channel_consent_events_contact_fk",
+    columns: [t.workspaceId, t.contactId],
+    foreignColumns: [contacts.workspaceId, contacts.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "channel_consent_events_lead_fk",
+    columns: [t.workspaceId, t.leadId],
+    foreignColumns: [leads.workspaceId, leads.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "channel_consent_events_changed_by_fk",
+    columns: [t.workspaceId, t.changedByMembershipId],
+    foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+  }).onDelete("restrict"),
+  check("channel_consent_events_one_person", sql`num_nonnulls(${t.contactId}, ${t.leadId}) = 1`),
+  check("channel_consent_events_channel", sql`${t.channel} in ('EMAIL', 'WHATSAPP')`),
+  check("channel_consent_events_status", sql`${t.status} in ('SUBSCRIBED', 'UNSUBSCRIBED', 'UNKNOWN')`),
+  check("channel_consent_events_source", sql`${t.source} in ('MEMBER', 'FORM', 'IMPORT', 'UNSUBSCRIBE_LINK', 'KEYWORD', 'BOOKING', 'MERGE', 'CONVERSION')`),
+  check("channel_consent_events_member", sql`${t.source} <> 'MEMBER' or ${t.changedByMembershipId} is not null`),
+  index("channel_consent_events_contact").on(t.workspaceId, t.contactId, t.changedAt.desc(), t.id.desc()).where(sql`${t.contactId} is not null`),
+  index("channel_consent_events_lead").on(t.workspaceId, t.leadId, t.changedAt.desc(), t.id.desc()).where(sql`${t.leadId} is not null`),
+]);

@@ -871,6 +871,8 @@ paths:
     $ref: "./modules/communication/paths.yaml#/messageTemplate"
   "/api/v1/workspaces/{workspaceId}/message-templates/{templateId}/render":
     $ref: "./modules/communication/paths.yaml#/messageTemplateRender"
+  "/api/v1/workspaces/{workspaceId}/{personType}/{recordId}/consent":
+    $ref: "./modules/communication/paths.yaml#/personConsent"
   "/api/v1/workspaces/{workspaceId}/products":
     $ref: "./modules/sales-operations/paths.yaml#/products"
   "/api/v1/workspaces/{workspaceId}/products/{productId}":

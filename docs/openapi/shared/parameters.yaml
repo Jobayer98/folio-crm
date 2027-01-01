@@ -459,3 +459,9 @@ OperatorInvoiceId:
   in: path
   required: true
   schema: {type: string, format: uuid}
+ConsentPersonType:
+  name: personType
+  in: path
+  required: true
+  description: "Whose consent: a contact's or a lead's."
+  schema: {type: string, enum: [contacts, leads]}
