@@ -6,7 +6,7 @@ import { CalendarSync } from "../dist/calendar/sync.js";
 import { SyncStore } from "../dist/calendar/sync-store.js";
 import { GrantRefused, ProviderUnavailable } from "../dist/integrations/public.js";
 import { JobQueues, WorkerRuntime } from "../dist/platform/public.js";
-import { DAY, MINUTE, W, at, startCalendar, until as eventually } from "./calendar-stack.mjs";
+import { DAY, MINUTE, W, at, intro, startCalendar, until as eventually } from "./calendar-stack.mjs";
 import { PROVIDER, PUSH_SECRET, fakeCalendar } from "./fake-calendar.mjs";
 import { reactivate, suspend } from "./stack.mjs";
 
@@ -18,7 +18,7 @@ const LINKS = `${W}/calendar-connections`;
 test("TC-CAL-003 linked calendars", async (t) => {
   const { TestRoot, account, revoked } = fakeCalendar();
   const calendar = await startCalendar(t, "folio_calendar_links_test", { root: TestRoot });
-  const { app, base, admin, user, workspace, count, send, ok, refused, rows, one, clearLimits } = calendar;
+  const { app, base, admin, user, workspace, count, send, ok, refused, rows, one, setHours, savePage, form, book, slots, clearLimits } = calendar;
   // The worker's own process knows no fake provider, so its work is done here.
   await app.get(WorkerRuntime).start({ relayIntervalMs: 50, retryBaseMs: 50 });
   const people = {};
@@ -117,33 +117,60 @@ test("TC-CAL-003 linked calendars", async (t) => {
     await until("Rae's has the new title", () => shown("rae").includes("Plan B"));
     await cancel(Rae, renamed);
     await until("Rae's event is gone", () => account("rae").events.size === 0);
-    assert.equal(await count("select count(*) from calendar_events"), 0);
+    // Folio forgets an event just after the provider has removed it.
+    await until("Folio keeps no trace of either event", async () => (await count("select count(*) from calendar_events")) === 0);
   });
 
-  await t.test("AC-CAL-006 only busy starts and ends are stored, joined, for 60 days, without Folio's own events; only their member sees them", async () => {
+  await t.test("AC-CAL-006 only busy starts and ends are stored, joined, for 91 days, without Folio's own events; only their member sees them", async () => {
     const [{ id: linkId }] = await list(Rae);
     const now = Date.now();
     account("rae").busy = [
       { ...span(at(10, 9), at(10, 10)), title: "Dentist", attendees: ["doctor@clinic.test"] },
       span(at(10, 9, 30), at(10, 11)), span(at(10, 11), at(10, 11, 30)), span(at(12, 8), at(12, 9)),
-      span(new Date(now - 2 * DAY), new Date(now - DAY)), span(at(70, 9), at(70, 10)), span(at(11, 9), at(11, 9)),
+      span(new Date(now - 2 * DAY), new Date(now - DAY)), span(at(75, 9), at(75, 10)), span(at(93, 9), at(93, 10)), span(at(11, 9), at(11, 9)),
     ];
     await schedule(Rae, { title: "Own", startsAt: at(14, 9).toISOString(), endsAt: at(14, 10).toISOString() });
-    const expected = [iso(at(10, 9), at(10, 11, 30)), iso(at(12, 8), at(12, 9))];
-    await until("the busy times are stored", async () => (await blocks(linkId)).length === 2);
+    const expected = [iso(at(10, 9), at(10, 11, 30)), iso(at(12, 8), at(12, 9)), iso(at(75, 9), at(75, 10))];
+    await until("the busy times are stored", async () => (await blocks(linkId)).length === 3);
     assert.deepEqual(await blocks(linkId), expected);
     const { from, to } = account("rae").range;
-    assert.equal(to - from, 60 * DAY);
+    assert.equal(to - from, 91 * DAY, "the 90 days a booking page may offer, and one more");
     const columns = (await rows("select column_name from information_schema.columns where table_name = 'busy_blocks'")).map(({ column_name }) => column_name).sort();
     assert.deepEqual(columns, ["ends_at", "link_id", "membership_id", "starts_at", "workspace_id"], "there is no place for a title");
 
     const ask = async (as, memberIds) => (await send("GET", `${W}/meetings`, { ids: { workspaceId: id }, as, query: `?${new URLSearchParams({ from: at(10, 0).toISOString(), to: at(13, 0).toISOString(), ...(memberIds ? { memberIds } : {}) })}` })).body.busy;
-    assert.deepEqual(await ask(Rae), expected.map(([startsAt, endsAt]) => ({ membershipId: rae, startsAt, endsAt })));
+    assert.deepEqual(await ask(Rae), expected.slice(0, 2).map(([startsAt, endsAt]) => ({ membershipId: rae, startsAt, endsAt })));
     for (const as of [Olga, Otto]) assert.deepEqual(await ask(as, rae), [], as.name);
     // The next read replaces them.
     account("rae").busy = [span(at(13, 8), at(13, 9))];
     await sync(linkId);
     assert.deepEqual(await blocks(linkId), [iso(at(13, 8), at(13, 9))]);
+  });
+
+  await t.test("AC-CAL-007 BR-CAL-005 what a linked calendar holds on the last days a page may offer is not offered, and is once it is gone", async () => {
+    const [{ id: linkId }] = await list(Rae);
+    const mine = account("rae").busy;
+    await setHours(id, Rae);
+    await setHours(id, Otto);
+    const meetingTypes = [{ ...intro, horizonDays: 90 }];
+    const page = await savePage(id, Rae, { slug: "rae", meetingTypes });
+    const ottos = await savePage(id, Otto, { slug: "otto", meetingTypes });
+    refused(await send("PUT", `${W}/booking-pages`, { ids: { workspaceId: id }, as: Gil, body: { slug: "gil", active: true, meetingTypes: [{ ...intro, horizonDays: 91 }] } }), 400, "INVALID_INPUT");
+
+    // The days just before and after the 60 that were known once, one between, and the last whole day.
+    const days = [59, 60, 61, 75, 89];
+    account("rae").busy = days.map((day) => span(at(day, 9), at(day, 10)));
+    await sync(linkId);
+    const clock = async (of, day) => (await slots(of, at(day, 0))).filter((slot) => slot < at(day + 1, 0).toISOString()).map((slot) => slot.slice(11, 16)).slice(0, 5);
+    for (const day of days) {
+      assert.deepEqual(await clock(page, day), ["08:00", "08:30", "10:00", "10:30", "11:00"], `day ${day}`);
+      assert.deepEqual(await clock(ottos, day), ["08:00", "08:30", "09:00", "09:30", "10:00"], "a colleague's page is free then");
+    }
+    refused(await book(page, form(page, at(75, 9, 30))), 409, "SLOT_TAKEN");
+
+    account("rae").busy = mine;
+    await sync(linkId);
+    ok(await book(page, form(page, at(75, 9, 30))), 201);
   });
 
   await t.test("AC-CAL-006 a colleague, an owner and another workspace get 404 for somebody's calendar", async () => {

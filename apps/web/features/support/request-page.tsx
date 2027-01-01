@@ -3,13 +3,14 @@ import { replyToSupportRequestInput } from "@folio/contracts/support";
 import { Check, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
 import { Avatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
+import { focusLost, useKeepFocus } from "../../lib/focus";
 import { formatInZone } from "../engagement/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useWorkspaceId, useWorkspaceSettings } from "../tenancy/public";
 import type { SupportRequest } from "./api";
@@ -102,6 +103,8 @@ function Answer({ request: { id, state, messages } }: { request: SupportRequest 
   const solve = useSolveRequest(workspaceId, id);
   const solved = useRef<HTMLParagraphElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const busy = answer.isPending || solve.isPending;
+  useKeepFocus(busy);
   const field = () => form.current?.querySelector("textarea")?.focus();
   const unsent = text.trim() !== "";
   useEffect(() => {
@@ -111,11 +114,16 @@ function Answer({ request: { id, state, messages } }: { request: SupportRequest 
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsent]);
   // The button that was pressed is gone: the focus goes to what took its place.
+  const solving = useRef(false);
+  useLayoutEffect(() => {
+    if (state !== "SOLVED" || !solving.current) return;
+    solving.current = false;
+    if (focusLost()) (solved.current ?? form.current?.querySelector("textarea"))?.focus();
+  }, [state]);
   useEffect(() => {
     if (again) form.current?.querySelector("textarea")?.focus();
   }, [again]);
   const label = messages.some(({ from }) => from === "SUPPORT") ? "Your answer" : "Add a message";
-  const busy = answer.isPending || solve.isPending;
   const send = () => {
     if (busy) return;
     const parsed = replyToSupportRequestInput.safeParse({ message: text });
@@ -178,11 +186,9 @@ function Answer({ request: { id, state, messages } }: { request: SupportRequest 
               disabled={answer.isPending}
               onClick={() => {
                 answer.reset();
+                solving.current = true;
                 solve.mutate(undefined, {
-                  onSuccess: () => {
-                    setToast("Marked as solved");
-                    requestAnimationFrame(() => solved.current?.focus());
-                  },
+                  onSuccess: () => setToast("Marked as solved"),
                 });
               }}
             >

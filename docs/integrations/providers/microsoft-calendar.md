@@ -52,6 +52,6 @@ A member signs in at Microsoft and lets Folio add their meetings to their calend
 - **Times only.** `$select` asks for the ID, the times, `showAs`, all-day and canceled; never for a subject, place or attendee.
 - **What is busy.** Everything but `free` and `workingElsewhere`. An all-day event covers the day in the zone of the member's working hours, or else the workspace's.
 - **Nobody is invited.** Folio sends no attendees, because Microsoft would write to them.
-- **All or nothing.** At most 25 pages are read. More is a failure, since a calendar read in part would look free. A next page is followed only on Graph itself.
+- **All or nothing.** At most 38 pages are read. More is a failure, since a calendar read in part would look free. A next page is followed only on Graph itself.
 - **Push.** Every notice's `clientState` is compared in constant time. A notice only asks for a sync. The subscription is renewed a day before it ends and removed on disconnect.
 - **Errors.** `401` and `403` mean the grant is refused, `429` slows down, `5xx` may pass, `400` and `413` on a write mean the event was refused.

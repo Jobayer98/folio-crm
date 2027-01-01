@@ -292,63 +292,66 @@ function HoursForm({ workspaceId, settings, onSaved }: { workspaceId: string; se
       onSubmit={submit}
       onReset={reset}
     >
-      {none && (
-        <p role="alert" id={`${dayFieldId(1, "open")}-error`} className="m-0 text-sm text-danger">
-          {none}
-        </p>
-      )}
-      <ul className="m-0 grid list-none overflow-hidden rounded-surface border border-border-subtle bg-surface p-0">
-        {draft.days.map((day) => {
-          const name = weekdays[day.weekday - 1];
-          const openId = dayFieldId(day.weekday, "open");
-          return (
-            <li key={day.weekday} className="grid min-h-14 grid-cols-1 items-start gap-x-4 gap-y-2 border-t border-border-subtle px-4 py-2 first:border-t-0 md:grid-cols-[9rem_1fr]">
-              <span className="flex min-h-10 items-center gap-2 text-sm">
-                <Checkbox
-                  id={openId}
-                  checked={day.open}
-                  aria-describedby={none ? `${dayFieldId(1, "open")}-error` : undefined}
-                  onCheckedChange={(next) => change({ ...draft, days: toggleDay(draft.days, day.weekday, next === true) })}
-                />
-                <label htmlFor={openId}>{name}</label>
-              </span>
-              {day.open ? (
-                <span className="flex flex-wrap items-start gap-2">
-                  {(["from", "to"] as const).map((field) => {
-                    const id = dayFieldId(day.weekday, field);
-                    return (
-                      <span key={field} className="flex items-start gap-2">
-                        {field === "to" && (
-                          <span aria-hidden="true" className="pt-2.5 text-sm text-ink-muted">
-                            to
-                          </span>
-                        )}
-                        <span className="grid w-32 gap-1.5">
-                          <Input
-                            id={id}
-                            required
-                            autoComplete="off"
-                            maxLength={8}
-                            placeholder="h:mm AM"
-                            aria-label={`${name} ${field === "from" ? "opens at" : "closes at"}`}
-                            value={day[field]}
-                            aria-invalid={Boolean(problems[id])}
-                            aria-describedby={problems[id] ? `${id}-error` : undefined}
-                            onChange={(event) => change({ ...draft, days: draft.days.map((one) => (one.weekday === day.weekday ? { ...one, [field]: event.target.value } : one)) })}
-                          />
-                          <Problem id={id} text={problems[id]} />
-                        </span>
-                      </span>
-                    );
-                  })}
+      <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0">
+        <legend className="label-required mb-2 p-0 text-meta font-medium text-ink">Open days and hours, at least one day</legend>
+        {none && (
+          <p role="alert" id={`${dayFieldId(1, "open")}-error`} className="m-0 text-sm text-danger">
+            {none}
+          </p>
+        )}
+        <ul className="m-0 grid list-none overflow-hidden rounded-surface border border-border-subtle bg-surface p-0">
+          {draft.days.map((day) => {
+            const name = weekdays[day.weekday - 1];
+            const openId = dayFieldId(day.weekday, "open");
+            return (
+              <li key={day.weekday} className="grid min-h-14 grid-cols-1 items-start gap-x-4 gap-y-2 border-t border-border-subtle px-4 py-2 first:border-t-0 md:grid-cols-[9rem_1fr]">
+                <span className="flex min-h-10 items-center gap-2 text-sm">
+                  <Checkbox
+                    id={openId}
+                    checked={day.open}
+                    aria-describedby={none ? `${dayFieldId(1, "open")}-error` : undefined}
+                    onCheckedChange={(next) => change({ ...draft, days: toggleDay(draft.days, day.weekday, next === true) })}
+                  />
+                  <label htmlFor={openId}>{name}</label>
                 </span>
-              ) : (
-                <span className="flex min-h-10 items-center text-sm text-ink-muted max-md:hidden">Closed</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                {day.open ? (
+                  <span className="flex flex-wrap items-start gap-2">
+                    {(["from", "to"] as const).map((field) => {
+                      const id = dayFieldId(day.weekday, field);
+                      return (
+                        <span key={field} className="flex items-start gap-2">
+                          {field === "to" && (
+                            <span aria-hidden="true" className="pt-2.5 text-sm text-ink-muted">
+                              to
+                            </span>
+                          )}
+                          <span className="grid w-32 gap-1.5">
+                            <Input
+                              id={id}
+                              required
+                              autoComplete="off"
+                              maxLength={8}
+                              placeholder="h:mm AM"
+                              aria-label={`${name} ${field === "from" ? "opens at" : "closes at"}`}
+                              value={day[field]}
+                              aria-invalid={Boolean(problems[id])}
+                              aria-describedby={problems[id] ? `${id}-error` : undefined}
+                              onChange={(event) => change({ ...draft, days: draft.days.map((one) => (one.weekday === day.weekday ? { ...one, [field]: event.target.value } : one)) })}
+                            />
+                            <Problem id={id} text={problems[id]} />
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </span>
+                ) : (
+                  <span className="flex min-h-10 items-center text-sm text-ink-muted max-md:hidden">Closed</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </fieldset>
 
       <section aria-labelledby="support-holidays" className="grid min-w-0 gap-3">
         <div className="grid gap-0.5">

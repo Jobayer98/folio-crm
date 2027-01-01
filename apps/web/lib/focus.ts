@@ -39,7 +39,9 @@ export function useKeepFocus(pending: boolean, otherwise?: () => HTMLElement | n
     if (focusLost()) otherwise?.()?.focus();
   }, [pending, otherwise]);
   return useCallback((fieldId: string) => {
-    refused.current = fieldId;
+    // An answer can come before the page was ever drawn as waiting. Nothing was disabled then.
+    if (went.current) refused.current = fieldId;
+    else document.getElementById(fieldId)?.focus();
   }, []);
 }
 

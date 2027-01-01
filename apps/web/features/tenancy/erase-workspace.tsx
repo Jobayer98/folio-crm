@@ -10,6 +10,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
 import { ButtonSkeleton, FieldSkeleton } from "../../components/shared/skeletons";
 import { Button } from "../../components/ui/button";
+import { useKeepFocus } from "../../lib/focus";
 import { ApiFailure, failureMessage, failureScope } from "./api";
 import { useWorkspaceId } from "./app-shell";
 import { useErasure, useMembership, useWorkspaceSettings } from "./queries";
@@ -75,6 +76,7 @@ function EraseForm({ workspaceId, name }: { workspaceId: string; name: string })
     watch,
     formState: { errors },
   } = useForm<Values>({ defaultValues: { password: "", confirmName: "" } });
+  const focusAfter = useKeepFocus(request.isPending);
   const matches = watch("confirmName").trim() === name;
 
   const submit = handleSubmit((values) => {
@@ -91,7 +93,8 @@ function EraseForm({ workspaceId, name }: { workspaceId: string; name: string })
       onSuccess: () => router.replace(`/workspaces/${workspaceId}/erasure`),
       onError: (error) => {
         if (error instanceof ApiFailure && error.code === "CONFIRMATION_MISMATCH") {
-          setError("password", { message: "Check your password and the workspace name." }, { shouldFocus: true });
+          setError("password", { message: "Check your password and the workspace name." });
+          focusAfter("erase-password");
           return;
         }
         setFailure(error);

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { startConsole } from "./operator-stack.mjs";
-import { focusWithin, settled } from "./ui-ready.mjs";
+import { drawLate, focusWithin, hasFocus, settled } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set SCREENSHOT_DIR to a directory to keep screenshots for visual review (not used in CI).
@@ -81,6 +81,23 @@ test("TC-OPS-020 support access in the platform admin and in the CRM", async (t)
     await desk.getByText("Opens once an Owner approves.").waitFor();
     assert.equal(await desk.getByRole("button", { name: /^Open / }).count(), 0);
     await everyWidth(desk, "console-waiting");
+  });
+
+  await t.test("a part that the server refuses gets the focus, once it can be chosen again", async () => {
+    const late = await open([...devon.jar].map(([name, value]) => ({ name, value, url: adminOrigin })));
+    await drawLate(late);
+    await late.goto(`${adminOrigin}/businesses/${north.id}`);
+    await late.getByRole("button", { name: "Request support access" }).click();
+    const form = dialog(late);
+    await form.getByRole("checkbox", { name: /Job/ }).check();
+    await form.getByRole("textbox", { name: /Why do you need it/ }).fill(reason);
+    const refusal = { code: "INVALID_INPUT", message: "x", requestId: "req-access-1", details: { scopes: "Choose another part." } };
+    await late.route("**/access-requests", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: refusal }) }), { times: 1 });
+    await form.getByRole("button", { name: "Send request" }).click();
+    await form.getByText("Choose another part.").waitFor();
+    assert.ok(await hasFocus(form.getByRole("checkbox").first()), "the first part stands for the group");
+    assert.equal(await form.getByRole("textbox", { name: /Why do you need it/ }).inputValue(), reason);
+    await late.context().close();
   });
 
   await t.test("AC-OPS-095 the Owner reads who, why, what and how long, and approves", async () => {

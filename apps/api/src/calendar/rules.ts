@@ -121,6 +121,12 @@ export const customerHears = (before: ToldFacts, after: ToldFacts): boolean =>
   before.timeZone !== after.timeZone ||
   before.location !== after.location;
 
+/** BR-CAL-007: whose time a change takes: everyone who attends at a new time, otherwise only who joins. */
+export const timeTakenOf = (current: readonly string[], input: { startsAt?: string | undefined; attendeeMembershipIds?: readonly string[] | undefined }): string[] => {
+  const next = input.attendeeMembershipIds ?? current;
+  return input.startsAt ? [...next] : attendeeChanges(current, next).added;
+};
+
 /** Who joins and who leaves when the attendees become `next`. */
 export function attendeeChanges(current: readonly string[], next: readonly string[]) {
   return { added: next.filter((id) => !current.includes(id)), removed: current.filter((id) => !next.includes(id)) };

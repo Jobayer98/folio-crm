@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUSY_DAYS, busyWindow, calendarHealth, dayStart, pushStep, retryDelayMs, storedBusy, watchDue } from "../dist/calendar/sync-rules.js";
+import { bookingLimits } from "@folio/contracts/booking";
+import { REFRESH_SECONDS, busyWindow, calendarHealth, dayStart, pushStep, retryDelayMs, storedBusy, watchDue } from "../dist/calendar/sync-rules.js";
 
+const DAY = 86_400_000;
 const at = (time) => new Date(`2027-03-01T${time}:00Z`);
 const now = at("08:00");
 const window = { from: now, to: at("20:00") };
@@ -9,10 +11,12 @@ const span = (from, to, eventId) => ({ startsAt: at(from), endsAt: at(to), ...(e
 const times = (blocks) => blocks.map(({ startsAt, endsAt }) => `${startsAt.toISOString().slice(11, 16)}-${endsAt.toISOString().slice(11, 16)}`);
 const store = (spans, own = []) => times(storedBusy(spans, new Set(own), window));
 
-test("TC-CAL-003 AC-CAL-006 busy times are kept for the next 60 days", () => {
+test("TC-CAL-003 AC-CAL-006 BR-CAL-005 busy times are kept as far ahead as a booking page offers times, and a day more", () => {
   const { from, to } = busyWindow(now);
-  assert.equal(BUSY_DAYS, 60);
-  assert.equal((to - from) / 86_400_000, 60);
+  assert.equal((to - from) / DAY, 91);
+  // A time offered on the last day, between two syncs, is known to its end with the free time after it.
+  const lastStart = now.getTime() + REFRESH_SECONDS * 1000 + bookingLimits.horizonDays * DAY;
+  assert.ok(to.getTime() > lastStart + (bookingLimits.maxMinutes + bookingLimits.buffer) * 60_000);
 });
 
 test("TC-CAL-003 AC-CAL-006 only times are stored, whatever else a provider sends", () => {

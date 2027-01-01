@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { cn } from "../../lib/cn";
+import { useKeepInSight } from "../../lib/keep-in-sight";
 import { isShown, settingsPages, useWorkspaceId } from "./app-shell";
 import { useMembership, useSuspended } from "./queries";
 
@@ -14,17 +15,13 @@ export function SettingsNav() {
   const pages = settingsPages.filter((page) => isShown(page, membership ?? { permissions: [], modules: [] }) && (!page.needsBilling || membership?.billingEnabled));
   // On a narrow screen the row scrolls; the open section's tab must not stay outside it.
   const row = useRef<HTMLElement>(null);
-  const shown = pages.length;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: run again when the section or the tabs change.
-  useEffect(() => {
-    row.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [pathname, shown]);
+  useKeepInSight(row, "[aria-current]", pathname, pages.length);
   // Of a suspended workspace only single pages are open, and the frame around them leads back.
   if (useSuspended(workspaceId)) return null;
   return (
     <div className="mb-6 grid max-w-work gap-4">
       <h1 className="m-0 text-xl font-semibold tracking-tight text-ink">Settings</h1>
-      <nav ref={row} aria-label="Settings" className="overflow-x-auto border-b border-border-subtle [scrollbar-width:none]">
+      <nav ref={row} aria-label="Settings" className="relative overflow-x-auto border-b border-border-subtle [scrollbar-width:none]">
       <ul className="m-0 flex min-w-max list-none gap-6 p-0">
         {pages.map((page) => {
           const href = `/w/${workspaceId}/settings${page.href}`;

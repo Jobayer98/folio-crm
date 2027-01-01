@@ -75,8 +75,9 @@ export async function hostCalendars(tx: Transaction, workspaceId: string, member
 }
 
 /**
- * Held until the unit of work ends, so that bookings with the same member run one after another and each sees the one
- * before it. In one order, so two bookings that share members never wait for each other.
+ * BR-CAL-007: held until the unit of work ends, so that whatever takes the same member's time runs one after another and
+ * a visitor's booking sees the meeting before it. In one order, so two that share members never wait for each other.
+ * Take it before the lock on a meeting.
  */
 export async function lockHosts(tx: Transaction, hosts: readonly string[]) {
   for (const id of [...hosts].sort()) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`calendar:booking:${id}`}, 0))`);

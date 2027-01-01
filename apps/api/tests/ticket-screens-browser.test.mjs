@@ -220,6 +220,35 @@ test("TC-SUP-004 AC-SUP-009 AC-SUP-012 the support screens in Chromium", async (
     await page.getByRole("heading", { name: "No tickets match these filters" }).waitFor();
   });
 
+  for (const width of widths) {
+    await t.test(`AC-SUP-009 AC-SUP-012 a link to a colleague's or a team's queue at ${width} px says that the names load, then whose it is`, async (t) => {
+      const MEMBERS = "**/api/v1/workspaces/*/memberships*";
+      const TEAMS = "**/api/v1/workspaces/*/teams*";
+      const page = await open(t, Olive, width);
+      const shown = (name, text) => page.getByRole(name === "Team" ? "combobox" : "button", { name, exact: true }).filter({ hasText: text });
+      const releases = [await hold(page, MEMBERS), await hold(page, TEAMS)];
+      await page.goto(at(`/tickets?view=open&assignee=${members.Rae}&team=${teams.south}`));
+      for (const name of ["Assignee", "Team"]) await shown(name, "Loading…").waitFor();
+      assert.equal(await page.getByText(/^Another (member|team)$/).count(), 0, "nobody is called a stranger before the names are known");
+      await fits(page);
+      await snap(page, `queue-names-loading-${width}`);
+      for (const release of releases) release();
+      await shown("Assignee", /^Rae/).waitFor();
+      await shown("Team", "South").waitFor();
+      for (const address of [MEMBERS, TEAMS]) await page.unroute(address);
+
+      // Someone the list does not have, such as in an old link.
+      const nobody = "00000000-0000-4000-8000-000000000000";
+      await page.goto(at(`/tickets?view=open&assignee=${nobody}&team=${nobody}`));
+      await shown("Assignee", "Another member").waitFor();
+      await shown("Team", "Another team").waitFor();
+      await fits(page);
+      await snap(page, `queue-names-unknown-${width}`);
+      await page.goto(at(`/tickets?view=open&assignee=${members.Olive}`));
+      await shown("Assignee", /^Me$/).waitFor();
+    });
+  }
+
   await t.test("AC-SUP-009 AC-SUP-012 a Rep's queue on a phone, and a refresh that fails keeps what is shown", async (t) => {
     const page = await open(t, Rae, 390);
     await page.clock.install();

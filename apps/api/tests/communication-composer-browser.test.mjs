@@ -11,6 +11,7 @@ import { ProviderUnavailable } from "../dist/integrations/public.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { onOption } from "./controls.mjs";
+import { drawLate, hasFocus } from "./ui-ready.mjs";
 import { client, startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
@@ -119,6 +120,7 @@ test("TC-COM-008 the composer in Chromium", async (t) => {
 
   await t.test("keyboard only: insert a template, see what is missing, send, and see it sent", async () => {
     const page = await open(hana);
+    await drawLate(page);
     const thread = await openThread(page);
     const form = thread.getByRole("form", { name: "Reply" });
     assert.equal(await form.getByLabel("To", { exact: true }).inputValue(), "mei.tanaka@harborline.test", "the reply goes to the latest sender");
@@ -132,6 +134,7 @@ test("TC-COM-008 the composer in Chromium", async (t) => {
     await page.keyboard.press("Enter");
     await form.getByText(/left these fields empty: lead\.firstName/).waitFor();
     assert.equal(await form.getByLabel("Message", { exact: true }).inputValue(), "Hi Mei, yes.");
+    assert.ok(await hasFocus(form.getByLabel("Message", { exact: true })), "the keyboard goes on in the message");
     await snap(page, "reply-template-1440");
     await tabTo(page, form.getByRole("button", { name: "Send" }));
     await page.keyboard.press("Enter");
@@ -184,6 +187,20 @@ test("TC-COM-008 the composer in Chromium", async (t) => {
     await thread.getByRole("form", { name: "Add an internal note" }).waitFor();
     await thread.getByRole("button", { name: "Reply", exact: true }).click();
     assert.equal(await form.getByLabel("Message", { exact: true }).inputValue(), "Keep me");
+  });
+
+  await t.test("a field that the server refuses gets the focus, once it can be changed again", async () => {
+    const page = await open(hana);
+    await drawLate(page);
+    const thread = await openThread(page);
+    const form = thread.getByRole("form", { name: "Reply" });
+    await form.getByLabel("Message", { exact: true }).fill("Who is this for?");
+    const refusal = { code: "INVALID_INPUT", message: "x", requestId: "req-send-2", details: { body: "Too long.", "to.0": "This address can't receive email." } };
+    await page.route("**/conversations/*/messages", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: refusal }) }), { times: 1 });
+    await form.getByRole("button", { name: "Send" }).press("Enter");
+    await form.getByText("This address can't receive email.").waitFor();
+    assert.ok(await hasFocus(form.getByLabel("To", { exact: true })), "the first refused field from the top");
+    assert.equal(await form.getByLabel("Message", { exact: true }).inputValue(), "Who is this for?");
   });
 
   await t.test("390 px: a new email opens its conversation; an Owner in no inbox has nothing to send from", async () => {

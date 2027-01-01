@@ -8,6 +8,7 @@ import { hashPassword } from "../dist/auth/password.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
+import { drawLate, hasFocus } from "./ui-ready.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -60,6 +61,7 @@ test("TC-TEN-006 erase and cancel a workspace in Chromium", async (t) => {
 
   await t.test("AC-TEN-053 the Owner confirms with password and exact name", async () => {
     const page = await open(owner);
+    await drawLate(page);
     await page.goto(`${web.origin}/w/${ws.id}/settings`);
     await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Erase workspace" }).click();
     await page.getByRole("heading", { name: "Erase Northwind Studio" }).waitFor();
@@ -77,6 +79,7 @@ test("TC-TEN-006 erase and cancel a workspace in Chromium", async (t) => {
     await page.getByLabel("Your password", { exact: true }).fill("not my password");
     await submit.click();
     await page.getByText("Check your password and the workspace name.").waitFor();
+    assert.ok(await hasFocus(page.getByLabel("Your password", { exact: true })), "the refused field has the focus");
     assert.equal(await status(), "ACTIVE");
     await page.getByLabel("Your password", { exact: true }).fill(PASSWORD);
     await submit.click();

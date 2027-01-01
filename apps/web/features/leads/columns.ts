@@ -8,6 +8,7 @@ export const leadList: ListShape = {
   search: "Search name, company or email",
   filters: ["Any owner", "Any source"],
   table: {
+    foot: "pages",
     columns: [
       { label: "Lead", cell: "titleAndDetail" },
       { label: "Status", cell: "badge" },

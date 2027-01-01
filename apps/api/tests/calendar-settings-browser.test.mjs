@@ -5,7 +5,7 @@ import { GrantRefused } from "../dist/integrations/public.js";
 import { W, at, until } from "./calendar-stack.mjs";
 import { held, startScreens, tabTo, unavailable } from "./calendar-screens.mjs";
 import { pick } from "./controls.mjs";
-import { focusWithin, hasFocus } from "./ui-ready.mjs";
+import { drawLate, focusWithin, hasFocus } from "./ui-ready.mjs";
 
 // TC-CAL-005, AC-CAL-013: the tabs "Connected calendars" and "Booking pages", in Chromium, with the keyboard, at 390 and 1440 px.
 test("TC-CAL-005 linked calendars and booking pages in the browser", async (t) => {
@@ -21,6 +21,7 @@ test("TC-CAL-005 linked calendars and booking pages in the browser", async (t) =
   t.beforeEach(clearLimits);
 
   const page = await open(riya);
+  await drawLate(page);
   const dialog = page.getByRole("dialog");
   const ask = page.getByRole("alertdialog");
   /** Two syncs of a new link can meet, and then the second waits half a minute for its turn. */

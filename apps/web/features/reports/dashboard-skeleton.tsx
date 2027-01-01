@@ -55,30 +55,37 @@ export function TeamSkeleton() {
   );
 }
 
-/** The support report: its four figures and the table by priority. */
+function SupportTableSkeleton({ title, rows }: { title: string; rows: number }) {
+  return (
+    <div className={`grid content-start gap-4 p-5 ${panel}`}>
+      <p className="m-0 text-sm font-semibold text-ink">{title}</p>
+      {times(rows).map((row) => (
+        <div key={row} className="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] items-center gap-3">
+          <TextSkeleton className={widthAt(row)} />
+          {times(3).map((place) => (
+            <TextSkeleton key={place} className={shortWidthAt(row + place)} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The support report: its four figures and its two tables. */
 export function SupportReportSkeleton() {
   return (
     <div aria-hidden="true" className="grid gap-4">
       <div className={`grid grid-cols-2 lg:grid-cols-4 ${panel}`}>
         {supportFigureNames.map((name, place) => (
-          <div key={name} className="grid min-w-0 content-start gap-1 p-4 md:p-5">
+          <div key={name} className="grid min-w-0 grid-cols-1 content-start gap-1 p-4 md:p-5">
             <span className="text-meta text-ink-muted">{name}</span>
             <TextSkeleton line="h-8" className="w-28" />
             <TextSkeleton line="h-4" className={shortWidthAt(place)} />
           </div>
         ))}
       </div>
-      <div className={`grid content-start gap-4 p-5 ${panel}`}>
-        <p className="m-0 text-sm font-semibold text-ink">By priority</p>
-        {times(4).map((row) => (
-          <div key={row} className="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] items-center gap-3">
-            <TextSkeleton className={widthAt(row)} />
-            {times(3).map((place) => (
-              <TextSkeleton key={place} className={shortWidthAt(row + place)} />
-            ))}
-          </div>
-        ))}
-      </div>
+      <SupportTableSkeleton title="By priority" rows={4} />
+      <SupportTableSkeleton title="By assignee" rows={3} />
     </div>
   );
 }
@@ -104,7 +111,7 @@ export function DashboardContentSkeleton() {
       {metricNames.map((row) => (
         <div key={row[0]} className={`grid grid-cols-2 lg:grid-cols-4 ${panel}`}>
           {row.map((name, place) => (
-            <div key={name} className="grid min-w-0 content-start gap-1 p-4 md:p-5">
+            <div key={name} className="grid min-w-0 grid-cols-1 content-start gap-1 p-4 md:p-5">
               <span className="text-meta text-ink-muted">{name}</span>
               <TextSkeleton line="h-8" className="w-28" />
               <TextSkeleton line="h-4" className={shortWidthAt(place)} />

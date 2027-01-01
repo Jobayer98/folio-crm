@@ -6,6 +6,7 @@ export const companyList: ListShape = {
   search: "Search name or domain",
   filters: ["Any owner", "Any stage"],
   table: {
+    foot: "pages",
     columns: [
       { label: "Name", cell: "title", sorted: "asc" },
       { label: "Domain", className: "hidden lg:table-cell" },

@@ -10,9 +10,9 @@ const card = "rounded-surface border border-border-subtle bg-surface";
 
 function TabsSkeleton() {
   return (
-    <div className="flex gap-1 border-b border-border-subtle">
+    <div className="flex gap-1 overflow-hidden shadow-[inset_0_-1px_0_var(--border-subtle)]">
       {calendarPage.tabs.map((tab, place) => (
-        <span key={tab.id} className={cn("-mb-px flex h-10 items-center border-b-2 border-transparent px-3 text-sm font-medium text-ink-muted", place === 0 && "border-action text-ink")}>
+        <span key={tab.id} className={cn("flex h-10 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium text-ink-muted", place === 0 && "border-action text-ink")}>
           {tab.label}
         </span>
       ))}

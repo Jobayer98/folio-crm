@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
-import { animationBecomes } from "./ui-ready.mjs";
+import { animationBecomes, hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -114,6 +114,7 @@ test("loading states: navigation, initial load, mutations and background refresh
     await loading("Loading leads").waitFor({ state: "attached" });
     assert.ok(await page.locator('[aria-busy="true"]').count(), "the skeleton region is busy");
     assert.equal(await page.getByText("No leads yet").count(), 0);
+    assert.equal(await page.getByText("Rows per page").count(), 1, "the list has pages, and so does its loading view");
     await snap("loading-list-skeleton-1440");
     held.open();
     await page.getByRole("link", { name: "Jordan Price" }).waitFor();
@@ -190,6 +191,170 @@ test("loading states: navigation, initial load, mutations and background refresh
     routes.open();
     routes = null;
     await page.getByRole("heading", { name: "Members" }).waitFor();
+  });
+
+  // Each with the request that fills its table. None of these tables has pages.
+  const plainTables = [
+    ["settings/integrations", "integrations/connections", "Loading integrations"],
+    ["settings/integrations", "capture-forms", "Loading forms"],
+    ["settings/automation", "automation-rules", "Loading rules"],
+    ["settings/automation?tab=routing", "routing-rules", "Loading lead routing"],
+    ["settings/automation?tab=runs", "automation-runs", "Loading the run history"],
+    ["settings/inboxes", "inboxes", "Loading inboxes"],
+    ["settings/inboxes", "message-templates", "Loading templates"],
+    ["settings/scoring", "scoring-model", "Loading the scoring rules"],
+    ["settings/api-keys", "api-keys", "Loading API keys"],
+    ["settings/webhooks", "webhooks", "Loading webhooks"],
+    ["mailbox", "channel-accounts", "Loading your mailbox"],
+  ];
+  for (const [path, request, label] of plainTables) {
+    await t.test(`a table without pages does not promise them while it loads: ${label}`, async (t) => {
+      const held = gate();
+      const requested = (url) => new RegExp(`/workspaces/[0-9a-f-]+/${request}$`).test(url.pathname);
+      t.after(async () => {
+        held.open();
+        await page.unroute(requested);
+      });
+      await page.route(requested, async (route) => {
+        await held.closed;
+        await route.continue();
+      });
+      await page.goto(`${base}/${path}`);
+      const region = page.locator('[aria-busy="true"]').filter({ has: loading(label) });
+      await region.locator("table").first().waitFor();
+      for (const [width, height] of [[390, 844], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await snap(`loading-${label.replaceAll(" ", "-").toLowerCase()}-${width}`);
+        assert.ok((await overflow()) <= 0, `no sideways scrolling at ${width} px`);
+      }
+      assert.equal(await region.getByText("Rows per page").count(), 0);
+    });
+  }
+
+  await t.test("on a phone the tabs of a page stay in one row, with the chosen one in sight", async (t) => {
+    t.after(() => page.setViewportSize({ width: 1440, height: 900 }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const row = page.locator('main [role="tablist"]');
+    const chosen = row.locator('[aria-selected="true"]');
+    const lines = () => row.getByRole("tab").evaluateAll((tabs) => new Set(tabs.map((tab) => tab.getBoundingClientRect().top)).size);
+    const inSight = () =>
+      row.evaluate((node) => {
+        const [outer, inner] = [node, node.querySelector('[aria-selected="true"]')].map((one) => one.getBoundingClientRect());
+        // The browser scrolls by whole pixels, and the tabs are not whole pixels wide.
+        return inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      });
+    for (const [path, first, last] of [["calendar", "Calendar", "Booking pages"], ["reports", "Funnel", "Support"]]) {
+      await page.goto(`${base}/${path}`);
+      await row.getByRole("tab", { name: first, exact: true }).waitFor();
+      await snap(`tabs-${path}-first-390`);
+      assert.equal(await lines(), 1, `${path}: one row`);
+      assert.ok(await inSight(), `${path}: the first tab is in sight`);
+      // The tabs go round: the last one is before the first.
+      await chosen.focus();
+      await page.keyboard.press("ArrowLeft");
+      await row.getByRole("tab", { name: last, selected: true }).waitFor();
+      await snap(`tabs-${path}-last-390`);
+      assert.ok(await inSight(), `${path}: the last tab is in sight once chosen`);
+      assert.equal(await lines(), 1);
+      assert.ok((await overflow()) <= 0, `${path}: the page itself does not scroll sideways`);
+      // A link to that tab shows it too.
+      await page.reload();
+      await row.getByRole("tab", { name: last, selected: true }).waitFor();
+      assert.ok(await inSight(), `${path}: the last tab is in sight when the page opens on it`);
+    }
+  });
+
+  await t.test("tabs on every kind of page: one row on a phone, all reached with the arrow keys, and in sight after the screen turns", async (t) => {
+    t.after(() => page.setViewportSize({ width: 1440, height: 900 }));
+    const inSight = (tab) =>
+      tab.evaluate((node) => {
+        const [outer, inner] = [node.parentElement, node].map((one) => one.getBoundingClientRect());
+        return inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      });
+    for (const path of ["calendar", "reports", "tasks", "settings/automation", `leads/${jordan}`]) {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto(`${base}/${path}`);
+      const tabs = page.locator('main [role="tablist"]').first().getByRole("tab");
+      await tabs.first().waitFor();
+      // What the member may open is known once nothing loads any more.
+      await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+      assert.ok((await overflow()) <= 0, `${path}: the page does not scroll sideways at 320 px`);
+      const names = await tabs.allTextContents();
+      await tabs.and(page.locator('[aria-selected="true"]')).focus();
+      for (let step = 1; step <= names.length; step += 1) {
+        await page.keyboard.press("ArrowRight");
+        const tab = tabs.nth(step % names.length);
+        assert.ok(await hasFocus(tab), `${path}: ${names[step % names.length]} has the focus`);
+        await tab.and(page.locator('[aria-selected="true"]')).waitFor();
+        assert.ok(await inSight(tab), `${path}: ${names[step % names.length]} is in sight`);
+      }
+      // The last tab, chosen where all fit, and then the window gets narrow, as when a tablet is turned.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.keyboard.press("ArrowLeft");
+      assert.ok(await hasFocus(tabs.last()));
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.waitForFunction(() => {
+        const tab = document.activeElement;
+        const [outer, inner] = [tab.parentElement, tab].map((one) => one.getBoundingClientRect());
+        return tab.role === "tab" && inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      }, null, { timeout: 5_000 }).catch(() => assert.fail(`${path}: the chosen tab is out of sight after the screen turned`));
+      await snap(`tabs-${path.split("/").slice(0, 2).map((part) => (part === jordan ? "record" : part)).join("-")}-focus-320`);
+    }
+  });
+
+  await t.test("the open section stays in sight in the Settings navigation after the screen turns, and the page does not jump", async (t) => {
+    t.after(() => page.setViewportSize({ width: 1440, height: 900 }));
+    const nav = page.getByRole("navigation", { name: "Settings" });
+    const inSight = () =>
+      page.waitForFunction(() => {
+        const row = document.querySelector('nav[aria-label="Settings"]');
+        const [outer, inner] = [row, row.querySelector("[aria-current]")].map((one) => one.getBoundingClientRect());
+        return inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      }, null, { timeout: 5_000 });
+    for (const [path, section] of [["webhooks", "Webhooks"], ["inboxes", "Inboxes"]]) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${base}/settings/${path}`);
+      await nav.locator("[aria-current]").filter({ hasText: section }).waitFor();
+      await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+      await page.setViewportSize({ width: 390, height: 500 });
+      await inSight().catch(() => assert.fail(`${section} is out of sight after the screen turned`));
+      await snap(`settings-nav-${path}-390`);
+      // Further down the page, a turn leaves the reader where they are.
+      await page.evaluate(() => window.scrollTo(0, 150));
+      assert.ok((await page.evaluate(() => window.scrollY)) > 100, "the page is long enough to scroll");
+      await page.setViewportSize({ width: 320, height: 500 });
+      await inSight();
+      assert.ok((await page.evaluate(() => window.scrollY)) > 100, "the page stays where it was");
+      // Opened straight at this width.
+      await page.reload();
+      await nav.locator("[aria-current]").waitFor();
+      await inSight();
+    }
+  });
+
+  await t.test("AC-SUP-010 the support report's loading view stays inside its cards on a narrow phone", async (t) => {
+    const held = gate();
+    const requested = /\/reports\/support/;
+    t.after(async () => {
+      held.open();
+      await page.unroute(requested);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+    await page.route(requested, async (route) => {
+      await held.closed;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto(`${base}/reports?view=support`);
+    const figure = page.locator('[aria-hidden="true"] span').filter({ hasText: "Targets met" });
+    await figure.waitFor();
+    await snap("loading-support-report-320");
+    const beyond = await figure.evaluate((node) => {
+      const cell = node.parentElement;
+      const inner = cell.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(cell).paddingRight);
+      return [...cell.querySelectorAll("div")].filter((bar) => bar.getBoundingClientRect().right > inner + 1).length;
+    });
+    assert.equal(beyond, 0, "no bar runs past its figure");
   });
 
   await t.test("a pending action disables at once, sends once, keeps typed input and recovers on failure", async (t) => {

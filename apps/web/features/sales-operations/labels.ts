@@ -9,6 +9,7 @@ export const productList: ListShape = {
   filters: [],
   plain: true,
   table: {
+    foot: "pages",
     columns: [{ label: "Name", cell: "titleAndDetail", sorted: "asc" }, { label: "SKU" }, { label: "Unit" }, { label: "Price", cell: "amount" }],
     actions: true,
   },

@@ -136,6 +136,31 @@ test("TC-INT-014 webhooks in Chromium", async (t) => {
     });
   }
 
+  await t.test("AC-INT-033 the log's loading view promises no pages, and a log that fails is asked for again", async () => {
+    const page = await open(owner);
+    const log = /\/webhooks\/[0-9a-f-]+\/deliveries/;
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(log, async (route) => {
+      await held;
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "INTERNAL_ERROR", message: "x", requestId: "req-log-1" } }) });
+    });
+    await page.goto(address);
+    const region = page.locator('[aria-busy="true"]').filter({ has: page.getByText("Loading deliveries") });
+    await region.locator("table").waitFor();
+    assert.equal(await region.getByText("Rows per page").count(), 0);
+    const part = page.getByRole("region", { name: "Deliveries" });
+    assert.equal(await part.getByText("Nothing sent yet").count(), 0, "never shown as empty while loading");
+    await everyWidth(page, "log-loading");
+    release();
+    await page.getByText("req-log-1").waitFor();
+    await everyWidth(page, "log-failed");
+    await page.unroute(log);
+    await part.getByRole("button", { name: "Try again" }).click();
+    await part.getByText("Nothing sent yet").waitFor();
+    await page.context().close();
+  });
+
   await t.test("a test that fails says why, and the log shows each result", async () => {
     const page = await open(owner);
     await page.goto(address);

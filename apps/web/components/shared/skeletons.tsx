@@ -210,15 +210,15 @@ export type TableShape = {
   columns: readonly SkeletonColumn[];
   /** Whether each row ends in a menu button. */
   actions?: boolean;
-  /** False for a list that grows by "Show more" and has no choice of rows per page. */
-  pageSize?: boolean;
+  /** What stands under the table: how many rows are shown, and with "pages" also the choice of rows per page. Most tables have neither. */
+  foot?: "count" | "pages";
 };
 
 /**
  * A list's results before the first answer: the table with its real column names from 768 px, the stacked rows below
- * it, and the line under them.
+ * it, and the line under them when the list has one.
  */
-export function TableSkeleton({ columns, actions, pageSize = true, rows = 6 }: TableShape & { rows?: number }) {
+export function TableSkeleton({ columns, actions, foot, rows = 6 }: TableShape & { rows?: number }) {
   const badge = columns.some((column) => column.cell === "badge");
   const amount = columns.some((column) => column.cell === "amount");
   return (
@@ -272,15 +272,17 @@ export function TableSkeleton({ columns, actions, pageSize = true, rows = 6 }: T
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TextSkeleton className="w-36" />
-        {pageSize && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-ink-muted">Rows per page</span>
-            <ControlSkeleton kind="select" className="w-20" />
-          </div>
-        )}
-      </div>
+      {foot && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TextSkeleton className="w-36" />
+          {foot === "pages" && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-ink-muted">Rows per page</span>
+              <ControlSkeleton kind="select" className="w-20" />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -295,7 +297,7 @@ export type ListShape = {
   search: string;
   /** The selects after the search box, each with the words it starts with. */
   filters: readonly string[];
-  table: TableShape;
+  table: TableShape & Required<Pick<TableShape, "foot">>;
 };
 
 /** A list's filters, as they look before anything is chosen. */

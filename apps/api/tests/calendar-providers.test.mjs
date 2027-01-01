@@ -7,6 +7,7 @@ import { CalendarMissing, EventMissing, EventRefused } from "../dist/calendar/pr
 import { GrantRefused, ProviderThrottled, ProviderUnavailable } from "../dist/integrations/public.js";
 import { fakeHttp } from "./mailbox-contract.mjs";
 
+const DAY = 86_400_000;
 const SECRET = "push-secret-for-tests";
 const vars = ["GOOGLE_CALENDAR_PUSH_URL", "GOOGLE_CALENDAR_PUSH_SECRET", "MICROSOFT_CALENDAR_PUSH_URL", "MICROSOFT_CALENDAR_PUSH_SECRET"];
 const before = Object.fromEntries(vars.map((name) => [name, process.env[name]]));
@@ -109,6 +110,28 @@ test("TC-CAL-003 Google: a failed read is never taken for a free calendar", asyn
   for (const json of [{}, { calendars: {} }, { calendars: { primary: { errors: [{ reason: "internalError" }], busy: [] } } }]) {
     await assert.rejects(setUp(GoogleCalendar, () => ({ json })).adapter.busy("t", range), ProviderUnavailable);
   }
+});
+
+test("TC-CAL-003 BR-CAL-005 Google: a long stretch is asked for in parts that leave no gap", async () => {
+  const from = new Date("2027-03-01T08:30:00Z");
+  const to = new Date(from.getTime() + 91 * DAY);
+  const { adapter, http } = setUp(GoogleCalendar, ({ body }) => {
+    const { timeMin } = JSON.parse(body);
+    return { json: { calendars: { primary: { busy: [{ start: timeMin, end: timeMin }] } } } };
+  });
+  const spans = await adapter.busy("t", { from, to, timeZone: "UTC" });
+  const asked = http.requests.map(({ body }) => JSON.parse(body)).map(({ timeMin, timeMax }) => [timeMin, timeMax]).sort();
+  assert.ok(asked.length > 1);
+  assert.deepEqual([asked[0][0], asked.at(-1)[1]], [from.toISOString(), to.toISOString()]);
+  for (const [at, [start, end]] of asked.entries()) {
+    assert.ok(Date.parse(end) - Date.parse(start) <= 60 * DAY);
+    if (at > 0) assert.equal(start, asked[at - 1][1]);
+  }
+  assert.equal(spans.length, asked.length, "every part's times are returned");
+
+  let calls = 0;
+  const half = setUp(GoogleCalendar, () => ({ json: { calendars: { primary: ++calls === 2 ? { errors: [{ reason: "internalError" }] } : { busy: [] } } } }));
+  await assert.rejects(half.adapter.busy("t", { from, to, timeZone: "UTC" }), ProviderUnavailable, "one failed part is no free time");
 });
 
 const googleNotice = (request, changes = {}) => {
@@ -247,7 +270,11 @@ test("TC-CAL-003 Outlook: every page is read, only from Graph, and never without
   assert.equal(elsewhere.http.requests.length, 1, "the token goes nowhere else");
   const endless = setUp(MicrosoftCalendar, () => ({ json: { value: [], "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendarView?$skip=1" } }));
   await assert.rejects(endless.adapter.busy("t", range), ProviderUnavailable);
-  assert.ok(endless.http.requests.length <= 25);
+  assert.ok(endless.http.requests.length <= 38);
+  // A calendar that just fitted in 60 days still fits in 91.
+  let left = 38;
+  const full = setUp(MicrosoftCalendar, () => ({ json: { value: [row(`e-${left}`)], ...(--left > 0 ? { "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendarView?$skip=1" } : {}) } }));
+  assert.equal((await full.adapter.busy("t", range)).length, 38);
 });
 
 test("TC-CAL-003 Outlook: a subscription is renewed when there is one, and asked for less than seven days", async () => {
