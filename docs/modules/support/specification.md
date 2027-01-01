@@ -69,10 +69,10 @@ Audited: `ticket.created`, `ticket.updated` (subject, priority, category, team),
 | Which tickets | New targets count for tickets made, or given another priority, from then on (`[OPEN]`: open tickets keep theirs). New hours and a new time zone count for open tickets too, from when each clock last started |
 | First response | Runs until the first public reply, also in `PENDING`; it stops when the ticket is resolved without one and goes on if it opens again |
 | Resolution | Runs in `NEW` and `OPEN`; time used before a pause or a resolution still counts after it |
-| Another priority | Brings its own targets, counted from the start; a first response already given keeps the target it had |
+| Another priority | Brings its own targets, counted from the start; a first response already given and a ticket already solved keep the target they had. A paused ticket that has used more than its new target is missed at once |
 | Clock changes | Opening and closing keep their clock time; on the day itself, the time that really passes counts |
 | Warnings | A job looks every 30 seconds. Told: the assignee and the managers of the ticket's team. A ticket with neither tells nobody (`[OPEN]`). When a target is already missed, its warning is left out |
-| Breach | Recorded as of when it was due, in the ticket's history too. One that a reply, a pause or a solution ends before the job looks is recorded without a notice. Nobody is told about what came while the workspace was suspended or had no Support module |
+| Breach | Recorded as of when it was due, in the ticket's history too. One that a reply, a pause, a solution or another priority ends or causes before the job looks is recorded without a notice. Nobody is told about what came while the workspace was suspended or had no Support module |
 
 ## F. Database design
 
