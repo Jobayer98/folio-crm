@@ -1,3 +1,6 @@
+-- "booking-pages.manage" is the first permission with a hyphen, and a custom role may hold it.
+ALTER TABLE "custom_role_grants" DROP CONSTRAINT "custom_role_grants_permission";--> statement-breakpoint
+ALTER TABLE "custom_role_grants" ADD CONSTRAINT "custom_role_grants_permission" CHECK ("custom_role_grants"."permission" ~ '^[a-z]+(-[a-z]+)*([.][a-z]+)+$');--> statement-breakpoint
 CREATE TABLE "booking_addresses" (
 	"workspace_id" uuid PRIMARY KEY NOT NULL,
 	"slug" text NOT NULL,

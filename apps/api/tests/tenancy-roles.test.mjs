@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { grantablePermissions } from "@folio/contracts/tenancy";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
 import { freePort } from "./free-port.mjs";
@@ -142,6 +143,16 @@ test("TC-TEN-013 custom roles", async (t) => {
     assert.equal((await create(manager, { name: "Mine", grants: grants("OWN") })).status, 403);
     assert.equal((await create(holder, { name: "Mine", grants: grants("OWN") })).status, 403);
     assert.equal((await call("POST", T.roles, { path: path(T.roles), body: { name: "Anon", grants: grants("OWN") } })).status, 401);
+  });
+
+  await t.test("AC-TEN-064 BR-TEN-035: a role can hold every permission of the allow-list at once", async () => {
+    const all = grantablePermissions.map(({ permission, scoped }) => ({ permission, scope: scoped ? "ALL" : null }));
+    assert.ok(all.some(({ permission }) => permission === "booking-pages.manage"));
+    const res = await create(owner, { name: "Everything", grants: all });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.deepEqual(res.body.data.grants.map(({ permission }) => permission).sort(), all.map(({ permission }) => permission).sort());
+    await admin.query("delete from custom_role_grants where role_id = $1", [res.body.data.roleId]);
+    await admin.query("delete from custom_roles where id = $1", [res.body.data.roleId]);
   });
 
   await t.test("listRoles shows the read-only built-in roles and the custom roles to every member", async () => {

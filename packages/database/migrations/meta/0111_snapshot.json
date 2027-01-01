@@ -21731,7 +21731,7 @@
         },
         "custom_role_grants_permission": {
           "name": "custom_role_grants_permission",
-          "value": "\"custom_role_grants\".\"permission\" ~ '^[a-z]+([.][a-z]+)+$'"
+          "value": "\"custom_role_grants\".\"permission\" ~ '^[a-z]+(-[a-z]+)*([.][a-z]+)+$'"
         }
       },
       "isRLSEnabled": false

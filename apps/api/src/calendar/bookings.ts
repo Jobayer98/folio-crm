@@ -161,7 +161,10 @@ export class Bookings implements OnModuleInit {
       const type = typeOf(page, input.typeId);
       if (!type) throw apiError(400, "INVALID_INPUT", "This kind of meeting is no longer offered.", { typeId: "Choose a meeting type." });
       const start = Date.parse(input.startsAt);
-      const calendars = await hostCalendars(tx, workspaceId, await hostsOf(tx, page), { from: start, to: start + 1 });
+      const hosts = await hostsOf(tx, page);
+      // BR-CAL-010: with nobody to take it no other time would do either, so the visitor is not sent to look for one.
+      if (hosts.length === 0) throw closed();
+      const calendars = await hostCalendars(tx, workspaceId, hosts, { from: start, to: start + 1 });
       return {
         answers: checkBookingAnswers(type.questions, input.answers, (await workspaceSettings(tx, workspaceId)).defaultPhoneRegion),
         free: [...calendars.values()].some((calendar) => isFreeAt(calendar, type, start, Date.now())),
@@ -278,6 +281,7 @@ export class Bookings implements OnModuleInit {
     const type = typeOf(page, input.typeId);
     if (!type || !page.active) throw closed();
     const hosts = await hostsOf(tx, page);
+    if (hosts.length === 0) throw closed();
     // First the visitor, so that one who books twice at once does not become two leads.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`calendar:booking-visitor:${workspaceId}:${input.email.toLowerCase()}`}, 0))`);
     await lockHosts(tx, hosts);

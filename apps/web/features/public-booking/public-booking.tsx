@@ -44,6 +44,7 @@ export function PublicBooking({ address, page }: { address: string; page: Public
   const [zone, setZone] = useOwnZone();
   const [typeId, setTypeId] = useState(page.meetingTypes.length === 1 ? (page.meetingTypes[0]?.id ?? null) : null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [lastPick, setLastPick] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [region, setRegion] = useState(page.phoneRegion ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -181,9 +182,11 @@ export function PublicBooking({ address, page }: { address: string; page: Public
             horizonDays={type.horizonDays}
             zone={zone}
             onZoneChange={setZone}
+            near={lastPick}
             onPick={(start) => {
               setFailure(null);
               setStartsAt(start);
+              setLastPick(start);
             }}
           />
         ) : (
@@ -192,7 +195,6 @@ export function PublicBooking({ address, page }: { address: string; page: Public
         {page.meetingTypes.length > 1 && (
           <div>
             <Button
-              variant="ghost"
               onClick={() => {
                 setFailure(null);
                 setTypeId(null);
@@ -215,9 +217,9 @@ export function PublicBooking({ address, page }: { address: string; page: Public
       }}
     >
       {header(type.name, `${type.durationMinutes} minutes`)}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control bg-info-tint px-4 py-3 text-sm text-ink">
+      <div className="flex items-center gap-4 rounded-control bg-info-tint px-4 py-3 text-sm text-ink">
         <CalendarClock className="size-4 shrink-0 text-info" aria-hidden="true" />
-        <span className="min-w-0 flex-1 basis-56 font-medium">{periodOf(startsAt, new Date(Date.parse(startsAt) + type.durationMinutes * MINUTE).toISOString(), zone ?? "UTC")}</span>
+        <span className="min-w-0 flex-1 font-medium">{periodOf(startsAt, new Date(Date.parse(startsAt) + type.durationMinutes * MINUTE).toISOString(), zone ?? "UTC")}</span>
         <Button
           size="sm"
           variant="ghost"
@@ -231,6 +233,7 @@ export function PublicBooking({ address, page }: { address: string; page: Public
           Change
         </Button>
       </div>
+      {type.questions.some(({ required }) => !required) && <p className="m-0 text-sm text-ink-muted">Fields marked * are required.</p>}
       <FormFields
         idPrefix={idPrefix}
         form={form}

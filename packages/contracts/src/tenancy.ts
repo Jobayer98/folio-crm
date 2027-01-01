@@ -363,7 +363,7 @@ const customRoleDescription = z
  */
 const grant = z
   .strictObject({
-    permission: z.string().regex(/^[a-z]+([.][a-z]+)+$/, "Choose a permission.").max(60),
+    permission: z.string().regex(/^[a-z]+(-[a-z]+)*([.][a-z]+)+$/, "Choose a permission.").max(60),
     scope: z.enum(grantScopes).nullable(),
   })
   .refine((g) => !isGrantable(g.permission) || isScopedPermission(g.permission) === (g.scope !== null), {

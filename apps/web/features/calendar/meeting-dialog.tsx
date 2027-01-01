@@ -39,6 +39,14 @@ export interface Colleague {
 }
 type Field = "title" | "date" | "start" | "end" | "timeZone" | "location" | "notes" | "attendees" | "target" | "reminder" | "inviteCustomer";
 type Errors = Partial<Record<Field, string>>;
+/** As the form lists them, for the first one to correct. */
+const fieldOrder: readonly Field[] = ["title", "date", "start", "end", "timeZone", "location", "target", "inviteCustomer", "attendees", "reminder", "notes"];
+/** After the messages are in the page and the form can be used again, so that a screen reader reads the field with its error. */
+const focusFirst = (errors: Errors) =>
+  requestAnimationFrame(() => {
+    const first = fieldOrder.find((field) => errors[field]);
+    if (first) document.getElementById(`meeting-${first}`)?.focus();
+  });
 interface LinkedRecord {
   type: MeetingTargetType;
   id: string;
@@ -157,12 +165,15 @@ export function MeetingDialog({
     if (attendees.length < 1 || attendees.length > maxAttendees) found.attendees = attendeesMessage;
     setErrors(found);
     if (Object.keys(found).length > 0 || !startsAt || !endsAt || !title.success || !location.success || !notes.success) {
-      const first = (["title", "date", "start", "end", "location", "target", "attendees", "notes"] as const).find((field) => found[field]);
-      if (first) document.getElementById(`meeting-${first}`)?.focus();
+      focusFirst(found);
       return;
     }
     const attendeeMembershipIds = attendees.map((one) => one.id);
-    const onError = (error: unknown) => setErrors(serverErrors(error));
+    const onError = (error: unknown) => {
+      const refused = serverErrors(error);
+      setErrors(refused);
+      focusFirst(refused);
+    };
     if (!meeting) {
       const body: CreateMeetingBody = {
         title: title.data, startsAt, endsAt, timeZone: fields.timeZone, attendeeMembershipIds, reminderMinutes: Number(fields.reminder) as Meeting["reminderMinutes"],
@@ -195,7 +206,7 @@ export function MeetingDialog({
   const addable = colleagues.filter((one) => !attendees.some((chosen) => chosen.id === one.id));
   return (
     <Dialog open onOpenChange={(next) => !next && !save.isPending && onClose()}>
-      <DialogContent title={meeting ? "Edit meeting" : "New meeting"} unsaved={dirty} className="w-[min(36rem,calc(100vw-2rem))]">
+      <DialogContent title={meeting ? "Edit meeting" : "New meeting"} description="Fields marked * are required." unsaved={dirty} className="w-[min(36rem,calc(100vw-2rem))]">
         <form noValidate className="grid gap-5" onSubmit={submit}>
           {failure && <ErrorState tone={failure.stale ? "warning" : "danger"} message={failure.message} requestId={failure.requestId} />}
           <fieldset disabled={save.isPending} className="m-0 grid min-w-0 gap-4 border-0 p-0">

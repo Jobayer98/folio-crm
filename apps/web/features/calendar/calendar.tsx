@@ -2,7 +2,7 @@
 import { meetingTargetTypes, type MeetingTargetType } from "@folio/contracts/calendar";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { HiddenPage } from "../../components/shared/hidden-page";
@@ -21,6 +21,7 @@ import { BookingPages } from "./booking-pages";
 import { CalendarGrid, type CalendarData } from "./calendar-grid";
 import { CalendarSkeleton, CalendarToolbarSkeleton } from "./calendar-skeleton";
 import { ConnectedCalendars } from "./connected-calendars";
+import { rescueFocus } from "./focus";
 import { calendarPage, meetingFailure, targetPath } from "./labels";
 import { MeetingDetails, OutcomeButtons } from "./meeting-details";
 import { MeetingDialog, type Colleague } from "./meeting-dialog";
@@ -77,6 +78,15 @@ export function Calendar() {
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
 
+  // A meeting goes from its details to editing or canceling and back; the focus then returns to where all that began.
+  const began = useRef<HTMLElement | null>(null);
+  const inDialog = creating || Boolean(editing || canceling || openId);
+  const wasInDialog = useRef(inDialog);
+  useEffect(() => {
+    if (wasInDialog.current && !inDialog) rescueFocus(began.current, "calendar-tab-calendar");
+    wasInDialog.current = inDialog;
+  }, [inDialog]);
+
   // Takes only the provider's answer out of the address, so the tab stays.
   const returned = useCallback(() => {
     const next = new URLSearchParams(window.location.search);
@@ -95,6 +105,10 @@ export function Calendar() {
     }
     const text = next.toString();
     setUrl(text ? `${pathname}?${text}` : pathname, mode);
+  };
+  const openMeeting = (id: string) => {
+    began.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    go({ meeting: id });
   };
   const goDay = (next: string, nextView: CalendarView = view) => go({ date: next === today ? null : next, view: nextView === "week" ? null : nextView });
 
@@ -116,11 +130,14 @@ export function Calendar() {
   const refresh = [settings, list].find((query) => failureScope(query) === "refresh");
   const data: CalendarData | null =
     list.data && zone
-      ? { meetings: list.data.data, busy: list.data.busy, toWall: (iso) => toZonedInput(new Date(iso), zone), nameOf: (id) => (id === me?.membershipId ? "you" : colleagues.find((one) => one.id === id)?.name) }
+      ? { meetings: list.data.data, busy: list.data.busy, toWall: (iso) => toZonedInput(new Date(iso), zone), nameOf: (id) => (id === me?.membershipId ? (asked.kind === "me" ? undefined : "you") : colleagues.find((one) => one.id === id)?.name) }
       : null;
   const empty = data && data.meetings.length === 0 && data.busy.length === 0;
   const newMeeting = (
-    <Button variant="primary" disabled={!myself} onClick={() => setCreating(true)}>
+    <Button variant="primary" disabled={!myself} onClick={(event) => {
+        began.current = event.currentTarget;
+        setCreating(true);
+      }}>
       <Plus aria-hidden="true" />
       New meeting
     </Button>
@@ -149,7 +166,10 @@ export function Calendar() {
         </div>
       ) : tab === "booking" ? (
         <div role="tabpanel" id="calendar-panel-booking" aria-labelledby="calendar-tab-booking">
-          <BookingPages workspaceId={workspaceId} onSaved={setToast} onOpenHours={() => go({ tab: "hours" })} />
+          <BookingPages workspaceId={workspaceId} onSaved={setToast} onOpenHours={() => {
+              go({ tab: "hours" });
+              document.getElementById("calendar-tab-hours")?.focus();
+            }} />
         </div>
       ) : (
         <div role="tabpanel" id="calendar-panel-calendar" aria-labelledby="calendar-tab-calendar" className="grid min-w-0 gap-6">
@@ -198,7 +218,7 @@ export function Calendar() {
           )}
 
           {!blocking && refresh && <RefreshFailure requestId={failureReference(refresh.error)} onRetry={() => void refresh.refetch()} />}
-          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="grid min-w-0 items-start gap-6 xl:has-[>section]:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="grid min-w-0 gap-4">
               {blocking ? (
                 <ErrorState message={failureMessage(blocking.error)} requestId={failureReference(blocking.error)} onRetry={() => void blocking.refetch()} />
@@ -219,11 +239,11 @@ export function Calendar() {
               ) : (
                 <>
                   {list.data?.truncated && <ErrorState tone="warning" message="This view has more than 1,000 meetings, and the later ones are missing. Choose a shorter time or fewer people." />}
-                  <CalendarGrid view={view} day={day} today={today} nowWall={nowWall} data={data} onOpen={(id) => go({ meeting: id })} onDay={(one) => goDay(one, "day")} />
+                  <CalendarGrid view={view} day={day} today={today} nowWall={nowWall} data={data} onOpen={openMeeting} onDay={(one) => goDay(one, "day")} />
                 </>
               )}
             </div>
-            {canWrite && zone && today && <NeedsOutcome workspaceId={workspaceId} zone={zone} today={today} now={now} onOpen={(id) => go({ meeting: id })} onSaved={setToast} />}
+            {canWrite && zone && today && <NeedsOutcome workspaceId={workspaceId} zone={zone} today={today} now={now} onOpen={openMeeting} onSaved={setToast} />}
           </div>
         </div>
       )}
@@ -327,10 +347,29 @@ function NeedsOutcome({ workspaceId, zone, today, now, onOpen, onSaved }: { work
   const list = useMeetings(workspaceId, range, true);
   const waiting = (list.data?.data ?? []).filter((meeting) => meeting.status === "SCHEDULED" && Date.parse(meeting.endsAt) <= now.getTime()).reverse();
   const failed = failureScope(list) === "load";
-  if (waiting.length === 0 && !failed) return null;
+  // A meeting leaves the list with the button that was pressed; the focus goes on to what is left.
+  const focused = useRef(false);
+  const count = useRef(waiting.length);
+  useEffect(() => {
+    if (waiting.length < count.current && focused.current) rescueFocus("needs-outcome", "calendar-tab-calendar");
+    count.current = waiting.length;
+  }, [waiting.length]);
+  // A refused meeting leaves the list with its own message, so the list says why it is gone.
+  const [refused, setRefused] = useState<string | null>(null);
+  if (waiting.length === 0 && !failed && !refused) return null;
   return (
-    <section aria-labelledby="needs-outcome" className={card}>
-      <h2 id="needs-outcome" className="m-0 border-b border-border-subtle px-4 py-3 text-sm font-semibold text-ink">
+    <section
+      aria-labelledby="needs-outcome"
+      className={card}
+      onFocus={() => {
+        focused.current = true;
+      }}
+      onBlur={(event) => {
+        // Nothing takes over from a button that is disabled or gone.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) focused.current = false;
+      }}
+    >
+      <h2 id="needs-outcome" tabIndex={-1} className="m-0 border-b border-border-subtle px-4 py-3 text-sm font-semibold text-ink">
         Needs an outcome
       </h2>
       {failed ? (
@@ -339,6 +378,11 @@ function NeedsOutcome({ workspaceId, zone, today, now, onOpen, onSaved }: { work
         </div>
       ) : (
         <ul className="m-0 grid list-none p-0">
+          {refused && (
+            <li className="p-4">
+              <ErrorState tone="warning" message={refused} />
+            </li>
+          )}
           {waiting.slice(0, OUTCOMES_LISTED).map((meeting) => (
             <li key={meeting.id} className="grid gap-2 border-t border-border-subtle px-4 py-3 first:border-t-0">
               <div className="grid min-w-0 gap-0.5 text-sm">
@@ -350,7 +394,16 @@ function NeedsOutcome({ workspaceId, zone, today, now, onOpen, onSaved }: { work
                   {meeting.targetName && `, ${meeting.targetName}`}
                 </span>
               </div>
-              <OutcomeButtons workspaceId={workspaceId} meeting={meeting} small onSaved={onSaved} />
+              <OutcomeButtons
+                workspaceId={workspaceId}
+                meeting={meeting}
+                small
+                onSaved={(message) => {
+                  setRefused(null);
+                  onSaved(message);
+                }}
+                onClosed={() => setRefused(`"${meeting.title}" was already completed, missed or canceled.`)}
+              />
             </li>
           ))}
           {waiting.length > OUTCOMES_LISTED && <li className="border-t border-border-subtle px-4 py-3 text-xs text-ink-muted">{waiting.length - OUTCOMES_LISTED} more after these</li>}
