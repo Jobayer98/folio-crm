@@ -65,7 +65,8 @@ test("TC-TEN-006 erase and cancel a workspace in Chromium", async (t) => {
     await page.goto(`${web.origin}/w/${ws.id}/settings`);
     await page.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Erase workspace" }).click();
     await page.getByRole("heading", { name: "Erase Northwind Studio" }).waitFor();
-    assert.equal(await page.title(), "Erase workspace · Folio CRM");
+    // With the page's timers slowed down, the title comes one drawing step after the heading.
+    await page.waitForFunction(() => document.title === "Erase workspace · Folio CRM");
     const submit = page.getByRole("button", { name: "Erase workspace" });
     assert.equal(await submit.isDisabled(), true, "off until the name matches");
     await page.getByLabel("Type the workspace name to confirm").fill("northwind studio");

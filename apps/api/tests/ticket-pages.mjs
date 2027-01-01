@@ -105,6 +105,8 @@ export async function ticketPages({ base, ws, cleanup }, name = "tickets") {
     }
     await page.keyboard.press("Enter");
     await page.getByRole("listbox").waitFor({ state: "detached" });
+    // The list gives the focus back a moment after it is gone; a key pressed before that would be lost.
+    assert.ok(await hasFocus(trigger), "the focus is back at the field");
   };
   /** Chooses in a field with a search by keyboard alone. */
   const search = async (page, scope, label, text) => {

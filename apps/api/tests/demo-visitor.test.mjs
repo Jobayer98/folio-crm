@@ -135,7 +135,7 @@ test("TC-IDN-014 the demo account: one click in, nothing to change", async (t) =
   await t.test("AC-IDN-022 every documented change is refused, whatever the route", async () => {
     const before = await count("select count(*) from audit_logs");
     const { paths } = JSON.parse(readFileSync(new URL("../../../docs/openapi/generated/openapi.json", import.meta.url), "utf8"));
-    const reads = new Set(["leads", "contacts", "companies", "deals"].map((kind) => `${ws}/${kind}/query`).concat(`${ws}/search`));
+    const reads = new Set(["leads", "contacts", "companies", "deals"].map((kind) => `${ws}/${kind}/query`).concat(`${ws}/search`, `${ws}/segments/count`));
     // These take no session: signing in, web forms and shared quotes, and joining with a new account. The platform
     // admin's API is another server with sessions of its own.
     const open = (path) => /^(\/api\/v1\/(auth|operator)|\/public)\//.test(path) || path === "/api/v1/invitations/preview" || path === "/api/v1/invitations/join";
