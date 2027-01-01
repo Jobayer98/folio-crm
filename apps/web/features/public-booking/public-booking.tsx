@@ -44,6 +44,7 @@ export function PublicBooking({ address, page }: { address: string; page: Public
   const [zone, setZone] = useOwnZone();
   const [typeId, setTypeId] = useState(page.meetingTypes.length === 1 ? (page.meetingTypes[0]?.id ?? null) : null);
   const [startsAt, setStartsAt] = useState<string | null>(null);
+  const [lastPick, setLastPick] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [region, setRegion] = useState(page.phoneRegion ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -181,9 +182,11 @@ export function PublicBooking({ address, page }: { address: string; page: Public
             horizonDays={type.horizonDays}
             zone={zone}
             onZoneChange={setZone}
+            near={lastPick}
             onPick={(start) => {
               setFailure(null);
               setStartsAt(start);
+              setLastPick(start);
             }}
           />
         ) : (
@@ -231,6 +234,7 @@ export function PublicBooking({ address, page }: { address: string; page: Public
           Change
         </Button>
       </div>
+      {type.questions.some(({ required }) => !required) && <p className="m-0 text-sm text-ink-muted">Fields marked * are required.</p>}
       <FormFields
         idPrefix={idPrefix}
         form={form}

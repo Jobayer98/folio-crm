@@ -45,6 +45,7 @@ export function ManageBooking({ token, booking }: { token: string; booking: Book
       setFailure(bookingFailureText(error));
       if (error instanceof BookingFailure && error.code === "SLOT_TAKEN") {
         setPicked(null);
+        heading.current?.focus();
         setRound((count) => count + 1);
       }
     } finally {
@@ -109,7 +110,13 @@ export function ManageBooking({ token, booking }: { token: string; booking: Book
               <Button variant="primary" pending={pending} pendingLabel="Moving…" onClick={() => void move()}>
                 Move the meeting
               </Button>
-              <Button disabled={pending} onClick={() => setPicked(null)}>
+              <Button
+                disabled={pending}
+                onClick={() => {
+                  setPicked(null);
+                  heading.current?.focus();
+                }}
+              >
                 Choose another time
               </Button>
             </div>

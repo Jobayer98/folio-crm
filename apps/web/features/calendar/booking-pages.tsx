@@ -181,9 +181,12 @@ function BookingPageForm({ workspaceId, owner, onClose, onSaved }: { workspaceId
 
   return (
     <form id="booking-page-form" noValidate className="grid max-w-record min-w-0 gap-6" onSubmit={submit}>
-      <h2 ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold text-ink outline-none">
-        {page ? "Edit" : "New"} booking page{teamId ? `: ${owner.name}` : ""}
-      </h2>
+      <div className="grid gap-1">
+        <h2 ref={heading} tabIndex={-1} className="m-0 text-lg font-semibold text-ink outline-none">
+          {page ? "Edit" : "New"} booking page{teamId ? `: ${owner.name}` : ""}
+        </h2>
+        <p className="m-0 text-sm text-ink-muted">Fields marked * are required.</p>
+      </div>
       <fieldset disabled={save.isPending} className="m-0 grid min-w-0 gap-6 border-0 p-0">
         <div className={`${card} grid gap-5 px-5 py-5`}>
           <div className="flex items-start gap-3">
@@ -230,7 +233,12 @@ function BookingPageForm({ workspaceId, owner, onClose, onSaved }: { workspaceId
           />
         ))}
         <div>
-          <Button id="booking-add-type" aria-disabled={draft.types.length >= bookingLimits.types} onClick={() => draft.types.length < bookingLimits.types && setDraft((current) => ({ ...current, types: [...current.types, newType()] }))}>
+          <Button id="booking-add-type" aria-disabled={draft.types.length >= bookingLimits.types} onClick={() => {
+            if (draft.types.length >= bookingLimits.types) return;
+            const added = newType();
+            setDraft((current) => ({ ...current, types: [...current.types, added] }));
+            requestAnimationFrame(() => document.getElementById(`booking-type-${added.key}-name`)?.focus());
+          }}>
             <Plus aria-hidden="true" />
             Add a meeting type
           </Button>

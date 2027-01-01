@@ -1,5 +1,6 @@
 "use client";
 import { Check, Lock, UserX, X } from "lucide-react";
+import type { CSSProperties } from "react";
 import { clock12 } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import type { BusyTime, Meeting } from "./api";
@@ -13,6 +14,8 @@ const HOUR = 3.5;
 /** A meeting, or a time at which someone is busy with one the reader may not see, on one day of the calendar. */
 interface Entry extends Stretch {
   key: string;
+  /** It began on an earlier day, so that day shows when it ends. */
+  continued: boolean;
   /** When it starts on the clock shown, `YYYY-MM-DDTHH:mm`. */
   startWall: string;
   endWall: string;
@@ -32,15 +35,17 @@ function entriesOn(day: string, { meetings, busy, toWall, nameOf }: CalendarData
   const add = (key: string, startsAt: string, endsAt: string, meeting: Meeting | null, busyName: string) => {
     const [startWall, endWall] = [toWall(startsAt), toWall(endsAt)];
     const stretch = stretchOn(day, startWall, endWall);
-    if (stretch) entries.push({ key, startWall, endWall, meeting, busyName, ...stretch });
+    if (stretch) entries.push({ key, continued: startWall.slice(0, 10) < day, startWall, endWall, meeting, busyName, ...stretch });
   };
   for (const meeting of meetings) add(meeting.id, meeting.startsAt, meeting.endsAt, meeting, "");
   // Two hidden meetings of one member can take the same time.
   for (const [place, time] of busy.entries()) add(`${time.membershipId}-${time.startsAt}-${time.endsAt}-${place}`, time.startsAt, time.endsAt, null, nameOf(time.membershipId) ?? "");
-  return entries.sort((a, b) => a.startWall.localeCompare(b.startWall) || a.key.localeCompare(b.key));
+  return entries.sort((a, b) => a.start - b.start || a.startWall.localeCompare(b.startWall) || a.key.localeCompare(b.key));
 }
 
 const clockOf = (wall: string) => clock12(wall.slice(11));
+/** When it is on the day shown, in a few words. */
+const startOf = (entry: Entry) => (entry.continued ? `Until ${clockOf(entry.endWall)}` : clockOf(entry.startWall));
 const span = (entry: Entry) => `${clockOf(entry.startWall)} to ${clockOf(entry.endWall)}`;
 /** Who or what a meeting is with, in a few words. */
 const withWhom = (meeting: Meeting) => meeting.targetName ?? meeting.customer?.name ?? meeting.customer?.email ?? (meeting.attendees.length > 1 ? meeting.attendees.map((one) => one.name).join(", ") : "");
@@ -52,6 +57,9 @@ const tone: Record<Meeting["status"], string> = {
   CANCELED: "border-dashed border-border bg-surface text-ink-muted hover:border-ink-muted",
 };
 const statusIcon = { SCHEDULED: null, COMPLETED: Check, NO_SHOW: UserX, CANCELED: X } as const;
+/** A line of text in a block, in rem, and what its border and padding take. */
+const LINE = 1.125;
+const BLOCK_EDGE = 0.5;
 const hatched = { background: "repeating-linear-gradient(45deg, var(--surface-muted) 0 6px, var(--surface) 6px 12px)" };
 
 function Title({ meeting }: { meeting: Meeting }) {
@@ -132,9 +140,12 @@ function TimeGrid({ view, day, today, nowWall, data, onOpen, onDay }: ViewProps)
               ))}
               <ul className="m-0 list-none p-0">
                 {lanes(entries).map((entry) => {
+                  const height = (Math.max(entry.end - entry.start, minBlockMinutes) / 60) * HOUR;
+                  // Only whole lines are shown, and the time keeps its own as long as there are two.
+                  const room = Math.max(1, Math.floor((height - BLOCK_EDGE) / LINE));
                   const place = {
                     top: top(entry.start),
-                    height: `calc(${(Math.max(entry.end - entry.start, minBlockMinutes) / 60) * HOUR}rem - 2px)`,
+                    height: `calc(${height}rem - 2px)`,
                     left: `calc(${(entry.lane / entry.lanes) * 100}% + 2px)`,
                     width: `calc(${100 / entry.lanes}% - 4px)`,
                   };
@@ -158,11 +169,13 @@ function TimeGrid({ view, day, today, nowWall, data, onOpen, onDay }: ViewProps)
                           tone[meeting.status],
                         )}
                       >
-                        <span className="block [overflow-wrap:anywhere]">
+                        <span className="line-clamp-(--lines) [overflow-wrap:anywhere]" style={{ "--lines": Math.max(1, room - 1) } as CSSProperties}>
                           <Title meeting={meeting} />
                         </span>
-                        <span className="block text-ink-muted">{span(entry)}</span>
-                        {withWhom(meeting) && <span className="block text-ink-muted [overflow-wrap:anywhere]">{withWhom(meeting)}</span>}
+                        <span className={cn("block truncate text-ink-muted", room < 2 && "sr-only")}>
+                          {view === "day" && !entry.continued ? span(entry) : startOf(entry)}
+                        </span>
+                        {withWhom(meeting) && <span className={cn("block truncate text-ink-muted", room < 4 && "sr-only")}>{withWhom(meeting)}</span>}
                       </button>
                     </li>
                   );
@@ -226,12 +239,12 @@ function Month({ day, today, data, onOpen, onDay }: ViewProps) {
                         onClick={() => onOpen(entry.meeting?.id ?? "")}
                         className={cn("block w-full cursor-pointer truncate rounded-inline border px-1.5 py-0.5 text-left font-sans text-xs", tone[entry.meeting.status])}
                       >
-                        <span className="text-ink-muted tabular-nums">{clockOf(entry.startWall)} </span>
+                        <span className="text-ink-muted tabular-nums">{startOf(entry)} </span>
                         <Title meeting={entry.meeting} />
                       </button>
                     ) : (
                       <span className="block truncate rounded-inline border border-dashed border-border px-1.5 py-0.5 text-xs text-ink-muted" style={hatched}>
-                        {clockOf(entry.startWall)} Busy{entry.busyName && `, ${entry.busyName}`}
+                        {startOf(entry)} Busy{entry.busyName && `, ${entry.busyName}`}
                       </span>
                     )}
                   </li>
@@ -269,8 +282,11 @@ function Agenda({ view, day, today, data, onOpen }: ViewProps) {
               const row = "grid w-full grid-cols-[5rem_minmax(0,1fr)] gap-3 px-4 py-3 text-left font-sans text-sm";
               const time = (
                 <span className="text-ink-muted tabular-nums">
-                  {clockOf(entry.startWall)}
-                  <span className="block text-xs">to {clockOf(entry.endWall)}</span>
+                  {entry.continued ? "Until" : clockOf(entry.startWall)}
+                  <span className={cn("block", !entry.continued && "text-xs")}>
+                    {!entry.continued && "to "}
+                    {clockOf(entry.endWall)}
+                  </span>
                 </span>
               );
               return (

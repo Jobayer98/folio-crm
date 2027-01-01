@@ -2,6 +2,8 @@ import type { MeetingStatus, MeetingTargetType } from "@folio/contracts/calendar
 import { ApiFailure, failureMessage, failureReference } from "../tenancy/public";
 import type { CalendarView } from "./range";
 
+export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
 export const calendarPage = {
   title: "Calendar",
   description: "Meetings with customers, and how they went.",

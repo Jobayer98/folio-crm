@@ -13,6 +13,7 @@ import { ReturnBanner, useStartConnect } from "../integrations/public";
 import { failureMessage, failureReference, failureScope } from "../tenancy/public";
 import { calendarApi, type CalendarConnection, type CalendarProvider } from "./api";
 import { ConnectedCalendarsSkeleton } from "./calendar-skeleton";
+import { rescueFocus } from "./focus";
 import { linkState } from "./link-state";
 import { useCalendarConnections, useDisconnectCalendar } from "./queries";
 
@@ -151,7 +152,10 @@ function LinkedCalendar({ workspaceId, calendar, zone, canWrite, onDone }: { wor
         pending={disconnect.isPending}
         error={disconnect.error ? { message: failureMessage(disconnect.error), requestId: failureReference(disconnect.error) } : null}
         returnFocusTo={trigger}
-        onConfirm={() => disconnect.mutate(calendar, { onSuccess: () => onDone(`${calendar.address} was disconnected.`) })}
+        onConfirm={() => disconnect.mutate(calendar, { onSuccess: () => {
+          onDone(`${calendar.address} was disconnected.`);
+          rescueFocus("calendar-tab-connected");
+        } })}
       />
     </li>
   );

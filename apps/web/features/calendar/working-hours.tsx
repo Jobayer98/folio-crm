@@ -12,9 +12,8 @@ import { Switch } from "../../components/ui/switch";
 import { failureMessage, failureReference, failureScope, timeZones } from "../tenancy/public";
 import type { Availability } from "./api";
 import { WorkingHoursSkeleton } from "./calendar-skeleton";
+import { weekdays } from "./labels";
 import { useSaveWorkingHours, useWorkingHours } from "./queries";
-
-const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 interface Row {
   key: number;
@@ -81,6 +80,8 @@ function HoursForm({ workspaceId, saved, canWrite, onSaved }: { workspaceId: str
     setRows(next);
     setProblem(null);
   };
+  /** After the rows were drawn: the button that was pressed may be gone, or now belongs to another row. */
+  const focusRow = (key: number | undefined) => key !== undefined && requestAnimationFrame(() => document.getElementById(`hours-${key}-start`)?.focus());
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const result = read(rows);
@@ -164,12 +165,19 @@ function HoursForm({ workspaceId, saved, canWrite, onSaved }: { workspaceId: str
                       </span>
                     ))}
                     {day.length > 1 && (
-                      <Button variant="ghost" size="icon" aria-label={`Remove time ${index + 1} of ${name}`} onClick={() => change((current) => current.filter((other) => other.key !== one.key))}>
+                      <Button variant="ghost" size="icon" aria-label={`Remove time ${index + 1} of ${name}`} onClick={() => {
+                        change((current) => current.filter((other) => other.key !== one.key));
+                        focusRow((day[index + 1] ?? day[index - 1])?.key);
+                      }}>
                         <X aria-hidden="true" />
                       </Button>
                     )}
                     {index === day.length - 1 && day.length < maxHoursPerDay && (
-                      <Button variant="ghost" size="icon" aria-label={`Add a time on ${name}`} onClick={() => change((current) => [...current, row(weekday, "", "")])}>
+                      <Button variant="ghost" size="icon" aria-label={`Add a time on ${name}`} onClick={() => {
+                        const added = row(weekday, "", "");
+                        change((current) => [...current, added]);
+                        focusRow(added.key);
+                      }}>
                         <Plus aria-hidden="true" />
                       </Button>
                     )}

@@ -1,6 +1,6 @@
 "use client";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { Button } from "../../components/ui/button";
@@ -13,23 +13,26 @@ const DAY = 24 * 60 * 60 * 1000;
 const monthName = (month: string) => new Intl.DateTimeFormat("en-US", { month: "long" }).format(dateOfDay(month));
 
 /** Free times by day, in the visitor's zone, which they can change: they may book for where they will be. */
-export function SlotPicker({ load, horizonDays, zone, onZoneChange, onPick, disabled = false }: {
+export function SlotPicker({ load, horizonDays, zone, onZoneChange, onPick, near = null, disabled = false }: {
   /** The free times from an instant on. A new function asks again. */
   load: (from: string, signal: AbortSignal) => Promise<SlotList>;
   horizonDays: number;
   zone: string;
   onZoneChange: (zone: string) => void;
   onPick: (startsAt: string) => void;
+  /** A time chosen before: the picker opens on its day, so that a second choice starts where the first one was. */
+  near?: string | null;
   disabled?: boolean;
 }) {
   const [now] = useState(() => Date.now());
   const today = dayOf(new Date(now).toISOString(), zone);
   const lastMonth = dayOf(new Date(now + horizonDays * DAY).toISOString(), zone).slice(0, 7);
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [month, setMonth] = useState((near ? dayOf(near, zone) : today).slice(0, 7));
+  const [chosen, setChosen] = useState<string | null>(near && dayOf(near, zone));
   const [answer, setAnswer] = useState<{ asked: string; slots: string[] } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const region = useRef<HTMLElement>(null);
   const asked = `${month}|${zone}|${attempt}`;
 
   useEffect(() => {
@@ -66,10 +69,14 @@ export function SlotPicker({ load, horizonDays, zone, onZoneChange, onPick, disa
         onSelect={(next) => next && setChosen(dayOfDate(next))}
         disabled={(date) => disabled || !days.has(dayOfDate(date))}
       />
-      <section aria-label="Free times" aria-busy={!slots && !failure} className="grid min-w-0 content-start gap-4">
+      <section ref={region} tabIndex={-1} aria-label="Free times" aria-busy={!slots && !failure} className="grid min-w-0 content-start gap-4 outline-none">
         <ZoneSelect zone={zone} onChange={onZoneChange} disabled={disabled} />
         {failure ? (
-          <ErrorState message={failure} onRetry={() => setAttempt((count) => count + 1)} />
+          <ErrorState message={failure} onRetry={() => {
+              // The button goes with the message; the times come in its place.
+              region.current?.focus();
+              setAttempt((count) => count + 1);
+            }} />
         ) : !slots ? (
           <>
             <LoadingStatus label="Loading free times" />
@@ -89,6 +96,7 @@ export function SlotPicker({ load, horizonDays, zone, onZoneChange, onPick, disa
               <Button
                 size="sm"
                 onClick={() => {
+                  region.current?.focus();
                   const next = dateOfDay(month);
                   setMonth(dayOfDate(new Date(next.getFullYear(), next.getMonth() + 1, 1)).slice(0, 7));
                 }}

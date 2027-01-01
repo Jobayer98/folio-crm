@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ErrorState } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { TextSkeleton, shortWidthAt, times } from "../../components/shared/skeletons";
@@ -8,7 +8,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { formatDueFull } from "../engagement/public";
-import { failureScope } from "../tenancy/public";
+import { ApiFailure, failureScope } from "../tenancy/public";
 import { calendarApi, type Meeting, type Outcome } from "./api";
 import { meetingFailure, reminderLabel, statusLabel, statusTone, targetNoun, targetPath } from "./labels";
 import { useMeeting, useMeetingCommand } from "./queries";
@@ -17,8 +17,25 @@ import { webAddress } from "./web-address";
 const outcomeSaid: Record<Outcome, string> = { COMPLETED: "Meeting marked as completed.", NO_SHOW: "Meeting marked as a no-show.", CANCELED: "Meeting canceled." };
 
 /** Completed and no-show, for a meeting that is over. Used in the details and in the list of meetings that wait for it. */
-export function OutcomeButtons({ workspaceId, meeting, small, onSaved }: { workspaceId: string; meeting: Meeting; small?: boolean; onSaved: (message: string) => void }) {
-  const command = useMeetingCommand(workspaceId, (outcome: Outcome) => calendarApi.setOutcome(workspaceId, meeting, outcome));
+export function OutcomeButtons({ workspaceId, meeting, small, onSaved, onClosed }: {
+  workspaceId: string;
+  meeting: Meeting;
+  small?: boolean;
+  onSaved: (message: string) => void;
+  /** The meeting was closed elsewhere first: these buttons go, and with them what they could say. */
+  onClosed: () => void;
+}) {
+  // Told from here: the meetings are read again before the command ends, and these buttons may be gone by then.
+  const command = useMeetingCommand(workspaceId, async (outcome: Outcome) => {
+    try {
+      const saved = await calendarApi.setOutcome(workspaceId, meeting, outcome);
+      onSaved(outcomeSaid[outcome]);
+      return saved;
+    } catch (error) {
+      if (error instanceof ApiFailure && error.code === "INVALID_TRANSITION") onClosed();
+      throw error;
+    }
+  });
   const failure = command.error && meetingFailure(command.error);
   const button = (outcome: Outcome, label: string, variant: "primary" | "secondary") => (
     <Button
@@ -28,7 +45,7 @@ export function OutcomeButtons({ workspaceId, meeting, small, onSaved }: { works
       pending={command.isPending && command.variables === outcome}
       pendingLabel="Saving…"
       aria-label={small ? `${label}: ${meeting.title}` : undefined}
-      onClick={() => command.mutate(outcome, { onSuccess: () => onSaved(outcomeSaid[outcome]) })}
+      onClick={() => command.mutate(outcome)}
     >
       {label}
     </Button>
@@ -81,10 +98,15 @@ export function MeetingDetails({
   const failure = failed ? meetingFailure(query.error) : null;
   const link = meeting?.location ? webAddress(meeting.location) : null;
   const open = canWrite && meeting?.status === "SCHEDULED";
+  const [closedByOther, setClosedByOther] = useState(false);
   const over = Boolean(meeting && Date.parse(meeting.endsAt) <= now.getTime());
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent title={meeting?.title ?? "Meeting"} className="w-[min(32rem,calc(100vw-2rem))]">
+      <DialogContent title={meeting?.title ?? "Meeting"} className="w-[min(32rem,calc(100vw-2rem))]"
+        // Editing and canceling take over from here, and giving the focus back would take it from them. The calendar
+        // does it once all of them are closed.
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
         {failure ? (
           <ErrorState message={failure.message} requestId={failure.requestId} onRetry={() => void query.refetch()} />
         ) : !meeting ? (
@@ -99,6 +121,7 @@ export function MeetingDetails({
           </div>
         ) : (
           <>
+            {closedByOther && meeting.status !== "SCHEDULED" && <ErrorState tone="warning" message="This meeting was already completed, missed or canceled. The latest version is shown." />}
             <dl className="m-0 grid gap-4">
               <Fact label="Status">
                 <Badge tone={statusTone[meeting.status]}>{statusLabel[meeting.status]}</Badge>
@@ -157,7 +180,7 @@ export function MeetingDetails({
                   How did it go?
                 </h3>
                 {meeting.target && <p className="m-0 text-sm text-ink-muted">A completed meeting is logged on the {targetNoun[meeting.target.type].toLowerCase()}.</p>}
-                <OutcomeButtons workspaceId={workspaceId} meeting={meeting} onSaved={onSaved} />
+                <OutcomeButtons workspaceId={workspaceId} meeting={meeting} onSaved={onSaved} onClosed={() => setClosedByOther(true)} />
               </section>
             )}
             {open && (
