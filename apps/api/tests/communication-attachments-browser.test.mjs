@@ -221,7 +221,7 @@ test("TC-COM-009 files of emails in Chromium", async (t) => {
     await form.getByRole("alert").filter({ hasText: "Remove the files that can’t be sent." }).waitFor();
     await form.getByRole("button", { name: "Remove infected.txt" }).press("Enter");
     assert.ok(await hasFocus(form.getByRole("button", { name: "Attach files" })), "focus is not lost with the row");
-    assert.equal(await form.getByRole("alert").count(), 0);
+    await form.getByRole("alert").waitFor({ state: "detached" });
 
     await page.route("**/email-attachments", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAVAILABLE", message: "x", requestId: "req-up-1" } }) }), { times: 1 });
     await choose(page, form, file("Again.pdf"));

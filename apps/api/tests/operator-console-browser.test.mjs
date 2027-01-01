@@ -389,7 +389,9 @@ test("TC-OPS-019 the platform admin's shell, table and account", async (t) => {
     await page.reload();
     assert.equal(await page.getByRole("switch", { name: "Weekly summary" }).isChecked(), true);
 
-    // A session ended elsewhere sends the person to sign in again, back to where they were.
+    // A session ended elsewhere sends the person to sign in again, back to where they were. The open page
+    // is left first: it asks by itself too, and would go to sign in while the next one opens.
+    await page.goto("about:blank");
     await admin.query("update operator_sessions set revoked_at = now() where operator_id = $1", [sam.id]);
     await go(page, "/audit?result=DENIED");
     await page.waitForURL(/\/session-expired\?next=|\/login\?next=/);
