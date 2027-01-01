@@ -37,6 +37,12 @@ export function ConnectedCalendars({ workspaceId, zone, canWrite, justConnected,
   }, [justConnected, onDone, onReturned]);
 
   const linked = query.data?.data ?? [];
+  // The button that was pressed goes with its calendar, whichever of the list and the answer comes first.
+  const [removed, setRemoved] = useState<string | null>(null);
+  const gone = removed !== null && !linked.some(({ id }) => id === removed);
+  useEffect(() => {
+    if (gone) rescueFocus("calendar-tab-connected");
+  }, [gone]);
   const providers = query.data?.providers ?? [];
   return (
     <div className="grid min-w-0 max-w-work gap-6">
@@ -78,7 +84,7 @@ export function ConnectedCalendars({ workspaceId, zone, canWrite, justConnected,
               </div>
               <ul className={`${card} m-0 grid min-w-0 list-none p-0`}>
                 {linked.map((one) => (
-                  <LinkedCalendar key={one.id} workspaceId={workspaceId} calendar={one} zone={zone} canWrite={canWrite} onDone={onDone} />
+                  <LinkedCalendar key={one.id} workspaceId={workspaceId} calendar={one} zone={zone} canWrite={canWrite} onDone={onDone} onRemoved={() => setRemoved(one.id)} />
                 ))}
               </ul>
             </section>
@@ -90,7 +96,7 @@ export function ConnectedCalendars({ workspaceId, zone, canWrite, justConnected,
             </h2>
             <ul className="m-0 grid list-disc gap-1 pl-5 text-sm text-ink-muted">
               <li>Folio adds your meetings to your calendar with their title, time, place and a link back. Notes and customers stay in Folio.</li>
-              <li>From your calendar Folio keeps only when you are busy in the next 60 days, never what the events are about.</li>
+              <li>From your calendar Folio keeps only when you are busy in the next 91 days, never what the events are about.</li>
               <li>Only you see those busy times in Folio.</li>
               <li>Change meetings in Folio. A change made in the other calendar is replaced the next time the meeting changes.</li>
             </ul>
@@ -101,7 +107,21 @@ export function ConnectedCalendars({ workspaceId, zone, canWrite, justConnected,
   );
 }
 
-function LinkedCalendar({ workspaceId, calendar, zone, canWrite, onDone }: { workspaceId: string; calendar: CalendarConnection; zone: string; canWrite: boolean; onDone: (message: string) => void }) {
+function LinkedCalendar({
+  workspaceId,
+  calendar,
+  zone,
+  canWrite,
+  onDone,
+  onRemoved,
+}: {
+  workspaceId: string;
+  calendar: CalendarConnection;
+  zone: string;
+  canWrite: boolean;
+  onDone: (message: string) => void;
+  onRemoved: () => void;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
   const reconnect = useStartConnect();
@@ -157,7 +177,7 @@ function LinkedCalendar({ workspaceId, calendar, zone, canWrite, onDone }: { wor
           void disconnect.mutateAsync(calendar).then(
             () => {
               onDone(`${calendar.address} was disconnected.`);
-              rescueFocus("calendar-tab-connected");
+              onRemoved();
             },
             () => undefined,
           )

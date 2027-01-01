@@ -1,7 +1,7 @@
 "use client";
 import { routingLimits } from "@folio/contracts/routing";
 import { ArrowDown, ArrowUp, Plus, Route, TriangleAlert } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ComboboxField } from "../../components/shared/combobox-field";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
@@ -10,6 +10,7 @@ import { TableSkeleton } from "../../components/shared/skeletons";
 import { Toast } from "../../components/shared/toast";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
+import { useKeepFocus } from "../../lib/focus";
 import { describeFilter, useFields, type FieldDescriptor, type FilterGroup } from "../analytics/public";
 import { ApiFailure, failureMessage, failureReference, failureScope, useWorkspaceId } from "../tenancy/public";
 import { automationApi, type RoutingRule, type RoutingRuleBody } from "./api";
@@ -56,6 +57,10 @@ export function RoutingRules({ canManage }: { canManage: boolean }) {
   const save = useAutomationCommand(workspaceId, ({ rules, fallback }: Change) =>
     automationApi.saveRouting(workspaceId, { expectedVersion: routing.data?.version ?? 1, fallbackMembershipId: fallback, rules }),
   );
+  // The saved order arrives with the end of the command: until then the button may still be one that leads nowhere.
+  const focusAfter = useKeepFocus(save.isPending);
+  /** Empty while the rule is still there: a canceled dialog gives the focus back to its own button. */
+  const afterDelete = useRef<HTMLElement>(null);
   const scope = failureScope(routing);
   const nameOf = (field: FieldDescriptor, value: string) => (field.type === "membership" ? members.find((one) => one.value === value)?.label : undefined);
   if (scope === "load") return <ErrorState message={failureMessage(routing.error)} requestId={failureReference(routing.error)} onRetry={() => void routing.refetch()} />;
@@ -95,7 +100,7 @@ export function RoutingRules({ canManage }: { canManage: boolean }) {
     next.splice(to, 0, moved);
     // The row moves under the button; at an end, that button no longer has anywhere to go.
     const button = to === 0 ? "down" : to === next.length - 1 ? "up" : by < 0 ? "up" : "down";
-    send({ rules: next, done: `“${moved.name}” is now rule ${to + 1}` }, () => requestAnimationFrame(() => document.getElementById(`${button}-${moved.id}`)?.focus()));
+    send({ rules: next, done: `“${moved.name}” is now rule ${to + 1}` }, () => focusAfter(`${button}-${moved.id}`));
   };
   const problem = save.error && !editing && !deleting ? save.error : null;
   // No setting is highlighted here, so the reason itself is of more use.
@@ -220,6 +225,7 @@ export function RoutingRules({ canManage }: { canManage: boolean }) {
                           aria-label={`Delete ${rule.name}`}
                           onClick={() => {
                             save.reset();
+                            afterDelete.current = null;
                             setDeleting(rule);
                           }}
                         >
@@ -296,14 +302,16 @@ export function RoutingRules({ canManage }: { canManage: boolean }) {
         title="Delete this rule?"
         description={`“${deleting?.name ?? ""}” stops deciding who gets new leads. Leads it already gave out stay as they are.`}
         confirmLabel="Delete rule"
+        returnFocusTo={afterDelete}
         pendingLabel="Deleting…"
         pending={save.isPending}
         error={deleting && save.error ? { message: failureMessage(save.error), requestId: failureReference(save.error) } : null}
         onConfirm={() => {
           if (!deleting) return;
           send({ rules: bodies.filter((one) => one.id !== deleting.id), done: "Rule deleted" }, () => {
+            // The dialog's own opener went with the rule.
+            afterDelete.current = document.getElementById("add-routing-rule");
             setDeleting(null);
-            requestAnimationFrame(() => document.getElementById("add-routing-rule")?.focus());
           });
         }}
       />

@@ -230,6 +230,7 @@ test("TC-AUT-008 lead routing in Chromium", async (t) => {
     const confirm = page.getByRole("alertdialog").or(dialog);
     await confirm.getByRole("button", { name: "Cancel" }).click();
     assert.equal((await names()).length, 3);
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Delete Field team");
     await button("Delete Field team").click();
     await confirm.getByRole("button", { name: "Delete rule" }).click();
     await page.getByText("Rule deleted").waitFor();

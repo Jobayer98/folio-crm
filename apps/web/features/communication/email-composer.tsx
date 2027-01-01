@@ -9,6 +9,7 @@ import { LoadingStatus } from "../../components/shared/loading-status";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
+import { useFocusRefused, useKeepFocus } from "../../lib/focus";
 import type { FileSource } from "../files/public";
 import { ApiFailure, failureMessage, failureReference, failureScope } from "../tenancy/public";
 import { type ConversationDetail, communicationApi, type LinkedRecordType, type QueuedEmail, type SendingAccount } from "./api";
@@ -23,7 +24,9 @@ type MergeRecords = { contactId?: string; leadId?: string; companyId?: string };
 const addressesIn = (text: string) => text.split(/[\s,;]+/u).filter(Boolean);
 const accountLabel = (account: SendingAccount) => `${account.address} (${account.kind === "PERSONAL" ? "my mailbox" : account.displayName || "shared"})`;
 
-type Errors = Partial<Record<"fromAccountId" | "to" | "cc" | "subject" | "body" | "attachmentIds", string>>;
+/** From top to bottom, as a refused email sends the keyboard to the first of them. */
+const fieldOrder = ["fromAccountId", "to", "cc", "subject", "body", "attachmentIds"] as const;
+type Errors = Partial<Record<(typeof fieldOrder)[number], string>>;
 /** The first message of each field; a list's error, such as `to.1`, belongs to the whole field. */
 const errorsOf = (issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>) => {
   const errors: Errors = {};
@@ -86,7 +89,6 @@ function EmailForm({
   const [body, setBody] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [missing, setMissing] = useState<string[]>([]);
-  const text = useRef<HTMLTextAreaElement>(null);
   const keyFor = useEmailKey();
   const [tried, setTried] = useState(false);
   const templates = useTemplates(workspaceId, true);
@@ -97,6 +99,12 @@ function EmailForm({
     return communicationApi.reply(workspaceId, conversationId, reply, key);
   });
   const fill = useConversationCommand(workspaceId, (templateId: string) => communicationApi.renderTemplate(workspaceId, templateId, records));
+  const busy = send.isPending || fill.isPending;
+  const focusAfter = useKeepFocus(busy);
+  const focusRefused = useFocusRefused(busy, () => {
+    const first = fieldOrder.find((field) => errors[field] || (field === "attachmentIds" && tried && files.problem));
+    return first ? document.getElementById(`${id}-${first === "fromAccountId" ? "from" : first}`) : null;
+  });
   const changed = (field: keyof Errors, set: (value: string) => void) => (value: string) => {
     set(value);
     setErrors(({ [field]: _stale, ...rest }) => rest);
@@ -114,8 +122,7 @@ function EmailForm({
       setTried(true);
       setErrors(found);
       if (found.cc) setShowCc(true);
-      const first = (["to", "cc", "subject", "body", "attachmentIds"] as const).find((field) => found[field] || (field === "attachmentIds" && files.problem));
-      if (first) window.setTimeout(() => document.getElementById(`${id}-${first}`)?.focus());
+      focusRefused();
       return;
     }
     const checked = { subject: "", ...parsed.data };
@@ -134,12 +141,14 @@ function EmailForm({
           onSent(sent);
         },
         onError: (error) => {
-          if (error instanceof ApiFailure) setErrors(errorsOf(Object.entries(error.details).map(([path, message]) => ({ path: [path.split(".")[0] ?? path], message }))));
+          if (!(error instanceof ApiFailure)) return;
+          const found = errorsOf(Object.entries(error.details).map(([path, message]) => ({ path: [path.split(".")[0] ?? path], message })));
+          setErrors(found);
+          if (fieldOrder.some((field) => found[field])) focusRefused();
         },
       },
     );
   };
-  const busy = send.isPending || fill.isPending;
   const unplaced = send.error && !(send.error instanceof ApiFailure && Object.keys(send.error.details).length > 0);
   return (
     <form noValidate onSubmit={submit} aria-label={conversationId ? "Reply" : "New email"} className="grid gap-4">
@@ -200,7 +209,7 @@ function EmailForm({
                     changed("body", setBody)(body.trim() ? `${body.trimEnd()}\n\n${filled.body}` : filled.body);
                     if (!conversationId && !subject.trim()) changed("subject", setSubject)(filled.subject);
                     setMissing(filled.missing);
-                    window.setTimeout(() => text.current?.focus());
+                    focusAfter(`${id}-body`);
                   },
                 });
               }}
@@ -209,7 +218,6 @@ function EmailForm({
         </div>
         <Textarea
           id={`${id}-body`}
-          ref={text}
           rows={6}
           value={body}
           disabled={busy}

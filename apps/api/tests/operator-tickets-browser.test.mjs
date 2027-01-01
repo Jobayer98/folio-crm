@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import { startConsole } from "./operator-stack.mjs";
-import { hasFocus, settled } from "./ui-ready.mjs";
+import { drawLate, hasFocus, settled } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
@@ -60,6 +60,7 @@ test("TC-OPS-020 support tickets in the platform admin and in the CRM", async (t
   const stored = async (subject) => (await admin.query("select * from support_requests where subject = $1", [subject])).rows[0];
   const page = await console_(devon);
   const member = await crm(bob);
+  await drawLate(member);
   const requests = member.getByRole("table", { name: "Support requests" });
 
   /** Moves with Tab until the wanted control has the focus; it must be within reach. */
@@ -142,6 +143,7 @@ test("TC-OPS-020 support tickets in the platform admin and in the CRM", async (t
       await tabTo(member, member.getByRole("button", { name: "It’s solved" }));
       await member.keyboard.press("Enter");
       await member.getByText("This request is solved.").waitFor();
+      assert.ok(await hasFocus(member.getByText("This request is solved.")), "the pressed button is gone, so what it did has the focus");
       await tabTo(member, member.getByRole("button", { name: "Write again" }));
       await member.keyboard.press("Enter");
       await member.getByRole("form", { name: "Answer" }).waitFor();
