@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -115,7 +116,7 @@ test("TC-INT-009 Integrations pages in Chromium", async (t) => {
     // Keyboard only: tab to the connection's link and open it.
     const link = page.getByRole("link", { name: "Website enquiry form" });
     for (let step = 0; step < 60 && !(await link.evaluate((node) => node === document.activeElement)); step += 1) await page.keyboard.press("Tab");
-    assert.ok(await link.evaluate((node) => node === document.activeElement), "the link is reachable with Tab");
+    assert.ok(await hasFocus(link), "the link is reachable with Tab");
     await page.keyboard.press("Enter");
     await page.waitForURL(`${list}/${website.id}`);
     await page.getByRole("heading", { name: /Website enquiry form/ }).waitFor();

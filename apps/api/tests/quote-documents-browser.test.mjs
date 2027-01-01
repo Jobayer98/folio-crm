@@ -12,6 +12,7 @@ import { QuotePdfs } from "../dist/sales-operations/quote-pdfs.js";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { fakeScanner } from "./file-samples.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -90,7 +91,6 @@ test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) =
   const sharing = page.getByRole("region", { name: "PDF and links" });
   const dialog = page.getByRole("dialog");
   const linkList = sharing.getByRole("list", { name: "Links that work" });
-  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
   const fits = async (on, label) => assert.ok(await on.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${label} fits`);
   const failing = (code, status) => (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message: "x", requestId: "req-share" } }) });
   let address;
@@ -127,7 +127,7 @@ test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) =
       await until.fill(value);
       await until.press("Enter");
       await dialog.getByText(message).waitFor();
-      assert.ok(await focused(until));
+      assert.ok(await hasFocus(until));
     }
     await snap("dialog-error-1440");
     await until.fill(day(20));
@@ -147,7 +147,7 @@ test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) =
     await snap("created-1440");
     await dialog.getByRole("button", { name: "Done" }).click();
     await dialog.waitFor({ state: "detached" });
-    assert.ok(await focused(share), "focus comes back");
+    assert.ok(await hasFocus(share), "focus comes back");
     await linkList.getByText("Not opened yet").waitFor();
     assert.equal(await page.getByText(address.slice(-43)).count(), 0, "the address is not shown again");
   });
@@ -284,7 +284,7 @@ test("TC-SOP-006 quote PDFs, links and the shared page in Chromium", async (t) =
     await page.unroute("**/links/*");
     await confirm.getByRole("button", { name: "Stop link" }).click();
     await page.getByText("Link stopped.").waitFor();
-    assert.ok(await focused(sharing.getByRole("heading", { name: "PDF and links" })), "focus stays in the section");
+    assert.ok(await hasFocus(sharing.getByRole("heading", { name: "PDF and links" })), "focus stays in the section");
     await page.waitForFunction(() => document.querySelectorAll('[aria-label="Links that work"] > li').length === 4);
     assert.equal((await customer.reload()).status(), 404);
     await customer.getByRole("heading", { name: "Quote not found" }).waitFor();

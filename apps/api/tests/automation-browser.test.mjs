@@ -97,7 +97,6 @@ test("TC-AUT-008 automation in Chromium", async (t) => {
     await page.getByRole("button", { name: "Add step" }).click();
     await page.getByRole("menuitem", { name }).click();
   };
-  const focusedId = () => page.evaluate(() => document.activeElement?.id);
 
   await t.test("AC-AUT-016 the rules: loading, a failure with a retry, and none yet", async () => {
     let release;
@@ -133,7 +132,7 @@ test("TC-AUT-008 automation in Chromium", async (t) => {
     await page.getByText("Give the rule a name.").waitFor();
     await page.getByText("Choose what starts the rule.").waitFor();
     await page.getByText("Add at least one step.").waitFor();
-    assert.equal(await focusedId(), "rule-name");
+    await page.locator("#rule-name:focus").waitFor();
     await page.getByLabel("Rule name").fill("New web lead follow-up");
     await pick(page, page.getByLabel("Trigger"), "A lead is created");
     await addStep("Create a task");

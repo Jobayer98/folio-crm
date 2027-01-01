@@ -11,6 +11,7 @@ import { choose } from "./combobox.mjs";
 import { onOption } from "./controls.mjs";
 import { FAKEMAIL_SECRET, fakeMailbox } from "./fake-mailbox.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -272,7 +273,7 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     await tabTo(page, add);
     await page.keyboard.press("Enter");
     await thread.getByText("Write the note.").waitFor();
-    assert.equal(await focused(thread.getByLabel("Internal note", { exact: true })), true, "focus goes to the note");
+    assert.equal(await hasFocus(thread.getByLabel("Internal note", { exact: true })), true, "focus goes to the note");
     await page.keyboard.type("Check the 60 cm stock with the warehouse before we commit.");
     await add.press("Enter");
     await toast(page, "Note added");
@@ -394,14 +395,14 @@ test("TC-COM-008 the inbox in Chromium", async (t) => {
     const thread = pane(page, "Liner sizes for January");
     await thread.getByRole("heading", { name: "Liner sizes for January" }).waitFor();
     assert.equal(await list(page).isVisible(), false, "the list makes way");
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Liner sizes for January", "focus moves to the conversation");
+    assert.equal(await hasFocus(page.locator('[aria-label="Liner sizes for January"]')), true, "focus moves to the conversation");
     assert.ok(await fits(page));
     await snap(page, "inbox-thread-390");
     const back = thread.getByRole("link", { name: "All conversations" });
     await tabTo(page, back, 5);
     await page.keyboard.press("Enter");
     await row.waitFor();
-    assert.equal(await focused(row), true, "focus returns to the conversation that was open");
+    assert.equal(await hasFocus(row), true, "focus returns to the conversation that was open");
   });
 
   await t.test("a conversation that is gone says so", async () => {

@@ -56,7 +56,7 @@ test("TC-CFG-007 custom fields in Settings in Chromium", async (t) => {
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "New field on leads" });
     await dialog.getByLabel("Label").waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "field-label", "focus starts on the label");
+    assert.equal(await hasFocus(page.locator("#field-label")), true, "focus starts on the label");
     await page.keyboard.type("Trade fair badge");
     assert.equal(await dialog.getByLabel("Key", { exact: true }).inputValue(), "trade_fair_badge");
     await dialog.getByLabel("Help text").fill("The number printed on the visitor's badge.");

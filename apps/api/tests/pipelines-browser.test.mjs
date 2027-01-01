@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { pick } from "./controls.mjs";
 import { freePort } from "./free-port.mjs";
@@ -165,7 +166,7 @@ test("TC-SAL-008 pipelines settings and the empty board in Chromium", async (t) 
     30,
   );
   assert.equal(
-    await page.getByRole("button", { name: "Actions for stage Qualified" }).evaluate((el) => document.activeElement === el),
+    await hasFocus(page.getByRole("button", { name: "Actions for stage Qualified" })),
     true,
     "focus returns to the menu button",
   );

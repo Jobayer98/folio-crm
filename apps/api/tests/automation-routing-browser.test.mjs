@@ -64,7 +64,6 @@ test("TC-AUT-008 lead routing in Chromium", async (t) => {
   const table = page.getByRole("table", { name: "Lead routing rules" });
   const dialog = page.getByRole("dialog");
   const button = (name) => page.getByRole("button", { name, exact: true });
-  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.id);
   const names = async () => (await read()).rules.map((rule) => rule.name);
   // A member's option also shows their role.
   const pickMember = async (trigger, member) => {
@@ -97,7 +96,7 @@ test("TC-AUT-008 lead routing in Chromium", async (t) => {
     await dialog.getByRole("button", { name: "Add rule" }).click();
     await dialog.getByText("Give the rule a name.").waitFor();
     await dialog.getByText("Choose who gets the leads.").waitFor();
-    assert.equal(await focused(), "routing-name");
+    await page.locator("#routing-name:focus").waitFor();
     await snap("missing-1440");
     await dialog.getByLabel("Rule name").fill("Website leads");
     await dialog.getByRole("button", { name: "Add condition" }).click();

@@ -246,7 +246,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     const northwind = menu.getByRole("menuitem", { name: /Northwind Studio/ });
     await northwind.waitFor();
     // The answer replaced the focused "Try again": focus moved into the list, so the keyboard keeps working.
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("role")), "menuitem");
+    await page.locator('[role="menuitem"]:focus').waitFor();
     await page.keyboard.press("Escape");
   });
 
@@ -314,7 +314,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await account.focus();
     await page.keyboard.press("Enter");
     await menu.waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "My mailbox");
+    assert.equal(await hasFocus(page.getByText("My mailbox", { exact: true })), true);
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
   });

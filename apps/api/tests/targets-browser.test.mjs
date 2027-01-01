@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { choose } from "./combobox.mjs";
 import { optionsOf, pick } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -76,7 +77,6 @@ test("TC-SOP-006 targets in Chromium", async (t) => {
   const failing = (code, status, details) => (route) =>
     route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message: "x", requestId: "req-targets", ...(details && { details }) } }) });
   const row = (name, on = table) => on.getByRole("row").filter({ hasText: name });
-  const focused = (locator) => locator.evaluate((node) => node === document.activeElement);
 
   // The workspace is on UTC.
   const now = new Date();
@@ -156,7 +156,7 @@ test("TC-SOP-006 targets in Chromium", async (t) => {
     const bar = hana.getByRole("progressbar", { name: "Hana Kobayashi, won value" });
     assert.equal(await bar.getAttribute("aria-valuenow"), "56");
     assert.equal((await bar.textContent()).trim(), "");
-    assert.ok(await focused(page.getByRole("button", { name: "Set target" })));
+    assert.ok(await hasFocus(page.getByRole("button", { name: "Set target" })));
   });
 
   await t.test("a second target for the same is refused at the field, and what was typed stays", async () => {
@@ -233,7 +233,7 @@ test("TC-SOP-006 targets in Chromium", async (t) => {
     await confirm.waitFor({ state: "detached" });
     await page.getByText("Target removed.").waitFor();
     assert.equal(await row("Deals won").count(), 0);
-    assert.ok(await focused(page.getByRole("button", { name: "Set target" })));
+    assert.ok(await hasFocus(page.getByRole("button", { name: "Set target" })));
   });
 
   await t.test("a failed refresh keeps what is shown", async () => {

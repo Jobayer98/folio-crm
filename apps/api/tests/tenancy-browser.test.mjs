@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright";
 import { DockerComposeEnvironment, Wait } from "testcontainers";
 import { createApp } from "../dist/app.js";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -242,7 +243,7 @@ test("TC-TEN-009 onboarding, switcher, settings and app shell in Chromium", asyn
   await snap("drawer-375");
   await page.keyboard.press("Escape");
   await drawer.waitFor({ state: "detached" });
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Open navigation");
+  assert.equal(await hasFocus(page.locator('[aria-label="Open navigation"]')), true);
   await snap("home-375");
   await noOverflow("home");
 

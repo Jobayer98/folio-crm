@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -126,7 +127,7 @@ test("TC-ENG-008 tasks, the Tasks panel and My Tasks in Chromium", async (t) => 
   assert.equal(await dialog.locator("#task-assignee").isDisabled(), true);
   await dialog.getByRole("button", { name: "Add task" }).click();
   await dialog.getByText("Enter a title.").waitFor();
-  assert.equal(await page.locator("#task-title").evaluate((el) => el === document.activeElement), true, "focus on the title");
+  assert.equal(await hasFocus(page.locator("#task-title")), true, "focus on the title");
   await dialog.getByLabel(/^Due/).fill("");
   await dialog.getByRole("button", { name: "Add task" }).click();
   await dialog.getByText("Enter a due date and time.").waitFor();

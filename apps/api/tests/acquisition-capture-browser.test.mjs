@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { EventConsumer } from "../dist/platform/public.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -219,7 +220,7 @@ test("TC-ACQ-006 submissions and How this lead arrived in Chromium", async (t) =
     const link = panel(page).getByRole("link", { name: "Mei Tanaka-Contact" });
     await link.waitFor();
     for (let step = 0; step < 80 && !(await link.evaluate((node) => node === document.activeElement)); step += 1) await page.keyboard.press("Tab");
-    assert.ok(await link.evaluate((node) => node === document.activeElement), "reached by Tab");
+    assert.ok(await hasFocus(link), "reached by Tab");
     await page.keyboard.press("Enter");
     await page.waitForURL(`${web.origin}/w/${ws.id}/contacts/${contact.id}`);
     await page.context().close();

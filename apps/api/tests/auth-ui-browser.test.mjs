@@ -8,7 +8,7 @@ import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
-import { settled } from "./ui-ready.mjs";
+import { hasFocus, settled } from "./ui-ready.mjs";
 
 // Set FOLIO_SCREENSHOTS to a directory to keep screenshots for visual review (not used in CI).
 const shots = process.env.FOLIO_SCREENSHOTS;
@@ -114,7 +114,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     await page.locator("#password").fill("short");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.getByText("Use 12 to 128 characters.").waitFor();
-    assert.ok(await page.locator("#password").evaluate((el) => document.activeElement === el));
+    assert.ok(await hasFocus(page.locator("#password")));
   });
 
   await t.test("registration: requirement hint and the password toggle", async () => {
@@ -183,7 +183,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     const heading = page.getByRole("heading", { level: 1, name: "Check your email" });
     await heading.waitFor();
     assert.equal(calls, 1);
-    assert.ok(await heading.evaluate((el) => document.activeElement === el), "focus moves to the outcome heading");
+    assert.ok(await hasFocus(heading), "focus moves to the outcome heading");
     assert.equal(await page.getByRole("link", { name: "Back to sign in" }).getAttribute("href"), "/login");
     await page.unroute("**/api/v1/auth/register");
   });
@@ -253,7 +253,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
       const email = tab.getByLabel("Work email", { exact: true });
       await email.waitFor();
       assert.equal(await email.inputValue(), "");
-      assert.ok(await email.evaluate((el) => document.activeElement === el));
+      assert.ok(await hasFocus(email));
       assert.equal(await tab.getByLabel("Full name", { exact: true }).inputValue(), "Sam Lee");
       assert.equal(await tab.locator("#password").inputValue(), "correct horse battery");
       assert.equal(await tab.locator("main").getByRole("alert").count(), 0, "the resend errors are gone");
@@ -276,7 +276,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     await page.getByRole("button", { name: "Verify email address" }).click();
     const unusable = page.getByRole("heading", { level: 1, name: "This verification link can’t be used" });
     await unusable.waitFor();
-    assert.ok(await unusable.evaluate((el) => document.activeElement === el));
+    assert.ok(await hasFocus(unusable));
     await page.getByText("For a new link, register again with the same email address and password.").waitFor();
     assert.equal(await page.getByRole("link", { name: "Get a new link" }).getAttribute("href"), "/register");
     await snap("verify-unusable-1440");
@@ -334,7 +334,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
       .getByRole("status")
       .getByText("If this email belongs to a verified account, you’ll receive a reset link. It expires in 30 minutes.")
       .waitFor();
-    assert.ok(await heading.evaluate((el) => document.activeElement === el));
+    assert.ok(await hasFocus(heading));
     // Incomplete links explain themselves and offer the way forward.
     await page.goto(`${web.origin}/reset-password#token=short`);
     await page.getByRole("heading", { level: 1, name: "This reset link is incomplete" }).waitFor();
@@ -350,7 +350,7 @@ test("auth screens: layout, navigation, validation and states in Chromium", asyn
     const invalid = page.getByRole("heading", { level: 1, name: "This reset link can’t be used" });
     await invalid.waitFor();
     await page.getByRole("alert").getByText("This reset link is invalid, expired, or already used.").waitFor();
-    assert.ok(await invalid.evaluate((el) => document.activeElement === el));
+    assert.ok(await hasFocus(invalid));
     await snap("reset-invalid-1440");
   });
 

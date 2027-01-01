@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -83,7 +84,7 @@ test("TC-ENG-008 task reminders in Chromium", async (t) => {
   await first.fill(typed(inHours(-2)));
   await dialog.getByRole("button", { name: "Add task" }).click();
   await group.getByText("Choose a time at least 1 minute from now.").waitFor();
-  assert.equal(await first.evaluate((el) => el === document.activeElement), true, "focus on the reminder");
+  assert.equal(await hasFocus(first), true, "focus on the reminder");
   await first.fill(typed(inHours(24 * 400)));
   await dialog.getByRole("button", { name: "Add task" }).click();
   await group.getByText("Choose a time within the next year.").waitFor();

@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { pick } from "./controls.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -121,7 +122,7 @@ test("TC-CFG-007 custom values in forms and on record pages in Chromium", async 
     await form.getByRole("button", { name: "Create lead" }).click();
     await form.getByText("Enter Badge number.").waitFor();
     await form.getByText("Enter an amount", { exact: false }).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "lead-custom-badge", "focus moves to the first invalid custom field");
+    assert.equal(await hasFocus(page.locator("#lead-custom-badge")), true, "focus moves to the first invalid custom field");
     assert.equal(await leadCount(), 0, "nothing saved");
     await snap(page, "values-lead-errors-1440");
 

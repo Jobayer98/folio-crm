@@ -141,7 +141,7 @@ test("TC-ACQ-011 web forms in Chromium", async (t) => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("Enter the consent text.").waitFor();
     await page.getByText("shop.example.net/page: Use a site address such as https://www.example.com.").waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "form-consent");
+    assert.equal(await hasFocus(page.locator("#form-consent")), true);
     await snap(page, "forms-builder-errors-1440");
     await page.getByLabel("Sites that may show this form").fill("https://shop.example.com");
     await page.getByLabel("Text next to the box").fill("I agree that Lantern Bay Supply may contact me about this request.");
@@ -230,24 +230,24 @@ test("TC-ACQ-011 web forms in Chromium", async (t) => {
     // By keyboard alone, in reading order; the trap is never reached.
     await visitor.keyboard.type("Price");
     await visitor.keyboard.press("Tab");
-    assert.equal(await visitor.evaluate(() => document.activeElement?.id), "form-phone-country");
+    assert.equal(await hasFocus(visitor.locator("#form-phone-country")), true);
     await visitor.keyboard.press("Tab");
     await visitor.keyboard.press("Tab");
-    assert.equal(await visitor.evaluate(() => document.activeElement?.id), "form-email");
+    assert.equal(await hasFocus(visitor.locator("#form-email")), true);
     await visitor.keyboard.type("jo@");
     for (let step = 0; step < 8 && (await visitor.evaluate(() => document.activeElement?.id)) !== "form-custom-packaging"; step += 1) await visitor.keyboard.press("Tab");
     await visitor.keyboard.press("ArrowDown");
     for (let step = 0; step < 4 && (await visitor.evaluate(() => document.activeElement?.id)) !== "form-consent"; step += 1) await visitor.keyboard.press("Tab");
     await visitor.keyboard.press("Space");
     await visitor.keyboard.press("Tab");
-    assert.equal(await visitor.evaluate(() => document.activeElement?.getAttribute("type")), "submit");
+    assert.equal(await hasFocus(visitor.locator('[type="submit"]')), true);
     await visitor.keyboard.press("Enter");
     assert.ok(await hasFocus(visitor.locator("#form-email")), "the address in error has the focus");
     await visitor.keyboard.press("End");
     await visitor.keyboard.type("example.com");
     await visitor.keyboard.press("Enter");
     await visitor.getByText("Thanks. We reply within a day.").waitFor({ timeout: 15000 });
-    assert.equal(await visitor.evaluate(() => document.activeElement?.tagName), "H1");
+    assert.equal(await hasFocus(visitor.locator("h1")), true);
     assert.deepEqual(await visitor.context().cookies(), []);
     await snap(visitor, "form-public-sent-1440");
     await drain();
