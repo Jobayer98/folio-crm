@@ -146,7 +146,7 @@ test("TC-OPS-010 plans, versions and publishing", async (t) => {
     assert.deepEqual(await check({ monthlyMinor: null, yearlyMinor: null }), [["prices"], []]);
     assert.deepEqual(await check({ modules: [] }), [["modules"], []]);
     assert.deepEqual(await check({ modules: ["leads"] }), [["modules.leads"], []], "Leads needs Contacts");
-    assert.deepEqual(await check({ modules: ["contacts", "activities", "whatsapp"] }), [["modules.whatsapp"], ["entitlements.whatsapp_conversations_month"]], "planned, and its limit is not set");
+    assert.deepEqual(await check({ modules: ["contacts", "conversations", "whatsapp"] }), [["modules.whatsapp"], ["entitlements.whatsapp_conversations_month"]], "planned, and its limit is not set");
     assert.deepEqual(await check({ entitlements: {} }), [["entitlements.seats"], []]);
     assert.deepEqual(await check({ entitlements: { seats: 1, api_keys: 1 } }), [["entitlements.api_keys"], []], "a limit without its module");
     assert.deepEqual(await check({ modules: ["contacts", "api"] }), [[], ["entitlements.api_keys"]], "a module whose limit is 0");

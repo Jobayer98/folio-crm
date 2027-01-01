@@ -56,8 +56,8 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await page.goto(`${base}/contacts`);
     await nav.getByRole("link", { name: "Settings" }).waitFor();
     for (const [group, links] of [
-      ["Workspace", ["Home", "Inbox", "Dashboard", "My tasks"]],
-      ["Customers", ["Companies", "Contacts"]],
+      ["Workspace", ["Home", "Inbox", "Calendar", "Dashboard", "My tasks"]],
+      ["Customers", ["Companies", "Contacts", "Tickets"]],
       ["Sales", ["Leads", "Deals", "Products", "Targets", "Reports"]],
       ["Administration", ["Settings"]],
     ]) {
@@ -117,7 +117,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await page.route(`**/api/v1/workspaces/${home.id}/me`, async (route) => {
       const response = await route.fetch();
       const body = await response.json();
-      const denied = new Set(["companies.read", "contacts.read", "workspace.settings.read"]);
+      const denied = new Set(["companies.read", "contacts.read", "tickets.read", "workspace.settings.read"]);
       body.data.permissions = body.data.permissions.filter((p) => !denied.has(p));
       await route.fulfill({ response, json: body });
     });
@@ -125,7 +125,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await nav.getByRole("link", { name: "Leads" }).waitFor();
     assert.equal(await nav.getByRole("list", { name: "Customers" }).count(), 0);
     assert.equal(await nav.getByRole("list", { name: "Administration" }).count(), 0);
-    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Inbox", "Dashboard", "My tasks", "Leads", "Deals", "Targets", "Reports"]);
+    assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Home", "Inbox", "Calendar", "Dashboard", "My tasks", "Leads", "Deals", "Targets", "Reports"]);
     await page.unroute(`**/api/v1/workspaces/${home.id}/me`);
   });
 
@@ -303,7 +303,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     await menu.waitFor();
     assert.match(await menu.textContent(), /Sam Lee/);
     assert.match(await menu.textContent(), /@example\.test/);
-    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["My mailbox", "Sign out"]);
+    assert.deepEqual(await menu.getByRole("menuitem").allTextContents(), ["My mailbox", "Security", "Sign out"]);
     await snap("header-user-menu-1440");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });

@@ -3,6 +3,7 @@ import { readErasureLedgerFile, readWorkerEnv } from "@folio/config/env";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { AcquisitionModule } from "./acquisition/module.js";
+import { AnalyticsModule } from "./analytics/module.js";
 import { AuthModule } from "./auth/module.js";
 import { AutomationModule } from "./automation/module.js";
 import { BillingModule } from "./billing/module.js";
@@ -38,6 +39,8 @@ import { TenancyModule } from "./tenancy/module.js";
     LeadsModule,
     SalesModule,
     EngagementModule,
+    // Produces the team report export.
+    AnalyticsModule,
     IntegrationsModule,
     AcquisitionModule,
     DataTransferModule,

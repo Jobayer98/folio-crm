@@ -243,8 +243,8 @@ test("TC-OPS-006 TC-OPS-020 businesses, daily counts, suspend and reactivate", a
     // Cancelling an erasure answers for itself: there is none here, so it refuses in its own words.
     assert.deepEqual(open.admin.sort(), ["cancelErasure", "getWorkspaceSuspension"]);
     assert.deepEqual(open.owner.sort(), [
-      "cancelErasure", "createCheckout", "createExport", "createPortalSession", "createSupportRequest", "downloadExport", "getBilling", "getFieldDescriptors", "getMyMembership", "getSupportRequest", "getWorkspace", "getWorkspaceSuspension", "listBillingInvoices", "listExports",
-      "listSupportRequests", "replyToSupportRequest", "requestErasure", "solveSupportRequest",
+      "approveSupportAccess", "cancelErasure", "createCheckout", "createExport", "createPortalSession", "createSupportRequest", "denySupportAccess", "downloadExport", "endSupportAccess", "getBilling", "getFieldDescriptors", "getMyMembership", "getSupportRequest", "getWorkspace", "getWorkspaceSuspension", "listBillingInvoices", "listExports",
+      "listSupportAccess", "listSupportRequests", "replyToSupportRequest", "requestErasure", "solveSupportRequest",
     ]);
   });
 

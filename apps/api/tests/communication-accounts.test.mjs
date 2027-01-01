@@ -365,7 +365,7 @@ test("TC-COM-001, TC-INT-012 mailboxes and inboxes", async (t) => {
   });
 
   await t.test("erasure removes every inbox and mailbox account of the workspace, before Integrations' rows", async () => {
-    assert.deepEqual(app.get(Participants).find(ErasurePurgers, "integrations.workspace").after, ["acquisition.workspace", "communication.workspace"]);
+    assert.deepEqual(app.get(Participants).find(ErasurePurgers, "integrations.workspace").after, ["acquisition.workspace", "communication.workspace", "calendar.workspace"]);
     const purger = app.get(Participants).find(ErasurePurgers, "communication.workspace");
     const db = drizzle(admin);
     let removed;
