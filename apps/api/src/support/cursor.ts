@@ -5,19 +5,23 @@ import { apiError } from "../platform/public.js";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
-/** After the last ticket of a page: the rank of its priority, its time at microsecond precision, then its ID. */
+/**
+ * After the last ticket of a page: the rank of its priority, its time at microsecond precision, then its ID. `due` is
+ * when its next target is due, for a list by time left; null without one.
+ */
 export interface Position {
   rank: number;
   at: string;
   id: string;
+  due?: string | null;
 }
 
 /** A short fingerprint of the filters and sort, so a cursor never continues another list. */
 export const fingerprint = (parts: Record<string, string | undefined>) =>
   createHash("sha256").update(JSON.stringify(parts)).digest("base64url").slice(0, 22);
 
-export const encodeCursor = (workspaceId: string, filter: string, { rank, at, id }: Position) =>
-  Buffer.from(JSON.stringify({ w: workspaceId, f: filter, r: rank, t: at, i: id })).toString("base64url");
+export const encodeCursor = (workspaceId: string, filter: string, { rank, at, id, due }: Position) =>
+  Buffer.from(JSON.stringify({ w: workspaceId, f: filter, r: rank, t: at, i: id, d: due })).toString("base64url");
 
 /** True for a calendar-valid UTC instant: the pattern alone accepts 2026-02-30, which the database would refuse. */
 function realInstant(value: string) {
@@ -35,8 +39,10 @@ export function decodeCursor(value: string, workspaceId: string, filter: string)
     throw invalid();
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw invalid();
-  const { w, f, r, t, i } = parsed as Record<string, unknown>;
+  const { w, f, r, t, i, d } = parsed as Record<string, unknown>;
   if (w !== workspaceId || f !== filter || typeof r !== "number" || !Number.isInteger(r) || r < 0 || r > 3) throw invalid();
-  if (typeof t !== "string" || !instant.test(t) || !realInstant(t) || typeof i !== "string" || !uuid.test(i)) throw invalid();
-  return { rank: r, at: t, id: i };
+  const isInstant = (value: unknown): value is string => typeof value === "string" && instant.test(value) && realInstant(value);
+  if (!isInstant(t) || typeof i !== "string" || !uuid.test(i)) throw invalid();
+  if (d !== undefined && d !== null && !isInstant(d)) throw invalid();
+  return { rank: r, at: t, id: i, ...(d === undefined ? {} : { due: d }) };
 }

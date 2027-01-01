@@ -16,6 +16,7 @@ import { Database, apiError, notFound, type Transaction } from "../platform/publ
 import { MemberDirectory, assertActiveMember, can, resolveActor, teamExists, teamNames, teamsOf, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint } from "./cursor.js";
 import { clockView, clocksOf, type ClockRules } from "./clocks.js";
+import { afterPosition, positionColumns, ticketOrder } from "./order.js";
 import { afterAssignment, closesAt, planChange, subjectFrom, ticketNumber } from "./rules.js";
 import { ticketScope } from "./scope.js";
 import { clockRules } from "./sla-rules.js";
@@ -24,9 +25,6 @@ import type { Ticket, TicketEvent } from "./types.js";
 
 const DEFAULT_PAGE = 25;
 const HISTORY = 200;
-const ranked = sql.raw(ticketPriorities.map((priority) => `'${priority}'`).join(", "));
-const rank = sql<number>`array_position(array[${ranked}]::text[], ${tickets.priority}) - 1`;
-const createdAtText = sql<string>`to_char(${tickets.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 const invalidField = (field: string, message: string) => apiError(400, "INVALID_INPUT", "Check the details and try again.", { [field]: message });
 const refusals = {
@@ -79,19 +77,11 @@ export class Tickets {
         teamIds ? (teamIds.length ? inArray(tickets.teamId, teamIds) : sql`false`) : undefined,
         conversationId ? eq(tickets.conversationId, conversationId) : undefined,
       );
-      const at = position && sql`${position.at}::timestamptz, ${position.id}::uuid`;
-      const after = {
-        newest: position && sql`(${tickets.createdAt}, ${tickets.id}) < (${at})`,
-        oldest: position && sql`(${tickets.createdAt}, ${tickets.id}) > (${at})`,
-        priority: position && sql`(${rank}, ${tickets.createdAt}, ${tickets.id}) < (${position.rank}::int, ${at})`,
-      }[sort];
-      const newest = [desc(tickets.createdAt), desc(tickets.id)];
-      const order = { newest, oldest: [tickets.createdAt, tickets.id], priority: [sql`${rank} desc`, ...newest] }[sort];
       const rows = await tx
-        .select({ ticket: tickets, at: createdAtText })
+        .select({ ticket: tickets, ...positionColumns })
         .from(tickets)
-        .where(and(matching, after))
-        .orderBy(...order)
+        .where(and(matching, position && afterPosition(sort, position)))
+        .orderBy(...ticketOrder[sort])
         .limit(limit + 1);
       const page = rows.slice(0, limit).map((row) => row.ticket);
       return { rows, total: await tx.$count(tickets, matching), loaded: await this.load(tx, actor, page) };
@@ -100,7 +90,7 @@ export class Tickets {
     const last = page.at(-1);
     return {
       data: await this.views(actor, page.map((row) => row.ticket), loaded),
-      nextCursor: rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { rank: ticketPriorities.indexOf(last.ticket.priority), at: last.at, id: last.ticket.id }) : null,
+      nextCursor: rows.length > limit && last ? encodeCursor(actor.workspaceId, filter, { rank: ticketPriorities.indexOf(last.ticket.priority), at: last.at, id: last.ticket.id, due: last.due }) : null,
       total,
     };
   }

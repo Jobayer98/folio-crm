@@ -63,7 +63,8 @@ export const updateTicketInput = z
   .refine((input) => Object.keys(input).some((key) => key !== "expectedVersion"), { message: "Change at least one field.", path: ["body"] });
 export type UpdateTicketInput = z.infer<typeof updateTicketInput>;
 
-export const ticketSorts = ["newest", "oldest", "priority"] as const;
+/** `timeLeft`: the ticket whose next target is due first comes first. */
+export const ticketSorts = ["newest", "oldest", "priority", "timeLeft"] as const;
 export type TicketSort = (typeof ticketSorts)[number];
 export const ticketStatusFilters = ["ACTIVE", "ALL", ...ticketStatuses] as const;
 export type TicketStatusFilter = (typeof ticketStatusFilters)[number];

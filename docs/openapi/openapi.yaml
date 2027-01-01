@@ -622,6 +622,8 @@ paths:
     $ref: "./modules/analytics/paths.yaml#/leadSources"
   "/api/v1/workspaces/{workspaceId}/reports/team":
     $ref: "./modules/analytics/paths.yaml#/teamReport"
+  "/api/v1/workspaces/{workspaceId}/reports/support":
+    $ref: "./modules/support/paths.yaml#/supportReport"
   "/api/v1/workspaces/{workspaceId}/audit":
     $ref: "./modules/audit/paths.yaml#/entries"
   "/api/v1/billing/plans":
@@ -1344,6 +1346,18 @@ components:
       $ref: "./modules/support/schemas.yaml#/SaveSlaPolicyInput"
     SaveBusinessHoursInput:
       $ref: "./modules/support/schemas.yaml#/SaveBusinessHoursInput"
+    SupportReportTarget:
+      $ref: "./modules/support/schemas.yaml#/SupportReportTarget"
+    SupportReportFigures:
+      $ref: "./modules/support/schemas.yaml#/SupportReportFigures"
+    SupportReportPriority:
+      $ref: "./modules/support/schemas.yaml#/SupportReportPriority"
+    SupportReportAssignee:
+      $ref: "./modules/support/schemas.yaml#/SupportReportAssignee"
+    SupportReport:
+      $ref: "./modules/support/schemas.yaml#/SupportReport"
+    SupportReportResponse:
+      $ref: "./modules/support/schemas.yaml#/SupportReportResponse"
     BillingAddon:
       $ref: "./modules/billing/schemas.yaml#/BillingAddon"
     BillingHeldAddon:

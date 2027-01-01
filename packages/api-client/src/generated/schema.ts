@@ -5700,6 +5700,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/reports/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read ticket volume, response times and targets met for a period
+         * @description Workspace-scoped read for tickets.read. Covers the tickets created in the period that the viewer can see now: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. totals covers them all, byPriority every priority, the most urgent first, and byAssignee everyone who has one of them now, the most tickets first and the unassigned ones last. tickets counts them. In firstResponse, count is the tickets a member has replied to and medianMinutes the median time from the ticket's creation to that reply; in resolution, count is the tickets resolved or closed now and medianMinutes the median time from creation to resolution. Both are time as it passed, nights and weekends included. met and missed count the targets that are decided, in business hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. metRate is met divided by met plus missed, and slaMetRate the same over both targets. A median or rate without any case is null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+         */
+        get: operations["getSupportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/audit": {
         parameters: {
             query?: never;
@@ -8309,7 +8329,7 @@ export interface paths {
         };
         /**
          * List the tickets the caller can see
-         * @description Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. A cursor is valid only for the same workspace, filters and sort.
+         * @description Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. timeLeft puts the ticket whose next running target is due first on top, so one past its target comes before one with time left; tickets without a running target come last, newest first. A cursor is valid only for the same workspace, filters and sort.
          */
         get: operations["listTickets"];
         put?: never;
@@ -10606,6 +10626,47 @@ export interface components {
             days: components["schemas"]["BusinessDay"][];
             /** @description Each day once. */
             holidays: string[];
+        };
+        /** @description How one of the two targets went, and how long it took. */
+        SupportReportTarget: {
+            count: number;
+            medianMinutes: number | null;
+            met: number;
+            missed: number;
+            metRate: number | null;
+        };
+        SupportReportFigures: {
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        SupportReportPriority: {
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        /** @description membershipId and name are null for the tickets nobody has. */
+        SupportReportAssignee: {
+            /** Format: uuid */
+            membershipId: string | null;
+            name: string | null;
+            tickets: number;
+            firstResponse: components["schemas"]["SupportReportTarget"];
+            resolution: components["schemas"]["SupportReportTarget"];
+            slaMetRate: number | null;
+        };
+        SupportReport: {
+            period: components["schemas"]["ReportPeriod"];
+            totals: components["schemas"]["SupportReportFigures"];
+            byPriority: components["schemas"]["SupportReportPriority"][];
+            byAssignee: components["schemas"]["SupportReportAssignee"][];
+        };
+        SupportReportResponse: {
+            data: components["schemas"]["SupportReport"];
         };
         BillingAddon: {
             /** Format: uuid */
@@ -29784,6 +29845,40 @@ export interface operations {
             503: components["responses"]["ApiUnavailable"];
         };
     };
+    getSupportReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures of the tickets created in the period. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportReportResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            402: components["responses"]["ApiPaymentRequired"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
     listAuditEntries: {
         parameters: {
             query?: {
@@ -35908,7 +36003,7 @@ export interface operations {
             query?: {
                 cursor?: string;
                 limit?: number;
-                sort?: "newest" | "oldest" | "priority";
+                sort?: "newest" | "oldest" | "priority" | "timeLeft";
                 /** @description ACTIVE means New, Open or Pending. */
                 status?: "ACTIVE" | "ALL" | "NEW" | "OPEN" | "PENDING" | "RESOLVED" | "CLOSED";
                 priority?: "LOW" | "NORMAL" | "HIGH" | "URGENT";

@@ -8,6 +8,7 @@ import { SupportErasure } from "./erasure.js";
 import { InboxTickets } from "./inbox-tickets.js";
 import { SupportMerge } from "./merge.js";
 import { TicketConversations } from "./observer.js";
+import { SupportReports } from "./report.js";
 import { SlaSettings } from "./sla-settings.js";
 import { TicketSubjects } from "./subjects.js";
 import { TicketTargets } from "./targets.js";
@@ -17,7 +18,7 @@ import { Tickets } from "./tickets.js";
 @Module({
   imports: [AuthModule, TenancyModule, NotificationsModule],
   controllers: [TicketsController, ConversationTicketController, InboxTicketsController, SupportSettingsController],
-  providers: [Tickets, InboxTickets, TicketConversations, TicketClosing, TicketTargets, TicketSubjects, SlaSettings, SupportMerge, SupportErasure],
-  exports: [Tickets],
+  providers: [Tickets, InboxTickets, TicketConversations, TicketClosing, TicketTargets, TicketSubjects, SlaSettings, SupportMerge, SupportErasure, SupportReports],
+  exports: [Tickets, SupportReports],
 })
 export class SupportModule {}

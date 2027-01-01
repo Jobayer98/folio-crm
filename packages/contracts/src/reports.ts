@@ -90,6 +90,10 @@ export type TeamReportColumn = (typeof teamReportColumns)[number]["key"];
 export const teamReportColumnsFor = (holds: (permission: NonNullable<(typeof teamReportColumns)[number]["permission"]>) => boolean) =>
   teamReportColumns.filter(({ permission }) => permission === null || holds(permission));
 
+/** `getSupportReport`: the tickets created on whole days in the workspace time zone, both included. */
+export const supportReportQuery = z.strictObject({ from: day, to: day }).superRefine(checkPeriod);
+export type SupportReportQuery = z.infer<typeof supportReportQuery>;
+
 export const attributionGroupings = ["source", "campaign"] as const;
 export type AttributionGrouping = (typeof attributionGroupings)[number];
 export const attributionLimits = { groups: 100 } as const;

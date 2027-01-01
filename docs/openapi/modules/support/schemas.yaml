@@ -295,3 +295,54 @@ SaveBusinessHoursInput:
       maxItems: 200
       description: Each day once.
       items: {type: string, format: date}
+SupportReportTarget:
+  type: object
+  description: How one of the two targets went, and how long it took.
+  required: [count, medianMinutes, met, missed, metRate]
+  properties:
+    count: {type: integer, minimum: 0}
+    medianMinutes: {type: number, minimum: 0, nullable: true}
+    met: {type: integer, minimum: 0}
+    missed: {type: integer, minimum: 0}
+    metRate: {type: number, minimum: 0, maximum: 1, nullable: true}
+SupportReportFigures:
+  type: object
+  required: [tickets, firstResponse, resolution, slaMetRate]
+  properties:
+    tickets: {type: integer, minimum: 0}
+    firstResponse: {$ref: "./schemas.yaml#/SupportReportTarget"}
+    resolution: {$ref: "./schemas.yaml#/SupportReportTarget"}
+    slaMetRate: {type: number, minimum: 0, maximum: 1, nullable: true}
+SupportReportPriority:
+  type: object
+  required: [tickets, firstResponse, resolution, slaMetRate, priority]
+  properties:
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    tickets: {type: integer, minimum: 0}
+    firstResponse: {$ref: "./schemas.yaml#/SupportReportTarget"}
+    resolution: {$ref: "./schemas.yaml#/SupportReportTarget"}
+    slaMetRate: {type: number, minimum: 0, maximum: 1, nullable: true}
+SupportReportAssignee:
+  type: object
+  description: membershipId and name are null for the tickets nobody has.
+  required: [tickets, firstResponse, resolution, slaMetRate, membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid, nullable: true}
+    name: {type: string, nullable: true}
+    tickets: {type: integer, minimum: 0}
+    firstResponse: {$ref: "./schemas.yaml#/SupportReportTarget"}
+    resolution: {$ref: "./schemas.yaml#/SupportReportTarget"}
+    slaMetRate: {type: number, minimum: 0, maximum: 1, nullable: true}
+SupportReport:
+  type: object
+  required: [period, totals, byPriority, byAssignee]
+  properties:
+    period: {$ref: "../analytics/schemas.yaml#/ReportPeriod"}
+    totals: {$ref: "./schemas.yaml#/SupportReportFigures"}
+    byPriority: {type: array, minItems: 4, maxItems: 4, items: {$ref: "./schemas.yaml#/SupportReportPriority"}}
+    byAssignee: {type: array, items: {$ref: "./schemas.yaml#/SupportReportAssignee"}}
+SupportReportResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "./schemas.yaml#/SupportReport"}

@@ -1,3 +1,4 @@
+import { ticketPriorities, type TicketPriority } from "@folio/contracts/tickets";
 import { ApiProperty } from "@nestjs/swagger";
 import { attributionGroupings, attributionLimits } from "@folio/contracts/reports";
 
@@ -139,4 +140,34 @@ export class AttributionReport {
 }
 export class AttributionReportResponse {
   @ApiProperty({ type: AttributionReport }) data!: AttributionReport;
+}
+
+export class SupportReportTarget {
+  @ApiProperty(count) count!: number;
+  @ApiProperty({ type: "number", minimum: 0, nullable: true }) medianMinutes!: number | null;
+  @ApiProperty(count) met!: number;
+  @ApiProperty(count) missed!: number;
+  @ApiProperty(share) metRate!: number | null;
+}
+export class SupportReportFigures {
+  @ApiProperty(count) tickets!: number;
+  @ApiProperty({ type: SupportReportTarget }) firstResponse!: SupportReportTarget;
+  @ApiProperty({ type: SupportReportTarget }) resolution!: SupportReportTarget;
+  @ApiProperty(share) slaMetRate!: number | null;
+}
+export class SupportReportPriority extends SupportReportFigures {
+  @ApiProperty({ type: String, enum: ticketPriorities }) priority!: TicketPriority;
+}
+export class SupportReportAssignee extends SupportReportFigures {
+  @ApiProperty({ type: String, format: "uuid", nullable: true }) membershipId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+}
+export class SupportReport {
+  @ApiProperty({ type: ReportPeriod }) period!: ReportPeriod;
+  @ApiProperty({ type: SupportReportFigures }) totals!: SupportReportFigures;
+  @ApiProperty({ type: [SupportReportPriority], minItems: 4, maxItems: 4 }) byPriority!: SupportReportPriority[];
+  @ApiProperty({ type: [SupportReportAssignee] }) byAssignee!: SupportReportAssignee[];
+}
+export class SupportReportResponse {
+  @ApiProperty({ type: SupportReport }) data!: SupportReport;
 }

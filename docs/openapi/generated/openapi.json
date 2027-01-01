@@ -29223,6 +29223,90 @@
         }
       }
     },
+    "/api/v1/workspaces/{workspaceId}/reports/support": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "operationId": "getSupportReport",
+        "summary": "Read ticket volume, response times and targets met for a period",
+        "description": "Workspace-scoped read for tickets.read. Covers the tickets created in the period that the viewer can see now: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. totals covers them all, byPriority every priority, the most urgent first, and byAssignee everyone who has one of them now, the most tickets first and the unassigned ones last. tickets counts them. In firstResponse, count is the tickets a member has replied to and medianMinutes the median time from the ticket's creation to that reply; in resolution, count is the tickets resolved or closed now and medianMinutes the median time from creation to resolution. Both are time as it passed, nights and weekends included. met and missed count the targets that are decided, in business hours; a target still running or paused is in neither, nor is the reply of a ticket resolved without one. metRate is met divided by met plus missed, and slaMetRate the same over both targets. A median or rate without any case is null. from and to are whole days in the workspace time zone, both included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The figures of the tickets created in the period.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/audit": {
       "get": {
         "tags": [
@@ -42531,7 +42615,7 @@
         ],
         "operationId": "listTickets",
         "summary": "List the tickets the caller can see",
-        "description": "Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. A cursor is valid only for the same workspace, filters and sort.",
+        "description": "Workspace-scoped read for tickets.read. Only tickets the caller may see are listed and counted: assigned to them, of a team they belong to, or about a contact they can see; Owners and Admins see all. Pages of 25 by default, at most 100. status defaults to ACTIVE (New, Open and Pending). Sorted newest first by default; priority puts Urgent first, then newest. timeLeft puts the ticket whose next running target is due first on top, so one past its target comes before one with time left; tickets without a running target come last, newest first. A cursor is valid only for the same workspace, filters and sort.",
         "security": [
           {
             "accessCookie": []
@@ -42570,7 +42654,8 @@
               "enum": [
                 "newest",
                 "oldest",
-                "priority"
+                "priority",
+                "timeLeft"
               ],
               "default": "newest"
             }
@@ -52358,6 +52443,187 @@
               "type": "string",
               "format": "date"
             }
+          }
+        }
+      },
+      "SupportReportTarget": {
+        "type": "object",
+        "description": "How one of the two targets went, and how long it took.",
+        "required": [
+          "count",
+          "medianMinutes",
+          "met",
+          "missed",
+          "metRate"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "medianMinutes": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "met": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "metRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        }
+      },
+      "SupportReportFigures": {
+        "type": "object",
+        "required": [
+          "tickets",
+          "firstResponse",
+          "resolution",
+          "slaMetRate"
+        ],
+        "properties": {
+          "tickets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "firstResponse": {
+            "$ref": "#/components/schemas/SupportReportTarget"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/SupportReportTarget"
+          },
+          "slaMetRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        }
+      },
+      "SupportReportPriority": {
+        "type": "object",
+        "required": [
+          "tickets",
+          "firstResponse",
+          "resolution",
+          "slaMetRate",
+          "priority"
+        ],
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "tickets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "firstResponse": {
+            "$ref": "#/components/schemas/SupportReportTarget"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/SupportReportTarget"
+          },
+          "slaMetRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        }
+      },
+      "SupportReportAssignee": {
+        "type": "object",
+        "description": "membershipId and name are null for the tickets nobody has.",
+        "required": [
+          "tickets",
+          "firstResponse",
+          "resolution",
+          "slaMetRate",
+          "membershipId",
+          "name"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "tickets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "firstResponse": {
+            "$ref": "#/components/schemas/SupportReportTarget"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/SupportReportTarget"
+          },
+          "slaMetRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        }
+      },
+      "SupportReport": {
+        "type": "object",
+        "required": [
+          "period",
+          "totals",
+          "byPriority",
+          "byAssignee"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/ReportPeriod"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SupportReportFigures"
+          },
+          "byPriority": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/SupportReportPriority"
+            }
+          },
+          "byAssignee": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportReportAssignee"
+            }
+          }
+        }
+      },
+      "SupportReportResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SupportReport"
           }
         }
       },
