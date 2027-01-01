@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { pick } from "./controls.mjs";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -201,13 +202,13 @@ test("TC-ACQ-006 Lead capture section and dialogs in Chromium", async (t) => {
     const button = section(page).getByRole("button", { name: "Edit mapping" });
     await button.waitFor();
     for (let step = 0; step < 60 && !(await button.evaluate((node) => node === document.activeElement)); step += 1) await page.keyboard.press("Tab");
-    assert.ok(await button.evaluate((node) => node === document.activeElement), "reached by Tab");
+    assert.ok(await hasFocus(button), "reached by Tab");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Edit mapping" });
     await dialog.waitFor();
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
-    assert.ok(await button.evaluate((node) => node === document.activeElement), "focus returns to the button");
+    assert.ok(await hasFocus(button), "focus returns to the button");
     await page.context().close();
   });
 

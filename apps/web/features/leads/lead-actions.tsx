@@ -122,7 +122,7 @@ export function LeadActionDialogs({
           )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button disabled={restore.isPending} autoFocus>
+              <Button disabled={restore.isPending}>
                 Cancel
               </Button>
             </DialogClose>
@@ -224,7 +224,7 @@ function DisqualifyDialog({
           </div>
           <DialogFooter>
             <DialogClose asChild>
-              <Button disabled={save.isPending} autoFocus>
+              <Button disabled={save.isPending}>
                 Cancel
               </Button>
             </DialogClose>

@@ -156,7 +156,7 @@ The pages a visitor opens are `/book/{workspaceSlug}/{pageSlug}` and `/book/mana
 
 Offered: `Calendar.nextMeeting(uow, actor, record)` for record pages and the Assistant (built with its first consumer).
 Joined kinds: erasure (`calendar.workspace`), contact merge (`calendar.contact-meetings`), notification subject `meeting`.
-Events: `EVT-calendar.customer-mail-requested.v1` (`meetingId`, `kind`, `sequence`; consumer: Calendar's own mail), `EVT-calendar.meeting-booked.v1` (consumer: Automation trigger "A meeting is booked").
+Events: `EVT-calendar.customer-mail-requested.v1` (`meetingId`, `kind`, `sequence`; consumer: Calendar's own mail), `EVT-calendar.meeting-booked.v1` (consumers: Automation trigger "A meeting is booked" and the webhook `meeting.booked`, which sends the meeting without its notes).
 
 ## I. Security
 

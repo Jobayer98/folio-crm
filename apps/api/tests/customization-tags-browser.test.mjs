@@ -7,6 +7,7 @@ import { createApp } from "../dist/app.js";
 import { choose } from "./combobox.mjs";
 import { optionsOf, pick } from "./controls.mjs";
 import { client, startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -103,7 +104,7 @@ test("TC-CFG-007 tags in Settings, forms, record pages and filters in Chromium",
     await dialog.getByRole("radio", { name: "Teal" }).click();
     await dialog.getByRole("button", { name: "Save tag" }).click();
     await page.getByText("“Monthly newsletter” saved.").waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Actions for Monthly newsletter", "focus returns to the menu");
+    assert.equal(await hasFocus(page.getByRole("button", { name: "Actions for Monthly newsletter", exact: true })), true, "focus returns to the menu");
     const { rows } = await admin.query("select name, color from tags where workspace_id = $1 order by name", [ws.id]);
     assert.deepEqual(rows, [{ name: "Monthly newsletter", color: "TEAL" }, { name: "Sample requested", color: "AMBER" }]);
     await snap(page, "tags-settings-1440");

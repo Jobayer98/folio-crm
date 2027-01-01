@@ -16,7 +16,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## In flight
 
-**Wave 1 · in progress** — On branch `integrate/wave-1`: M23-C01 and C02 two-step sign-in (D240), M34-C17 support access (D241), M26-C01 and C02 calendar (D242), M30-C01 team report (D243), M30-C02 webhooks (D244) and M28-C01 tickets (D245). Built and unit tested. Next: integration and browser tests of each, then `dev`, then staging. Agents finish M26-C03 on `lane/b` and M28-C02, C03 on `lane/c` (worktrees in `.claude/worktrees`); their migrations must be renumbered from 0110.
+**Wave 1 · in progress** — On branch `integrate/wave-1`, all merged: two-step sign-in (D240), support access (D241), calendar and booking pages (D242, D246), team report (D243), webhooks (D244), tickets with targets, queue and report (D245, D247, D248). Migrations 0102 to 0112. Sign-in, support access, team report and webhooks are tested against a real database and in a browser. Two agents test calendar with booking (`lane/b`) and tickets (`lane/c`) in `.claude/worktrees`. Next: merge them, then `dev`, then staging.
 
 **M10-C05 · REVIEW** — "Try the demo" on the home and sign-in pages opens the demo company with a read-only account (D238). Off unless `DEMO_VISITOR_EMAIL` is set. Live on staging since 2026-12-31. The demo command now also spreads the dates of its deals over the past weeks (D239) and moves them forward every day, on staging too.
 
@@ -65,10 +65,10 @@ Updated at every large step so that a new session can continue without guessing.
 | M20 | Automation and lead routing | Done (D186 to D189), approved 2026-12-31 |
 | M21 | Products, quotes, targets | Done: C01 to C04 (D196 to D198, D201), approved 2026-12-31 |
 | M22 | Release readiness | C01 security review (D202) and C02 load and soak tests (D204) done, approved 2026-12-31; C03, the release, waits for the owner |
-| M23 | Two-step sign-in | C01, C02 built (D240); integration and browser tests to come |
-| M26 | Calendar | C01, C02 built (D242); C03 booking pages in progress |
-| M28 | Support tickets | C01 built (D245); C02, C03 in progress |
-| M30 | Team report and webhooks | C01, C02 built (D243, D244); tests to come |
+| M23 | Two-step sign-in | C01, C02 built and tested (D240) |
+| M26 | Calendar | C01 to C03 built (D242, D246); database and browser tests running |
+| M28 | Support tickets | C01 to C03 built (D245, D247, D248); database and browser tests running |
+| M30 | Team report and webhooks | C01, C02 built and tested (D243, D244) |
 | M24 | Billing | Done (D191, D194, D195), approved 2026-12-31; switched off, with sample plans, until the owner sets prices |
 | M34 | Platform admin | Phase 1 done: C01 to C07 (D206 to D214), approved 2026-12-26. Phase 2 done: C08 to C11 (D217, D218, D220, D223, D232), approved 2026-12-31. Disputed payments (D233) and the notices about them (D234, D235) approved the same day. Phase 3 done: C12 to C15 (D224 to D227), approved 2026-12-31. Of phase 4: C16 (D228), approved the same day, and so is the export offer before a smaller plan (D236) |
 

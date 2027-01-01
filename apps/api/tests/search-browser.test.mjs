@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -71,7 +72,7 @@ test("TC-ANL-008 global search in Chromium", async (t) => {
     await trigger.focus();
     await page.keyboard.press("Control+k");
     await box(page).waitFor();
-    assert.equal(await box(page).evaluate((element) => element === document.activeElement), true);
+    assert.equal(await hasFocus(box(page)), true);
     await page.keyboard.type("atl");
     await option(page, /Atlas Freight/).waitFor();
     await page.getByText("3 results shown.").waitFor();
@@ -102,7 +103,7 @@ test("TC-ANL-008 global search in Chromium", async (t) => {
     await option(page, /Atlas Freight/).waitFor();
     await page.keyboard.press("Escape");
     await box(page).waitFor({ state: "detached" });
-    assert.equal(await trigger.evaluate((element) => element === document.activeElement), true);
+    assert.equal(await hasFocus(trigger), true);
     await trigger.click();
     assert.equal(await box(page).inputValue(), "");
     await page.getByText("Find a record by its name").waitFor();

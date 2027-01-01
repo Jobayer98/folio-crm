@@ -20,7 +20,7 @@ A lead is an enquiry that isn't a customer yet. Someone captures it, it gets an 
 | In scope | Capture, edit, assign, status changes, disqualification, archive and restore, duplicate hints, basic filters, conversion orchestration |
 | Out of scope | Ingestion from forms, webhooks or ad platforms (CAP-060–CAP-063), routing rules (CAP-070), scoring (CAP-065), import (CAP-030), campaigns and attribution (CAP-064), configurable source lists |
 | Depends on | TEN, CUS (conversion), SAL (conversion deal, M05), AUD, PLT |
-| Owned data | `leads` |
+| Owned data | `leads`, `lead_assignments` (from M30) |
 
 ## B. Functional requirements
 
@@ -95,6 +95,8 @@ Audited actions: `lead.created`, `lead.updated`, `lead.reassigned`, `lead.status
 | `created_at`, `updated_at` | timestamptz | no | |
 
 Checks: at least one identifying field (the pre-D62 minimum; D62's rule is enforced by the contract, the API and the forms until records created before D62 are completed, as in Customers §F). **Indexes:** `(workspace_id, status, created_at, id)`; `(workspace_id, owner_membership_id, created_at, id)`; `(workspace_id, normalized_email) WHERE normalized_email IS NOT NULL`; `(workspace_id, phone) WHERE phone IS NOT NULL`; `(workspace_id, converted_contact_id)` and `(workspace_id, converted_company_id)` for timelines (M06). **Concurrency:** optimistic `version` for edits, status changes, assignment and archive; conversion takes a row lock on the lead first ([architecture](../../architecture.md#cross-context-consistency)). **Migrations:** M04-C03 creates the table; M05-C03 adds the converted-record foreign keys.
+
+**`lead_assignments`** (M30, D243): `id`, `workspace_id`, `lead_id` (removed with the lead), `owner_membership_id`, `assigned_at`. One row each time a lead gets an owner, at creation or later. The application adds and reads rows and never changes one.
 
 ## G. API design
 

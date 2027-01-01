@@ -118,7 +118,7 @@ test("TC-AUT-002, TC-AUT-003, TC-AUT-004, TC-AUT-007 automation rules and runs",
     refused(await act("activate", rule, { as: rival, id: other.id }), 404, "NOT_FOUND");
     refused(await send("GET", R, { as: rival }), 404, "NOT_FOUND");
     const catalogue = ok(await send("GET", `${W}/automation-catalogue`));
-    assert.equal(catalogue.triggers.length, 16);
+    assert.equal(catalogue.triggers.length, 17);
     assert.ok(catalogue.permissions.includes("leads.update") && !catalogue.permissions.includes("automation.manage"));
     await disable(rule);
     assert.equal(ok(await send("GET", R)).length, 0, "disabled rules are listed only when asked for");

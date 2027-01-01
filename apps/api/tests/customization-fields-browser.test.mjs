@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
+import { hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -121,7 +122,7 @@ test("TC-CFG-007 custom fields in Settings in Chromium", async (t) => {
     await edit.getByRole("button", { name: "Save field" }).click();
     await toast(page, "Field “Monthly order volume” saved.");
     await edit.waitFor({ state: "detached" });
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Actions for Monthly order volume");
+    assert.equal(await hasFocus(page.getByRole("button", { name: "Actions for Monthly order volume", exact: true })), true);
 
     await section(page).getByRole("button", { name: "Actions for Packaging type" }).click();
     await page.getByRole("menuitem", { name: "Options…" }).click();

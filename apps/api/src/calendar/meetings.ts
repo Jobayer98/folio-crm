@@ -23,6 +23,7 @@ const LISTED = 1000;
 const CUSTOMER_MAIL = { max: 50, windowSeconds: 60 * 60 };
 
 type Row = typeof meetings.$inferSelect;
+export type StoredMeeting = NonNullable<Awaited<ReturnType<Meetings["record"]>>>;
 interface Customer {
   id: string;
   email: string;
@@ -118,6 +119,17 @@ export class Meetings {
   }
 
   /** BR-CAL-001: the caller organizes it; without other attendees it is their own. */
+  /** One meeting as stored, for what the workspace itself sends out; null when it is gone. No visibility applies. */
+  record(workspaceId: string, meetingId: string) {
+    return this.database.run({ workspaceId }, async (tx) => {
+      const [row] = await tx.select().from(meetings).where(and(eq(meetings.workspaceId, workspaceId), eq(meetings.id, meetingId)));
+      if (!row) return null;
+      const { id, title, timeZone, location, status, organizerMembershipId, leadId, contactId, dealId, bookingPageId, version } = row;
+      const dates = { startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+      return { id, title, timeZone, location, status, organizerMembershipId, leadId, contactId, dealId, bookingPageId, version, ...dates };
+    });
+  }
+
   async create(actor: ActorContext, input: CreateMeetingInput, res: Response) {
     if (input.inviteCustomer) await this.limitCustomerMail(actor, res);
     const known = await this.run(actor, async (tx) => {

@@ -155,7 +155,7 @@ test("app shell navigation and workspace switcher in Chromium", async (t) => {
     assert.ok(itemBox.height <= 72, "the name is clamped to two lines");
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
-    assert.equal(await switcher.evaluate((node) => node === document.activeElement), true, "focus returns to the switcher");
+    assert.equal(await hasFocus(switcher), true, "focus returns to the switcher");
     assert.equal(await overflow(), 0);
   });
 

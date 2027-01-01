@@ -53,7 +53,7 @@ export function ConfirmDialog({
         {error && <ErrorState message={error.message} requestId={error.requestId} />}
         <DialogFooter>
           <DialogClose asChild>
-            <Button disabled={pending} autoFocus>
+            <Button disabled={pending}>
               {cancelLabel}
             </Button>
           </DialogClose>
