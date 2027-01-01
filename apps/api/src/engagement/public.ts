@@ -10,3 +10,5 @@ export { formatDue } from "./when.js";
 
 // Conversations adds emails to record timelines through `timeline-source` participants.
 export { TimelineSources, type TimelineEmail, type TimelineSource, type TimelineTargets } from "./timeline-source.js";
+/** Each member's activities and tasks for the team report. */
+export { EngagementReports, type MemberActivities, type MemberTasks } from "./reports.js";

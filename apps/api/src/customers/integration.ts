@@ -80,3 +80,9 @@ export async function recordCounts(tx: Transaction, workspaceId: string): Promis
     companies: await tx.$count(companies, and(eq(companies.workspaceId, workspaceId), isNull(companies.archivedAt))),
   };
 }
+
+/** `companyOfContact`: the company the contact belongs to now, regardless of visibility; whoever shows it asks `summaries`. */
+export async function companyOfContact(tx: Transaction, workspaceId: string, contactId: string): Promise<string | null> {
+  const [row] = await tx.select({ companyId: contacts.companyId }).from(contacts).where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)));
+  return row?.companyId ?? null;
+}

@@ -464,8 +464,9 @@ exports:
       are returned at once as UTF-8 CSV with a byte-order mark, comma-delimited, dates in ISO 8601 in the workspace time
       zone, member and record names instead of IDs, a Currency column after the first amount, and cells that a
       spreadsheet would run as a formula prefixed with a single quote (BR-DAT-013). More rows are written in the
-      background and kept for the configured days (202). Audited as export.created with the query, columns and row
-      count. Requires the configured Origin and CSRF proof.
+      background and kept for the configured days (202). TEAM_REPORT exports the team report instead of a list: it
+      needs report, and takes no filter, search, archived rule, sort or view; its columns are the report's figures the
+      member may read. Audited as export.created with the query, columns and row count. Requires the configured Origin and CSRF proof.
     security:
       - csrfCookie: []
         accessCookie: []

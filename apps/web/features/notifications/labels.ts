@@ -65,6 +65,7 @@ export function sentence(item: NotificationItem): {
         after: " is ready to download",
       };
     case "INTEGRATION_ATTENTION":
+      if (item.subject.type === "webhook") return { actor: null, before: "The webhook to ", after: " was paused after repeated failures" };
       return {
         actor: null,
         before: "",

@@ -19,7 +19,8 @@ import { cn } from "../../lib/cn";
 import { followInPage } from "../../lib/url";
 import { formatInZone, searchRecords } from "../engagement/public";
 import { type CreateLeadBody, LeadFormDialog, type LeadPrefill } from "../leads/public";
-import { ApiFailure, failureMessage, failureReference, failureScope, useSession } from "../tenancy/public";
+import { ApiFailure, failureMessage, failureReference, failureScope, useModule, useSession } from "../tenancy/public";
+import { ConversationTicketPanel } from "../tickets/public";
 import { type ConversationDetail, type ConversationMessage, type ConversationStatus, communicationApi, type LinkedRecordType } from "./api";
 import { Composer } from "./email-composer";
 import { EmailBody } from "./email-body";
@@ -162,6 +163,7 @@ function Loaded({
       setLoadingOlder(false);
     }
   };
+  const hasTickets = useModule(workspaceId, "support") && permissions.includes("tickets.read");
   const where = conversation.inbox?.name ?? (conversation.account.kind === "PERSONAL" ? `Personal mailbox · ${conversation.account.address}` : conversation.account.address);
 
   return (
@@ -178,6 +180,15 @@ function Loaded({
         <aside aria-label="Conversation details" className="grid min-w-0 items-start gap-3 md:grid-cols-2 min-[100rem]:col-start-2 min-[100rem]:row-start-1 min-[100rem]:grid-cols-1">
           <AssignmentPanel workspaceId={workspaceId} conversation={conversation} zone={zone} onDone={onDone} />
           <LinksPanel workspaceId={workspaceId} conversation={conversation} permissions={permissions} onDone={onDone} />
+          {hasTickets && (
+            <ConversationTicketPanel
+              key={conversation.id}
+              workspaceId={workspaceId}
+              conversation={{ id: conversation.id, subject: conversation.subject, hasContact: conversation.links.some((link) => link.recordType === "CONTACT") }}
+              permissions={permissions}
+              onDone={onDone}
+            />
+          )}
         </aside>
         <div className="grid min-w-0 gap-3 min-[100rem]:col-start-1 min-[100rem]:row-start-1">
           {before && (

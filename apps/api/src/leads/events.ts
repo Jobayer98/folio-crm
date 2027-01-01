@@ -1,4 +1,6 @@
 import type { LeadStatus } from "@folio/contracts/leads";
+import { leadAssignments } from "@folio/database/schema/leads";
+import { sql } from "drizzle-orm";
 import { outbox, type EventActor, type Transaction } from "../platform/public.js";
 
 /** EVT-leads.lead-assigned.v1: a lead got an owner other than the one it had. */
@@ -11,12 +13,21 @@ export interface LeadAssignedPayloadV1 {
   jobId: string | null;
 }
 
-/** Adds the event in the caller's unit of work; nothing when the lead has no owner now or kept its owner. */
+/**
+ * Records whose lead it became and adds the event, both in the caller's unit of work; nothing when the lead has no owner
+ * now or kept its owner. Every change of a lead's owner calls it, because reports count assignments from these records.
+ */
 export async function leadAssigned(
   tx: Transaction,
   { leadId, from, to, jobId, ...actor }: { leadId: string; from: string | null; to: string | null; jobId?: string | null } & EventActor,
 ) {
   if (!to || to === from) return;
+  await tx.insert(leadAssignments).values({
+    // From the tenant context, as the event's, so neither can name another workspace.
+    workspaceId: sql`nullif(current_setting('app.workspace_id', true), '')::uuid`,
+    leadId,
+    ownerMembershipId: to,
+  });
   const payload: LeadAssignedPayloadV1 = { leadId, fromMembershipId: from, toMembershipId: to, jobId: jobId ?? null };
   await outbox.add(tx, { ...leadAssignedEvent, payload: { ...payload }, ...actor });
 }

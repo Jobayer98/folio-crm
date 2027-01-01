@@ -105,6 +105,13 @@ export const permissionAreas: ReadonlyArray<{ area: string; permissions: Readonl
     ],
   },
   {
+    area: "Support tickets",
+    permissions: [
+      ["tickets.read", "See tickets"],
+      ["tickets.write", "Create and change tickets"],
+    ],
+  },
+  {
     area: "Data",
     permissions: [
       ["data.import", "Import CSV files"],

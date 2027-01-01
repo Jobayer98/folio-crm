@@ -30,6 +30,7 @@ export class CommunicationErasure implements OnModuleInit {
   onModuleInit() {
     this.participants.register(ErasurePurgers, {
       name: COMMUNICATION_ERASURE,
+      after: ["support.workspace"],
       impl: { name: COMMUNICATION_ERASURE, prepare: async () => {}, purge: (tx, workspaceId, limit) => this.purge(tx, workspaceId, limit) },
     });
   }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { teamReportQuery } from "./reports.js";
 
 /** Records an import can create (Data transfer §F). */
 export const importEntities = ["COMPANY", "CONTACT", "LEAD"] as const;
@@ -70,8 +71,8 @@ export const listImportRowsQuery = z.strictObject({
 });
 export type ListImportRowsQuery = z.infer<typeof listImportRowsQuery>;
 
-/** Lists a member can export (Data transfer BR-DAT-011). */
-export const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD"] as const;
+/** What a member can export: the record lists (BR-DAT-011) and the team report. */
+export const exportEntities = ["COMPANY", "CONTACT", "DEAL", "LEAD", "TEAM_REPORT"] as const;
 export type ExportEntity = (typeof exportEntities)[number];
 export const exportStatuses = ["RUNNING", "READY", "FAILED", "EXPIRED"] as const;
 export type ExportStatus = (typeof exportStatuses)[number];
@@ -81,10 +82,11 @@ export const exportLimits = { columns: 50, streamRows: 5_000 } as const;
 
 /**
  * An export of a list as it is shown: its filter or saved view, text search, archived rule and sort, which the list's
- * owner checks as it checks its own query, and the columns in order.
+ * owner checks as it checks its own query, and the columns in order. The team report takes `report`, its own period and
+ * team, instead of a list's query.
  */
 export const createExportInput = z.strictObject({
-  entity: z.enum(exportEntities, "Choose leads, contacts, companies or deals."),
+  entity: z.enum(exportEntities, "Choose leads, contacts, companies, deals or the team report."),
   columns: z
     .array(fieldKey)
     .min(1, "Choose at least one column.")
@@ -95,6 +97,15 @@ export const createExportInput = z.strictObject({
   archived: z.enum(["false", "true", "all"]).optional(),
   sort: z.array(z.strictObject({ field: fieldKey, direction: z.enum(["asc", "desc"]) })).max(2).optional(),
   viewId: z.string().uuid().optional(),
+  report: teamReportQuery.optional(),
+}).superRefine((input, ctx) => {
+  const isReport = input.entity === "TEAM_REPORT";
+  if (isReport && !input.report) ctx.addIssue({ code: "custom", message: "Choose a period.", path: ["report"] });
+  if (!isReport && input.report) ctx.addIssue({ code: "custom", message: "Only the team report takes a period.", path: ["report"] });
+  if (!isReport) return;
+  for (const key of ["filter", "q", "archived", "sort", "viewId"] as const) {
+    if (input[key] !== undefined) ctx.addIssue({ code: "custom", message: "The team report takes only a period and a team.", path: [key] });
+  }
 });
 export type CreateExportInput = z.infer<typeof createExportInput>;
 

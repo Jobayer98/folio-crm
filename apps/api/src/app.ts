@@ -15,6 +15,7 @@ import { CustomersModule } from "./customers/module.js";
 import { LeadsModule } from "./leads/module.js";
 import { SalesModule } from "./sales/module.js";
 import { SalesOperationsModule } from "./sales-operations/module.js";
+import { SupportModule } from "./support/module.js";
 import { EngagementModule } from "./engagement/module.js";
 import { FilesModule } from "./files/module.js";
 import { AnalyticsModule } from "./analytics/module.js";
@@ -30,7 +31,7 @@ import { json, type ErrorRequestHandler, type RequestHandler } from "express";
 import { ErrorResponses, assignRequestId, describeRequest, dropIdleConnections, errorReference, frameworkLog, guardBodies, keepIdleConnections, observeRequests, separatePorts } from "./platform/public.js";
 
 @Module({
-  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule, CalendarModule, OperatorConsoleModule],
+  imports: [PlatformModule, HealthModule, AuthModule, TenancyModule, CustomersModule, LeadsModule, SalesModule, EngagementModule, AnalyticsModule, IntegrationsModule, AcquisitionModule, CustomizationModule, DataTransferModule, NotificationsModule, PublicApiModule, CommunicationModule, AutomationModule, BillingModule, FilesModule, SalesOperationsModule, CalendarModule, SupportModule, OperatorConsoleModule],
 })
 export class ApiModule implements BeforeApplicationShutdown {
   constructor(@Inject(HttpAdapterHost) private readonly host: HttpAdapterHost) {}
@@ -105,6 +106,7 @@ export function openapi(app: INestApplication) {
     .addTag("files", "Files: what members attach to leads, contacts, companies and deals, checked for malware.")
     .addTag("sales-operations", "Sales operations: the products and services a workspace sells, its quotes for deals and its sales targets.")
     .addTag("calendar", "Calendar: meetings with customers, who attends them and how they ended, and each member's working hours.")
+    .addTag("support", "Support: tickets for the problems of a workspace's customers, with their status and history.")
     .addTag("operator-console", "Operator console: Folio's own staff, on their own address and port.")
     .addCookieAuth(
       "folio_csrf",
@@ -129,17 +131,17 @@ export function openapi(app: INestApplication) {
     "ConvertContactFields", "ConvertCompanyFields", "ConvertContactChoice", "ConvertCompanyChoice", "ConvertDealInput",
     "ConvertLeadInput", "ActivityTarget", "LogActivityInput", "UpdateActivityInput", "CreateTaskInput", "UpdateTaskInput",
     "TaskTransitionInput", "ReminderInput", "FilterLeaf", "FilterInnerGroup", "FilterMiddleGroup", "FilterGroup", "SortKey",
-    "RecordQueryInput", "SearchInput", "CreateApiKeyInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput", "StartOAuthInput", "CreateCaptureSourceInput", "UpdateCaptureSourceInput",
+    "RecordQueryInput", "SearchInput", "CreateApiKeyInput", "CreateWebhookSubscriptionInput", "UpdateWebhookSubscriptionInput", "WebhookVersionInput", "CreateWebhookInput", "UpdateConnectionInput", "RotateSecretInput", "StartOAuthInput", "CreateCaptureSourceInput", "UpdateCaptureSourceInput",
     "CaptureSourceVersionInput", "SaveCaptureMappingInput", "TestCaptureMappingInput", "CreateCaptureFormInput", "SaveCaptureFormInput", "CaptureFormFieldInput", "SubmitPublicFormInput", "FormCampaign",
     "AddOptionInput", "UpdateOptionInput", "ReorderOptionsInput", "OptionVersionInput",
     "CreateCustomFieldInput", "UpdateCustomFieldInput", "ReorderCustomFieldsInput", "CreateTagInput", "UpdateTagInput",
     "CreateSavedViewInput", "UpdateSavedViewInput", "SetDefaultViewInput", "ImportColumnMapping", "SaveImportMappingInput",
-    "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
+    "ImportVersionInput", "CreateImportForm", "CreateExportInput", "ExportReport", "ExportSort", "PreviewReassignmentInput", "CreateReassignmentInput", "ReassignmentVersionInput", "PreviewMergeInput", "MergeRecordsInput", "MergeVersions",
     "ConnectionVersionInput", "SaveScoringModelInput", "TestScoringModelInput", "ScoringRuleInput", "ScoringBand",
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "CreateQuoteLinkInput", "SetTargetInput", "UpdateTargetInput",
-    "MeetingTarget", "CreateMeetingInput", "UpdateMeetingInput", "MeetingOutcomeInput", "WorkingHours", "SetAvailabilityInput", "StartCalendarConnectionInput", "CalendarVersionInput",
+    "MeetingTarget", "CreateMeetingInput", "UpdateMeetingInput", "MeetingOutcomeInput", "WorkingHours", "SetAvailabilityInput", "StartCalendarConnectionInput", "CalendarVersionInput", "CreateTicketInput", "UpdateTicketInput", "CreateConversationTicketInput", "SaveInboxTicketSettingsInput",
     "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
     "OperatorProfileInput", "OperatorPasswordInput", "OperatorPreferencesInput",
     "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput", "OperatorUserChangeInput", "OperatorNoticesReadInput",
@@ -150,7 +152,7 @@ export function openapi(app: INestApplication) {
   }
   const update = document.components?.schemas?.UpdateWorkspaceInput;
   if (update && !("$ref" in update)) update.minProperties = 2;
-  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput", "UpdateSavedViewInput", "UpdateProductInput", "UpdateQuoteInput", "UpdateMeetingInput"]) {
+  for (const name of ["UpdateCompanyInput", "UpdateContactInput", "UpdateLeadInput", "UpdateStageInput", "UpdateDealInput", "UpdateActivityInput", "UpdateTaskInput", "UpdateSavedViewInput", "UpdateProductInput", "UpdateQuoteInput", "UpdateMeetingInput", "UpdateTicketInput"]) {
     const recordUpdate = document.components?.schemas?.[name];
     if (recordUpdate && !("$ref" in recordUpdate)) recordUpdate.minProperties = 2;
   }

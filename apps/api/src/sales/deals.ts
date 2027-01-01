@@ -44,6 +44,7 @@ import {
   auditActorOf,
   can,
   eventActorOf,
+  isDelegated,
   lockCurrency,
   principalScope,
   resolveActor,
@@ -392,9 +393,9 @@ export class Deals {
     return rows;
   }
 
-  async get(actor: ActorContext, dealId: string) {
+  async get(actor: Caller, dealId: string) {
     const loaded = await this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const caller = await this.caller(tx, actor);
+      const caller = isDelegated(actor) ? actor : await this.caller(tx, actor);
       return this.load(tx, caller, [await this.findVisible(tx, caller, dealId)]);
     });
     return { data: (await this.views(actor, loaded))[0] };
@@ -1138,7 +1139,7 @@ export class Deals {
   }
 
   /** Stages, contact links and customer summaries for these deals, read under the caller's unit of work. */
-  private async load(tx: Transaction, caller: ActorContext, rows: DealRow[]): Promise<Loaded> {
+  private async load(tx: Transaction, caller: Caller, rows: DealRow[]): Promise<Loaded> {
     const links = await this.linksOf(tx, rows.map((row) => row.id));
     return {
       rows,
@@ -1151,9 +1152,10 @@ export class Deals {
     };
   }
 
-  private async views(actor: ActorContext, loaded: Loaded): Promise<DealView[]> {
+  private async views(actor: Caller, loaded: Loaded): Promise<DealView[]> {
     const fieldSet = loaded.rows.length ? await this.database.run({ workspaceId: actor.workspaceId }, (tx) => customFieldSet(tx, actor.workspaceId, "DEAL")) : null;
-    const owners = await this.members.describeMembers(actor, loaded.rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])));
+    // Members are not shown to an integration.
+    const owners = isDelegated(actor) ? undefined : await this.members.describeMembers(actor, loaded.rows.flatMap((row) => (row.ownerMembershipId ? [row.ownerMembershipId] : [])));
     const shown = (summary: CustomerSummary | undefined, id: string) =>
       summary && !summary.restricted
         ? { name: summary.name, restricted: false, archived: summary.archived }
@@ -1181,7 +1183,7 @@ export class Deals {
             return { contactId: link.contactId, name, restricted, archived, isPrimary: link.isPrimary, relationshipLabel: link.relationshipLabel };
           }),
         ownerMembershipId: row.ownerMembershipId,
-        ownerName: row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
+        ownerName: owners && row.ownerMembershipId ? (owners.get(row.ownerMembershipId)?.name ?? "Unknown member") : null,
         expectedCloseDate: row.expectedCloseDate,
         customFields: fieldSet ? readCustomValues(fieldSet, row.customValues) : {},
       tagIds: row.tagIds,

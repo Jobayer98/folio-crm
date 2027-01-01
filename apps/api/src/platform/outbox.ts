@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { outboxEvents } from "@folio/database/schema/platform";
-import { sql } from "drizzle-orm";
+import { eventHandlerFailures, outboxEvents, processedEvents } from "@folio/database/schema/platform";
+import { sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "./database.js";
 import { currentRequestId } from "./request-context.js";
 
@@ -55,3 +55,34 @@ export const outbox = {
     return id;
   },
 };
+
+/** When an event happened, to the database's microsecond: a JavaScript date would make two events of one change equal. */
+export const eventInstant = (eventId: string): SQL<Date> => sql<Date>`(select ${outboxEvents.occurredAt} from ${outboxEvents} where ${outboxEvents.id} = ${eventId})`;
+
+/** A handler whose events are about one record each, and where their payload names it. */
+export interface RecordHandler {
+  name: string;
+  type: string;
+  version: number;
+  recordKey: string;
+}
+
+/**
+ * Whether one of these handlers still has to take an earlier event of the record, for a consumer that keeps a record's
+ * events in order. One that gave up is not waited for, nor one older than a day: an operator may run it again later,
+ * and it then comes late. Runs in the workspace's unit of work.
+ */
+export async function earlierEventWaits(tx: Transaction, workspaceId: string, event: { id: string; recordId: string }, handlers: readonly RecordHandler[]): Promise<boolean> {
+  if (handlers.length === 0) return false;
+  const unhandled = handlers.map(
+    (handler) => sql`(o.type = ${handler.type} and o.version = ${handler.version} and o.payload ->> ${handler.recordKey}::text = ${event.recordId}
+      and not exists (select from ${processedEvents} p where p.event_id = o.id and p.handler = ${handler.name})
+      and not exists (select from ${eventHandlerFailures} f where f.event_id = o.id and f.handler = ${handler.name}))`,
+  );
+  const { rows } = await tx.execute(sql`
+    select 1 from ${outboxEvents} o join ${outboxEvents} e on e.id = ${event.id}
+    where o.workspace_id = ${workspaceId} and o.occurred_at < e.occurred_at and o.occurred_at > e.occurred_at - interval '1 day'
+      and (${sql.join(unhandled, sql` or `)})
+    limit 1`);
+  return rows.length > 0;
+}

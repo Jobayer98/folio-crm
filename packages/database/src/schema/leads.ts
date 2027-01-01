@@ -147,6 +147,37 @@ export const leads = pgTable(
   ],
 );
 
+/**
+ * Every time a lead got an owner: at its creation and at each reassignment. The app role only adds and reads, so a
+ * report can say whose lead it became, and when, after later moves.
+ */
+export const leadAssignments = pgTable(
+  "lead_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    leadId: uuid("lead_id").notNull(),
+    ownerMembershipId: uuid("owner_membership_id").notNull(),
+    assignedAt: instant("assigned_at").defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "lead_assignments_lead_fk",
+      columns: [t.workspaceId, t.leadId],
+      foreignColumns: [leads.workspaceId, leads.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "lead_assignments_owner_fk",
+      columns: [t.workspaceId, t.ownerMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    index("lead_assignments_owner").on(t.workspaceId, t.ownerMembershipId, t.assignedAt),
+    index("lead_assignments_lead").on(t.workspaceId, t.leadId),
+  ],
+);
+
 /** A rule that gave a lead points: its place in the model, from 0, with what it said then. */
 export interface ScoreReason {
   rule: number;

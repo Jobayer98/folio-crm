@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { optionLimit, type AddOptionInput, type ListOptionSetsQuery, type OptionSetPurpose } from "@folio/contracts/customization";
+import { optionLimit, optionSetPurposes, type AddOptionInput, type ListOptionSetsQuery, type OptionSetPurpose } from "@folio/contracts/customization";
 import { optionSetOptions as options, optionSets as sets, systemOptionSeeds } from "@folio/database/schema/customization";
 import { and, asc, count, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { append } from "../audit/public.js";
@@ -80,10 +80,13 @@ export class OptionSets {
     @Inject(Participants) private readonly participants: Participants,
   ) {}
 
-  /** `listOptionSets`: the system sets, seeded on first use, with options in order. Any member may read them. */
+  /**
+   * `listOptionSets`: the system sets, seeded on first use, with options in order. Any member may read them; ticket
+   * categories are listed only where there are tickets.
+   */
   async list(actor: ActorContext, query: ListOptionSetsQuery): Promise<OptionSetListResponse> {
     return this.database.run({ workspaceId: actor.workspaceId }, async (tx) => {
-      const purposes = query.purpose ? [query.purpose] : (["LEAD_SOURCE", "LIFECYCLE_STAGE"] as const);
+      const purposes = query.purpose ? [query.purpose] : optionSetPurposes.filter((purpose) => purpose !== "TICKET_CATEGORY" || can(actor, "tickets.read"));
       const data: OptionSetView[] = [];
       for (const purpose of purposes) {
         const set = await systemSet(tx, actor.workspaceId, purpose);

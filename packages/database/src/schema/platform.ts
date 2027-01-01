@@ -58,6 +58,8 @@ export const outboxEvents = pgTable(
   },
   (t) => [
     index("outbox_events_pending").on(t.status, t.availableAt),
+    // A consumer that keeps the order of a record looks for its earlier events.
+    index("outbox_events_workspace").on(t.workspaceId, t.occurredAt),
     // `<context>.<name>`; a context's own name may be hyphenated, such as `data-transfer`.
     check("outbox_events_type", sql`${t.type} ~ '^[a-z]+(-[a-z]+)*[.][a-z][a-z-]{0,62}$'`),
     check("outbox_events_version", sql`${t.version} >= 1`),

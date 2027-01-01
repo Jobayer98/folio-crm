@@ -13,7 +13,7 @@ OptionSetView:
   properties:
     id: {type: string, format: uuid}
     kind: {type: string, enum: [SYSTEM, FIELD]}
-    purpose: {type: string, enum: [LEAD_SOURCE, LIFECYCLE_STAGE], nullable: true}
+    purpose: {type: string, enum: [LEAD_SOURCE, LIFECYCLE_STAGE, TICKET_CATEGORY], nullable: true}
     options:
       type: array
       items: {$ref: "#/OptionView"}

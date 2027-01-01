@@ -4,7 +4,7 @@ optionSets:
     operationId: listOptionSets
     summary: "List the workspace's pick lists with their options"
     description: >-
-      Workspace-scoped read for any active member. Returns the system pick lists (lead sources and lifecycle stages),
+      Workspace-scoped read for any active member. Returns the system pick lists (lead sources, lifecycle stages and ticket categories),
       each created with its starting options on first use, options in their order. Archived options are included only
       with includeArchived=true, marked archived.
     security:
@@ -14,7 +14,7 @@ optionSets:
       - name: purpose
         in: query
         required: false
-        schema: {type: string, enum: [LEAD_SOURCE, LIFECYCLE_STAGE]}
+        schema: {type: string, enum: [LEAD_SOURCE, LIFECYCLE_STAGE, TICKET_CATEGORY]}
       - name: includeArchived
         in: query
         required: false

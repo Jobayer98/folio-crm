@@ -540,3 +540,64 @@ leadSources:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+teamReport:
+  get:
+    tags: [analytics]
+    operationId: getTeamReport
+    summary: Compare the members' work for a period
+    description: >-
+      Workspace-scoped read for leads.read or deals.read. One row per member: Owners and Admins get every member, a
+      Manager themself and the members of the teams they manage, a Rep only themself, and a custom role the members its
+      read scopes reach. teamId keeps only that team's members; an unknown team is 404. A deactivated member is listed
+      only with figures in the period. leads.assigned counts the active leads whose owner became the member in the
+      period, each once; converted those converted in the period by the member who owned them; conversionRate is the
+      share of the assigned leads the member has converted by now. deals.won, wonValue, lost and winRate cover active
+      deals closed in the period, by current owner. activities are those the member logged, by when they happened,
+      without archived ones and those of automation rules. tasks.completed were completed in the period; overdue were
+      open past their due time when the period ended, or are now while it is still going on.
+      medianFirstResponseMinutes is the median time from a conversation's first incoming message to the first answer,
+      for conversations the member answered first in the period. For Owners and Admins every record counts; for anyone
+      else only those they can see now, so no figure reveals a hidden one. leads, deals, activities and tasks are null for a viewer who may not read that kind of
+      record; a share or median without any case is null. from and to are whole days in the workspace time zone, both
+      included, at most 366 days (400 otherwise). Counts against the 30 report requests per minute per member.
+    security:
+      - accessCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/WorkspaceId"
+      - name: from
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: to
+        in: query
+        required: true
+        schema: {type: string, format: date}
+      - name: teamId
+        in: query
+        required: false
+        schema: {type: string, format: uuid}
+    responses:
+      "200":
+        description: The members the viewer may report on, by name.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/TeamReportResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "402":
+        $ref: "../../shared/responses.yaml#/ApiPaymentRequired"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

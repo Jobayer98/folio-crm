@@ -100,6 +100,9 @@ const matrix = {
   "mailbox.connect": ALL,
   "inboxes.manage": OWNER_ADMIN,
   "templates.manage": NOT_REP,
+  // Support (BR-SUP-008): every role, on the tickets the ticket scope shows them; neither is delegable
+  "tickets.read": ALL,
+  "tickets.write": ALL,
   // Automation (BR-AUT-014); none is delegable
   "automation.read": NOT_REP,
   "automation.manage": OWNER_ADMIN,
@@ -142,6 +145,7 @@ const moduleOf: Partial<Record<Permission, ModuleKey>> = {
   ...inModule("automation", "automation.read", "automation.manage", "routing.manage", "scoring.manage"),
   ...inModule("sales_operations", "products.manage", "targets.manage"),
   ...inModule("calendar", "meetings.read", "meetings.write"),
+  ...inModule("support", "tickets.read", "tickets.write"),
 };
 function inModule(module: ModuleKey, ...held: Permission[]) {
   return Object.fromEntries(held.map((permission) => [permission, module]));

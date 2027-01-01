@@ -1,6 +1,6 @@
 # MOD-SUP Support: specification
 
-Status: Proposed 2026-12-21 (D144, expansion batch D138). Accepted 2026-12-21 (D150).
+Status: Proposed 2026-12-21 (D144, expansion batch D138). Accepted 2026-12-21 (D150). Tickets (M28-C01) are built and in review; SLA and the report are not.
 Purpose: track customer problems after the sale, from first message to resolution, with clear response targets.
 Depends on: [Conversations](../conversations/specification.md), [Customers](../customers/specification.md), [Customization](../customization/specification.md), [Notifications](../notifications/specification.md), decisions D138, D144.
 Authoritative for (once accepted): `REQ-SUP-*`, `BR-SUP-*`, ticket states, SLA policies.
@@ -18,7 +18,7 @@ When a customer asks for help, a member turns the conversation into a **ticket**
 | Release | M28 (wave E3) |
 | In scope | Tickets from a conversation, by hand, or automatically from a support inbox; priority, category, assignee, team; statuses; SLA policies with business hours; breach warnings; reopen on customer reply; ticket views and support report |
 | Out of scope | Customer portal and help center (new trust boundary); satisfaction surveys (CAP-127); knowledge base; time tracking; macros beyond message templates |
-| Owned data | `tickets`, `ticket_events`, `sla_policies`, `business_hours` |
+| Owned data | `tickets`, `ticket_events`, `ticket_number_sequences`, `ticket_inboxes`, `sla_policies`, `business_hours` |
 
 ## B. Requirements
 
@@ -46,7 +46,20 @@ When a customer asks for help, a member turns the conversation into a **ticket**
 | BR-SUP-008 | **Permissions**: `tickets.read`, `tickets.write` (all roles within visibility); `sla.manage` (Owner, Admin) |
 | BR-SUP-009 | **Merge and erasure**: contact merge re-points requesters; erasure deletes tickets with the workspace |
 
-Audited: `ticket.created`, `ticket.status-changed`, `ticket.assigned`, `sla.changed`.
+Audited: `ticket.created`, `ticket.updated` (subject, priority, category, team), `ticket.status-changed`, `ticket.assigned`, `inbox.ticket-settings-changed`, `sla.changed`.
+
+### Settled while building tickets
+
+| Topic | Behavior |
+|---|---|
+| By hand | A member moves `OPEN ⇄ PENDING`, `OPEN/PENDING → RESOLVED` and `RESOLVED → CLOSED`. `NEW` opens only by a reply or an assignment, `RESOLVED` only by the customer's reply. Any other move is 409 `INVALID_TRANSITION`; any change of a `CLOSED` ticket is 409 `TICKET_CLOSED` |
+| Closing | A job closes `RESOLVED` tickets 7 days after `resolved_at` (`[OPEN]`, one constant); it runs every 5 minutes |
+| Next ticket | Mail after `CLOSED` makes a ticket with `previous_ticket_id`, the same requester, subject, category and team, priority `NORMAL`; assignee: the conversation's, else the old one while active |
+| Support inbox | Applies to mail received after the setting was turned on and after the mailbox was connected (`[OPEN]`). An unknown sender has no requester: the ticket starts once a contact is linked |
+| Existing ticket | `createTicketFromConversation` answers 200 with the ticket the conversation has, 201 with a new one. A ticket the caller cannot see: 409 `CONVERSATION_HAS_TICKET` |
+| Requester | Of the contacts a conversation is linked to, the one who last wrote, else the first linked. That contact can be the requester without the caller seeing that contact. The company is the contact's when the ticket is made and does not follow later changes |
+| Categories | Pick list `TICKET_CATEGORY`, stored by key, seeded with "General" only (`[OPEN]`: the list) |
+| Module closed | No new automatic tickets; existing ones keep following their conversations |
 
 ## F. Database design
 
@@ -54,8 +67,10 @@ All with `workspace_id`, composite keys and RLS.
 
 | Table | Columns (main) |
 |---|---|
-| `tickets` | `id`, `number`, `subject`, `requester_contact_id`, `company_id`, `priority`, `category_option_id`, `status`, `assignee_membership_id`, `team_id`, `conversation_id`, `first_response_due_at`, `resolution_due_at`, `first_responded_at`, `resolved_at`, `breaches` jsonb, `version` |
-| `ticket_events` | `ticket_id`, `type`, `from`, `to`, `actor`, `at` |
+| `tickets` | `id`, `number`, `subject`, `requester_contact_id`, `company_id`, `priority`, `category` (option key), `status`, `assignee_membership_id`, `team_id`, `conversation_id`, `previous_ticket_id`, `first_responded_at`, `resolved_at`, `closed_at`, `version`; with SLA (M28-C02): `first_response_due_at`, `resolution_due_at`, `breaches` jsonb. Unique per conversation while not `CLOSED` |
+| `ticket_events` | `ticket_id`, `position`, `type`, `from`, `to`, `actor_kind` (`MEMBER`, `CUSTOMER`, `SYSTEM`), `actor_membership_id`, `at`; append-only |
+| `ticket_number_sequences` | `next_value`, one row per workspace |
+| `ticket_inboxes` | `inbox_id`, `enabled`, `enabled_at`, `default_priority`, `team_id`, `version` |
 | `sla_policies` | `priority`, `first_response_minutes`, `resolution_minutes` |
 | `business_hours` | `weekday`, `start_minute`, `end_minute`, `holidays` jsonb |
 
@@ -64,20 +79,30 @@ All with `workspace_id`, composite keys and RLS.
 | Operation ID | Method and path | Permission |
 |---|---|---|
 | `listTickets`, `getTicket` | GET `/{workspaceId}/tickets…` | `tickets.read` |
-| `createTicket`, `updateTicket` | POST, PATCH `/{workspaceId}/tickets…` | `tickets.write` |
+| `createTicket`, `updateWorkspaceTicket` | POST, PATCH `/{workspaceId}/tickets…` (`updateTicket` is the operator console's) | `tickets.write` |
 | `createTicketFromConversation` | POST `/{workspaceId}/conversations/{id}/ticket` | `tickets.write` and conversation visibility |
+| `getInboxTicketSettings`, `saveInboxTicketSettings` | GET, PUT `/{workspaceId}/inboxes/{id}/tickets` | `inboxes.manage` |
 | `getSlaPolicy`, `saveSlaPolicy`, `saveBusinessHours` | `/{workspaceId}/support/settings…` | `sla.manage` |
 | `getSupportReport` | GET `/{workspaceId}/reports/support` | `reports.read` |
+
+### Input fields
+
+| Operation | Required | Optional |
+|---|---|---|
+| `createTicket` | `subject` (1–200, one line), `requesterContactId` (an active contact the caller sees) | `priority` (default `NORMAL`), `category`, `assigneeMembershipId`, `teamId` |
+| `createTicketFromConversation` | Nothing, unless the conversation has no subject (`subject`) or no linked contact (`requesterContactId`) | The fields of `createTicket` |
+| `updateWorkspaceTicket` | `expectedVersion` and at least one change | `subject`, `status`, `priority`, `category`, `assigneeMembershipId`, `teamId` |
+| `saveInboxTicketSettings` | `expectedVersion`, `enabled`, `defaultPriority`, `teamId` (or null) | |
 
 ## H. Cross-module contracts
 
 | Used | Purpose |
 |---|---|
-| COM `onPublicReply`, `onInboundMessage` (B2 kind `conversation-observer`, defined in the Platform registry) | First response and reopen |
+| COM `onPublicReply`, `onInboundMessage` (B2 kind `conversation-observer`, defined in the Platform registry) | First response and reopen; `onContactLinked` starts a support inbox's ticket once the sender is known |
 | CUS `assertVisible`, merge participant | Requester visibility and merge |
 | CFG option sets; NTF `notify`; PLT jobs (SLA timers) | |
 
-Events: `EVT-support.ticket-status-changed.v1` (consumer: Automation trigger "A ticket changes status").
+Events: `EVT-support.ticket-status-changed.v1` (consumer: Automation trigger "A ticket changes status", not built); `EVT-support.ticket-created.v1` (consumer: webhook `ticket.created`).
 
 ## I. Security
 
@@ -96,7 +121,7 @@ Mockup: [tickets.html](../../../design/mockups/tickets.html) (queue with time-le
 | ID | Level | Covers |
 |---|---|---|
 | TC-SUP-001 | Unit | Business-hours clock: weekends, holidays, time zones, pauses |
-| TC-SUP-002 | Integration | Tickets: creation paths, states, reopen, close job, visibility, merge |
+| TC-SUP-002 | Unit, integration | Tickets: creation paths, states, reopen, close job, visibility, merge. Unit part: `apps/api/tests/tickets.test.mjs`; the integration part is not written |
 | TC-SUP-003 | Integration | SLA timers, warnings once, breaches, report numbers |
 | TC-SUP-004 | Browser | Queue, detail, settings; 390 and 1440 px; keyboard |
 
@@ -114,4 +139,4 @@ Mockup: [tickets.html](../../../design/mockups/tickets.html) (queue with time-le
 
 ## N. Readiness
 
-**Proposed.** `[OPEN]`: auto-close delay (proposed 7 days); whether Folio suggests SLA values. Neither blocks the build.
+**Proposed.** `[OPEN]`: auto-close delay (proposed 7 days); the category list; whether a member may reopen a Resolved ticket by hand (built: no); whether mail older than the inbox setting gets tickets (built: no); whether Folio suggests SLA values. None blocks the build.

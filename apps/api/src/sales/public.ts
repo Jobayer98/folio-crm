@@ -61,7 +61,9 @@ export async function createDealForConversion(
 export { SalesQueries } from "./queries.js";
 export { DealListResponse } from "./types.js";
 /** Dashboard figures and the funnel over visible deals. */
-export { SalesReports, type SalesAggregates } from "./reports.js";
+export { SalesReports, type MemberDeals, type SalesAggregates } from "./reports.js";
+/** `visibleDealIds`: Engagement counts only the activities and tasks on deals the actor can see. */
+export { visibleDealIds } from "./references.js";
 /** `wonByOwner`: Sales operations measures targets by it. */
 export { wonByOwner } from "./reports.js";
 export {
@@ -76,7 +78,7 @@ export {
 // Automation evaluates conditions over deals and updates their tags and own fields as a rule.
 export { dealConditionTarget } from "./conditions.js";
 export { dealFacts } from "./references.js";
-export { Deals } from "./deals.js";
+export { Deals, type DealView } from "./deals.js";
 // Files lets a member attach a file to a deal as they may change it.
 export { dealAccess } from "./references.js";
 /** The platform's console counts what a business has, never what it is. */

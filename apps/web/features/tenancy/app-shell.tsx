@@ -10,6 +10,7 @@ import {
   House,
   Inbox,
   KanbanSquare,
+  LifeBuoy,
   ListChecks,
   LogOut,
   Mail,
@@ -100,6 +101,7 @@ const navigation: readonly NavGroup[] = [
     items: [
       { href: "/companies", label: "Companies", icon: Building2, permission: "companies.read", module: "contacts", record: "Company" },
       { href: "/contacts", label: "Contacts", icon: UsersRound, permission: "contacts.read", module: "contacts", record: "Contact" },
+      { href: "/tickets", label: "Tickets", icon: LifeBuoy, permission: "tickets.read", module: "support", record: "Ticket" },
     ],
   },
   {
@@ -134,6 +136,7 @@ const navigation: readonly NavGroup[] = [
           { href: "/automation", label: "Automation", permission: "automation.read", module: "automation", record: "Rule" },
           { href: "/integrations", label: "Integrations", permission: "integrations.read", record: "Connection", also: { href: "/forms", record: "Web form", module: "lead_capture" } },
           { href: "/api-keys", label: "API keys", permission: "integrations.manage", module: "api" },
+          { href: "/webhooks", label: "Webhooks", permission: "integrations.manage", module: "api" },
           { href: "/inboxes", label: "Inboxes", permission: "inboxes.manage", module: "conversations" },
           { href: "/audit", label: "Audit log", permission: "audit.read" },
           { href: "/billing", label: "Billing", permission: "billing.read", needsBilling: true },

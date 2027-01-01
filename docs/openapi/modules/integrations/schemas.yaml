@@ -256,3 +256,146 @@ ApiKeyCreatedResponse:
   required: [data]
   properties:
     data: {$ref: "#/ApiKeyCreated"}
+WebhookSubscription:
+  type: object
+  required: [id, url, events, status, failureCount, pausedAt, lastAttemptAt, lastStatusCode, lastErrorCode, createdBy, createdAt, version]
+  properties:
+    id: {type: string, format: uuid}
+    url: {type: string, format: uri}
+    events:
+      type: array
+      items:
+        type: string
+        enum: [lead.created, lead.converted, contact.created, deal.created, deal.stage-changed, deal.won, deal.lost, ticket.created, meeting.booked, invoice.paid]
+    status: {type: string, enum: [ACTIVE, PAUSED], description: "PAUSED after a day of failures or 50 in a row, until it is resumed."}
+    failureCount: {type: integer, minimum: 0, description: Failed attempts in a row since the last success.}
+    pausedAt: {type: string, format: date-time, nullable: true}
+    lastAttemptAt: {type: string, format: date-time, nullable: true, description: "The last attempt to deliver an event; tests do not count."}
+    lastStatusCode: {type: integer, nullable: true, description: "What the address answered then; null when it did not answer."}
+    lastErrorCode: {type: string, nullable: true, description: "Why that attempt failed; null when it was delivered."}
+    createdBy: {$ref: "#/IntegrationCreator"}
+    createdAt: {type: string, format: date-time}
+    version: {type: integer, minimum: 1}
+WebhookSubscriptionListResponse:
+  type: object
+  required: [data, limit, availableEvents]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/WebhookSubscription"}
+    limit: {type: integer, minimum: 0, description: How many webhooks the workspace can have.}
+    availableEvents:
+      type: array
+      description: The events this server can send now.
+      items:
+        type: string
+        enum: [lead.created, lead.converted, contact.created, deal.created, deal.stage-changed, deal.won, deal.lost, ticket.created, meeting.booked, invoice.paid]
+WebhookSubscriptionResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/WebhookSubscription"}
+CreateWebhookSubscriptionInput:
+  type: object
+  additionalProperties: false
+  required: [url, events]
+  properties:
+    url: {type: string, format: uri, maxLength: 2048, description: "A public https address on the standard port, by domain name."}
+    events:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: string
+        enum: [lead.created, lead.converted, contact.created, deal.created, deal.stage-changed, deal.won, deal.lost, ticket.created, meeting.booked, invoice.paid]
+UpdateWebhookSubscriptionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  description: Send url, events or both.
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    url: {type: string, format: uri, maxLength: 2048, description: "A public https address on the standard port, by domain name."}
+    events:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: string
+        enum: [lead.created, lead.converted, contact.created, deal.created, deal.stage-changed, deal.won, deal.lost, ticket.created, meeting.booked, invoice.paid]
+WebhookVersionInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+WebhookSubscriptionCreated:
+  type: object
+  required: [webhook, signingSecret]
+  properties:
+    webhook: {$ref: "#/WebhookSubscription"}
+    signingSecret:
+      type: string
+      nullable: true
+      description: "Shown once. Null when the same Idempotency-Key is sent again: the secret is never stored readable."
+WebhookSubscriptionCreatedResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/WebhookSubscriptionCreated"}
+WebhookTestResult:
+  type: object
+  required: [delivered, statusCode, errorCode, durationMs]
+  properties:
+    delivered: {type: boolean}
+    statusCode: {type: integer, nullable: true}
+    errorCode:
+      type: string
+      nullable: true
+      description: "Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT."
+    durationMs: {type: integer, minimum: 0}
+WebhookTestResponse:
+  type: object
+  required: [data]
+  properties:
+    data: {$ref: "#/WebhookTestResult"}
+WebhookDelivery:
+  type: object
+  required: [id, eventId, event, record, attempt, status, statusCode, errorCode, durationMs, occurredAt, attemptedAt, nextAttemptAt]
+  description: One attempt, or the next one while it waits. Never the message.
+  properties:
+    id: {type: string, format: uuid}
+    eventId: {type: string, format: uuid, description: "The message's id, the same at every attempt."}
+    event:
+      type: string
+      enum: [lead.created, lead.converted, contact.created, deal.created, deal.stage-changed, deal.won, deal.lost, ticket.created, meeting.booked, invoice.paid, webhook.test]
+    record:
+      type: object
+      nullable: true
+      required: [type, id, name]
+      description: The record the event is about, with its name now (null when it is gone). Null for a test.
+      properties:
+        type: {type: string}
+        id: {type: string, format: uuid}
+        name: {type: string, nullable: true}
+    attempt: {type: integer, minimum: 1}
+    status: {type: string, enum: [PENDING, DELIVERED, FAILED], description: "PENDING: the next attempt, not made yet."}
+    statusCode: {type: integer, nullable: true}
+    errorCode:
+      type: string
+      nullable: true
+      description: "Null when delivered. REFUSED: another answer than 2xx. REDIRECTED: Folio follows no redirect. Otherwise why no answer came, such as TIMEOUT."
+    durationMs: {type: integer, minimum: 0, nullable: true}
+    occurredAt: {type: string, format: date-time, description: When the event happened.}
+    attemptedAt: {type: string, format: date-time, nullable: true}
+    nextAttemptAt: {type: string, format: date-time, nullable: true, description: "For PENDING: not before then."}
+WebhookDeliveryListResponse:
+  type: object
+  required: [data, nextCursor]
+  properties:
+    data:
+      type: array
+      items: {$ref: "#/WebhookDelivery"}
+    nextCursor: {type: string, nullable: true}

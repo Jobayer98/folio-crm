@@ -4,7 +4,7 @@ import { ErrorState, RefreshFailure } from "../../components/shared/error-state"
 import { LoadingStatus } from "../../components/shared/loading-status";
 import { PageHeader } from "../../components/shared/page-header";
 import { Toast } from "../../components/shared/toast";
-import { failureScope, useMembership, useWorkspaceId } from "../tenancy/public";
+import { failureScope, useMembership, useModule, useWorkspaceId } from "../tenancy/public";
 import type { OptionSetPurpose } from "./api";
 import { FieldsSection, FieldsSkeleton } from "./fields";
 import { customizationFailure } from "./labels";
@@ -13,7 +13,7 @@ import { useOptionSets } from "./queries";
 import { TagsSection } from "./tags";
 
 export const customizationDescription = "Your own fields, pick lists and tags. Owners and Admins change fields and pick lists; Managers also manage tags.";
-const order: OptionSetPurpose[] = ["LEAD_SOURCE", "LIFECYCLE_STAGE"];
+const order: OptionSetPurpose[] = ["LEAD_SOURCE", "LIFECYCLE_STAGE", "TICKET_CATEGORY"];
 
 /**
  * Settings → Customization: fields, pick lists and tags. Managers hold only `tags.manage`, so they see the tags alone.
@@ -28,6 +28,7 @@ export function CustomizationSettings() {
   const sets = useOptionSets(workspaceId);
   const [toast, setToast] = useState<string | null>(null);
   const dismiss = useCallback(() => setToast(null), []);
+  const hasTickets = useModule(workspaceId, "support");
   const scope = failureScope(sets);
   const failure = customizationFailure(sets.error);
 
@@ -52,7 +53,7 @@ export function CustomizationSettings() {
               )}
               {order.map((purpose) => {
                 const set = sets.data.find((entry) => entry.purpose === purpose);
-                return set ? <PickList key={set.id} set={set} canManage={canManage} onDone={setToast} /> : null;
+                return set && (purpose !== "TICKET_CATEGORY" || hasTickets) ? <PickList key={set.id} set={set} canManage={canManage} onDone={setToast} /> : null;
               })}
             </>
           )}

@@ -41,6 +41,29 @@ export function useApiKeys(workspaceId: string, enabled: boolean) {
   });
 }
 
+/** The workspace's outbound webhooks, all of them, with the limit and the events this server sends. */
+export function useWebhooks(workspaceId: string, enabled: boolean) {
+  const { identity } = useSession();
+  return useQuery({
+    queryKey: [...key(identity.id, workspaceId), "webhooks"],
+    queryFn: ({ signal }) => integrationsApi.webhooks(workspaceId, signal),
+    enabled,
+    refetchOnMount: "always",
+  });
+}
+
+/** One webhook's attempts, newest first, for one status filter ("" for all). */
+export function useWebhookAttempts(workspaceId: string, webhookId: string, status: string) {
+  const { identity } = useSession();
+  return useInfiniteQuery({
+    queryKey: [...key(identity.id, workspaceId), "webhooks", webhookId, "attempts", status],
+    queryFn: ({ pageParam, signal }) => integrationsApi.attempts(workspaceId, webhookId, status, pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    refetchOnMount: "always",
+  });
+}
+
 export function useConnection(workspaceId: string, connectionId: string, enabled: boolean) {
   const { identity } = useSession();
   return useQuery({

@@ -29,6 +29,7 @@
     "./scoring": "./dist/scoring.js",
     "./data-transfer": "./dist/data-transfer.js",
     "./support": "./dist/support.js",
+    "./tickets": "./dist/tickets.js",
     "./operator-console": "./dist/operator-console.js",
     "./notifications": "./dist/notifications.js",
     "./communication": "./dist/communication.js"

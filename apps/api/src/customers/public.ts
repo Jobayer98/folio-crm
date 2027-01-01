@@ -18,7 +18,8 @@ export { CompanyListResponse, ContactListResponse } from "./types.js";
 // email to contacts and suggests companies by domain the same way. Sales operations names the customer on a quote.
 // The platform's console counts what a business has, never what it is.
 export { recordCounts } from "./integration.js";
-export { companyIdsByDomain, customerNames, duplicateContactIds, findActiveContactIdsByEmail } from "./integration.js";
+// Support takes a ticket's company from its requester.
+export { companyIdsByDomain, companyOfContact, customerNames, duplicateContactIds, findActiveContactIdsByEmail } from "./integration.js";
 // Sales, Leads and Engagement re-point their references to a merged contact or company through `merge` participants.
 export { MergeParticipants, columnMerge, type MergeMove, type MergeParticipant, type MergeTarget } from "./merge-kind.js";
 // The public API runs the same commands as a key's principal.

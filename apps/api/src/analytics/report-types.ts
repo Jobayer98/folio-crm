@@ -91,6 +91,31 @@ export class StageDurationResponse {
   @ApiProperty({ type: StageDuration }) data!: StageDuration;
 }
 
+const figures = (properties: Record<string, object>) =>
+  ({ type: "object", nullable: true, selfRequired: true, required: Object.keys(properties), properties }) as const;
+export class TeamReportMember {
+  @ApiProperty({ type: String, format: "uuid" }) membershipId!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ type: Boolean }) active!: boolean;
+  @ApiProperty(figures({ assigned: count, converted: count, conversionRate: share }))
+  leads!: { assigned: number; converted: number; conversionRate: number | null } | null;
+  @ApiProperty(figures({ won: count, wonValue: { ...money, type: "string" }, lost: count, winRate: share }))
+  deals!: { won: number; wonValue: string; lost: number; winRate: number | null } | null;
+  @ApiProperty(figures({ total: count, calls: count, emails: count, meetings: count, notes: count }))
+  activities!: { total: number; calls: number; emails: number; meetings: number; notes: number } | null;
+  @ApiProperty(figures({ completed: count, overdue: count }))
+  tasks!: { completed: number; overdue: number } | null;
+  @ApiProperty({ type: "number", minimum: 0, nullable: true }) medianFirstResponseMinutes!: number | null;
+}
+export class TeamReport {
+  @ApiProperty({ type: ReportPeriod }) period!: ReportPeriod;
+  @ApiProperty({ type: String }) currency!: string;
+  @ApiProperty({ type: [TeamReportMember] }) members!: TeamReportMember[];
+}
+export class TeamReportResponse {
+  @ApiProperty({ type: TeamReport }) data!: TeamReport;
+}
+
 export class AttributionTotals {
   @ApiProperty(count) leads!: number;
   @ApiProperty(count) converted!: number;

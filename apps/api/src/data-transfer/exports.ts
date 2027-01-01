@@ -29,7 +29,7 @@ import {
   type Transaction,
   Signals,
 } from "../platform/public.js";
-import { MemberDirectory, assertOpen, can, memberActor, resolveActor, workspaceSettings, type ActorContext } from "../tenancy/public.js";
+import { MemberDirectory, assertOpen, can, memberActor, resolveActor, workspaceSettings, type ActorContext, type Permission } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, microseconds } from "./cursor.js";
 import { exportLayout, isoInZone } from "./export-format.js";
 import type { ExportJobView, ExportListResponse } from "./types.js";
@@ -43,10 +43,17 @@ const MAX_FILE_BYTES = 256 * 1024 * 1024;
 class ExporterGone extends Error {}
 
 type JobRow = typeof exportJobs.$inferSelect;
-const plural: Record<ExportEntity, string> = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals" };
-const readPermission = { LEAD: "leads.read", CONTACT: "contacts.read", COMPANY: "companies.read", DEAL: "deals.read" } as const;
+const fileNames: Record<ExportEntity, string> = { LEAD: "leads", CONTACT: "contacts", COMPANY: "companies", DEAL: "deals", TEAM_REPORT: "team-report" };
+/** Any one of these reads the list; the team report's own columns each need theirs. */
+const readPermissions: Record<ExportEntity, readonly Permission[]> = {
+  LEAD: ["leads.read"],
+  CONTACT: ["contacts.read"],
+  COMPANY: ["companies.read"],
+  DEAL: ["deals.read"],
+  TEAM_REPORT: ["leads.read", "deals.read"],
+};
 /** The module that has the records of each kind. */
-export const moduleOf = { LEAD: "leads", CONTACT: "contacts", COMPANY: "contacts", DEAL: "deals" } as const;
+export const moduleOf = { LEAD: "leads", CONTACT: "contacts", COMPANY: "contacts", DEAL: "deals", TEAM_REPORT: "reports" } as const;
 
 /** What `create` answers: the file itself for a small list, or the job that will store it. */
 export type CreatedExport = { kind: "stream"; fileName: string; lines: AsyncIterable<string> } | { kind: "job"; job: ExportJobView };
@@ -85,7 +92,7 @@ export class Exports implements OnModuleInit {
   async create(actor: ActorContext, input: CreateExportInput, res: Response): Promise<CreatedExport> {
     const caller = await this.database.run({ workspaceId: actor.workspaceId }, (tx) => member(tx, actor));
     assertOpen(caller, moduleOf[input.entity]);
-    if (!can(caller, readPermission[input.entity])) throw apiError(403, "FORBIDDEN", "You can't read this list.");
+    if (!readPermissions[input.entity].some((permission) => can(caller, permission))) throw apiError(403, "FORBIDDEN", "You can't read this list.");
     const participant = this.participant(input.entity);
     const fields = await participant.fields(caller);
     const known = new Set(fields.map((field) => field.key));
@@ -122,7 +129,7 @@ export class Exports implements OnModuleInit {
           columns: input.columns,
           status: stream ? "READY" : "RUNNING",
           rowCount: total,
-          fileName: `${plural[input.entity]}-${isoInZone(new Date(), settings.timezone).slice(0, 10)}.csv`,
+          fileName: `${fileNames[input.entity]}-${isoInZone(new Date(), settings.timezone).slice(0, 10)}.csv`,
           blobKey: stream ? null : blobKey(caller.workspaceId, "export", id),
           createdByMembershipId: caller.membershipId,
           finishedAt: stream ? sql`statement_timestamp()` : null,
@@ -356,6 +363,7 @@ function listQuery(input: CreateExportInput): ExportQuery {
     ...(input.archived !== undefined ? { archived: input.archived } : {}),
     ...(input.sort !== undefined ? { sort: input.sort } : {}),
     ...(input.viewId !== undefined ? { viewId: input.viewId } : {}),
+    ...(input.report !== undefined ? { report: input.report } : {}),
   };
 }
 

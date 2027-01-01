@@ -1,18 +1,17 @@
 import { Controller, Get, Inject, Req, Res } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
-import { attributionGroupings, attributionReportQuery, dashboardQuery, funnelQuery, reportLimits, stageDurationQuery } from "@folio/contracts/reports";
+import { attributionGroupings, attributionReportQuery, dashboardQuery, funnelQuery, reportLimits, stageDurationQuery, teamReportQuery } from "@folio/contracts/reports";
 import type { Request, Response } from "express";
 import { AttributionReports, type AttributionCounts } from "../acquisition/public.js";
 import { LeadReports } from "../leads/public.js";
 import { RateLimiter, errors, invalid, readOperation, uuidParam } from "../platform/public.js";
 import { SalesReports } from "../sales/public.js";
 import { PartOf, RequirePermission, actorOf, type ActorContext } from "../tenancy/public.js";
-import { AttributionReportResponse, DashboardResponse, FunnelResponse, StageDurationResponse } from "./report-types.js";
+import { AttributionReportResponse, DashboardResponse, FunnelResponse, StageDurationResponse, TeamReportResponse } from "./report-types.js";
+import { TeamReports, rate, teamReportPermissions } from "./team-report.js";
 
 const day = { type: "string", format: "date" } as const;
 const uuid = { type: "string", format: "uuid" } as const;
-/** A share of a whole to four decimals, or null when the whole is empty. */
-const rate = (part: number, whole: number) => (whole === 0 ? null : Number((part / whole).toFixed(4)));
 const withRate = ({ leads, converted, disqualified }: AttributionCounts) => ({ leads, converted, conversionRate: rate(converted, leads), disqualified });
 
 /** Reports over what the member can see now. Each owner computes its own figures; the share of two counts is made here. */
@@ -24,6 +23,7 @@ export class ReportsController {
     @Inject(LeadReports) private readonly leads: LeadReports,
     @Inject(SalesReports) private readonly sales: SalesReports,
     @Inject(AttributionReports) private readonly attribution: AttributionReports,
+    @Inject(TeamReports) private readonly team: TeamReports,
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
@@ -126,6 +126,24 @@ export class ReportsController {
         groups: groups.map((group) => ({ key: group.key, label: group.label, ...withRate(group) })),
       },
     };
+  }
+
+  @Get("team")
+  @RequirePermission(...teamReportPermissions)
+  @readOperation()
+  @ApiQuery({ name: "teamId", required: false, schema: uuid })
+  @ApiQuery({ name: "to", required: true, schema: day })
+  @ApiQuery({ name: "from", required: true, schema: day })
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getTeamReport", summary: "Compare the members' work for a period" })
+  @ApiOkResponse({ type: TeamReportResponse })
+  @errors(400, 401, 402, 403, 404, 429, 503)
+  async teamReport(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<TeamReportResponse> {
+    const actor = actorOf(req);
+    await this.limit(res, actor);
+    const query = teamReportQuery.safeParse(req.query);
+    if (!query.success) throw invalid(query.error);
+    return { data: await this.team.read(actor, query.data) };
   }
 
   /** BR-ANL-013: one budget for all reports of a member. Without Redis they stay open; they reveal nothing new. */

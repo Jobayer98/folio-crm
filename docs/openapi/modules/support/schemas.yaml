@@ -1,0 +1,188 @@
+TicketRequester:
+  type: object
+  description: The contact the ticket is for. name is null when the caller cannot see the contact.
+  required: [id, name, restricted]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, nullable: true}
+    restricted: {type: boolean}
+TicketCompany:
+  type: object
+  nullable: true
+  description: The requester's company when the ticket was made, or null. name is null when the caller cannot see the company.
+  required: [id, name, restricted]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string, nullable: true}
+    restricted: {type: boolean}
+TicketAssignee:
+  type: object
+  nullable: true
+  required: [membershipId, name]
+  properties:
+    membershipId: {type: string, format: uuid}
+    name: {type: string}
+TicketTeam:
+  type: object
+  nullable: true
+  required: [id, name]
+  properties:
+    id: {type: string, format: uuid}
+    name: {type: string}
+TicketConversation:
+  type: object
+  nullable: true
+  description: The linked conversation. id is null when the caller cannot see it.
+  required: [id, restricted]
+  properties:
+    id: {type: string, format: uuid, nullable: true}
+    restricted: {type: boolean}
+TicketReference:
+  type: object
+  nullable: true
+  description: The closed ticket this one follows, when the caller can see it.
+  required: [id, number]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^T-[1-9][0-9]*$"}
+Ticket:
+  type: object
+  description: A customer's problem and where it stands (BR-SUP-001, BR-SUP-002). Tickets are never deleted.
+  required: [id, number, subject, status, priority, category, requester, company, assignee, team, conversation, previousTicket, firstRespondedAt, resolvedAt, closesAt, closedAt, version, createdAt, updatedAt]
+  properties:
+    id: {type: string, format: uuid}
+    number: {type: string, pattern: "^T-[1-9][0-9]*$", description: "Counts up per workspace and never changes."}
+    subject: {type: string, minLength: 1, maxLength: 200}
+    status: {type: string, enum: [NEW, OPEN, PENDING, RESOLVED, CLOSED]}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    category: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$", description: "A key of the ticket category pick list."}
+    requester:
+      $ref: "./schemas.yaml#/TicketRequester"
+    company:
+      $ref: "./schemas.yaml#/TicketCompany"
+    assignee:
+      $ref: "./schemas.yaml#/TicketAssignee"
+    team:
+      $ref: "./schemas.yaml#/TicketTeam"
+    conversation:
+      $ref: "./schemas.yaml#/TicketConversation"
+    previousTicket:
+      $ref: "./schemas.yaml#/TicketReference"
+    firstRespondedAt: {type: string, format: date-time, nullable: true, description: "When a member first replied to the customer in the conversation."}
+    resolvedAt: {type: string, format: date-time, nullable: true, description: "Set while the ticket is Resolved or Closed."}
+    closesAt: {type: string, format: date-time, nullable: true, description: "When a Resolved ticket closes unless the customer replies."}
+    closedAt: {type: string, format: date-time, nullable: true}
+    version: {type: integer, minimum: 1}
+    createdAt: {type: string, format: date-time}
+    updatedAt: {type: string, format: date-time}
+TicketEvent:
+  type: object
+  description: One change. from and to are the raw values; the names are given for members and teams.
+  required: [id, type, from, to, fromName, toName, actorKind, actorName, at]
+  properties:
+    id: {type: string, format: uuid}
+    type: {type: string, enum: [CREATED, STATUS_CHANGED, ASSIGNED, TEAM_CHANGED, PRIORITY_CHANGED, CATEGORY_CHANGED, SUBJECT_CHANGED]}
+    from: {type: string, nullable: true}
+    to: {type: string, nullable: true}
+    fromName: {type: string, nullable: true}
+    toName: {type: string, nullable: true}
+    actorKind: {type: string, enum: [MEMBER, CUSTOMER, SYSTEM]}
+    actorName: {type: string, nullable: true, description: "The member's name; null for the customer and the system."}
+    at: {type: string, format: date-time}
+TicketDetail:
+  type: object
+  required: [ticket, events]
+  properties:
+    ticket:
+      $ref: "./schemas.yaml#/Ticket"
+    events:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "./schemas.yaml#/TicketEvent"
+TicketResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/Ticket"
+TicketDetailResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/TicketDetail"
+TicketListResponse:
+  type: object
+  required: [data, nextCursor, total]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./schemas.yaml#/Ticket"
+    nextCursor:
+      type: string
+      nullable: true
+      description: Opaque; valid only with the same workspace, filters and sort. null on the last page.
+    total: {type: integer, minimum: 0, description: Tickets the caller can see that match the filters.}
+CreateTicketInput:
+  type: object
+  additionalProperties: false
+  required: [subject, requesterContactId]
+  description: The subject is trimmed. priority defaults to NORMAL.
+  properties:
+    subject: {type: string, minLength: 1, maxLength: 200}
+    requesterContactId: {type: string, format: uuid}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    category: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    assigneeMembershipId: {type: string, format: uuid, nullable: true}
+    teamId: {type: string, format: uuid, nullable: true}
+UpdateTicketInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion]
+  minProperties: 2
+  description: expectedVersion and at least one change.
+  properties:
+    expectedVersion: {type: integer, minimum: 1, maximum: 2147483647}
+    subject: {type: string, minLength: 1, maxLength: 200}
+    status: {type: string, enum: [NEW, OPEN, PENDING, RESOLVED, CLOSED]}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    category: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    assigneeMembershipId: {type: string, format: uuid, nullable: true}
+    teamId: {type: string, format: uuid, nullable: true}
+CreateConversationTicketInput:
+  type: object
+  additionalProperties: false
+  description: Everything is optional; the subject and the requester come from the conversation when left out.
+  properties:
+    subject: {type: string, minLength: 1, maxLength: 200}
+    requesterContactId: {type: string, format: uuid}
+    priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    category: {type: string, nullable: true, pattern: "^[A-Z0-9_]{1,40}$"}
+    assigneeMembershipId: {type: string, format: uuid, nullable: true}
+    teamId: {type: string, format: uuid, nullable: true}
+InboxTicketSettings:
+  type: object
+  description: Whether an inbox creates a ticket for each new conversation, and how the ticket starts (BR-SUP-006).
+  required: [enabled, defaultPriority, teamId, version]
+  properties:
+    enabled: {type: boolean}
+    defaultPriority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    teamId: {type: string, format: uuid, nullable: true}
+    version: {type: integer, minimum: 0, description: "0 until the setting is first saved."}
+InboxTicketSettingsResponse:
+  type: object
+  required: [data]
+  properties:
+    data:
+      $ref: "./schemas.yaml#/InboxTicketSettings"
+SaveInboxTicketSettingsInput:
+  type: object
+  additionalProperties: false
+  required: [expectedVersion, enabled, defaultPriority, teamId]
+  properties:
+    expectedVersion: {type: integer, minimum: 0, maximum: 2147483647}
+    enabled: {type: boolean}
+    defaultPriority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+    teamId: {type: string, format: uuid, nullable: true}

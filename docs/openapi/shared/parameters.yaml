@@ -153,6 +153,13 @@ ApiKeyId:
   schema:
     type: "string"
     format: "uuid"
+WebhookId:
+  name: "webhookId"
+  in: "path"
+  required: true
+  schema:
+    type: "string"
+    format: "uuid"
 ConnectionId:
   name: "connectionId"
   in: "path"
