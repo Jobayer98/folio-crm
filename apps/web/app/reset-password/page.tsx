@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { resetInput, verification } from "@folio/contracts/auth";
 import { ErrorState } from "../../components/shared/error-state";
@@ -13,7 +13,7 @@ import { useAccountMutation } from "../../features/auth/mutation";
 import { PasswordRequirements } from "../../features/auth/password-requirements";
 import { announceSessionChange } from "../../features/auth/session";
 import { AuthFailure, authMessage, authReference } from "../../features/auth/transport";
-import { useFocusRefused } from "../../lib/focus";
+import { useKeepFocus } from "../../lib/focus";
 import { usePlatform } from "../../lib/platform-context";
 
 const requestLink = (
@@ -85,8 +85,7 @@ export default function ResetPassword() {
 function ResetForm({ token, onComplete }: { token: string; onComplete: () => void }) {
   const mutation = useAccountMutation();
   const { passwordMinLength } = usePlatform();
-  const formElement = useRef<HTMLFormElement>(null);
-  const focusRefused = useFocusRefused(mutation.isPending, () => formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null);
+  const focusRefused = useKeepFocus(mutation.isPending);
   const form = useForm<{ password: string; confirmation: string }>({
     defaultValues: { password: "", confirmation: "" },
   });
@@ -116,7 +115,6 @@ function ResetForm({ token, onComplete }: { token: string; onComplete: () => voi
       </header>
       <form
         noValidate
-        ref={formElement}
         onSubmit={handleSubmit(({ password, confirmation }) => {
           const result = resetInput.safeParse({ token, password });
           if (!result.success) {
@@ -132,7 +130,7 @@ function ResetForm({ token, onComplete }: { token: string; onComplete: () => voi
             onError: (error) => {
               if (!(error instanceof AuthFailure) || !error.details.password) return;
               setError("password", { message: error.details.password });
-              focusRefused();
+              focusRefused("password");
             },
           });
         })}

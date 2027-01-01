@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { ErrorState } from "../../components/shared/error-state";
 import { FormField } from "../../components/shared/form-field";
 import { SubmitButton } from "../../components/shared/submit-button";
-import { useFocusRefused } from "../../lib/focus";
+import { useKeepFocus } from "../../lib/focus";
 import { usePlatform } from "../../lib/platform-context";
 import {
   announceSessionChange,
@@ -276,7 +276,7 @@ function JoinForm({
   const [failure, setFailure] = useState<unknown>(null);
   const busy = useRef(false);
   const { passwordMinLength } = usePlatform();
-  const focusRefused = useFocusRefused(pending, () => (errors.password ? document.getElementById("password") : null));
+  const focusRefused = useKeepFocus(pending);
 
   const submit = handleSubmit(async (values) => {
     const input = joinInvitationInput.safeParse({ token, ...values });
@@ -302,7 +302,7 @@ function JoinForm({
       else setFailure(error);
       if (error instanceof ApiFailure && error.details.password) {
         setError("password", { message: error.details.password });
-        focusRefused();
+        focusRefused("password");
       }
       return;
     }
