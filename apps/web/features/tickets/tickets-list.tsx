@@ -27,6 +27,7 @@ import { TargetBadge } from "./ticket-targets";
 import { TicketFormDialog } from "./ticket-form";
 
 const table: TableShape = {
+  pageSize: false,
   columns: [
     { label: "Ticket", cell: "titleAndDetail" },
     { label: "Status", cell: "badge" },
@@ -64,7 +65,7 @@ export function TicketsListSkeleton() {
         </span>
         <ControlSkeleton kind="select" text={viewLabel.mine} className="w-full lg:hidden" />
         <div className={filterGrid}>
-          {["New, open or pending", "Any priority", "Me or unassigned", "Any team", "Least time left first"].map((text) => (
+          {["Unresolved", "Any priority", "Me or unassigned", "Any team", "Least time left first"].map((text) => (
             <ControlSkeleton key={text} kind="select" text={text} className="md:w-44" />
           ))}
         </div>
@@ -242,7 +243,7 @@ export function TicketsList() {
                     <td className="px-4 py-3">
                       <TargetBadge ticket={ticket} />
                     </td>
-                    <td className="hidden max-w-48 px-4 py-3 text-ink-muted [overflow-wrap:anywhere] lg:table-cell">{ticket.assignee?.name ?? "Unassigned"}</td>
+                    <td className="hidden max-w-48 px-4 py-3 break-words text-ink-muted lg:table-cell">{ticket.assignee?.name ?? "Unassigned"}</td>
                     <td className="hidden px-4 py-3 whitespace-nowrap text-ink-muted tabular-nums xl:table-cell">
                       <time dateTime={ticket.createdAt}>{formatInZone(ticket.createdAt, zone)}</time>
                     </td>

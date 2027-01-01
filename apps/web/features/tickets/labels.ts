@@ -22,7 +22,7 @@ export const priorityOptions = (["URGENT", "HIGH", "NORMAL", "LOW"] as const).ma
 
 /** Statuses as a filter; the first is what a list shows by itself. */
 export const statusOptions = [
-  { value: "ACTIVE", label: "New, open or pending" },
+  { value: "ACTIVE", label: "Unresolved" },
   ...(["NEW", "OPEN", "PENDING", "RESOLVED", "CLOSED"] as const).map((value) => ({ value, label: ticketStatus[value].label })),
   { value: "ALL", label: "Any status" },
 ];
