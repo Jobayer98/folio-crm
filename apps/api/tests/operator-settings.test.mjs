@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { hashPassword } from "../dist/auth/password.js";
+import { Subscriptions } from "../dist/billing/subscriptions.js";
 import { Notices } from "../dist/operator-console/notices.js";
-import { OutboxRelay } from "../dist/platform/public.js";
+import { Database, OutboxRelay } from "../dist/platform/public.js";
 import { startWorker } from "../dist/worker.js";
 import { freePort } from "./free-port.mjs";
 import { startConsole } from "./operator-stack.mjs";
-import { sellPlan } from "./plan-rows.mjs";
-import { client } from "./stack.mjs";
+import { sellPlan, subscribeTo } from "./plan-rows.mjs";
+import { client, startStack } from "./stack.mjs";
 
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 const HOUR = 3_600_000;
 const REASON = "Agreed with the security team.";
 const LONG = "correct horse battery";
@@ -129,6 +136,52 @@ test("TC-OPS-018 platform settings", async (t) => {
     assert.equal(denied.length, 5);
     const support = await operator("Support Admin");
     assert.equal((await support.call("GET", "settings")).status, 403);
+  });
+
+  await t.test("AC-OPS-096 a request that is none of a section changes nothing, and nobody else gets in", async () => {
+    const { version, values } = (await get()).general;
+    const stored = () => count("select count(*) from platform_settings");
+    const before = await stored();
+    assert.equal((await mina.call("PUT", "settings/{section}", { path: "settings/retention", body: { version: 0, values: {} } })).status, 404);
+    const { platformName: _, ...incomplete } = values;
+    for (const [body, field] of [
+      [{ values }, "version"],
+      [{ version: -1, values }, "version"],
+      [{ version: String(version), values }, "version"],
+      [{ version, values: { ...values, maintenance: true } }, undefined],
+      [{ version, values: incomplete }, "platformName"],
+      [{ version, values: [] }, undefined],
+      [{ version, values: null }, undefined],
+      [{ version, values, mode: "x" }, undefined],
+    ]) {
+      const answer = await put(mina, "general", body);
+      assert.equal(answer.status, 400, JSON.stringify(body));
+      if (field) assert.deepEqual(Object.keys(answer.body.error.details), [field]);
+    }
+    const many = (size) => Array.from({ length: size }, (_, n) => `d${n}.example`);
+    assert.deepEqual(Object.keys((await save("registration", { blockedDomains: many(501) })).body.error.details), ["blockedDomains"]);
+    const networks = Array.from({ length: 51 }, (_, n) => `10.0.${n}.0/24`);
+    assert.deepEqual(Object.keys((await save("security", { allowedNetworks: networks })).body.error.details), ["allowedNetworks"]);
+    assert.equal(await stored(), before);
+
+    const nobody = await browser();
+    assert.equal((await nobody.call("GET", "settings")).status, 401);
+    assert.equal((await put(nobody, "general", { version, values })).status, 401);
+    const member = await person("Cora Customer");
+    assert.equal((await nobody.call("GET", "settings", { headers: { Cookie: member.cookie } })).status, 401, "an account of the CRM");
+    assert.equal((await put(mina, "general", { version, values: { ...values, platformName: "Forged" } }, { "X-CSRF-Token": "forged" })).status, 403);
+    assert.equal((await put(mina, "general", { version, values: { ...values, platformName: "Forged" } }, { Origin: "https://elsewhere.example" })).status, 403);
+    assert.equal((await get()).general.values.platformName, "Acme CRM");
+  });
+
+  await t.test("AC-OPS-108 the same save again changes nothing and adds nothing to the log", async () => {
+    const { version, values } = (await get()).general;
+    const logged = async () => (await entries("action = 'settings.update' and result = 'SUCCESS'")).length;
+    const before = await logged();
+    const body = { version, values: { ...values, supportEmail: "Help@Acme.Example" } };
+    assert.equal((await put(mina, "general", body)).body.data.general.values.supportEmail, "help@acme.example");
+    assert.deepEqual([(await put(mina, "general", body)).code, (await put(mina, "general", { ...body, version: version + 1 })).code], ["VERSION_CONFLICT", "NOTHING_CHANGED"]);
+    assert.deepEqual([(await get()).general.version, await logged()], [version + 1, before + 1]);
   });
 
   await t.test("a name, look and status page count at the next request", async () => {
@@ -260,6 +313,18 @@ test("TC-OPS-018 platform settings", async (t) => {
     assert.deepEqual(fresh, { plan_code: "growth", grace_days: 5, trial: 30 });
   });
 
+  await t.test("AC-OPS-107 a failed payment gives the days of grace the subscription began with", async () => {
+    const change = (id, event) => app.get(Database).run({ workspaceId: id }, (tx) => app.get(Subscriptions).change(tx, id, event));
+    const graceOf = async (name) => {
+      const { rows: [{ id }] } = await admin.query("select id from workspaces where name = $1", [name]);
+      await change(id, { type: "PAID", periodEndsAt: new Date(Date.now() + 30 * 24 * HOUR) });
+      assert.equal(await change(id, { type: "PAYMENT_FAILED" }), "PAST_DUE");
+      return Number((await admin.query("select round(extract(epoch from grace_ends_at - now()) / 86400) as days from subscriptions where workspace_id = $1", [id])).rows[0].days);
+    };
+    await saved("subscriptions", { graceDays: 9 });
+    assert.deepEqual([await graceOf("Before Co"), await graceOf("New Co")], [14, 5], "from before the settings, and from before this change");
+  });
+
   await t.test("AC-OPS-102, AC-OPS-108 new email settings count once the test was accepted, and not when it fails", async () => {
     const sender = async () => (await get()).email;
     const wanted = { senderName: "Acme Mail", senderAddress: "mail@acme.example", replyTo: "help@acme.example" };
@@ -309,6 +374,28 @@ test("TC-OPS-018 platform settings", async (t) => {
     assert.ok((await count("select count(*) from operator_notifications where kind = 'WEEKLY_SUMMARY'")) > 0, "the other kinds go on");
   });
 
+  await t.test("AC-OPS-109 of a kind that exists, each operator's own choice decides about the email", async () => {
+    const notices = worker.get(Notices);
+    const choose = async (who, weeklySummary) => assert.equal((await who.call("PUT", "me/preferences", { body: { incidents: false, disputes: false, accessDecisions: false, weeklySummary } })).status, 200);
+    const quiet = await operator("Support Admin", "Quinn Quiet");
+    await choose(mina, true);
+    await choose(quiet, false);
+    const week = async (weeks) => {
+      await notices.round(new Date(Date.now() + weeks * 7 * 24 * HOUR));
+      await relay.relayOnce();
+    };
+    const told = async (who) => Number((await admin.query("select count(*) from operator_notifications where kind = 'WEEKLY_SUMMARY' and operator_id = $1", [who.id])).rows[0].count);
+    const summaries = async (who) => (await mail.messages(who.email)).filter(({ Subject }) => / in the week from /.test(Subject)).length;
+    const before = await told(mina);
+    await week(1);
+    await until("the summary by email", async () => (await summaries(mina)) === 1);
+    assert.deepEqual([await told(mina), await told(quiet), await summaries(quiet)], [before + 1, 1, 0]);
+    await saved("notifications", { weeklySummary: false });
+    await week(2);
+    assert.deepEqual([await told(mina), await told(quiet)], [before + 1, 1]);
+    assert.equal(await count("select count(*) from outbox_events o where type = 'operator-console.notice-email-due' and not exists (select 1 from processed_events p where p.event_id = o.id)"), 0, "no email is asked for either");
+  });
+
   await t.test("settings that are broken or cannot be read count as not set, and lock nobody out", async () => {
     await admin.query("update platform_settings set values = values || '{\"userSessionDays\": \"many\", \"allowedNetworks\": [\"nonsense\"]}' where section = 'security'");
     const olga = await person("Olga Broken");
@@ -338,4 +425,30 @@ test("TC-OPS-018 platform settings", async (t) => {
       await assert.rejects(appRole.query(query), /permission denied/, query);
     }
   });
+});
+
+// The settings arrive on a server that has businesses and administrators already.
+test("TC-OPS-018 AC-OPS-107 the migration leaves subscriptions and sessions from before as they were", async (t) => {
+  const { admin, user, workspace, exec, cleanup } = await startStack(t, "folio_settings_migration_test", { migrate: false });
+  const folder = mkdtempSync(join(tmpdir(), "folio-migrations-"));
+  cleanup.push(() => rmSync(folder, { recursive: true, force: true }));
+  cpSync(join(root, "packages/database/migrations"), folder, { recursive: true });
+  const journalPath = join(folder, "meta/_journal.json");
+  const journal = JSON.parse(readFileSync(journalPath, "utf8"));
+  const cut = journal.entries.findIndex(({ tag }) => tag.endsWith("_platform_settings"));
+  assert.ok(cut > 0);
+  writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, cut) }));
+  const requireDb = createRequire(join(root, "packages/database/package.json"));
+  await requireDb("drizzle-orm/node-postgres/migrator").migrate(requireDb("drizzle-orm/node-postgres").drizzle(admin), { migrationsFolder: folder });
+  await sellPlan(admin, { code: "basic", name: "Basic", price: 1900, isDefault: true });
+  const old = await workspace("Old Co", [{ user: await user("Olive"), role: "OWNER" }]);
+  await subscribeTo(admin, old.id, "basic", "ACTIVE", { period: new Date(Date.now() + 9 * 24 * HOUR) });
+  await admin.query("insert into operators (email, name, role_id) select 'old@folio.test', 'Old', id from operator_roles where name = 'Super Admin'");
+  await admin.query("insert into operator_sessions (operator_id, token_hash, expires_at, confirmed_at, last_seen_at) select id, repeat('d', 64), now() + interval '1 hour', now(), now() from operators");
+  const rows = async () => [(await admin.query("select to_jsonb(s) - 'grace_days' as row from subscriptions s")).rows, (await admin.query("select to_jsonb(s) - 'idle_minutes' as row from operator_sessions s")).rows, (await admin.query("select code, is_default from billing_plans")).rows];
+  const before = await rows();
+  await exec(process.execPath, ["packages/database/dist/migrate.js"], { cwd: root });
+  assert.deepEqual(await rows(), before);
+  const { rows: [added] } = await admin.query("select (select grace_days from subscriptions) as grace, (select idle_minutes from operator_sessions) as idle, (select count(*)::int from platform_settings) as stored");
+  assert.deepEqual(added, { grace: null, idle: null, stored: 0 });
 });
