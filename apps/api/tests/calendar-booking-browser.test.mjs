@@ -197,7 +197,7 @@ test("TC-CAL-005 booking a meeting in the browser", async (t) => {
     await visitor.context().close();
   });
 
-  await t.test("AC-CAL-012 AC-CAL-013 a closed page, one that closes meanwhile, a wrong address and a server that is down", async () => {
+  await t.test("AC-CAL-012 AC-CAL-013 a closed page, one that closes meanwhile, and wrong addresses", async () => {
     const team1 = await team(id, "Advisers", [[olgaId, true], [raeId]]);
     const shared = await savePage(id, olga, { teamId: team1, slug: "advisers" });
     const visitor = await open(null);
