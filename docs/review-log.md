@@ -7152,3 +7152,16 @@ M34-C18 (D249), M25-C01 (D250), M27-C01 (D251) and the known faults of wave 1 (D
 | `segments` 16, `segment-rules` 10, `tenancy-permissions` 11, `tenancy-roles` 10, `demo-data` 4, `demo-visitor` 15 | Pass |
 | Browser: segments 14, demo visitor 10, shell 18, consent 13, roles 5 | Pass |
 | Build, `lint`, `architecture:check`, `api:check`, `docs:check` | Pass |
+
+**Two faults GitHub found (run 53182865030), fixed.**
+
+| Where | Bug | Proof |
+|---|---|---|
+| Deleting a webhook | The message that it was deleted was lost when the list was read again before the log. Deleting a team and revoking an invitation had the same weakness | The test now holds the log back: it fails on the old build and passes on the new one |
+| Email composer | After a template was chosen, the closing list could take the focus back from the message. All selects leave the focus where the choice took it now | Not reproduced locally, also not with a slowed processor; the cause comes from reading the code. The test passes on GitHub since |
+
+| Check | Result |
+|---|---|
+| 16 browser test files of the changed parts and of selects in windows, build, `lint`, `typecheck` | Pass |
+| GitHub run 53186716325, `8026f5c` | All six jobs pass |
+| Staging `8026f5c`, after backup `folio-20270101T191849Z` | Healthy, no errors in the logs. Demo visitor at 1440 and 390 px: three segments with their counts and no way to change them, a contact's consent, and the main pages load without errors |
