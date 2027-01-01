@@ -117,7 +117,8 @@ test("TC-CAL-003 linked calendars", async (t) => {
     await until("Rae's has the new title", () => shown("rae").includes("Plan B"));
     await cancel(Rae, renamed);
     await until("Rae's event is gone", () => account("rae").events.size === 0);
-    assert.equal(await count("select count(*) from calendar_events"), 0);
+    // Folio forgets an event just after the provider has removed it.
+    await until("Folio keeps no trace of either event", async () => (await count("select count(*) from calendar_events")) === 0);
   });
 
   await t.test("AC-CAL-006 only busy starts and ends are stored, joined, for 91 days, without Folio's own events; only their member sees them", async () => {
