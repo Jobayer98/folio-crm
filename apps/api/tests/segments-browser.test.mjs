@@ -208,6 +208,11 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
       await press(page, save(dialog));
       await dialog.getByRole("alert").filter({ hasText: "This workspace has 100 segments, the most it can have." }).waitFor();
       assert.ok(await hasFocus(save(dialog)));
+      await until(() => dialog.evaluate((node) => {
+        const alert = node.querySelector('[role="alert"]').getBoundingClientRect();
+        const buttons = node.querySelector('[type="submit"]').getBoundingClientRect();
+        return alert.top >= node.getBoundingClientRect().top && alert.bottom <= buttons.top;
+      }), true);
       assert.equal(await name.inputValue(), "One too many");
       await look(page, `limit-${width}`, {});
       await page.keyboard.press("Escape");
@@ -301,6 +306,7 @@ test("TC-MKT-001 AC-MKT-001 segments in Chromium", async (t) => {
       await page.goto(at("/segments"));
       await until(async () => /2$/.test(await peopleIn(page, "The Clarks").textContent()), true);
       await look(page, `long-${width}`);
+      assert.ok((await rows(page).first().locator("td").first().boundingBox()).width >= 224, "long conditions leave the name its room");
       await press(page, page.getByRole("button", { name: `Delete ${long}` }));
       const sure = page.getByRole("alertdialog", { name: "Delete this segment?" });
       await settled(sure);
