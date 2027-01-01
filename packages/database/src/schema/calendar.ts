@@ -1,15 +1,90 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, integer, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { contacts } from "./customers.js";
 import { integrationConnections } from "./integrations.js";
 import { leads } from "./leads.js";
 import { deals } from "./sales.js";
-import { workspaceMemberships, workspaces } from "./tenancy.js";
+import { teams, workspaceMemberships, workspaces } from "./tenancy.js";
 
 // Calendar-owned tables. Row-level security and the app-role grants live at the end of the migration that creates them.
 // Foreign keys to Tenancy, Customers, Leads and Sales grant integrity, never access: visibility is checked through each
 // owner's public interface.
 const instant = (name: string) => timestamp(name, { withTimezone: true });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+const slugged = "^[a-z0-9]+(-[a-z0-9]+)*$";
+
+/**
+ * The workspace's part of its booking pages' addresses, made from its name with its first page. It stays when the
+ * workspace is renamed, so that links already shared go on working.
+ */
+export const bookingAddresses = pgTable(
+  "booking_addresses",
+  {
+    workspaceId: uuid("workspace_id")
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    slug: text("slug").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [unique("booking_addresses_slug_key").on(t.slug), check("booking_addresses_slug", sql`${t.slug} ~ '${sql.raw(slugged)}' and char_length(${t.slug}) <= 60`)],
+);
+
+/** One kind of meeting a page offers, as stored. The API validates it before it is written. */
+export interface StoredBookingType {
+  id: string;
+  name: string;
+  durationMinutes: number;
+  bufferBeforeMinutes: number;
+  bufferAfterMinutes: number;
+  noticeHours: number;
+  horizonDays: number;
+  location: string | null;
+  questions: Array<{ key: "companyName" | "phone" | "topic"; required: boolean }>;
+}
+
+/** BR-CAL-006: where visitors book a time, with one member or with a team whose members take turns. One page each. */
+export const bookingPages = pgTable(
+  "booking_pages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    slug: text("slug").notNull(),
+    // SHA-256 of `<workspace slug>/<page slug>`: a visitor's request names no workspace and finds the page by this.
+    publicHash: bytea("public_hash").notNull(),
+    ownerMembershipId: uuid("owner_membership_id"),
+    ownerTeamId: uuid("owner_team_id"),
+    meetingTypes: jsonb("meeting_types").$type<StoredBookingType[]>().notNull(),
+    active: boolean("active").notNull(),
+    version: integer("version").notNull().default(1),
+    createdAt: instant("created_at").defaultNow().notNull(),
+    updatedAt: instant("updated_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("booking_pages_tenant_key").on(t.workspaceId, t.id),
+    unique("booking_pages_slug_key").on(t.workspaceId, t.slug),
+    unique("booking_pages_public_hash_key").on(t.publicHash),
+    unique("booking_pages_member_key").on(t.workspaceId, t.ownerMembershipId),
+    unique("booking_pages_team_key").on(t.workspaceId, t.ownerTeamId),
+    foreignKey({
+      name: "booking_pages_member_fk",
+      columns: [t.workspaceId, t.ownerMembershipId],
+      foreignColumns: [workspaceMemberships.workspaceId, workspaceMemberships.id],
+    }).onDelete("restrict"),
+    // A deleted team takes its page with it: nobody is left to take the bookings.
+    foreignKey({
+      name: "booking_pages_team_fk",
+      columns: [t.workspaceId, t.ownerTeamId],
+      foreignColumns: [teams.workspaceId, teams.id],
+    }).onDelete("cascade"),
+    check("booking_pages_owner", sql`num_nonnulls(${t.ownerMembershipId}, ${t.ownerTeamId}) = 1`),
+    check("booking_pages_slug", sql`${t.slug} ~ '${sql.raw(slugged)}' and char_length(${t.slug}) <= 60`),
+    check("booking_pages_public_hash", sql`octet_length(${t.publicHash}) = 32`),
+    check("booking_pages_types", sql`jsonb_typeof(${t.meetingTypes}) = 'array' and octet_length(${t.meetingTypes}::text) <= 65536`),
+    check("booking_pages_version", sql`${t.version} >= 1`),
+  ],
+);
 
 export const meetingStatuses = ["SCHEDULED", "COMPLETED", "NO_SHOW", "CANCELED"] as const;
 
@@ -32,6 +107,14 @@ export const meetings = pgTable(
     leadId: uuid("lead_id"),
     contactId: uuid("contact_id"),
     dealId: uuid("deal_id"),
+    // For a meeting a visitor booked: the page, its type of meeting, and the ID of the form that was sent, which makes
+    // one booking of a form sent twice.
+    bookingPageId: uuid("booking_page_id"),
+    bookingTypeId: uuid("booking_type_id"),
+    bookingRequestId: text("booking_request_id"),
+    // Time kept free around it when further bookings are offered.
+    bufferBeforeMinutes: smallint("buffer_before_minutes").notNull().default(0),
+    bufferAfterMinutes: smallint("buffer_after_minutes").notNull().default(0),
     reminderMinutes: smallint("reminder_minutes").notNull().default(15),
     // When attendees are reminded; null when it was already under way when it was saved.
     remindAt: instant("remind_at"),
@@ -65,6 +148,12 @@ export const meetings = pgTable(
       columns: [t.workspaceId, t.dealId],
       foreignColumns: [deals.workspaceId, deals.id],
     }).onDelete("restrict"),
+    // The migration narrows this to the page's own column: the workspace of a meeting never goes.
+    foreignKey({
+      name: "meetings_booking_page_fk",
+      columns: [t.workspaceId, t.bookingPageId],
+      foreignColumns: [bookingPages.workspaceId, bookingPages.id],
+    }).onDelete("set null"),
     // BR-CAL-001.
     check("meetings_one_target", sql`num_nonnulls(${t.leadId}, ${t.contactId}, ${t.dealId}) <= 1`),
     check("meetings_length", sql`${t.endsAt} - ${t.startsAt} between interval '5 minutes' and interval '12 hours'`),
@@ -80,6 +169,11 @@ export const meetings = pgTable(
     check("meetings_reminder_minutes", sql`${t.reminderMinutes} in (0, 5, 15, 30, 60)`),
     check("meetings_reminder_generation", sql`${t.reminderGeneration} >= 1`),
     check("meetings_version", sql`${t.version} >= 1`),
+    check("meetings_booking_request", sql`${t.bookingRequestId} ~ '^[A-Za-z0-9_-]{22}$'`),
+    check("meetings_buffers", sql`${t.bufferBeforeMinutes} between 0 and 60 and ${t.bufferAfterMinutes} between 0 and 60`),
+    uniqueIndex("meetings_booking_request_once").on(t.workspaceId, t.bookingRequestId).where(sql`${t.bookingRequestId} is not null`),
+    // Whose turn it is on a team's page.
+    index("meetings_booking_page").on(t.workspaceId, t.bookingPageId, t.organizerMembershipId, t.createdAt).where(sql`${t.bookingPageId} is not null`),
     // The meetings that touch a stretch of time: a meeting is at most 12 hours, so the start bounds both ends.
     index("meetings_start").on(t.workspaceId, t.startsAt, t.id),
     // Merging contacts re-points what refers to them.
@@ -123,6 +217,30 @@ export const meetingAttendees = pgTable(
     uniqueIndex("meeting_attendees_member").on(t.workspaceId, t.membershipId, t.meetingId).where(sql`${t.membershipId} is not null`),
     uniqueIndex("meeting_attendees_customer_once").on(t.workspaceId, t.meetingId).where(sql`${t.email} is not null`),
     index("meeting_attendees_meeting").on(t.workspaceId, t.meetingId),
+  ],
+);
+
+/** A visitor's private link to the meeting they booked. Only the token's hash is kept; it opens nothing once the meeting began. */
+export const bookingLinks = pgTable(
+  "booking_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "restrict" }),
+    meetingId: uuid("meeting_id").notNull(),
+    tokenHash: bytea("token_hash").notNull(),
+    createdAt: instant("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    unique("booking_links_token_key").on(t.tokenHash),
+    foreignKey({
+      name: "booking_links_meeting_fk",
+      columns: [t.workspaceId, t.meetingId],
+      foreignColumns: [meetings.workspaceId, meetings.id],
+    }).onDelete("restrict"),
+    check("booking_links_token", sql`octet_length(${t.tokenHash}) = 32`),
+    index("booking_links_meeting").on(t.workspaceId, t.meetingId),
   ],
 );
 
