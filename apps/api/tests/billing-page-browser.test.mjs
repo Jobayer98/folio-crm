@@ -366,7 +366,7 @@ test("TC-BIL-005 the billing page and the banners", async (t) => {
     for (const on of [page, as]) {
       await on.goto(`${web.origin}/w/${id}/contacts`);
       await banner(on).getByText(`The plan changes to Small on ${await shownDay()}`).waitFor();
-      await banner(on).getByText(/doesn’t include Deals & Pipelines and 10 other parts that you have now/).waitFor();
+      await banner(on).getByText(/doesn’t include Deals & Pipelines and 12 other parts that you have now/).waitFor();
       assert.equal(await banner(on).getByText(/An Owner can take care/).count(), 0, "an Admin can export as well");
       if (on === page) await both("banner-smaller-plan");
       await banner(on).getByRole("link", { name: "Export your data" }).click();
