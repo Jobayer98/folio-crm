@@ -1,8 +1,7 @@
 "use client";
 import { type SettingsSection, isSensitive, settingsChanges, settingsPermission } from "@folio/contracts/platform-settings";
 import { Lock, MailCheck, ShieldAlert } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLeaveGuard } from "../../components/leave-guard";
 import { ConfirmDialog, useToast } from "../../components/overlays";
 import { Badge, Button, Callout, FailureCallout, Panel } from "../../components/ui";
@@ -18,6 +17,7 @@ const refusedFields = (error: unknown): Problems | undefined => {
   const { reason: _, ...fields } = error.details;
   return Object.keys(fields).length > 0 ? fields : undefined;
 };
+const usable = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement && element !== document.body && element.isConnected && !element.matches(":disabled");
 const isConflict = (error: unknown) => error instanceof ApiFailure && error.code === "VERSION_CONFLICT";
 
 /**
@@ -58,9 +58,21 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
     if (accepted) toast("Email configuration saved", { detail: "The test email was accepted, so the new values are in use." });
   });
 
-  const point = (problems: Problems) => {
-    flushSync(() => setErrors(problems));
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  const reload = useRef<HTMLButtonElement>(null);
+  const held = useRef<Element | null>(null);
+  const resumes = useRef(false);
+  /** What needs the reader now: the first refused field, or the way out of a conflict. */
+  const needed = () => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]:enabled') ?? reload.current;
+  const place = () => needed() ?? (usable(held.current) ? held.current : form.current);
+  // While a change is on its way the fields are disabled, and afterwards the buttons are: both lose the keyboard.
+  useLayoutEffect(() => {
+    if (!resumes.current || pending) return;
+    resumes.current = false;
+    if (needed() || !usable(document.activeElement)) place()?.focus();
+  });
+  const resume = (from: Element | null) => {
+    held.current = from;
+    resumes.current = true;
   };
   async function send(values: object, reason?: string) {
     const answer = await api<Schema["OperatorSettingsResponse"]>("PUT", `settings/${section}`, { body: { version: base.version, values, ...(reason !== undefined && { reason }) } });
@@ -76,9 +88,10 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || testing || !allowed) return;
+    resume(document.activeElement);
     setFailed(undefined);
     const result = read(section, fields, settings.yourAddress);
-    if ("problems" in result) return point(result.problems);
+    if ("problems" in result) return setErrors(result.problems);
     setErrors({});
     // Typed differently, and still the same.
     if (settingsChanges({ ...base.values }, { ...result.values }).length === 0) return setFields(fieldsOf(base.values));
@@ -88,8 +101,7 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
       await send(result.values);
     } catch (error) {
       setFailed(error);
-      const refused = refusedFields(error);
-      if (refused) point(refused);
+      setErrors(refusedFields(error) ?? {});
     } finally {
       setPending(undefined);
     }
@@ -110,6 +122,7 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
           action={
             <Button
               small
+              ref={reload}
               pending={pending === "reload"}
               onClick={async () => {
                 setPending("reload");
@@ -139,7 +152,7 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
           {[test.values.senderName, test.values.senderAddress ?? "the sender address of the server"].filter(Boolean).join(", ")}.
         </Callout>
       )}
-      <form method="post" noValidate ref={form} onSubmit={onSubmit}>
+      <form method="post" noValidate ref={form} tabIndex={-1} onSubmit={onSubmit}>
         <Panel
           title={title}
           description={description}
@@ -157,7 +170,13 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
               </span>
               {allowed && (
                 <>
-                  <Button disabled={!dirty || testing || pending !== undefined} onClick={() => take(base)}>
+                  <Button
+                    disabled={!dirty || testing || pending !== undefined}
+                    onClick={() => {
+                      resume(null);
+                      take(base);
+                    }}
+                  >
                     Discard
                   </Button>
                   <Button type="submit" variant="primary" disabled={(!dirty || testing) && pending === undefined} pending={pending === "save"} pendingLabel="Saving…">
@@ -172,7 +191,7 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
             <SectionFields
               section={section}
               settings={settings}
-              fields={fields}
+              fields={testing ? fieldsOf(test.values) : fields}
               errors={errors}
               set={(name, value) => {
                 setFields((before) => ({ ...before, [name]: value }));
@@ -190,6 +209,7 @@ export function SectionForm({ section, settings, onReload }: { section: Settings
           confirmLabel={section === "email" ? "Send test email" : "Save changes"}
           impact={effects(section, base.values, asked)}
           reason
+          focusAfter={place}
           onConfirm={async ({ reason = "" }) => {
             try {
               await send(asked, reason);

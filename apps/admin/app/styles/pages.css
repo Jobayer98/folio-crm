@@ -137,6 +137,8 @@
 
 /* ---------- Platform settings ---------- */
 .settings-col { max-width: 48rem; }
+/* The words make room for the label beside them, and it goes below them only on a phone. */
+.settings-col .panel-head > :first-child { flex: 1 1 16rem; }
 .mono-input textarea { font-family: var(--mono); }
 .swatch-line { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); }
 .swatch { padding: 0.25rem var(--s-3); border-radius: var(--r-sm); color: #fff; font-weight: var(--medium); }

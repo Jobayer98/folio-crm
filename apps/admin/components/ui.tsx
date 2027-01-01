@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { failureReference, failureText } from "../lib/api";
 import { initials, number } from "../lib/format";
+import { HandOver } from "./hand-over";
 
 export type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "violet" | "plain";
 const classes = (...names: Array<string | false | undefined>) => names.filter(Boolean).join(" ");
@@ -292,9 +293,11 @@ export function ErrorState({ error, onRetry, retrying }: { error: unknown; onRet
       title="This did not load"
       alert
       action={
-        <Button variant="primary" onClick={onRetry} pending={retrying ?? false} pendingLabel="Trying again…">
-          Try again
-        </Button>
+        <HandOver>
+          <Button variant="primary" onClick={onRetry} pending={retrying ?? false} pendingLabel="Trying again…">
+            Try again
+          </Button>
+        </HandOver>
       }
     >
       {failureText(error)}

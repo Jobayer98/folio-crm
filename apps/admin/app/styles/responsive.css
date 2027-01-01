@@ -57,6 +57,7 @@
   .crumbs li:last-child .icon { display: none; }
   .entity-head { align-items: flex-start; }
   .callout { flex-wrap: wrap; }
+  .settings-col .panel-foot .lead { flex-basis: 100%; }
   .callout > .row-wrap { width: 100%; padding-left: 2rem; }
   .sys-status { padding: 0 var(--s-2); }
   .env-tag { display: none; }

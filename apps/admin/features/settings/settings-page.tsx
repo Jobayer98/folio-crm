@@ -2,6 +2,7 @@
 import { type SettingsSection, sensitiveSections, settingsSections } from "@folio/contracts/platform-settings";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ErrorState, PageHeader, RefreshFailure } from "../../components/ui";
 import { showCurrent } from "../../lib/show-current";
 import { Page, PageSkeleton, useSession } from "../shell/public";
@@ -22,6 +23,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
   const settings = query.data;
   const shown = settings !== undefined;
   const list = useRef<HTMLElement>(null);
+  const column = useRef<HTMLDivElement>(null);
   // On a narrow screen the sections stand in one row that is wider than the screen.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each section has its own link, and the list comes with the settings.
   useEffect(() => showCurrent(list.current), [section, shown]);
@@ -45,14 +47,17 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
                 )),
               ])}
             </nav>
-            <div className="stack settings-col">
+            <div className="stack settings-col" ref={column}>
               <SectionForm
                 key={`${section} ${round}`}
                 section={section}
                 settings={settings}
                 onReload={async () => {
                   const { isSuccess } = await query.refetch();
-                  if (isSuccess) setRound((count) => count + 1);
+                  if (!isSuccess) return;
+                  flushSync(() => setRound((count) => count + 1));
+                  // The button that asked for it is gone with the form before.
+                  column.current?.querySelector("form")?.focus();
                 }}
               />
             </div>
