@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import { createApp } from "../dist/app.js";
 import { startStack } from "./stack.mjs";
-import { animationBecomes } from "./ui-ready.mjs";
+import { animationBecomes, hasFocus } from "./ui-ready.mjs";
 import { startWeb } from "./web-server.mjs";
 import { freePort } from "./free-port.mjs";
 
@@ -222,7 +222,11 @@ test("loading states: navigation, initial load, mutations and background refresh
       await page.goto(`${base}/${path}`);
       const region = page.locator('[aria-busy="true"]').filter({ has: loading(label) });
       await region.locator("table").first().waitFor();
-      await snap(`loading-${label.replaceAll(" ", "-").toLowerCase()}-1440`);
+      for (const [width, height] of [[390, 844], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await snap(`loading-${label.replaceAll(" ", "-").toLowerCase()}-${width}`);
+        assert.ok((await overflow()) <= 0, `no sideways scrolling at ${width} px`);
+      }
       assert.equal(await region.getByText("Rows per page").count(), 0);
     });
   }
@@ -257,6 +261,44 @@ test("loading states: navigation, initial load, mutations and background refresh
       await page.reload();
       await row.getByRole("tab", { name: last, selected: true }).waitFor();
       assert.ok(await inSight(), `${path}: the last tab is in sight when the page opens on it`);
+    }
+  });
+
+  await t.test("tabs on every kind of page: one row on a phone, all reached with the arrow keys, and in sight after the screen turns", async (t) => {
+    t.after(() => page.setViewportSize({ width: 1440, height: 900 }));
+    const inSight = (tab) =>
+      tab.evaluate((node) => {
+        const [outer, inner] = [node.parentElement, node].map((one) => one.getBoundingClientRect());
+        return inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      });
+    for (const path of ["calendar", "reports", "tasks", "settings/automation", `leads/${jordan}`]) {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto(`${base}/${path}`);
+      const tabs = page.locator('main [role="tablist"]').first().getByRole("tab");
+      await tabs.first().waitFor();
+      // What the member may open is known once nothing loads any more.
+      await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+      assert.ok((await overflow()) <= 0, `${path}: the page does not scroll sideways at 320 px`);
+      const names = await tabs.allTextContents();
+      await tabs.and(page.locator('[aria-selected="true"]')).focus();
+      for (let step = 1; step <= names.length; step += 1) {
+        await page.keyboard.press("ArrowRight");
+        const tab = tabs.nth(step % names.length);
+        assert.ok(await hasFocus(tab), `${path}: ${names[step % names.length]} has the focus`);
+        await tab.and(page.locator('[aria-selected="true"]')).waitFor();
+        assert.ok(await inSight(tab), `${path}: ${names[step % names.length]} is in sight`);
+      }
+      // The last tab, chosen where all fit, and then the window gets narrow, as when a tablet is turned.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.keyboard.press("ArrowLeft");
+      assert.ok(await hasFocus(tabs.last()));
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.waitForFunction(() => {
+        const tab = document.activeElement;
+        const [outer, inner] = [tab.parentElement, tab].map((one) => one.getBoundingClientRect());
+        return tab.role === "tab" && inner.left > outer.left - 1 && inner.right < outer.right + 1;
+      }, null, { timeout: 5_000 }).catch(() => assert.fail(`${path}: the chosen tab is out of sight after the screen turned`));
+      await snap(`tabs-${path.split("/").slice(0, 2).map((part) => (part === jordan ? "record" : part)).join("-")}-focus-320`);
     }
   });
 

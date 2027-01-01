@@ -32,9 +32,17 @@ export function Tabs<T extends string>({
   // Not `scrollIntoView`, which would also scroll the page down to tabs further below.
   // biome-ignore lint/correctness/useExhaustiveDependencies: run again when the tabs change.
   useLayoutEffect(() => {
+    const node = row.current;
     const tab = document.getElementById(`${idPrefix}-tab-${value}`);
-    if (!row.current || !tab) return;
-    row.current.scrollLeft = scrollToShow({ scrolled: row.current.scrollLeft, width: row.current.clientWidth }, { start: tab.offsetLeft, width: tab.offsetWidth });
+    if (!node || !tab) return;
+    const show = () => {
+      node.scrollLeft = scrollToShow({ scrolled: node.scrollLeft, width: node.clientWidth }, { start: tab.offsetLeft, width: tab.offsetWidth });
+    };
+    show();
+    // A phone that is turned makes the row narrower.
+    const resized = new ResizeObserver(show);
+    resized.observe(node);
+    return () => resized.disconnect();
   }, [idPrefix, value, shown]);
   const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
