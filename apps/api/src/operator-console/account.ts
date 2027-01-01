@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from "../auth/public.js";
 import { OperatorDatabase, apiError, notFound, type Transaction } from "../platform/public.js";
 import type { Source } from "./http.js";
 import { OperatorLog, writeLog, type LogEntry } from "./log.js";
-import { IDLE, type OperatorContext } from "./sign-in.js";
+import { idleUntil, type OperatorContext } from "./sign-in.js";
 
 const now = sql`statement_timestamp()`;
 const own = (operator: OperatorContext) => ({ type: "operator" as const, id: operator.id, label: operator.name });
@@ -94,4 +94,4 @@ export class OperatorAccount {
 }
 
 /** A confirmed session that is neither ended, too old nor idle. */
-export const live = and(isNotNull(sessions.confirmedAt), isNull(sessions.revokedAt), gt(sessions.expiresAt, now), gt(sessions.lastSeenAt, sql`${now} - ${IDLE}::interval`));
+export const live = and(isNotNull(sessions.confirmedAt), isNull(sessions.revokedAt), gt(sessions.expiresAt, now), gt(idleUntil, now));

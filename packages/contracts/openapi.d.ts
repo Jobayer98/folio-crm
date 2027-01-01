@@ -313,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the platform's name, look and registration rules */
+        get: operations["getPlatformInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -7645,6 +7662,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the platform settings */
+        get: operations["getPlatformSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/settings/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change one section of the platform settings */
+        put: operations["updatePlatformSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7785,6 +7836,33 @@ export interface components {
             code?: string;
             recoveryCode?: string;
         };
+        PlatformInfo: {
+            name: string;
+            productName: string;
+            accentColor: string | null;
+            poweredBy: boolean;
+            statusPageUrl: string | null;
+            defaultTimezone: string;
+            /** @enum {string} */
+            registration: "OPEN" | "INVITATION" | "CLOSED";
+            passwordMinLength: number;
+            workspacesPerUser: number;
+        };
+        PlatformInfoResponse: {
+            data: components["schemas"]["PlatformInfo"];
+        };
+        ApiErrorDetail: {
+            code: string;
+            message: string;
+            /** Format: uuid */
+            requestId: string;
+            details?: {
+                [key: string]: string;
+            };
+        };
+        ApiError: {
+            error: components["schemas"]["ApiErrorDetail"];
+        };
         /** @enum {string} */
         WorkspaceRole: "OWNER" | "ADMIN" | "MANAGER" | "REP" | "CUSTOM";
         WorkspaceSummary: {
@@ -7800,18 +7878,6 @@ export interface components {
         };
         WorkspaceListResponse: {
             data: components["schemas"]["WorkspaceSummary"][];
-        };
-        ApiErrorDetail: {
-            code: string;
-            message: string;
-            /** Format: uuid */
-            requestId: string;
-            details?: {
-                [key: string]: string;
-            };
-        };
-        ApiError: {
-            error: components["schemas"]["ApiErrorDetail"];
         };
         CreateWorkspaceInput: {
             name: string;
@@ -15500,6 +15566,141 @@ export interface components {
         DenySupportAccessInput: {
             note?: string;
         };
+        OperatorGeneralSettings: {
+            platformName: string;
+            supportEmail: string | null;
+            defaultTimezone: string;
+            /** @enum {string|null} */
+            billingCurrency: "USD" | "EUR" | "GBP" | null;
+            statusPageUrl: string | null;
+        };
+        OperatorGeneralSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorGeneralSettings"];
+        };
+        OperatorBrandingSettings: {
+            productName: string;
+            accentColor: string | null;
+            emailFooter: string;
+            poweredBy: boolean;
+        };
+        OperatorBrandingSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorBrandingSettings"];
+        };
+        OperatorSubscriptionSettings: {
+            defaultPlan: string | null;
+            trialDays: number;
+            graceDays: number;
+        };
+        OperatorSubscriptionSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorSubscriptionSettings"];
+        };
+        OperatorNoticeSettings: {
+            paymentFailed: boolean;
+            disputes: boolean;
+            newBusiness: boolean;
+            suspensions: boolean;
+            incidents: boolean;
+            deadJobs: boolean;
+            accessDecisions: boolean;
+            unassignedTickets: boolean;
+            weeklySummary: boolean;
+        };
+        OperatorNoticeSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorNoticeSettings"];
+        };
+        OperatorSecuritySettings: {
+            /** @enum {boolean} */
+            administratorCode: true;
+            adminSessionHours: number;
+            adminIdleMinutes: number;
+            allowedNetworks: string[];
+            userPasswordLength: number;
+            userSessionDays: number;
+            userLockAfter: number;
+        };
+        OperatorSecuritySection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorSecuritySettings"];
+        };
+        OperatorRegistrationSettings: {
+            /** @enum {string} */
+            mode: "OPEN" | "INVITATION" | "CLOSED";
+            blockedDomains: string[];
+            workspacesPerUser: number;
+        };
+        OperatorRegistrationSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorRegistrationSettings"];
+        };
+        OperatorEmailSettings: {
+            senderName: string | null;
+            senderAddress: string | null;
+            replyTo: string | null;
+        };
+        OperatorEmailSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorEmailSettings"];
+            test: {
+                /** @enum {string} */
+                state: "TESTING" | "FAILED";
+                message: string | null;
+                /** Format: date-time */
+                askedAt: string;
+                values: {
+                    senderName: string | null;
+                    senderAddress: string | null;
+                    replyTo: string | null;
+                };
+            } | null;
+        };
+        OperatorSettingsPlan: {
+            code: string;
+            name: string;
+        };
+        OperatorSettings: {
+            general: components["schemas"]["OperatorGeneralSection"];
+            branding: components["schemas"]["OperatorBrandingSection"];
+            subscriptions: components["schemas"]["OperatorSubscriptionSection"];
+            notifications: components["schemas"]["OperatorNoticeSection"];
+            security: components["schemas"]["OperatorSecuritySection"];
+            registration: components["schemas"]["OperatorRegistrationSection"];
+            email: components["schemas"]["OperatorEmailSection"];
+            plans: components["schemas"]["OperatorSettingsPlan"][];
+            yourAddress: string | null;
+        };
+        OperatorSettingsResponse: {
+            data: components["schemas"]["OperatorSettings"];
+        };
+        OperatorSettingsInput: {
+            version: number;
+            values: components["schemas"]["OperatorGeneralSettings"] | components["schemas"]["OperatorBrandingSettings"] | components["schemas"]["OperatorSubscriptionSettings"] | components["schemas"]["OperatorNoticeSettings"] | components["schemas"]["OperatorSecuritySettings"] | components["schemas"]["OperatorRegistrationSettings"] | components["schemas"]["OperatorEmailSettings"];
+            reason?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -16762,6 +16963,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthError"];
+                };
+            };
+        };
+    };
+    getPlatformInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformInfoResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
@@ -61395,6 +61623,167 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updatePlatformSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: string;
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                section: "general" | "branding" | "subscriptions" | "notifications" | "security" | "registration" | "email";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2,9 +2,11 @@ import { operatorRoles, operators } from "@folio/database/schema/operator-consol
 import { registration } from "@folio/contracts/auth";
 import { and, eq, sql } from "drizzle-orm";
 import { hashPassword } from "../auth/public.js";
-import type { OperatorDatabase, Transaction } from "../platform/public.js";
+import { type OperatorDatabase, type Transaction, lockSettings, settingsRow, storeSettings } from "../platform/public.js";
+import { settingsDefaults } from "@folio/contracts/platform-settings";
 import { adminOrigin } from "./http.js";
 import { SERVER_COMMAND, writeLog } from "./log.js";
+import { loggedChange } from "./settings-rules.js";
 import { NO_AUTHENTICATOR, endSessions, endTokens, issueToken, queueInvitation, secret } from "./sign-in.js";
 
 export const SUPER_ADMIN = "Super Admin";
@@ -18,6 +20,12 @@ function read(field: "email" | "name", value: string): string {
   const parsed = registration.shape[field].safeParse(value);
   if (!parsed.success || (field === "name" && parsed.data.length > 80)) throw new CommandRefused(`Invalid ${field}.`);
   return parsed.data;
+}
+
+function reasonOf(text: string): string {
+  const reason = text.trim();
+  if (reason.length < 10 || reason.length > 500) throw new CommandRefused("Give a reason of 10 to 500 characters.");
+  return reason;
 }
 
 /** The role, locked: commands and changes of administrators follow one another. */
@@ -84,8 +92,7 @@ export async function inviteFirstSuperAdmin(database: OperatorDatabase, input: {
  */
 export async function recoverSuperAdmin(database: OperatorDatabase, input: { email: string; reason: string }): Promise<string> {
   const email = read("email", input.email);
-  const reason = input.reason.trim();
-  if (reason.length < 10 || reason.length > 500) throw new CommandRefused("Give a reason of 10 to 500 characters.");
+  const reason = reasonOf(input.reason);
   const unusable = await hashPassword(secret());
   return database.run(async (tx) => {
     const roleId = await superAdminRole(tx);
@@ -104,5 +111,23 @@ export async function recoverSuperAdmin(database: OperatorDatabase, input: { ema
       before: { status: operator.status, locked: operator.lockedAt !== null }, after: { status: "ACTIVE", locked: false, password: "changed", totp: "changed" },
     });
     return `${adminOrigin()}/reset-password#token=${token}`;
+  });
+}
+
+/**
+ * Puts the security settings back to what Folio starts with, for when a list of networks or another of them keeps every
+ * administrator out. Accounts, passwords and sessions stay as they are.
+ */
+export async function resetSecuritySettings(database: OperatorDatabase, input: { reason: string }): Promise<boolean> {
+  const reason = reasonOf(input.reason);
+  return database.run(async (tx) => {
+    const { version } = await settingsRow(tx, "security");
+    const row = await lockSettings(tx, "security", version);
+    const values = settingsDefaults({ supportEmail: null, trialDays: 0, graceDays: 0 }).security;
+    const changed = loggedChange(row.values, values);
+    if (!changed) return false;
+    await storeSettings(tx, "security", values, null);
+    await writeLog(tx, "SUCCESS", { actor: SERVER_COMMAND, source, action: "settings.reset", reason, resource: { type: "settings", id: "security", label: "Platform settings: Authentication & security" }, ...changed });
+    return true;
   });
 }

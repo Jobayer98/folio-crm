@@ -6,8 +6,8 @@ import { registration } from "@folio/contracts/auth";
 import type { CreateRoleInput } from "@folio/contracts/tenancy";
 import { and, eq } from "drizzle-orm";
 import { append } from "../audit/public.js";
-import { IdentityDirectory, InvitedAccounts } from "../auth/public.js";
-import { Database } from "../platform/public.js";
+import { IdentityDirectory, InvitedAccounts, hashPassword } from "../auth/public.js";
+import { Database, PlatformSettings } from "../platform/public.js";
 import type { ActorContext } from "./pipeline.js";
 import { Roles } from "./roles.js";
 
@@ -69,8 +69,9 @@ async function setUp(database: Database): Promise<string> {
     : (await roles.create(owner, role)).data.roleId;
   if (known) return "The demo visitor is set up already; its role is current.";
 
-  const accounts = new InvitedAccounts(database);
-  const passwordHash = await accounts.hash(randomBytes(32).toString("base64url"));
+  const accounts = new InvitedAccounts(database, new PlatformSettings(database));
+  // Nobody ever types it, so how long staff want passwords to be does not matter here.
+  const passwordHash = await hashPassword(randomBytes(32).toString("base64url"));
   await database.run({ workspaceId }, async (tx) => {
     const userId = await accounts.claim(tx, visitor.data.email, visitor.data.name, passwordHash);
     const [membership] = await tx.insert(memberships).values({ workspaceId, userId, role: "CUSTOM", customRoleId: roleId }).returning({ id: memberships.id });

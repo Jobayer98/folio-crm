@@ -1,6 +1,6 @@
 export { raise } from "./addons.js";
 export { type CouponRow, couponRow, createCoupon, setCouponEnabled, updateCoupon } from "./coupon-changes.js";
-export { archivePlan, createPlan, discardPlanDraft, planRow, planVersions, publishPlan, publishableDraft, savePlanDraft, type PlanRow, type PlanVersion } from "./plan-changes.js";
+export { archivePlan, chooseDefaultPlan, createPlan, discardPlanDraft, planRow, planVersions, plansOnSale, publishPlan, publishableDraft, savePlanDraft, type PlanRow, type PlanVersion } from "./plan-changes.js";
 export { discounted } from "./coupons.js";
 export { amount as amountText } from "./notice-mail.js";
 export { MoneyActions, smallestRefund } from "./money-actions.js";

@@ -3,17 +3,14 @@ import { HttpException, Inject, Injectable } from "@nestjs/common";
 import { readDemoVisitor } from "@folio/config/env";
 import { authSessions as sessions, mfaChallenges, userMfa, users } from "@folio/database/schema/auth";
 import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { Database, notFound, type Transaction } from "../platform/public.js";
+import { Database, PlatformSettings, notFound, type Transaction } from "../platform/public.js";
 import { authError, unavailable } from "./http.js";
 import { CHALLENGE_LASTS_MS, mfaState } from "./mfa-rules.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { recordEvent, type RequestSource } from "./security-events.js";
 
-/** Failed sign-ins in a row that lock an account (BR-OPS-017). */
-const LOCK_AFTER = 8;
-
-/** How long a sign-in lasts at most (BR-IDN-005), and one to the demo (BR-IDN-012). */
-const LASTS = { account: sql`now() + interval '30 days'`, demo: sql`now() + interval '1 day'` };
+/** How long a sign-in to the demo lasts (BR-IDN-012). That of an account is a platform setting (BR-IDN-005). */
+const DEMO_DAYS = 1;
 
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
@@ -52,7 +49,10 @@ export interface CodeRequired {
 export class Sessions {
   private readonly demoVisitor = readDemoVisitor(process.env);
   private dummyHash?: Promise<string>;
-  constructor(@Inject(Database) private readonly database: Database) {}
+  constructor(
+    @Inject(Database) private readonly database: Database,
+    @Inject(PlatformSettings) private readonly settings: PlatformSettings,
+  ) {}
   // Identity's tables are global (no tenant context), so plain statements use the shared pool directly.
   private get db() {
     return this.database.db;
@@ -127,7 +127,8 @@ export class Sessions {
   }
 
   /** A new session family for an account whose every proof the caller has checked, and whose row it has locked. */
-  async start(tx: Transaction, account: SignedIn, lasts: keyof typeof LASTS, source: RequestSource) {
+  async start(tx: Transaction, account: SignedIn, kind: "account" | "demo", source: RequestSource) {
+    const days = kind === "demo" ? DEMO_DAYS : (await this.settings.read("security", tx)).userSessionDays;
     const access = secret();
     const refresh = secret();
     const [row] = await tx
@@ -137,7 +138,7 @@ export class Sessions {
         familyId: randomUUID(),
         accessHash: digest(access),
         refreshHash: digest(refresh),
-        expiresAt: LASTS[lasts],
+        expiresAt: sql`now() + make_interval(days => ${days})`,
         ip: source.ip,
         userAgent: source.device,
       })
@@ -154,12 +155,14 @@ export class Sessions {
 
   /**
    * Counts a wrong password or code, and answers whether it locked the account. Only an account that could sign in is
-   * counted: nobody gains by guessing at the others.
+   * counted: nobody gains by guessing at the others. A lower limit than before locks nobody by itself, only with their
+   * next wrong attempt (BR-OPS-017).
    */
   async countFailure(tx: Transaction, userId: string, source: RequestSource): Promise<boolean> {
+    const { userLockAfter } = await this.settings.read("security", tx);
     const [counted] = await tx
       .update(users)
-      .set({ failedCount: sql`${users.failedCount} + 1`, lockedAt: sql`case when ${users.failedCount} + 1 >= ${LOCK_AFTER} then clock_timestamp() end` })
+      .set({ failedCount: sql`${users.failedCount} + 1`, lockedAt: sql`case when ${users.failedCount} + 1 >= ${userLockAfter} then clock_timestamp() end` })
       .where(and(eq(users.id, userId), isNotNull(users.verifiedAt), isNull(users.disabledAt), isNull(users.lockedAt)))
       .returning({ lockedAt: users.lockedAt });
     await recordEvent(tx, userId, "SIGN_IN_FAILED", source);

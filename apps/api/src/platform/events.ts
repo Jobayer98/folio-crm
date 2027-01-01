@@ -42,7 +42,19 @@ export interface DeliveryHandler extends Subscription {
   prepare(tx: Transaction, event: StoredEvent): Promise<MailMessage | null>;
 }
 
-export type EventHandler = EffectHandler | DeliveryHandler;
+/**
+ * A handler that talks to another service and acts on the answer. It runs outside any transaction and opens its own; the
+ * mark follows it, so after a crash it runs again and must take that.
+ */
+export interface TaskHandler extends Subscription {
+  run(event: StoredEvent): Promise<void>;
+  /** Its work is to send an email. */
+  sendsMail?: boolean;
+}
+
+export type EventHandler = EffectHandler | DeliveryHandler | TaskHandler;
+/** Whether the handler's work is to send an email. */
+export const sendsMail = (handler: EventHandler): boolean => "prepare" in handler || ("run" in handler && handler.sendsMail === true);
 
 /**
  * Which handlers run for which event. Contexts register theirs when their module starts; Platform knows the names only.

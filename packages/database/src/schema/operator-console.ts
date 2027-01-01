@@ -81,6 +81,8 @@ export const operatorSessions = pgTable("operator_sessions", {
   ip: inet("ip"),
   device: text("device"),
   lastSeenAt: instant("last_seen_at").defaultNow().notNull(),
+  /** How long it may rest, as it was set when it started; null for one from before that was kept, which is 30. */
+  idleMinutes: smallint("idle_minutes"),
   expiresAt: instant("expires_at").notNull(),
   revokedAt: instant("revoked_at"),
   createdAt: instant("created_at").defaultNow().notNull(),
@@ -89,6 +91,7 @@ export const operatorSessions = pgTable("operator_sessions", {
   check("operator_sessions_digest", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
   check("operator_sessions_expiry", sql`${t.expiresAt} > ${t.createdAt}`),
   check("operator_sessions_code_failures", sql`${t.codeFailures} between 0 and 3`),
+  check("operator_sessions_idle", sql`${t.idleMinutes} between 1 and 1440`),
   check("operator_sessions_device", sql`char_length(${t.device}) <= 300`),
 ]);
 

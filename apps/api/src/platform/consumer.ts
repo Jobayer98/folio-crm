@@ -46,6 +46,17 @@ export class EventConsumer {
       });
       return;
     }
+    if ("run" in handler) {
+      const event = await this.database.run(context, async (tx) => {
+        const found = await this.read(tx, job, handler);
+        return (await this.processed(tx, found.id, handler.name)) ? null : found;
+      });
+      if (event) await runAs(handler.name, event.correlationId, () => handler.run(event));
+      await this.database.run(context, async (tx) => {
+        await this.mark(tx, await this.read(tx, job, handler), handler.name);
+      });
+      return;
+    }
     const message = await this.database.run(context, async (tx) => {
       const event = await this.read(tx, job, handler);
       if (await this.processed(tx, event.id, handler.name)) return null;

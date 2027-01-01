@@ -265,6 +265,8 @@ export const subscriptions = pgTable(
     trialEndsAt: instant("trial_ends_at"),
     periodEndsAt: instant("period_ends_at"),
     graceEndsAt: instant("grace_ends_at"),
+    /** Days of grace after a failed payment, fixed when it started; null follows the server's setting. */
+    graceDays: integer("grace_days"),
     pausedAt: instant("paused_at"),
     /** When it ended and how: a trial that nobody paid for, or a subscription that was canceled. An unpaid one has not ended. */
     endedAt: instant("ended_at"),
@@ -308,6 +310,7 @@ export const subscriptions = pgTable(
     check("subscriptions_previous", sql`(${t.previousPlanCode} is null) = (${t.planChangedAt} is null) and (${t.previousPlanCode} is null) = (${t.previousPlanVersionId} is null)`),
     check("subscriptions_interval", sql`${t.interval} in ('MONTH', 'YEAR')`),
     foreignKey({ name: "subscriptions_plan_version", columns: [t.planCode, t.planVersionId], foreignColumns: [billingPlanVersions.planCode, billingPlanVersions.id] }).onDelete("restrict"),
+    check("subscriptions_grace_days", sql`${t.graceDays} between 0 and 365`),
     check("subscriptions_seats", sql`${t.seats} >= 1`),
     check("subscriptions_version", sql`${t.version} >= 1`),
     index("subscriptions_plan").on(t.planCode, t.planVersionId),

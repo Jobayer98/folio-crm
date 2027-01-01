@@ -8572,3 +8572,83 @@ supportAccessEnd:
         $ref: "../../shared/responses.yaml#/ApiRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorSettings:
+  get:
+    tags: [operator-console]
+    operationId: getPlatformSettings
+    x-operator-permission: settings.view
+    summary: "Read the platform settings"
+    description: >-
+      What holds now, section by section: what was saved, or the server's own settings where nothing was. Version 0 is a section nobody has saved. Holds no secret of the mail service.
+    security:
+      - operatorCookie: []
+    responses:
+      "200":
+        description: The settings.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorSettingsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"
+operatorSettingsSection:
+  put:
+    tags: [operator-console]
+    operationId: updatePlatformSettings
+    x-operator-permission: settings.view
+    summary: "Change one section of the platform settings"
+    description: >-
+      Needs `settings.manage` as well, or `settings.security` for security, registration and email, which also need a reason. All fields of the section are sent; a wrong one saves nothing and is named. New email settings are not in use at once: a test email goes to the caller, and they replace the old ones when it is accepted. 409 NOTHING_CHANGED or VERSION_CONFLICT.
+    security:
+      - operatorCsrfCookie: []
+        operatorCookie: []
+    parameters:
+      - $ref: "../../shared/parameters.yaml#/OperatorSettingsSection"
+      - $ref: "../../shared/parameters.yaml#/OperatorOrigin"
+      - $ref: "../../shared/parameters.yaml#/OperatorCsrfHeader"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: {$ref: "./schemas.yaml#/OperatorSettingsInput"}
+    responses:
+      "200":
+        description: The settings as they are now.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+          X-Request-Id:
+            $ref: "../../shared/headers.yaml#/RequestId"
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/OperatorSettingsResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"
+      "401":
+        $ref: "../../shared/responses.yaml#/ApiUnauthorized"
+      "403":
+        $ref: "../../shared/responses.yaml#/ApiForbidden"
+      "404":
+        $ref: "../../shared/responses.yaml#/ApiNotFound"
+      "409":
+        $ref: "../../shared/responses.yaml#/ApiConflict"
+      "413":
+        $ref: "../../shared/responses.yaml#/ApiPayloadTooLarge"
+      "429":
+        $ref: "../../shared/responses.yaml#/ApiRateLimited"
+      "503":
+        $ref: "../../shared/responses.yaml#/ApiUnavailable"

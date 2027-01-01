@@ -7,6 +7,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { type PlanRow, readPlanFile } from "./billing-plans.js";
 import { billingPlanVersions as versions, billingPlans, type PlanModule } from "./schema/billing.js";
+import { platformSettings } from "./schema/platform.js";
 
 /** What is sold until someone chooses otherwise: every module that is built. */
 const modules: PlanModule[] = ["contacts", "leads", "deals", "activities", "reports", "customization", "imports", "files", "conversations", "lead_capture", "automation", "sales_operations", "api", "calendar", "support"];
@@ -22,9 +23,9 @@ const versionOf = ({ name, interval, priceMinor, entitlements, sample, providerP
 
 /**
  * Makes the plans what the plan file says: `BILLING_PLANS_FILE`, or the samples. It is for the first setup: once someone
- * wrote a plan in the platform admin, plans are changed there and this stops. A plan with other contents gets a new
- * version, and workspaces keep the one they have. A plan that is no longer in the file is not offered any more. Runs as
- * the migration role. Repeating it changes nothing.
+ * wrote a plan or chose the default one in the platform admin, plans are changed there and this stops. A plan with other
+ * contents gets a new version, and workspaces keep the one they have. A plan that is no longer in the file is not offered
+ * any more. Runs as the migration role. Repeating it changes nothing.
  */
 async function main() {
   const path = process.env.BILLING_PLANS_FILE || fileURLToPath(new URL("../billing-plans.sample.json", import.meta.url));
@@ -35,7 +36,8 @@ async function main() {
     await drizzle(client).transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(187411, 2)`);
       const [own] = await tx.select({ code: versions.planCode }).from(versions).where(or(isNotNull(versions.publishedBy), eq(versions.state, "DRAFT"))).limit(1);
-      if (own) throw new Error("Plans are managed in the platform admin on this server. Change them there; the plan file is only for the first setup.");
+      const [chosen] = await tx.select({ values: platformSettings.values }).from(platformSettings).where(eq(platformSettings.section, "subscriptions"));
+      if (own || chosen?.values?.defaultPlan) throw new Error("Plans are managed in the platform admin on this server. Change them there; the plan file is only for the first setup.");
       const known = new Map((await tx.select().from(billingPlans)).map((plan) => [plan.code, plan]));
       const inUse = new Map((await tx.select().from(versions).where(eq(versions.state, "PUBLISHED"))).map((version) => [version.planCode, version]));
       // Only one plan may be the default at any moment, so the old one gives way first.

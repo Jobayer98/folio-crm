@@ -6,7 +6,7 @@ export { csvCell, toCsv } from "./csv.js";
 export { clientAddress, dropIdleConnections, isPortal, keepIdleConnections, separatePorts, servePortal } from "./portal.js";
 export { ApiError, ApiErrorDetail, apiError, notFound, unavailable } from "./errors.js";
 export { commandOperation, optionalSessionOperation, publicCommandOperation, errors, invalid, noBody, noQuery, pathId, readOperation, uuidParam } from "./http.js";
-export { MailFailed, MailSender, type MailMessage } from "./mail.js";
+export { MailFailed, MailSender, type MailMessage, type MailSettingsChosen } from "./mail.js";
 export { mailBody, type MailBlock } from "./mail-content.js";
 export { idempotent, idempotencyKeyRequired, type IdempotencyScope, type IdempotentResult } from "./idempotency.js";
 export { RateLimiter, type LimitRule } from "./rate-limit.js";
@@ -15,7 +15,7 @@ export { guardBodies } from "./body-guard.js";
 export { SignalHub, Signals, signalTopics, type Signal, type SignalSink, type SignalTopic } from "./signals.js";
 export { earlierEventWaits, eventInstant, outbox, type RecordHandler, type ActorKind, type EventActor, type OutboxEvent } from "./outbox.js";
 export { assignRequestId, currentRequestId, describeRequest, errorReference, runAs } from "./request-context.js";
-export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent } from "./events.js";
+export { EventHandlers, type DeliveryHandler, type EffectHandler, type EventHandler, type StoredEvent, type TaskHandler } from "./events.js";
 export { EventConsumer, EventNotFound, clearFailure, type EventJob } from "./consumer.js";
 export { EntitlementProviders, type CountedEntitlement, type EntitlementKey, type EntitlementProvider, type MeteredEntitlement } from "./entitlement-provider.js";
 export { WorkHolds, type WorkHold, Entitlements, workspaceLocked } from "./entitlements.js";
@@ -62,6 +62,18 @@ export {
   type PublicTarget,
   type PublicTargetHandler,
 } from "./public-endpoint.js";
+export {
+  PlatformSettings,
+  lockCandidate,
+  lockSettings,
+  proposeSettings,
+  refuseCandidate,
+  settingsIn,
+  settingsRow,
+  storeSettings,
+  type SettingsCandidate,
+  type SettingsRow,
+} from "./platform-settings.js";
 export {
   ProviderSettings,
   ProviderTestFailed,

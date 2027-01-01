@@ -32,7 +32,7 @@ register:
       - "auth"
     operationId: "register"
     summary: "Create an unverified account and send a verification link"
-    description: "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request queues a verification email with a 24-hour single-use link; a failed delivery is retried. A pending account may retry with its original credentials, which sends a new link and ends the earlier one. Returns 503 where no email provider is configured."
+    description: "Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request queues a verification email with a 24-hour single-use link; a failed delivery is retried. A pending account may retry with its original credentials, which sends a new link and ends the earlier one. Returns 503 where no email provider is configured. While staff closed registration it returns 403 REGISTRATION_CLOSED; an address at a blocked domain, or a new password shorter than the platform asks for, returns 400 and names the field."
     security:
       -
         csrfCookie: []
@@ -362,7 +362,7 @@ resetPassword:
     tags: [auth]
     operationId: resetPassword
     summary: Set a new password using a recovery link
-    description: Public global command. Require a valid unused recovery secret. Preserve password whitespace and count Unicode code points. Concurrent submissions can succeed only once. Success invalidates outstanding links and all account sessions. Expired, unknown and consumed credentials return 400. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
+    description: Public global command. Require a valid unused recovery secret. Preserve password whitespace and count Unicode code points. Concurrent submissions can succeed only once. Success invalidates outstanding links and all account sessions. Expired, unknown and consumed credentials return 400, and so does a password shorter than the platform asks for, which leaves the link usable. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
     security:
       - csrfCookie: []
     parameters:
@@ -617,3 +617,23 @@ mfaRecoveryCodes:
         $ref: "../../shared/responses.yaml#/AuthRateLimited"
       "503":
         $ref: "../../shared/responses.yaml#/AuthUnavailable"
+platformInfo:
+  get:
+    tags: [auth]
+    operationId: getPlatformInfo
+    summary: "Read the platform's name, look and registration rules"
+    description: >-
+      Public, global and read-only. What the pages need before anybody signs in, as set in the platform admin. When the
+      settings cannot be read, the answer holds the defaults.
+    security: []
+    responses:
+      "200":
+        description: The platform as visitors see it.
+        headers:
+          Cache-Control:
+            schema: {type: string, enum: [no-store]}
+        content:
+          application/json:
+            schema: {$ref: "./schemas.yaml#/PlatformInfoResponse"}
+      "400":
+        $ref: "../../shared/responses.yaml#/ApiBadRequest"

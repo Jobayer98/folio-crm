@@ -4,7 +4,7 @@ import { operatorRoles, operatorSessions as sessions, operatorTokens as tokens, 
 import { defaultPreferences, type OperatorPermission, type OperatorPreferences } from "@folio/contracts/operator-console";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../auth/public.js";
-import { OperatorDatabase, apiError, outbox, type Transaction } from "../platform/public.js";
+import { OperatorDatabase, apiError, outbox, settingsIn, type Transaction } from "../platform/public.js";
 import { AuthenticatorKeys } from "./authenticator-keys.js";
 import { denied, signInAgain, type Source } from "./http.js";
 import { UNKNOWN_ACCOUNT, writeLog, type LogActor } from "./log.js";
@@ -13,14 +13,14 @@ import { base32, matchTotp, newTotpKey, totpUri } from "./totp.js";
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export const secret = () => randomBytes(32).toString("base64url");
 
-/** `[OPEN]` starting values: a session's longest life and idle time, the time for the code step, and what locks. */
-const SESSION = "8 hours";
-export const IDLE = "30 minutes";
+/** `[OPEN]` starting values: the time for the code step, and what locks. How long a session lasts is a setting. */
 const CODE_STEP = "10 minutes";
 const CODE_TRIES = 3;
 const LOCK_AFTER = 8;
 
 const now = sql`statement_timestamp()`;
+/** When a session ends because nobody used it. The time was fixed when it started; 30 minutes for one from before that. */
+export const idleUntil = sql`${sessions.lastSeenAt} + make_interval(mins => coalesce(${sessions.idleMinutes}, 30))`;
 
 /** The signed-in operator, read again for every request. */
 export interface OperatorContext extends LogActor {
@@ -134,7 +134,8 @@ export class SignIn {
         .where(eq(operators.id, operator.id));
       await tx.update(sessions).set({ revokedAt: now }).where(eq(sessions.id, session.id));
       if (enrolling) await writeLog(tx, "SUCCESS", { actor, source, action: "operator.enrol", resource: resource(actor), after: { totp: "changed" } });
-      const started = await this.start(tx, operator.id, SESSION, source, true);
+      const { values } = await settingsIn(tx, "security");
+      const started = await this.start(tx, operator.id, `${values.adminSessionHours} hours`, source, values.adminIdleMinutes);
       await writeLog(tx, "SUCCESS", { actor, source, action: "session.start" });
       return started;
     });
@@ -159,7 +160,7 @@ export class SignIn {
           preferences: operators.preferences,
           confirmed: sql<boolean>`${sessions.confirmedAt} is not null`,
           revoked: sql<boolean>`${sessions.revokedAt} is not null`,
-          expired: sql<boolean>`${sessions.expiresAt} <= ${now} or ${sessions.lastSeenAt} <= ${now} - ${IDLE}::interval`,
+          expired: sql<boolean>`${sessions.expiresAt} <= ${now} or ${idleUntil} <= ${now}`,
           stale: sql<boolean>`${sessions.lastSeenAt} <= ${now} - interval '1 minute'`,
           permissions: operatorRoles.permissions,
         })
@@ -167,7 +168,7 @@ export class SignIn {
         .innerJoin(operators, eq(operators.id, sessions.operatorId))
         .innerJoin(operatorRoles, eq(operatorRoles.id, operators.roleId))
         .where(eq(sessions.tokenHash, digest(token)));
-      // One write a minute is exact enough for an idle time of half an hour.
+      // One write a minute is exact enough for an idle time of five minutes and more.
       if (row?.confirmed && !row.revoked && !row.expired && row.stale && !unattended) await tx.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, row.sessionId));
       return row;
     });
@@ -252,14 +253,15 @@ export class SignIn {
   }
 
   private async startCodeStep(tx: Transaction, operatorId: string, enrolled: boolean, source: Source) {
-    return { ...(await this.start(tx, operatorId, CODE_STEP, source, false)), step: enrolled ? ("code" as const) : ("enrol" as const) };
+    return { ...(await this.start(tx, operatorId, CODE_STEP, source, null)), step: enrolled ? ("code" as const) : ("enrol" as const) };
   }
 
-  private async start(tx: Transaction, operatorId: string, lifetime: string, source: Source, confirmed: boolean): Promise<StartedSession> {
+  /** `idleMinutes`: how long a confirmed session may rest; null for the code step, which is not confirmed. */
+  private async start(tx: Transaction, operatorId: string, lifetime: string, source: Source, idleMinutes: number | null): Promise<StartedSession> {
     const token = secret();
     const [row] = await tx
       .insert(sessions)
-      .values({ operatorId, tokenHash: digest(token), ip: source.ip, device: source.device, expiresAt: sql`${now} + ${lifetime}::interval`, ...(confirmed ? { confirmedAt: now } : {}) })
+      .values({ operatorId, tokenHash: digest(token), ip: source.ip, device: source.device, expiresAt: sql`${now} + ${lifetime}::interval`, ...(idleMinutes === null ? {} : { confirmedAt: now, idleMinutes }) })
       .returning({ expiresAt: sessions.expiresAt });
     if (!row) throw signInAgain();
     return { token, expiresAt: row.expiresAt };

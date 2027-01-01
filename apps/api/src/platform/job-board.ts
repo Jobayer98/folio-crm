@@ -3,7 +3,7 @@ import type { Job } from "bullmq";
 import { EventConsumer, clearFailure, contextOf, type EventJob } from "./consumer.js";
 import { Database, type Transaction } from "./database.js";
 import { apiError, notFound, unavailable } from "./errors.js";
-import { EventHandlers } from "./events.js";
+import { EventHandlers, sendsMail } from "./events.js";
 import { failureCode } from "./failure.js";
 import { Jobs } from "./jobs.js";
 import { log } from "./log.js";
@@ -103,7 +103,7 @@ export class JobBoard {
   /** The names of the handlers and jobs that send an email. */
   mailNames(): Set<string> {
     return new Set([
-      ...this.handlers.all().filter((handler) => "prepare" in handler).map(({ name }) => name),
+      ...this.handlers.all().filter(sendsMail).map(({ name }) => name),
       ...[...this.jobs.handlers.values()].filter((handler) => handler.sendsMail).map(({ name }) => name),
     ]);
   }

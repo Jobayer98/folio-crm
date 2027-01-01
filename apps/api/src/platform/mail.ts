@@ -1,7 +1,10 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { readMailEnv, type MailSettings } from "@folio/config/env";
+import type { SettingsValues } from "@folio/contracts/platform-settings";
 import { createTransport } from "nodemailer";
+import { branded } from "./mail-content.js";
 import { mailFailures } from "./metrics.js";
+import { PlatformSettings } from "./platform-settings.js";
 
 export interface MailMessage {
   to: string;
@@ -16,6 +19,9 @@ export interface MailMessage {
   /** The same for every attempt at one message, so a provider that recognises repeats can drop them. */
   idempotencyKey?: string;
 }
+
+/** Who an email is from and where answers go; what is null follows the server's own setting. */
+export type MailSettingsChosen = SettingsValues["email"];
 
 /** A message could not be handed over. Carries a short code, never the address or content. */
 export class MailFailed extends Error {
@@ -35,10 +41,18 @@ const TIMEOUT_MS = 10_000;
  */
 @Injectable()
 export class MailSender {
-  async send(message: MailMessage): Promise<{ providerMessageId: string | null }> {
-    const settings = readMailEnv(process.env);
+  /** Without the platform's settings the server's own count. */
+  constructor(@Optional() @Inject(PlatformSettings) private readonly platform?: PlatformSettings) {}
+
+  /** `trial` stands in for the sender in use, to find out whether the transport takes it. */
+  async send(message: MailMessage, trial?: MailSettingsChosen): Promise<{ providerMessageId: string | null }> {
+    const chosen = trial ?? (await this.platform?.read("email"));
+    const branding = await this.platform?.read("branding");
+    const settings = sentAs(readMailEnv(process.env), chosen);
+    const replyTo = chosen?.replyTo ?? null;
+    const dressed = branding ? branded(message, branding) : message;
     try {
-      return await (settings.transport === "smtp" ? sendSmtp(settings, message) : sendMailpit(settings, message));
+      return await (settings.transport === "smtp" ? sendSmtp(settings, dressed, replyTo) : sendMailpit(settings, dressed, replyTo));
     } catch (error) {
       mailFailures.inc({ purpose: message.purpose ?? "other" });
       throw error;
@@ -63,6 +77,13 @@ export class MailSender {
   }
 }
 
+/** The server's transport and login with the chosen sender. */
+export const sentAs = (settings: MailSettings, chosen: Pick<MailSettingsChosen, "senderName" | "senderAddress"> | undefined): MailSettings => ({
+  ...settings,
+  fromName: chosen?.senderName ?? settings.fromName,
+  fromAddress: chosen?.senderAddress ?? settings.fromAddress,
+});
+
 function smtp(settings: Extract<MailSettings, { transport: "smtp" }>) {
   return createTransport({
     host: settings.host,
@@ -79,7 +100,7 @@ function smtp(settings: Extract<MailSettings, { transport: "smtp" }>) {
   });
 }
 
-async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, message: MailMessage) {
+async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, message: MailMessage, replyTo: string | null) {
   const transport = smtp(settings);
   let timer: NodeJS.Timeout | undefined;
   try {
@@ -87,6 +108,7 @@ async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, 
       from: { name: settings.fromName, address: settings.fromAddress },
       // An object, so the address is used as it is and never parsed as a list.
       to: { name: "", address: message.to },
+      ...(replyTo ? { replyTo: { name: "", address: replyTo } } : {}),
       subject: message.subject,
       text: message.text,
       html: message.html,
@@ -109,7 +131,7 @@ async function sendSmtp(settings: Extract<MailSettings, { transport: "smtp" }>, 
   }
 }
 
-async function sendMailpit(settings: Extract<MailSettings, { transport: "mailpit" }>, message: MailMessage) {
+async function sendMailpit(settings: Extract<MailSettings, { transport: "mailpit" }>, message: MailMessage, replyTo: string | null) {
   let response: Response;
   try {
     response = await fetch(`http://127.0.0.1:${settings.port}/api/v1/send`, {
@@ -120,6 +142,7 @@ async function sendMailpit(settings: Extract<MailSettings, { transport: "mailpit
       body: JSON.stringify({
         From: { Email: settings.fromAddress, Name: settings.fromName },
         To: [{ Email: message.to }],
+        ...(replyTo ? { ReplyTo: [{ Email: replyTo }] } : {}),
         Subject: message.subject,
         Text: message.text,
         HTML: message.html,

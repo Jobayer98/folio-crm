@@ -75,6 +75,8 @@ tags:
     description: "Operator console: Folio's own staff, on their own address and port."
 security: []
 paths:
+  "/api/v1/platform":
+    $ref: "./modules/auth/paths.yaml#/platformInfo"
   "/api/v1/operator/csrf":
     $ref: "./modules/operator-console/paths.yaml#/csrf"
   "/api/v1/operator/login":
@@ -387,6 +389,10 @@ paths:
     $ref: "./modules/operator-console/paths.yaml#/operatorTicketReplies"
   "/api/v1/operator/tickets/{ticketId}/notes":
     $ref: "./modules/operator-console/paths.yaml#/operatorTicketNotes"
+  "/api/v1/operator/settings":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSettings"
+  "/api/v1/operator/settings/{section}":
+    $ref: "./modules/operator-console/paths.yaml#/operatorSettingsSection"
   "/api/v1/operator/access-requests":
     $ref: "./modules/operator-console/paths.yaml#/operatorAccessRequests"
   "/api/v1/operator/access-requests/{accessRequestId}":

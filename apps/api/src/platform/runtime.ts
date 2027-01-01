@@ -4,7 +4,7 @@ import { readWorkerHealth } from "@folio/config/env";
 import { DelayedError, UnrecoverableError, Worker, type Job } from "bullmq";
 import { EventConsumer, EventNotFound, type EventJob } from "./consumer.js";
 import { Database } from "./database.js";
-import { EventHandlers } from "./events.js";
+import { EventHandlers, sendsMail } from "./events.js";
 import { endsWithin } from "./ends-within.js";
 import { failureCode } from "./failure.js";
 import { ServiceGauges } from "./gauges.js";
@@ -92,7 +92,7 @@ export class WorkerRuntime implements BeforeApplicationShutdown {
     // A counter that appears with its first failure shows no increase, so every one starts at zero.
     for (const handler of this.handlers.all()) {
       handlerFailures.inc({ handler: handler.name }, 0);
-      if ("prepare" in handler) mailFailures.inc({ purpose: handler.name }, 0);
+      if (sendsMail(handler)) mailFailures.inc({ purpose: handler.name }, 0);
     }
 
     const reconcileEvery = options.reconcileIntervalMs ?? RECONCILE_INTERVAL_MS;

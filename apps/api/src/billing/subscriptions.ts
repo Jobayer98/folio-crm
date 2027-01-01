@@ -12,6 +12,7 @@ import {
   failureCode,
   log,
   moduleAvailability,
+  settingsIn,
   type CountedEntitlement,
   type EntitlementKey,
   type EntitlementProvider,
@@ -109,14 +110,20 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
     if (this.settings.enabled) await defaultPlan(this.database.db);
   }
 
-  /** A trial of full length on the default plan. A workspace that has a subscription keeps it. */
+  /**
+   * A trial of full length on the default plan. A workspace that has a subscription keeps it, and every subscription
+   * keeps the days of grace it started with.
+   */
   async startTrial(tx: Transaction, workspaceId: string): Promise<void> {
     const plan = await defaultPlan(tx);
+    const { values: usual, version } = await settingsIn(tx, "subscriptions");
     const [started] = await tx
       .insert(subscriptions)
       .values({
         workspaceId, planCode: plan.code, planVersionId: plan.versionId, interval: plan.interval, state: "TRIALING", seats: plan.entitlements.seats ?? 1,
-        trialEndsAt: inDays(plan.trialDays ?? this.settings.trialDays),
+        trialEndsAt: inDays(plan.trialDays ?? usual.trialDays),
+        // Until staff choose a length, the server's setting goes on counting for subscriptions that run.
+        graceDays: version > 0 ? usual.graceDays : null,
       })
       .onConflictDoNothing()
       .returning({ state: subscriptions.state });
@@ -208,17 +215,18 @@ export class Subscriptions implements EntitlementProvider, OnModuleInit, OnAppli
       if (moves && change.periodEndsAt.getTime() !== subscription.periodEndsAt?.getTime()) await this.store(tx, subscription, { periodEndsAt: change.periodEndsAt });
       return subscription.state;
     }
+    const graceDays = subscription.graceDays ?? this.settings.graceDays;
     await this.store(tx, subscription, {
       ...paid,
       state: next,
       trialEndsAt: subscription.trialEndsAt,
-      graceEndsAt: next === "PAST_DUE" ? inDays(this.settings.graceDays) : null,
+      graceEndsAt: next === "PAST_DUE" ? inDays(graceDays) : null,
       pausedAt: next === "PAUSED" ? now : null,
       ...endOf(subscription, change, next),
       ...(next === "LOCKED" ? nothingPlanned : {}),
       ...(change.type === "CANCELED" ? { periodEndsAt: change.periodEndsAt } : {}),
       // A short grace period is announced by the notice about the payment itself.
-      ...(next === "PAST_DUE" && this.settings.graceDays <= LOCK_NOTICE_DAYS ? { lockNoticedFor: inDays(this.settings.graceDays) } : {}),
+      ...(next === "PAST_DUE" && graceDays <= LOCK_NOTICE_DAYS ? { lockNoticedFor: inDays(graceDays) } : {}),
     });
     const said = tell ? eventOf(subscription, change) : null;
     if (said) await this.note(tx, workspaceId, said, change.type === "CANCELED" ? { at: change.periodEndsAt.toISOString() } : {});

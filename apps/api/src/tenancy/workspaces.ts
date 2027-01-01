@@ -5,13 +5,11 @@ import { workspaceMemberships as memberships, workspaces } from "@folio/database
 import { and, asc, count, eq, or, sql } from "drizzle-orm";
 import type { Response } from "express";
 import { append } from "../audit/public.js";
-import { Database, FeatureAccess, Participants, RateLimiter, apiError, defineKind, idempotent, notFound, type IdempotentResult, type Transaction, moduleKeys } from "../platform/public.js";
+import { Database, FeatureAccess, Participants, PlatformSettings, RateLimiter, apiError, defineKind, idempotent, notFound, type IdempotentResult, type Transaction, moduleKeys } from "../platform/public.js";
 import { workspaceTimezoneChanged } from "./events.js";
 import { can, permissionsOf } from "./permissions.js";
 import { reconfirmActor, type ActorContext } from "./pipeline.js";
 
-/** BR-TEN-022: a user may hold an Active Owner membership in at most this many workspaces. */
-export const OWNED_WORKSPACE_CAP = 10;
 /** What another module adds to a new workspace, in the unit of work that creates it. */
 export interface WorkspaceCreatedParticipant {
   created(tx: Transaction, workspaceId: string): Promise<void>;
@@ -75,6 +73,7 @@ export class Workspaces {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
     @Inject(Participants) private readonly participants: Participants,
     @Inject(FeatureAccess) private readonly access: FeatureAccess,
+    @Inject(PlatformSettings) private readonly platform: PlatformSettings,
   ) {}
 
   /**
@@ -93,12 +92,16 @@ export class Workspaces {
       idempotent(tx, { scope: { kind: "USER", id: userId }, operation: "createWorkspace", key, input }, async () => {
         // Serialize this user's creations so concurrent requests with different keys cannot pass the cap together.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`tenancy:workspace-create:${userId}`}, 0))`);
+        // Asked here, so that repeating a request that was carried out still answers as it did.
+        const { mode, workspacesPerUser } = await this.platform.read("registration", tx);
+        if (mode !== "OPEN") throw apiError(403, "REGISTRATION_CLOSED", "New workspaces can't be created at the moment.");
+        // BR-TEN-022. Who owns more than a lower limit allows keeps them all.
         const [owned] = await tx
           .select({ total: count() })
           .from(memberships)
           .where(and(eq(memberships.userId, userId), eq(memberships.role, "OWNER"), eq(memberships.status, "ACTIVE")));
-        if ((owned?.total ?? 0) >= OWNED_WORKSPACE_CAP) {
-          throw apiError(403, "WORKSPACE_LIMIT", `You can own at most ${OWNED_WORKSPACE_CAP} workspaces.`);
+        if ((owned?.total ?? 0) >= workspacesPerUser) {
+          throw apiError(403, "WORKSPACE_LIMIT", `You can own at most ${workspacesPerUser} ${workspacesPerUser === 1 ? "workspace" : "workspaces"}.`);
         }
         const [row] = await tx
           .insert(workspaces)

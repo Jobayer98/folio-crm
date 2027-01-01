@@ -29,6 +29,7 @@
     "./routing": "./dist/routing.js",
     "./scoring": "./dist/scoring.js",
     "./data-transfer": "./dist/data-transfer.js",
+    "./platform-settings": "./dist/platform-settings.js",
     "./support": "./dist/support.js",
     "./tickets": "./dist/tickets.js",
     "./operator-console": "./dist/operator-console.js",

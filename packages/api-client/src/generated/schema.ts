@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the platform's name, look and registration rules
+         * @description Public, global and read-only. What the pages need before anybody signs in, as set in the platform admin. When the settings cannot be read, the answer holds the defaults.
+         */
+        get: operations["getPlatformInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/csrf": {
         parameters: {
             query?: never;
@@ -3172,6 +3192,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operator/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the platform settings
+         * @description What holds now, section by section: what was saved, or the server's own settings where nothing was. Version 0 is a section nobody has saved. Holds no secret of the mail service.
+         */
+        get: operations["getPlatformSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/settings/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change one section of the platform settings
+         * @description Needs `settings.manage` as well, or `settings.security` for security, registration and email, which also need a reason. All fields of the section are sent; a wrong one saves nothing and is named. New email settings are not in use at once: a test email goes to the caller, and they replace the old ones when it is accepted. 409 NOTHING_CHANGED or VERSION_CONFLICT.
+         */
+        put: operations["updatePlatformSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operator/access-requests": {
         parameters: {
             query?: never;
@@ -3447,7 +3507,7 @@ export interface paths {
         put?: never;
         /**
          * Create an unverified account and send a verification link
-         * @description Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request queues a verification email with a 24-hour single-use link; a failed delivery is retried. A pending account may retry with its original credentials, which sends a new link and ends the earlier one. Returns 503 where no email provider is configured.
+         * @description Public and global. Requires the configured browser Origin and matching CSRF proof. JSON only, without query parameters. A successful request queues a verification email with a 24-hour single-use link; a failed delivery is retried. A pending account may retry with its original credentials, which sends a new link and ends the earlier one. Returns 503 where no email provider is configured. While staff closed registration it returns 403 REGISTRATION_CLOSED; an address at a blocked domain, or a new password shorter than the platform asks for, returns 400 and names the field.
          */
         post: operations["register"];
         delete?: never;
@@ -3607,7 +3667,7 @@ export interface paths {
         put?: never;
         /**
          * Set a new password using a recovery link
-         * @description Public global command. Require a valid unused recovery secret. Preserve password whitespace and count Unicode code points. Concurrent submissions can succeed only once. Success invalidates outstanding links and all account sessions. Expired, unknown and consumed credentials return 400. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
+         * @description Public global command. Require a valid unused recovery secret. Preserve password whitespace and count Unicode code points. Concurrent submissions can succeed only once. Success invalidates outstanding links and all account sessions. Expired, unknown and consumed credentials return 400, and so does a password shorter than the platform asks for, which leaves the link usable. Requires configured Origin and CSRF proof. Limit five attempts per hour per peer IP and per identifiable account for this operation. JSON only, no query parameters.
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -3751,7 +3811,7 @@ export interface paths {
         put?: never;
         /**
          * Create a workspace and become its Owner
-         * @description Pre-membership command for a verified user. One transaction creates the workspace, the caller's Active Owner membership and the idempotency record. Requires the configured Origin, CSRF proof and an Idempotency-Key. Repeating the same key with the same body returns the stored result, including its status; the same key with a different body returns 409 IDEMPOTENCY_CONFLICT. Keys are kept for 24 hours. Limited to 5 creations per user per hour (fails closed with 503 when the limiter is unavailable); every attempt counts, including retries. A user may hold the Owner role in at most 10 workspaces (403 WORKSPACE_LIMIT). JSON only, no query parameters.
+         * @description Pre-membership command for a verified user. One transaction creates the workspace, the caller's Active Owner membership and the idempotency record. Requires the configured Origin, CSRF proof and an Idempotency-Key. Repeating the same key with the same body returns the stored result, including its status; the same key with a different body returns 409 IDEMPOTENCY_CONFLICT. Keys are kept for 24 hours. Limited to 5 creations per user per hour (fails closed with 503 when the limiter is unavailable); every attempt counts, including retries. A user may hold the Owner role in at most 10 workspaces, or as many as staff set (403 WORKSPACE_LIMIT). While staff closed registration nobody creates one (403 REGISTRATION_CLOSED). JSON only, no query parameters.
          */
         post: operations["createWorkspace"];
         delete?: never;
@@ -13034,6 +13094,21 @@ export interface components {
              */
             remindAt: string;
         };
+        PlatformInfo: {
+            name: string;
+            productName: string;
+            accentColor: string | null;
+            poweredBy: boolean;
+            statusPageUrl: string | null;
+            defaultTimezone: string;
+            /** @enum {string} */
+            registration: "OPEN" | "INVITATION" | "CLOSED";
+            passwordMinLength: number;
+            workspacesPerUser: number;
+        };
+        PlatformInfoResponse: {
+            data: components["schemas"]["PlatformInfo"];
+        };
         OperatorBusinessOwner: {
             /** Format: uuid */
             id: string;
@@ -14290,6 +14365,144 @@ export interface components {
         };
         OperatorTicketMessageInput: {
             message: string;
+        };
+        OperatorGeneralSettings: {
+            platformName: string;
+            supportEmail: string | null;
+            defaultTimezone: string;
+            /** @enum {string|null} */
+            billingCurrency: "USD" | "EUR" | "GBP" | null;
+            statusPageUrl: string | null;
+        };
+        OperatorGeneralSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorGeneralSettings"];
+        };
+        OperatorBrandingSettings: {
+            productName: string;
+            accentColor: string | null;
+            emailFooter: string;
+            poweredBy: boolean;
+        };
+        OperatorBrandingSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorBrandingSettings"];
+        };
+        OperatorSubscriptionSettings: {
+            defaultPlan: string | null;
+            trialDays: number;
+            graceDays: number;
+        };
+        OperatorSubscriptionSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorSubscriptionSettings"];
+        };
+        OperatorNoticeSettings: {
+            paymentFailed: boolean;
+            disputes: boolean;
+            newBusiness: boolean;
+            suspensions: boolean;
+            incidents: boolean;
+            deadJobs: boolean;
+            accessDecisions: boolean;
+            unassignedTickets: boolean;
+            weeklySummary: boolean;
+        };
+        OperatorNoticeSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorNoticeSettings"];
+        };
+        OperatorSecuritySettings: {
+            /** @enum {boolean} */
+            administratorCode: true;
+            adminSessionHours: number;
+            adminIdleMinutes: number;
+            allowedNetworks: string[];
+            userPasswordLength: number;
+            userSessionDays: number;
+            userLockAfter: number;
+        };
+        OperatorSecuritySection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorSecuritySettings"];
+        };
+        OperatorRegistrationSettings: {
+            /** @enum {string} */
+            mode: "OPEN" | "INVITATION" | "CLOSED";
+            blockedDomains: string[];
+            workspacesPerUser: number;
+        };
+        OperatorRegistrationSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorRegistrationSettings"];
+        };
+        OperatorEmailSettings: {
+            senderName: string | null;
+            senderAddress: string | null;
+            replyTo: string | null;
+        };
+        OperatorEmailSection: {
+            version: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+            values: components["schemas"]["OperatorEmailSettings"];
+            /** @description Values that wait for their test email, or whose test failed. They are not in use. */
+            test: {
+                /** @enum {string} */
+                state: "TESTING" | "FAILED";
+                message: string | null;
+                /** Format: date-time */
+                askedAt: string;
+                values: {
+                    senderName: string | null;
+                    senderAddress: string | null;
+                    replyTo: string | null;
+                };
+            } | null;
+        };
+        OperatorSettingsPlan: {
+            code: string;
+            name: string;
+        };
+        OperatorSettings: {
+            general: components["schemas"]["OperatorGeneralSection"];
+            branding: components["schemas"]["OperatorBrandingSection"];
+            subscriptions: components["schemas"]["OperatorSubscriptionSection"];
+            notifications: components["schemas"]["OperatorNoticeSection"];
+            security: components["schemas"]["OperatorSecuritySection"];
+            registration: components["schemas"]["OperatorRegistrationSection"];
+            email: components["schemas"]["OperatorEmailSection"];
+            plans: components["schemas"]["OperatorSettingsPlan"][];
+            /** @description Where this request came from. */
+            yourAddress: string | null;
+        };
+        OperatorSettingsResponse: {
+            data: components["schemas"]["OperatorSettings"];
+        };
+        OperatorSettingsInput: {
+            version: number;
+            /** @description All fields of the section in the path. */
+            values: components["schemas"]["OperatorGeneralSettings"] | components["schemas"]["OperatorBrandingSettings"] | components["schemas"]["OperatorSubscriptionSettings"] | components["schemas"]["OperatorNoticeSettings"] | components["schemas"]["OperatorSecuritySettings"] | components["schemas"]["OperatorRegistrationSettings"] | components["schemas"]["OperatorEmailSettings"];
+            reason?: string;
         };
         OperatorAccessRequestSummary: {
             /** Format: uuid */
@@ -17758,7 +17971,7 @@ export interface components {
                 "application/json": components["schemas"]["AuthError"];
             };
         };
-        /** @description CSRF cookie, header or origin check failed. */
+        /** @description CSRF cookie, header or origin check failed (FORBIDDEN), or registration is closed (REGISTRATION_CLOSED). */
         AuthForbidden: {
             headers: {
                 [name: string]: unknown;
@@ -17891,7 +18104,7 @@ export interface components {
                 "application/json": components["schemas"]["ApiError"];
             };
         };
-        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). Every route of a workspace that requires two-step sign-in answers MFA_SETUP_REQUIRED to a member without it. */
+        /** @description CSRF or Origin check failed (FORBIDDEN), the role lacks the permission (FORBIDDEN), the owned-workspace cap is reached (WORKSPACE_LIMIT), new workspaces are closed (REGISTRATION_CLOSED), the operator console is asked from a network that is not allowed (NETWORK_NOT_ALLOWED), or the invitation is for another email address (INVITATION_EMAIL_MISMATCH, with details.email partly hidden). Every route of a workspace that requires two-step sign-in answers MFA_SETUP_REQUIRED to a member without it. */
         ApiForbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -18153,6 +18366,7 @@ export interface components {
         OperatorEmailKey: string;
         AnnouncementId: string;
         TicketId: string;
+        OperatorSettingsSection: "general" | "branding" | "subscriptions" | "notifications" | "security" | "registration" | "email";
         AccessRequestId: string;
         WebhookDeliveryId: string;
         DepartmentId: string;
@@ -18202,6 +18416,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPlatformInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The platform as visitors see it. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformInfoResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+        };
+    };
     getOperatorCsrf: {
         parameters: {
             query?: never;
@@ -24204,6 +24440,75 @@ export interface operations {
             401: components["responses"]["ApiUnauthorized"];
             403: components["responses"]["ApiForbidden"];
             404: components["responses"]["ApiNotFound"];
+            413: components["responses"]["ApiPayloadTooLarge"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    getPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            429: components["responses"]["ApiRateLimited"];
+            503: components["responses"]["ApiUnavailable"];
+        };
+    };
+    updatePlatformSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured console origin. */
+                Origin: components["parameters"]["OperatorOrigin"];
+                /** @description Token returned by GET /operator/csrf. */
+                "X-CSRF-Token": components["parameters"]["OperatorCsrfHeader"];
+            };
+            path: {
+                section: components["parameters"]["OperatorSettingsSection"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The settings as they are now. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorSettingsResponse"];
+                };
+            };
+            400: components["responses"]["ApiBadRequest"];
+            401: components["responses"]["ApiUnauthorized"];
+            403: components["responses"]["ApiForbidden"];
+            404: components["responses"]["ApiNotFound"];
+            409: components["responses"]["ApiConflict"];
             413: components["responses"]["ApiPayloadTooLarge"];
             429: components["responses"]["ApiRateLimited"];
             503: components["responses"]["ApiUnavailable"];
