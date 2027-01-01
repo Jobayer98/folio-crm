@@ -7129,7 +7129,8 @@ M34-C18 (D249), M25-C01 (D250), M27-C01 (D251) and the known faults of wave 1 (D
 | Check | Result |
 |---|---|
 | GitHub run 53174988428, `b6b339b` | `verify` and images pass. Each of the four test jobs had one failing file: `audit-browser`, `ticket-parts-browser`, `security`, `demo-visitor`. All pass after the fixes |
-| Local, merged version: 20 test files of the changed parts, then 12 runs after the fixes | Pass |
+| Local, merged version: 20 test files of the changed parts, then 11 files again after the fixes | Pass |
+| GitHub run 53178858920, `90b67bc` | Images and three test jobs pass. `data-transfer-export` failed: the test expected the UTC date in a file name that rightly carries the workspace's own date, so it fails between 18:00 and 24:00 UTC; corrected. `verify` stops at `api:diff` only: 6 times the new value `CONSENTS` in the answers about a merge. Accepted: the only client is our own web app |
 | Build, `lint`, `typecheck`, `architecture:check`, `api:check`, `docs:check`, `db:generate` | Pass |
 | Migrations 0113 to 0115 on a copy of staging's data | Each under 1 s, row counts unchanged, row security on every new table |
 
