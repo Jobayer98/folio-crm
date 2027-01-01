@@ -32,7 +32,7 @@ A member signs in at Google and lets Folio do two things: keep a calendar of its
 **Open issues** (to check with a real test account before release):
 
 1. Whether the scopes count as sensitive, and what Google's verification of the app then asks for.
-2. The longest range `freebusy.query` takes. The page does not state it. Folio asks for 60 days.
+2. The longest range `freebusy.query` takes. The page does not state it. Folio asks for 91 days in parts of at most 60.
 3. Whether `PUT` brings back an event that was deleted in Google. If it does not, Folio makes a new one.
 4. Whether revoking a grant ends every grant of the person to the same Google project. Until that is known, **use another Google Cloud project than Gmail's**, so that disconnecting a calendar cannot disconnect a mailbox.
 5. Whether a notice without a body always has a `Content-Type` that Folio's public endpoint takes (`application/json`).
