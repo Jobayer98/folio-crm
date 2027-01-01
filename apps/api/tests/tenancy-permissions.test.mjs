@@ -72,6 +72,7 @@ const expected = {
   "records.share": notRep,
   "tickets.read": all,
   "tickets.write": all,
+  "sla.manage": ownerAdmin,
   "conversations.read": all,
   "conversations.reply": all,
   "mailbox.connect": all,

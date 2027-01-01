@@ -15,8 +15,10 @@ import { assertOption } from "../customization/public.js";
 import { Database, apiError, notFound, type Transaction } from "../platform/public.js";
 import { MemberDirectory, assertActiveMember, can, resolveActor, teamExists, teamNames, teamsOf, type ActorContext } from "../tenancy/public.js";
 import { decodeCursor, encodeCursor, fingerprint } from "./cursor.js";
+import { clockView, clocksOf, type ClockRules } from "./clocks.js";
 import { afterAssignment, closesAt, planChange, subjectFrom, ticketNumber } from "./rules.js";
 import { ticketScope } from "./scope.js";
+import { clockRules } from "./sla-rules.js";
 import { changeTicket, insertTicket, latestOfConversation, type TicketRow } from "./store.js";
 import type { Ticket, TicketEvent } from "./types.js";
 
@@ -39,6 +41,8 @@ interface Loaded {
   teams: Map<string, string>;
   conversations: Set<string>;
   previous: Map<string, string>;
+  /** Null when none of the tickets has a target. */
+  rules: ClockRules | null;
 }
 type Names = Map<string, { name: string }>;
 /** A ticket as stored, with IDs instead of names. */
@@ -270,6 +274,7 @@ export class Tickets {
       ...customers,
       teams: await teamNames(tx, actor.workspaceId, present(rows.map((row) => row.teamId))),
       conversations: await visibleConversationIds(tx, actor, present(rows.map((row) => row.conversationId))),
+      rules: rows.some((row) => row.firstResponseTargetMinutes !== null || row.resolutionTargetMinutes !== null) ? await clockRules(tx, actor.workspaceId, false) : null,
       previous: new Map(previous.map((row) => [row.id, ticketNumber(row.number)])),
     };
   }
@@ -296,6 +301,8 @@ function view(row: TicketRow, loaded: Loaded, names: Names): Ticket {
   const { id, subject, status, priority, category, version, assigneeMembershipId, teamId, conversationId, previousTicketId, companyId } = row;
   const previousNumber = previousTicketId ? loaded.previous.get(previousTicketId) : undefined;
   const seesConversation = conversationId !== null && loaded.conversations.has(conversationId);
+  const { rules } = loaded;
+  const clocks = clocksOf(row);
   return {
     id, number: ticketNumber(row.number), subject, status, priority, category,
     requester: person(row.requesterContactId, loaded.contacts.get(row.requesterContactId)),
@@ -304,6 +311,8 @@ function view(row: TicketRow, loaded: Loaded, names: Names): Ticket {
     team: teamId ? { id: teamId, name: loaded.teams.get(teamId) ?? "Deleted team" } : null,
     conversation: conversationId ? { id: seesConversation ? conversationId : null, restricted: !seesConversation } : null,
     previousTicket: previousTicketId && previousNumber ? { id: previousTicketId, number: previousNumber } : null,
+    firstResponse: rules && clockView("FIRST_RESPONSE", clocks.FIRST_RESPONSE, status, rules),
+    resolution: rules && clockView("RESOLUTION", clocks.RESOLUTION, status, rules),
     firstRespondedAt: row.firstRespondedAt?.toISOString() ?? null,
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
     closesAt: status === "RESOLVED" && row.resolvedAt ? closesAt(row.resolvedAt).toISOString() : null,

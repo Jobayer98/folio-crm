@@ -139,7 +139,7 @@ export function openapi(app: INestApplication) {
     "CreateAutomationRuleInput", "DryRunAutomationRuleInput", "SaveAutomationRuleInput", "AutomationRuleVersionInput",
     "SaveRoutingRulesInput", "RoutingRuleInput", "TestRoutingInput", "CreateCheckoutInput", "CreateProductInput", "UpdateProductInput", "RestoreProductInput",
     "QuoteLineInput", "CreateQuoteInput", "UpdateQuoteInput", "SetQuoteLinesInput", "QuoteVersionInput", "AcceptQuoteInput", "DeclineQuoteInput", "UpdateQuoteSettingsInput", "CreateQuoteLinkInput", "SetTargetInput", "UpdateTargetInput",
-    "CreateTicketInput", "UpdateTicketInput", "CreateConversationTicketInput", "SaveInboxTicketSettingsInput",
+    "CreateTicketInput", "UpdateTicketInput", "CreateConversationTicketInput", "SaveInboxTicketSettingsInput", "SaveSlaPolicyInput", "SlaTarget", "SaveBusinessHoursInput", "BusinessDay",
     "UploadFileForm", "RenameFileInput", "OperatorLoginInput", "OperatorCodeInput", "OperatorForgotPasswordInput", "OperatorNewPasswordInput",
     "OperatorProfileInput", "OperatorPasswordInput", "OperatorPreferencesInput",
     "OperatorInviteInput", "OperatorRoleChangeInput", "OperatorStateChangeInput", "OperatorRoleInput", "OperatorRoleUpdateInput", "OperatorJobCancelInput", "OperatorBusinessSuspendInput", "OperatorBusinessReactivateInput", "OperatorUserChangeInput", "OperatorNoticesReadInput",

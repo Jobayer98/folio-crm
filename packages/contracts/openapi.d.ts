@@ -3553,6 +3553,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/support/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the response targets and business hours */
+        get: operations["getSlaPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the response targets of every priority */
+        put: operations["saveSlaPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspaceId}/support/settings/business-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the weekly business hours and closed days */
+        put: operations["saveBusinessHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/automation-rules": {
         parameters: {
             query?: never;
@@ -10487,7 +10538,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "SLA_WARNING" | "SLA_BREACHED";
             subject: components["schemas"]["NotificationSubject"];
             actor: components["schemas"]["NotificationActor"];
             itemCount: number;
@@ -10514,7 +10565,7 @@ export interface components {
         };
         NotificationPreference: {
             /** @enum {string} */
-            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "SLA_WARNING" | "SLA_BREACHED";
             enabled: boolean;
             mandatory: boolean;
         };
@@ -10523,7 +10574,7 @@ export interface components {
         };
         NotificationPreferenceChange: {
             /** @enum {string} */
-            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED";
+            kind: "LEAD_ASSIGNED" | "DEAL_ASSIGNED" | "TASK_ASSIGNED" | "IMPORT_FINISHED" | "EXPORT_READY" | "INTEGRATION_ATTENTION" | "CONVERSATION_ASSIGNED" | "CONVERSATION_REPLY" | "AUTOMATION_NOTICE" | "AUTOMATION_PAUSED" | "QUOTE_STATUS_CHANGED" | "SLA_WARNING" | "SLA_BREACHED";
             enabled: boolean;
         };
         UpdateNotificationPreferencesInput: {
@@ -10572,6 +10623,26 @@ export interface components {
                 id: string;
                 number: string;
             } | null;
+            firstResponse: {
+                /** @enum {string} */
+                state: "RUNNING" | "PAUSED" | "STOPPED";
+                targetMinutes: number;
+                usedSeconds: number;
+                /** Format: date-time */
+                dueAt: string | null;
+                /** Format: date-time */
+                breachedAt: string | null;
+            } | null;
+            resolution: {
+                /** @enum {string} */
+                state: "RUNNING" | "PAUSED" | "STOPPED";
+                targetMinutes: number;
+                usedSeconds: number;
+                /** Format: date-time */
+                dueAt: string | null;
+                /** Format: date-time */
+                breachedAt: string | null;
+            } | null;
             /** Format: date-time */
             firstRespondedAt: string | null;
             /** Format: date-time */
@@ -10610,7 +10681,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED";
+            type: "CREATED" | "STATUS_CHANGED" | "ASSIGNED" | "TEAM_CHANGED" | "PRIORITY_CHANGED" | "CATEGORY_CHANGED" | "SUBJECT_CHANGED" | "TARGET_MISSED";
             from: string | null;
             to: string | null;
             fromName: string | null;
@@ -10671,6 +10742,43 @@ export interface components {
             defaultPriority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
             /** Format: uuid */
             teamId: string | null;
+        };
+        SlaTarget: {
+            /** @enum {string} */
+            priority: "LOW" | "NORMAL" | "HIGH" | "URGENT";
+            firstResponseMinutes: number | null;
+            resolutionMinutes: number | null;
+        };
+        SlaPolicy: {
+            version: number;
+            targets: components["schemas"]["SlaTarget"][];
+        };
+        BusinessDay: {
+            weekday: number;
+            startMinute: number;
+            endMinute: number;
+        };
+        BusinessHours: {
+            version: number;
+            days: components["schemas"]["BusinessDay"][];
+            holidays: string[];
+        };
+        SupportSettings: {
+            policy: components["schemas"]["SlaPolicy"];
+            businessHours: components["schemas"]["BusinessHours"];
+            timezone: string;
+        };
+        SupportSettingsResponse: {
+            data: components["schemas"]["SupportSettings"];
+        };
+        SaveSlaPolicyInput: {
+            expectedVersion: number;
+            targets: components["schemas"]["SlaTarget"][];
+        };
+        SaveBusinessHoursInput: {
+            expectedVersion: number;
+            days: components["schemas"]["BusinessDay"][];
+            holidays: string[];
         };
         AutomationRule: {
             /** Format: uuid */
@@ -37977,6 +38085,287 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InboxTicketSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getSlaPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    saveSlaPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSlaPolicyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    saveBusinessHours: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Configured web origin. */
+                Origin: string;
+                /** @description Token returned by GET /auth/csrf. */
+                "X-CSRF-Token": string;
+            };
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveBusinessHoursInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsResponse"];
                 };
             };
             400: {

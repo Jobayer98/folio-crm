@@ -13,6 +13,8 @@ export const notificationKinds = [
   "AUTOMATION_NOTICE",
   "AUTOMATION_PAUSED",
   "QUOTE_STATUS_CHANGED",
+  "SLA_WARNING",
+  "SLA_BREACHED",
 ] as const;
 export type NotificationKind = (typeof notificationKinds)[number];
 /** Kinds a member cannot turn off (BR-NTF-004). */

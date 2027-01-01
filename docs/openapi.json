@@ -38288,6 +38288,425 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/support/settings": {
+      "get": {
+        "operationId": "getSlaPolicy",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "summary": "Get the response targets and business hours",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/support/settings/targets": {
+      "put": {
+        "operationId": "saveSlaPolicy",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSlaPolicyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Set the response targets of every priority",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/support/settings/business-hours": {
+      "put": {
+        "operationId": "saveBusinessHours",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "description": "Configured web origin.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "description": "Token returned by GET /auth/csrf.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBusinessHoursInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "summary": "Set the weekly business hours and closed days",
+        "tags": [
+          "support"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/automation-rules": {
       "get": {
         "operationId": "listAutomationRules",
@@ -81883,7 +82302,9 @@
               "CONVERSATION_REPLY",
               "AUTOMATION_NOTICE",
               "AUTOMATION_PAUSED",
-              "QUOTE_STATUS_CHANGED"
+              "QUOTE_STATUS_CHANGED",
+              "SLA_WARNING",
+              "SLA_BREACHED"
             ]
           },
           "subject": {
@@ -82002,7 +82423,9 @@
               "CONVERSATION_REPLY",
               "AUTOMATION_NOTICE",
               "AUTOMATION_PAUSED",
-              "QUOTE_STATUS_CHANGED"
+              "QUOTE_STATUS_CHANGED",
+              "SLA_WARNING",
+              "SLA_BREACHED"
             ]
           },
           "enabled": {
@@ -82048,7 +82471,9 @@
               "CONVERSATION_REPLY",
               "AUTOMATION_NOTICE",
               "AUTOMATION_PAUSED",
-              "QUOTE_STATUS_CHANGED"
+              "QUOTE_STATUS_CHANGED",
+              "SLA_WARNING",
+              "SLA_BREACHED"
             ]
           },
           "enabled": {
@@ -82065,7 +82490,7 @@
         "properties": {
           "preferences": {
             "minItems": 1,
-            "maxItems": 11,
+            "maxItems": 13,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NotificationPreferenceChange"
@@ -82232,6 +82657,84 @@
               }
             }
           },
+          "firstResponse": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "state",
+              "targetMinutes",
+              "usedSeconds",
+              "dueAt",
+              "breachedAt"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "RUNNING",
+                  "PAUSED",
+                  "STOPPED"
+                ]
+              },
+              "targetMinutes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "usedSeconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dueAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "breachedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          },
+          "resolution": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "state",
+              "targetMinutes",
+              "usedSeconds",
+              "dueAt",
+              "breachedAt"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "RUNNING",
+                  "PAUSED",
+                  "STOPPED"
+                ]
+              },
+              "targetMinutes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "usedSeconds": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dueAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "breachedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          },
           "firstRespondedAt": {
             "type": "string",
             "format": "date-time",
@@ -82278,6 +82781,8 @@
           "team",
           "conversation",
           "previousTicket",
+          "firstResponse",
+          "resolution",
           "firstRespondedAt",
           "resolvedAt",
           "closesAt",
@@ -82381,7 +82886,8 @@
               "TEAM_CHANGED",
               "PRIORITY_CHANGED",
               "CATEGORY_CHANGED",
-              "SUBJECT_CHANGED"
+              "SUBJECT_CHANGED",
+              "TARGET_MISSED"
             ]
           },
           "from": {
@@ -82626,6 +83132,199 @@
           "enabled",
           "defaultPriority",
           "teamId"
+        ],
+        "additionalProperties": false
+      },
+      "SlaTarget": {
+        "type": "object",
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "firstResponseMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000,
+            "nullable": true
+          },
+          "resolutionMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000,
+            "nullable": true
+          }
+        },
+        "required": [
+          "priority",
+          "firstResponseMinutes",
+          "resolutionMinutes"
+        ],
+        "additionalProperties": false
+      },
+      "SlaPolicy": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "targets": {
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlaTarget"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "targets"
+        ]
+      },
+      "BusinessDay": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        },
+        "required": [
+          "weekday",
+          "startMinute",
+          "endMinute"
+        ],
+        "additionalProperties": false
+      },
+      "BusinessHours": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "days": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessDay"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "version",
+          "days",
+          "holidays"
+        ]
+      },
+      "SupportSettings": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/SlaPolicy"
+          },
+          "businessHours": {
+            "$ref": "#/components/schemas/BusinessHours"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy",
+          "businessHours",
+          "timezone"
+        ]
+      },
+      "SupportSettingsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SupportSettings"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SaveSlaPolicyInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "targets": {
+            "minItems": 4,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlaTarget"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "targets"
+        ],
+        "additionalProperties": false
+      },
+      "SaveBusinessHoursInput": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "days": {
+            "minItems": 1,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessDay"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "days",
+          "holidays"
         ],
         "additionalProperties": false
       },

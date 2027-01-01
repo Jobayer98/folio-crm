@@ -42685,6 +42685,20 @@
                         "restricted": false
                       },
                       "previousTicket": null,
+                      "firstResponse": {
+                        "state": "RUNNING",
+                        "targetMinutes": 120,
+                        "usedSeconds": 4920,
+                        "dueAt": "2026-12-21T15:22:00.000Z",
+                        "breachedAt": null
+                      },
+                      "resolution": {
+                        "state": "RUNNING",
+                        "targetMinutes": 480,
+                        "usedSeconds": 4920,
+                        "dueAt": "2026-12-21T21:22:00.000Z",
+                        "breachedAt": null
+                      },
                       "firstRespondedAt": null,
                       "resolvedAt": null,
                       "closesAt": null,
@@ -43228,6 +43242,288 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InboxTicketSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/support/settings": {
+      "get": {
+        "tags": [
+          "support"
+        ],
+        "operationId": "getSlaPolicy",
+        "summary": "Get the response targets and business hours",
+        "description": "Workspace-scoped read for sla.manage (Owner and Admin). Nothing is set until somebody saves it: then the targets are null, there are no business days and both versions are 0. No query parameters.",
+        "security": [
+          {
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/support/settings/targets": {
+      "put": {
+        "tags": [
+          "support"
+        ],
+        "operationId": "saveSlaPolicy",
+        "summary": "Set the response targets of every priority",
+        "description": "Workspace-scoped command for sla.manage. All four priorities at once; null is no target. They count for tickets made, or given another priority, from now on, and only while business hours are set. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSlaPolicyInput"
+              },
+              "example": {
+                "expectedVersion": 0,
+                "targets": [
+                  {
+                    "priority": "URGENT",
+                    "firstResponseMinutes": 120,
+                    "resolutionMinutes": 480
+                  },
+                  {
+                    "priority": "HIGH",
+                    "firstResponseMinutes": 240,
+                    "resolutionMinutes": null
+                  },
+                  {
+                    "priority": "NORMAL",
+                    "firstResponseMinutes": null,
+                    "resolutionMinutes": null
+                  },
+                  {
+                    "priority": "LOW",
+                    "firstResponseMinutes": null,
+                    "resolutionMinutes": null
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiUnauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/ApiPaymentRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiPayloadTooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/ApiRateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/support/settings/business-hours": {
+      "put": {
+        "tags": [
+          "support"
+        ],
+        "operationId": "saveBusinessHours",
+        "summary": "Set the weekly business hours and closed days",
+        "description": "Workspace-scoped command for sla.manage. The whole week and all closed days, in the workspace's time zone. Open tickets follow shortly after: the time since a clock last started counts in the new hours. A stale expectedVersion is 409 VERSION_CONFLICT. Audited as sla.changed. Requires the configured Origin and CSRF proof.",
+        "security": [
+          {
+            "csrfCookie": [],
+            "accessCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/BrowserOrigin"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBusinessHoursInput"
+              },
+              "example": {
+                "expectedVersion": 0,
+                "days": [
+                  {
+                    "weekday": 1,
+                    "startMinute": 540,
+                    "endMinute": 1020
+                  }
+                ],
+                "holidays": [
+                  "2027-12-25"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportSettingsResponse"
                 }
               }
             }
@@ -51335,6 +51631,51 @@
           }
         }
       },
+      "TicketClock": {
+        "type": "object",
+        "nullable": true,
+        "description": "How a ticket stands against one target (BR-SUP-003), or null when it has none. Time is counted in the workspace's business hours. Set by the server only.",
+        "required": [
+          "state",
+          "targetMinutes",
+          "usedSeconds",
+          "dueAt",
+          "breachedAt"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "PAUSED",
+              "STOPPED"
+            ],
+            "description": "PAUSED while the customer is awaited; STOPPED once the reply or the solution is there."
+          },
+          "targetMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The business time allowed."
+          },
+          "usedSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The business time used when this was answered; more than the target once it is missed."
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the target is reached if the clock keeps running; null while it does not run."
+          },
+          "breachedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the target was missed. Never cleared."
+          }
+        }
+      },
       "Ticket": {
         "type": "object",
         "description": "A customer's problem and where it stands (BR-SUP-001, BR-SUP-002). Tickets are never deleted.",
@@ -51351,6 +51692,8 @@
           "team",
           "conversation",
           "previousTicket",
+          "firstResponse",
+          "resolution",
           "firstRespondedAt",
           "resolvedAt",
           "closesAt",
@@ -51417,6 +51760,12 @@
           "previousTicket": {
             "$ref": "#/components/schemas/TicketReference"
           },
+          "firstResponse": {
+            "$ref": "#/components/schemas/TicketClock"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/TicketClock"
+          },
           "firstRespondedAt": {
             "type": "string",
             "format": "date-time",
@@ -51482,8 +51831,10 @@
               "TEAM_CHANGED",
               "PRIORITY_CHANGED",
               "CATEGORY_CHANGED",
-              "SUBJECT_CHANGED"
-            ]
+              "SUBJECT_CHANGED",
+              "TARGET_MISSED"
+            ],
+            "description": "TARGET_MISSED has FIRST_RESPONSE or RESOLUTION in to."
           },
           "from": {
             "type": "string",
@@ -51802,6 +52153,211 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          }
+        }
+      },
+      "SlaTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The business time allowed for tickets of a priority; null is no target.",
+        "required": [
+          "priority",
+          "firstResponseMinutes",
+          "resolutionMinutes"
+        ],
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "firstResponseMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000,
+            "nullable": true
+          },
+          "resolutionMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000,
+            "nullable": true
+          }
+        }
+      },
+      "SlaPolicy": {
+        "type": "object",
+        "required": [
+          "version",
+          "targets"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 until the targets are first saved."
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/SlaTarget"
+            }
+          }
+        }
+      },
+      "BusinessDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A day's hours in minutes after midnight in the workspace's time zone. endMinute is later than startMinute; 1440 is the end of the day.",
+        "required": [
+          "weekday",
+          "startMinute",
+          "endMinute"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "1 is Monday."
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
+      },
+      "BusinessHours": {
+        "type": "object",
+        "required": [
+          "version",
+          "days",
+          "holidays"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 until the hours are first saved."
+          },
+          "days": {
+            "type": "array",
+            "maxItems": 7,
+            "description": "A weekday that is not listed is closed. Empty until the hours are first saved.",
+            "items": {
+              "$ref": "#/components/schemas/BusinessDay"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "Closed days, in order.",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      },
+      "SupportSettings": {
+        "type": "object",
+        "description": "What the clocks of tickets go by (BR-SUP-003). Targets count only once business hours are set.",
+        "required": [
+          "policy",
+          "businessHours",
+          "timezone"
+        ],
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/SlaPolicy"
+          },
+          "businessHours": {
+            "$ref": "#/components/schemas/BusinessHours"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The workspace's time zone, which the hours are in."
+          }
+        }
+      },
+      "SupportSettingsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SupportSettings"
+          }
+        }
+      },
+      "SaveSlaPolicyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "targets"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Every priority once.",
+            "items": {
+              "$ref": "#/components/schemas/SlaTarget"
+            }
+          }
+        }
+      },
+      "SaveBusinessHoursInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "days",
+          "holidays"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "description": "Each weekday at most once.",
+            "items": {
+              "$ref": "#/components/schemas/BusinessDay"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "maxItems": 200,
+            "description": "Each day once.",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
           }
         }
       },
@@ -70163,7 +70719,9 @@
           "CONVERSATION_REPLY",
           "AUTOMATION_NOTICE",
           "AUTOMATION_PAUSED",
-          "QUOTE_STATUS_CHANGED"
+          "QUOTE_STATUS_CHANGED",
+          "SLA_WARNING",
+          "SLA_BREACHED"
         ]
       },
       "NotificationSubject": {
@@ -70400,7 +70958,7 @@
           "preferences": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 11,
+            "maxItems": 13,
             "items": {
               "$ref": "#/components/schemas/NotificationPreferenceChange"
             }

@@ -1,16 +1,20 @@
-import { createConversationTicketInput, createTicketInput, listTicketsQuery, saveInboxTicketSettingsInput, ticketPriorities, ticketSorts, ticketStatusFilters, updateTicketInput } from "@folio/contracts/tickets";
+import { createConversationTicketInput, createTicketInput, listTicketsQuery, saveBusinessHoursInput, saveInboxTicketSettingsInput, saveSlaPolicyInput, ticketPriorities, ticketSorts, ticketStatusFilters, updateTicketInput } from "@folio/contracts/tickets";
 import { Controller, Get, HttpCode, Inject, Patch, Post, Put, Req, Res } from "@nestjs/common";
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { commandOperation, errors, invalid, noQuery, pathId, readOperation, uuidParam } from "../platform/public.js";
 import { PartOf, RequirePermission, actorOf } from "../tenancy/public.js";
 import { InboxTickets } from "./inbox-tickets.js";
+import { SlaSettings } from "./sla-settings.js";
 import { Tickets } from "./tickets.js";
 import {
   CreateConversationTicketInput,
   CreateTicketInput,
   InboxTicketSettingsResponse,
+  SaveBusinessHoursInput,
   SaveInboxTicketSettingsInput,
+  SaveSlaPolicyInput,
+  SupportSettingsResponse,
   TicketDetailResponse,
   TicketListResponse,
   TicketResponse,
@@ -157,5 +161,55 @@ export class InboxTicketsController {
     const input = saveInboxTicketSettingsInput.safeParse(req.body);
     if (!input.success) throw invalid(input.error);
     return this.settings.save(actorOf(req), inboxId, input.data);
+  }
+}
+
+/** Response targets and business hours (BR-SUP-003, BR-SUP-008). */
+@ApiTags("support")
+@Controller("api/v1/workspaces/:workspaceId/support/settings")
+@PartOf("support")
+export class SupportSettingsController {
+  constructor(@Inject(SlaSettings) private readonly settings: SlaSettings) {}
+
+  @Get()
+  @RequirePermission("sla.manage")
+  @readOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "getSlaPolicy", summary: "Get the response targets and business hours" })
+  @ApiOkResponse({ type: SupportSettingsResponse })
+  @errors(400, 401, 402, 403, 404, 429, 503)
+  get(@Req() req: Request): Promise<SupportSettingsResponse> {
+    noQuery(req);
+    return this.settings.get(actorOf(req));
+  }
+
+  @Put("targets")
+  @RequirePermission("sla.manage")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "saveSlaPolicy", summary: "Set the response targets of every priority" })
+  @ApiBody({ type: SaveSlaPolicyInput })
+  @ApiOkResponse({ type: SupportSettingsResponse })
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
+  saveTargets(@Req() req: Request): Promise<SupportSettingsResponse> {
+    noQuery(req);
+    const input = saveSlaPolicyInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.settings.saveTargets(actorOf(req), input.data);
+  }
+
+  @Put("business-hours")
+  @RequirePermission("sla.manage")
+  @commandOperation()
+  @uuidParam("workspaceId")
+  @ApiOperation({ operationId: "saveBusinessHours", summary: "Set the weekly business hours and closed days" })
+  @ApiBody({ type: SaveBusinessHoursInput })
+  @ApiOkResponse({ type: SupportSettingsResponse })
+  @errors(400, 401, 402, 403, 404, 409, 413, 429, 503)
+  saveHours(@Req() req: Request): Promise<SupportSettingsResponse> {
+    noQuery(req);
+    const input = saveBusinessHoursInput.safeParse(req.body);
+    if (!input.success) throw invalid(input.error);
+    return this.settings.saveHours(actorOf(req), input.data);
   }
 }

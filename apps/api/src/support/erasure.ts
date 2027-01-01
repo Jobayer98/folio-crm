@@ -1,8 +1,8 @@
-import { ticketEvents, ticketInboxes, ticketNumberSequences, tickets } from "@folio/database/schema/support";
+import { businessHours, slaPolicies, ticketEvents, ticketInboxes, ticketNumberSequences, tickets } from "@folio/database/schema/support";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { ErasurePurgers, Participants, deleteWorkspaceRows } from "../platform/public.js";
 
-/** A workspace's erasure removes its tickets with their history, their numbering and the inbox settings (BR-SUP-009). */
+/** A workspace's erasure removes its tickets with their history, their numbering and the support settings (BR-SUP-009). */
 @Injectable()
 export class SupportErasure implements OnModuleInit {
   constructor(@Inject(Participants) private readonly participants: Participants) {}
@@ -11,7 +11,7 @@ export class SupportErasure implements OnModuleInit {
     const name = "support.workspace";
     this.participants.register(ErasurePurgers, {
       name,
-      impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, [ticketEvents, tickets, ticketNumberSequences, ticketInboxes], workspaceId, limit) },
+      impl: { name, purge: (tx, workspaceId, limit) => deleteWorkspaceRows(tx, [ticketEvents, tickets, ticketNumberSequences, ticketInboxes, slaPolicies, businessHours], workspaceId, limit) },
     });
   }
 }

@@ -273,6 +273,16 @@ export async function membersOfTeam(tx: Transaction, workspaceId: string, teamId
   return rows.map((row) => row.membershipId);
 }
 
+/** Who manages a team, any status, always in the same order. */
+export async function teamManagers(tx: Transaction, workspaceId: string, teamId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ membershipId: teamMembers.membershipId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, teamId), eq(teamMembers.isManager, true)))
+    .orderBy(asc(teamMembers.membershipId));
+  return rows.map((row) => row.membershipId);
+}
+
 /** Team names by ID within the workspace, for showing who a team view is for. Unknown IDs are left out. */
 export async function teamNames(tx: Transaction, workspaceId: string, ids: readonly string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
