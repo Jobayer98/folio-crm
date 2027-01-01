@@ -91,7 +91,9 @@ test("TC-DAT-004 list exports", async (t) => {
     const res = await exportAs(owner, { entity: "LEAD", columns: leadColumns, sort: [{ field: "lastName", direction: "asc" }] });
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type"), /^text\/csv; charset=utf-8/);
-    assert.equal(res.headers.get("content-disposition"), `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"`);
+    // The day in the workspace's own time zone, which is already tomorrow's for the last six hours of a day in UTC.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+    assert.equal(res.headers.get("content-disposition"), `attachment; filename="leads-${today}.csv"`);
     const text = await decode(res);
     assert.ok(text.startsWith("\uFEFF"), "byte-order mark");
     const lines = rows(text);
