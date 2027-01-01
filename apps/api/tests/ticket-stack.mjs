@@ -91,8 +91,9 @@ export async function startTickets(t, database, { clock = false } = {}) {
     ).id;
 
   const path = (template, values = {}) => Object.entries({ workspaceId: ws.id, ...values }).reduce((text, [key, value]) => text.replace(`{${key}}`, value), template);
+  // A browser test moves the web origin to the web app it starts, and unsafe requests must name it.
   const ask = (as, method, template, { values, body, query = "", headers, contract } = {}) =>
-    call(method, template, { path: `${path(template, values)}${query}`, as, ...(body === undefined ? {} : { body }), ...(headers ? { headers } : {}), ...(contract === undefined ? {} : { contract }) });
+    call(method, template, { path: `${path(template, values)}${query}`, as, ...(body === undefined ? {} : { body }), headers: { Origin: process.env.WEB_ORIGIN, ...headers }, ...(contract === undefined ? {} : { contract }) });
   const ok = (res, status = 200) => {
     assert.equal(res.status, status, JSON.stringify(res.body));
     return res.body?.data;
