@@ -1,12 +1,13 @@
 "use client";
 import type { ReactNode, RefObject } from "react";
+import { useKeepFocus } from "../../lib/focus";
 import { Button } from "../ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../ui/dialog";
 import { ErrorState } from "./error-state";
 
 /**
  * Confirmation for destructive actions: names the effect, keeps Cancel as the safe default focus, shows the server's
- * error in place, and closes only after the server confirms.
+ * error in place with the focus back on the action, and closes only after the server confirms.
  */
 export function ConfirmDialog({
   open,
@@ -38,6 +39,7 @@ export function ConfirmDialog({
   /** `primary` for a step that gives something and takes nothing away. */
   tone?: "danger" | "primary";
 }) {
+  useKeepFocus(pending);
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent

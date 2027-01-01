@@ -1,5 +1,5 @@
 import { leavesOf, type FieldDescriptor, type FilterGroup } from "@folio/contracts/analytics";
-import { segmentEntities, segmentName, type SegmentEntity } from "@folio/contracts/marketing";
+import { segmentEntities, segmentLimits, segmentName, type SegmentEntity } from "@folio/contracts/marketing";
 
 // What segments say on screen, and the decisions their form makes, without React.
 
@@ -24,6 +24,14 @@ export function nameProblem(name: string): string | null {
   const checked = segmentName.safeParse(name);
   return checked.success ? null : (checked.error.issues[0]?.message ?? "Enter a name.");
 }
+
+/** What a refused save says where the general words would not tell the member what to do. */
+export const refusals: Readonly<Record<string, string>> = {
+  VERSION_CONFLICT: "Someone else changed this segment. Close this window and open the segment again to see it as it is now.",
+  SEGMENT_LIMIT: `This workspace has ${segmentLimits.segments} segments, the most it can have. Delete one you no longer need.`,
+  INVALID_FILTER: "One of the conditions can't be used, perhaps because its field was removed or changed. Close this window and open it again to choose from the fields there are now.",
+  NOT_FOUND: "This segment was deleted in the meantime.",
+};
 
 interface Saved {
   name: string;

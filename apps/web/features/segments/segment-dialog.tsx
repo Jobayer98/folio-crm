@@ -13,7 +13,7 @@ import { companyChoice } from "../customers/public";
 import { ApiFailure, failureMessage, failureReference } from "../tenancy/public";
 import { segmentsApi, type CreateSegmentBody, type Segment, type SegmentCondition, type SegmentEntity } from "./api";
 import { useLiveCount, useMemberOptions, useSegmentCommand } from "./queries";
-import { changesOf, matchWords, nameProblem, people } from "./words";
+import { changesOf, matchWords, nameProblem, people, refusals } from "./words";
 
 const FORM = "segment-form";
 
@@ -24,6 +24,7 @@ export function SegmentDialog({
   entities,
   onClose,
   onDone,
+  onCloseAutoFocus,
 }: {
   workspaceId: string;
   /** Null for a new one. */
@@ -32,6 +33,8 @@ export function SegmentDialog({
   entities: readonly SegmentEntity[];
   onClose: () => void;
   onDone: (segment: Segment) => void;
+  /** Places the focus once the form is closed. */
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const [name, setName] = useState(segment?.name ?? "");
   // An object, so that the same refusal twice still renders, which is what moves the focus.
@@ -55,7 +58,7 @@ export function SegmentDialog({
     if (problem) refuse();
     return problem === null;
   };
-  const conflict = save.error instanceof ApiFailure && save.error.code === "VERSION_CONFLICT";
+  const refusal = save.error instanceof ApiFailure ? refusals[save.error.code] : undefined;
   const many = people[entity].many;
 
   return (
@@ -63,6 +66,7 @@ export function SegmentDialog({
       <DialogContent
         title={segment ? "Edit segment" : "New segment"}
         description="A segment keeps its conditions, not a list of names. Who is in it is worked out each time."
+        onCloseAutoFocus={onCloseAutoFocus}
         className="md:w-[min(52rem,calc(100vw-2rem))]"
         unsaved={name.trim() !== opened.name || condition.now !== (condition.opened ?? null)}
       >
@@ -115,7 +119,7 @@ export function SegmentDialog({
               <LiveCount workspaceId={workspaceId} entity={entity} condition={condition.now} />
               {save.error && (
                 <ErrorState
-                  message={conflict ? "Someone else changed this segment. Close this window and open the segment again to see it as it is now." : failureMessage(save.error)}
+                  message={refusal ?? failureMessage(save.error)}
                   requestId={failureReference(save.error)}
                 />
               )}

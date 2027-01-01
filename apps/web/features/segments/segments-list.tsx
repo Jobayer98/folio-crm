@@ -1,7 +1,7 @@
 "use client";
 import { segmentLimits } from "@folio/contracts/marketing";
 import { ListFilter, Plus, TriangleAlert } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/shared/confirm-dialog";
 import { ErrorState, RefreshFailure } from "../../components/shared/error-state";
 import { LoadingStatus } from "../../components/shared/loading-status";
@@ -64,6 +64,14 @@ export function SegmentsList() {
   const newButton = useRef<HTMLButtonElement>(null);
   // Set once a segment is deleted: the button that opened the dialog went with its row.
   const after = useRef<HTMLElement | null>(null);
+  /** The button that opened the form. */
+  const opener = useRef<HTMLElement | null>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const full = (list.data?.length ?? 0) >= segmentLimits.segments;
+  useLayoutEffect(() => {
+    // The last place is taken, which disables the button; a browser takes the focus from it for good.
+    if (full && document.activeElement === newButton.current) tableRef.current?.focus();
+  }, [full]);
 
   if (membership.data && !allowed) {
     return (
@@ -74,6 +82,18 @@ export function SegmentsList() {
     );
   }
 
+  /** Back to the button that opened the form, or near it: meanwhile its row may have gone, or the last place been taken. */
+  const focusAfterForm = (event: Event) => {
+    event.preventDefault();
+    for (const place of [opener.current, newButton.current, tableRef.current]) {
+      place?.focus();
+      if (place && document.activeElement === place) return;
+    }
+  };
+  const openForm = (button: HTMLElement, what: Segment | "new") => {
+    opener.current = button;
+    setEditing(what);
+  };
   const nameOf = (field: FieldDescriptor, value: string) => {
     if (field.type === "membership") return members.find((member) => member.value === value)?.label;
     return field.reference === "company" ? (companies.get(value) ?? "another company") : undefined;
@@ -91,7 +111,6 @@ export function SegmentsList() {
     return <TextSkeleton className="ml-auto w-10 max-md:ml-0" />;
   };
   const segments = list.data ?? [];
-  const full = segments.length >= segmentLimits.segments;
   const blocking = [membership, list].find((query) => failureScope(query) === "load");
   const countScope = failureScope(counts);
   const deleteFailure = remove.error && {
@@ -106,7 +125,7 @@ export function SegmentsList() {
         description={description}
         actions={
           ready && (
-            <Button ref={newButton} variant="primary" aria-haspopup="dialog" disabled={!list.data || full} onClick={() => setEditing("new")}>
+            <Button ref={newButton} variant="primary" aria-haspopup="dialog" disabled={!list.data || full} onClick={(event) => openForm(event.currentTarget, "new")}>
               <Plus aria-hidden="true" />
               New segment
             </Button>
@@ -133,7 +152,7 @@ export function SegmentsList() {
         </div>
       ) : (
         <div className="min-w-0 overflow-hidden rounded-surface border border-border-subtle bg-surface">
-          <table aria-label="Segments" className="w-full border-collapse text-left text-sm max-md:block">
+          <table ref={tableRef} tabIndex={-1} aria-label="Segments" className="w-full outline-none border-collapse text-left text-sm max-md:block">
             <thead className="bg-surface-subtle text-xs font-medium text-ink-muted max-md:sr-only">
               <tr>
                 {table.columns.map((column) => (
@@ -175,7 +194,7 @@ export function SegmentsList() {
                   </td>
                   <td className="px-2 py-1.5 align-top whitespace-nowrap max-md:p-0">
                     <span className="flex items-center gap-0.5 max-md:-ml-3 md:justify-end">
-                      <Button size="sm" variant="ghost" className="max-md:h-10" aria-haspopup="dialog" aria-label={`Edit ${segment.name}`} onClick={() => setEditing(segment)}>
+                      <Button size="sm" variant="ghost" className="max-md:h-10" aria-haspopup="dialog" aria-label={`Edit ${segment.name}`} onClick={(event) => openForm(event.currentTarget, segment)}>
                         Edit
                       </Button>
                       <Button
@@ -210,6 +229,7 @@ export function SegmentsList() {
           segment={editing === "new" ? null : editing}
           entities={entities}
           onClose={() => setEditing(null)}
+          onCloseAutoFocus={focusAfterForm}
           onDone={(saved) => {
             setEditing(null);
             setToast(`“${saved.name}” saved`);
@@ -237,6 +257,10 @@ export function SegmentsList() {
               setToast(`“${deleting.name}” deleted`);
               after.current = newButton.current;
               setDeleting(null);
+            },
+            onError: (error) => {
+              // Someone else deleted it, so its row goes here too.
+              if (error instanceof ApiFailure && error.code === "NOT_FOUND") after.current = newButton.current;
             },
           });
         }}
