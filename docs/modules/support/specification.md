@@ -83,7 +83,7 @@ Audited: `ticket.created`, `ticket.updated` (subject, priority, category, team),
 | Ticket and conversation | The ticket shows the latest 5 messages of its conversation to a member who can open that conversation. Answering happens in the inbox |
 | Report: which tickets | Created in the period, and visible to the viewer now. "By assignee" goes by who has the ticket now |
 | Report: times | Medians from creating the ticket to the first reply and to the resolution, as time passed, nights and weekends included (`[OPEN]`: business hours instead). A ticket that is open again has no resolution time |
-| Report: targets met | Met ÷ (met + missed), for each target and over both. A running or paused target that has not passed is not decided; a ticket solved without a reply owes none |
+| Report: targets met | Met ÷ (met + missed), for each target and over both. A running or paused target that has not passed is not decided; a ticket solved without a reply owes none. A recorded miss stays one, also after a move to a priority without a target |
 
 ## F. Database design
 
