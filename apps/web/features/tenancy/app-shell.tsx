@@ -109,7 +109,7 @@ const navigation: readonly NavGroup[] = [
       { href: "/deals", label: "Deals", icon: KanbanSquare, permission: "deals.read", module: "deals", record: "Deal", also: { href: "/quotes", record: "Quote", module: "sales_operations" } },
       { href: "/products", label: "Products", icon: Package, permission: "workspace.settings.read", module: "sales_operations" },
       { href: "/targets", label: "Targets", icon: Target, permission: "deals.read", module: "sales_operations" },
-      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read"], module: "reports" },
+      { href: "/reports", label: "Reports", icon: History, permission: ["deals.read", "leads.read", "tickets.read"], module: "reports" },
     ],
   },
   {

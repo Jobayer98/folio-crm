@@ -48,7 +48,7 @@ function changeFailure(error: unknown) {
 }
 
 /** Oldest first; a note and an email sent in the same instant keep a stable order. */
-const byTime = (a: ConversationMessage, b: ConversationMessage) => a.sentAt.localeCompare(b.sentAt) || a.id.localeCompare(b.id);
+export const byTime = (a: ConversationMessage, b: ConversationMessage) => a.sentAt.localeCompare(b.sentAt) || a.id.localeCompare(b.id);
 
 function PaneSkeleton() {
   return (
@@ -223,7 +223,7 @@ function Loaded({
   );
 }
 
-function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: string; message: ConversationMessage; zone: string; onDone: (message: string) => void }) {
+export function MessageCard({ workspaceId, message, zone, onDone }: { workspaceId: string; message: ConversationMessage; zone: string; onDone: (message: string) => void }) {
   const retry = useConversationCommand(workspaceId, () => communicationApi.retry(workspaceId, message.id));
   const note = message.visibility === "INTERNAL";
   // An email written in Folio shows its author, since several members can send from one mailbox.

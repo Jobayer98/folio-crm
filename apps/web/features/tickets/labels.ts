@@ -20,6 +20,13 @@ export const ticketPriority: Record<TicketPriority, { label: string; tone: "outl
 };
 export const priorityOptions = (["URGENT", "HIGH", "NORMAL", "LOW"] as const).map((value) => ({ value, label: ticketPriority[value].label }));
 
+/** Statuses as a filter; the first is what a list shows by itself. */
+export const statusOptions = [
+  { value: "ACTIVE", label: "New, open or pending" },
+  ...(["NEW", "OPEN", "PENDING", "RESOLVED", "CLOSED"] as const).map((value) => ({ value, label: ticketStatus[value].label })),
+  { value: "ALL", label: "Any status" },
+];
+
 export const viewLabel: Record<TicketView, string> = { mine: "Mine and unassigned", team: "My teams", open: "All open", resolved: "Resolved", closed: "Closed" };
 
 /** What a view says when it holds nothing. */

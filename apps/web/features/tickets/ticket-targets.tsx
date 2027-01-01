@@ -3,7 +3,7 @@ import { Badge } from "../../components/ui/badge";
 import { cn } from "../../lib/cn";
 import { formatInZone } from "../engagement/public";
 import type { Ticket, TicketClock } from "./api";
-import { listTarget, targetWords, usedPercent } from "./target-words";
+import { listTarget, runningAfterMiss, targetWords, usedPercent } from "./target-words";
 
 const textTone = { neutral: "text-ink-muted", warning: "text-warning", danger: "text-danger", success: "text-success" } as const;
 const barTone = { neutral: "bg-action", warning: "bg-warning", danger: "bg-danger", success: "bg-success" } as const;
@@ -63,7 +63,15 @@ function Target({ id, name, clock, unanswered, zone }: { id: string; name: strin
 /** The target that matters most now, for a row of the list. `compact` leaves out the dash of a ticket without one. */
 export function TargetBadge({ ticket, compact }: { ticket: Ticket; compact?: boolean }) {
   const words = listTarget(ticket);
-  if (words) return <Badge tone={words.tone}>{words.text}</Badge>;
+  const next = runningAfterMiss(ticket);
+  if (words) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge tone={words.tone}>{words.text}</Badge>
+        {next && <span className={cn("text-xs tabular-nums", textTone[next.tone])}>{next.text}</span>}
+      </span>
+    );
+  }
   return compact ? null : (
     <span className="text-ink-subtle">
       <span aria-hidden="true">–</span>

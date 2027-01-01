@@ -9,6 +9,8 @@ const metricNames = [
   ["Average deal size", "Sales cycle", "Lead conversion"],
 ] as const;
 
+const supportFigureNames = ["Tickets", "First reply", "Time to solve", "Targets met"] as const;
+
 export function ToolbarSkeleton() {
   return (
     <div aria-hidden="true" className="grid gap-3">
@@ -49,6 +51,34 @@ export function TeamSkeleton() {
           ))}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The support report: its four figures and the table by priority. */
+export function SupportReportSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-4">
+      <div className={`grid grid-cols-2 lg:grid-cols-4 ${panel}`}>
+        {supportFigureNames.map((name, place) => (
+          <div key={name} className="grid min-w-0 content-start gap-1 p-4 md:p-5">
+            <span className="text-meta text-ink-muted">{name}</span>
+            <TextSkeleton line="h-8" className="w-28" />
+            <TextSkeleton line="h-4" className={shortWidthAt(place)} />
+          </div>
+        ))}
+      </div>
+      <div className={`grid content-start gap-4 p-5 ${panel}`}>
+        <p className="m-0 text-sm font-semibold text-ink">By priority</p>
+        {times(4).map((row) => (
+          <div key={row} className="grid grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))] items-center gap-3">
+            <TextSkeleton className={widthAt(row)} />
+            {times(3).map((place) => (
+              <TextSkeleton key={place} className={shortWidthAt(row + place)} />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -103,7 +133,7 @@ export function DashboardPageSkeleton() {
 export function ReportsPageSkeleton() {
   return (
     <PageSkeleton>
-      <PageHeader title="Reports" description="How deals move through your pipelines, where your leads come from, and how your team is doing." />
+      <PageHeader title="Reports" description="How deals move through your pipelines, where your leads come from, and how your team and your support are doing." />
       <ToolbarSkeleton />
       <ChartSkeleton title="Open pipeline by stage" />
     </PageSkeleton>

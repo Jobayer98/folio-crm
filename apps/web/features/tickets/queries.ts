@@ -31,9 +31,9 @@ export function useTicketList(workspaceId: string, filters: TicketFilters, allow
   });
 }
 
-export function useTicket(workspaceId: string, ticketId: string) {
+export function useTicket(workspaceId: string, ticketId: string, allowed = true) {
   const { identity } = useSession();
-  const enabled = useModule(workspaceId, "support");
+  const enabled = useModule(workspaceId, "support") && allowed;
   return useQuery({
     queryKey: [...ticketsKey(identity.id, workspaceId), "one", ticketId],
     queryFn: ({ signal }) => ticketsApi.get(workspaceId, ticketId, signal),

@@ -23,16 +23,37 @@ export function targetWords(clock: TicketClock, unanswered = false): TargetWords
   return { tone: clock.usedSeconds >= clock.targetMinutes * 60 * PRESSING ? "warning" : "neutral", text: `${left(clock)} left` };
 }
 
-/** The one thing to know about a ticket's targets in a list: a miss, else the next one due, else how it stands. */
-export function listTarget(ticket: Pick<Ticket, "firstResponse" | "resolution" | "firstRespondedAt">): TargetWords | null {
+type Targets = Pick<Ticket, "firstResponse" | "resolution" | "firstRespondedAt">;
+interface NamedClock {
+  name: string;
+  clock: TicketClock;
+  unanswered: boolean;
+}
+
+/** The clock a row is about, and the running one that is due next. */
+function pressing(ticket: Targets): { shown: NamedClock | undefined; next: NamedClock | undefined } {
   const clocks = [
     { name: "Reply", clock: ticket.firstResponse, unanswered: ticket.firstRespondedAt === null },
     { name: "Solution", clock: ticket.resolution, unanswered: false },
-  ].flatMap(({ name, clock, unanswered }) => (clock ? [{ name, clock, unanswered }] : []));
-  const due = ({ clock }: { clock: TicketClock }) => (clock.dueAt ? Date.parse(clock.dueAt) : Number.POSITIVE_INFINITY);
-  const running = clocks.filter(({ clock }) => clock.state === "RUNNING").sort((a, b) => due(a) - due(b));
-  const shown = clocks.find(({ clock }) => clock.breachedAt) ?? running[0] ?? clocks.at(-1);
-  if (!shown) return null;
-  const { tone, text } = targetWords(shown.clock, shown.unanswered);
-  return { tone, text: shown.clock.state === "STOPPED" && !shown.clock.breachedAt ? text : `${shown.name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` };
+  ].flatMap(({ name, clock, unanswered }): NamedClock[] => (clock ? [{ name, clock, unanswered }] : []));
+  const due = ({ clock }: NamedClock) => (clock.dueAt ? Date.parse(clock.dueAt) : Number.POSITIVE_INFINITY);
+  const [next] = clocks.filter(({ clock }) => clock.state === "RUNNING").sort((a, b) => due(a) - due(b));
+  return { shown: clocks.find(({ clock }) => clock.breachedAt) ?? next ?? clocks.at(-1), next };
+}
+
+function named({ name, clock, unanswered }: NamedClock): TargetWords {
+  const { tone, text } = targetWords(clock, unanswered);
+  return { tone, text: clock.state === "STOPPED" && !clock.breachedAt ? text : `${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` };
+}
+
+/** The one thing to know about a ticket's targets in a list: a miss, else the next one due, else how it stands. */
+export function listTarget(ticket: Targets): TargetWords | null {
+  const { shown } = pressing(ticket);
+  return shown ? named(shown) : null;
+}
+
+/** The time left on the target still running after one was missed, which is what a list by time left goes by. */
+export function runningAfterMiss(ticket: Targets): TargetWords | null {
+  const { shown, next } = pressing(ticket);
+  return shown && next && next !== shown && shown.clock.breachedAt && shown.clock.state !== "RUNNING" && !next.clock.breachedAt ? named(next) : null;
 }
