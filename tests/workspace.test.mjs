@@ -51,6 +51,10 @@ async function reveal(page, operation) {
 
 test("web serves the Folio home page", async (t) => {
   const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
+  const { chromium } = createRequire(new URL("../apps/api/package.json", import.meta.url))("playwright");
+  const browser = await chromium.launch();
+  // Registered before the server: cleanup runs in this order, and a stopping server waits for the browser's connections.
+  t.after(() => browser.close());
   const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], "apps/web", /Ready in/i);
   const response = await fetch(origin);
   assert.equal(response.status, 200);
@@ -58,9 +62,6 @@ test("web serves the Folio home page", async (t) => {
   assert.equal(html.match(/<h1>(.*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, ""), "Sales, beautifully organized.");
   assert.match(html, /Sample pricing/);
   assert.match(response.headers.get("content-security-policy"), /script-src [^;]*'nonce-/);
-  const { chromium } = createRequire(new URL("../apps/api/package.json", import.meta.url))("playwright");
-  const browser = await chromium.launch();
-  t.after(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce" });
   page.setDefaultTimeout(10000);
   const errors = [];
@@ -174,11 +175,12 @@ test("web serves the Folio home page", async (t) => {
 
 test("web serves the public product pages and their interactive guides", async (t) => {
   const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
-  const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"],
-    "apps/web", /Ready in/i);
   const { chromium } = createRequire(new URL("../apps/api/package.json", import.meta.url))("playwright");
   const browser = await chromium.launch();
+  // Registered before the server: cleanup runs in this order, and a stopping server waits for the browser's connections.
   t.after(() => browser.close());
+  const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"],
+    "apps/web", /Ready in/i);
   const page = await browser.newPage({ reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
   page.setDefaultTimeout(10000);
   const errors = [];
