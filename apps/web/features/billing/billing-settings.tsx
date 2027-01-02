@@ -189,7 +189,7 @@ function PlanPanel({ billing, zone, canManage, waiting }: { billing: Billing; zo
           {seatPrice(plan)}
           {!unpaid && ` · ${count(planSeats)} ${planSeats === 1 ? "seat" : "seats"}`}
         </span>
-        {plan.sample && <span className="text-meta text-ink-subtle">Sample plan, price and limits. Pricing isn't decided yet.</span>}
+        {plan.sample && <span className="text-meta text-ink-subtle">Sample plan. Its limits aren't final yet.</span>}
       </div>
       {addons.length > 0 && (
         <div className="grid gap-1.5">

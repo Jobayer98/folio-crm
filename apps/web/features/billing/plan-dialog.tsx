@@ -110,7 +110,7 @@ function PlanForm({ plans, billing }: { plans: readonly BillingPlan[]; billing: 
           clear();
         }}
         options={plans.map((each) => ({ value: offerOf(each), label: each.name, description: `${seatPrice(each)}, up to ${count(seatsIn(each))} seats. ${each.description}` }))}
-        hint={plans.some((each) => each.sample) ? "These are sample plans. Pricing isn't decided yet, and no real card is charged." : undefined}
+        hint={plans.some((each) => each.sample) ? "These are sample plans. Their limits aren't final yet, and no real card is charged." : undefined}
       />
       {plan && lost.length > 0 && (
         <LostModules key={offer} workspaceId={workspaceId} planName={plan.name} modules={lost} title="This plan has fewer parts than you have now" before="before you pay" />

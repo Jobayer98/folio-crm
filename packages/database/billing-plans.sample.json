@@ -13,7 +13,7 @@
       "code": "growth",
       "name": "Growth (sample)",
       "interval": "MONTH",
-      "priceMinor": 0,
+      "priceMinor": 1500,
       "currency": "USD",
       "default": true,
       "entitlements": { "seats": 10, "automation_rules": 25, "automation_runs_hour": 1000, "automation_history_days": 90, "api_keys": 10 }
@@ -22,7 +22,7 @@
       "code": "business",
       "name": "Business (sample)",
       "interval": "MONTH",
-      "priceMinor": 0,
+      "priceMinor": 2900,
       "currency": "USD",
       "entitlements": { "seats": 50, "automation_rules": 100, "automation_runs_hour": 5000, "automation_history_days": 365, "api_keys": 20 }
     }

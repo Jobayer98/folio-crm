@@ -91,7 +91,7 @@ test("TC-OPS-010 plans, versions and publishing", async (t) => {
     const { body } = await list("?sort=name");
     assert.deepEqual([body.total, body.more], [3, false]);
     assert.deepEqual(body.data.map((row) => [row.code, row.status, row.number, row.draftNumber, row.isDefault, row.sample, row.monthlyMinor, row.yearlyMinor, row.trialDays, row.subscribers]), [
-      ["business", "ACTIVE", 1, null, false, true, 0, null, 14, 0], ["growth", "ACTIVE", 1, null, true, true, 0, null, 14, 1], ["starter", "ACTIVE", 1, null, false, true, 0, null, 14, 0],
+      ["business", "ACTIVE", 1, null, false, true, 2900, null, 14, 0], ["growth", "ACTIVE", 1, null, true, true, 1500, null, 14, 1], ["starter", "ACTIVE", 1, null, false, true, 0, null, 14, 0],
     ]);
     const codes = async (query) => (await list(query)).body.data.map(({ code }) => code);
     assert.deepEqual(await codes("?sort=-subscribers&limit=1"), ["growth"]);
@@ -217,7 +217,7 @@ test("TC-OPS-010 plans, versions and publishing", async (t) => {
     const before = await held("Old Co");
     good(await save("growth", growth({ name: "Growth", entitlements: { seats: 5 }, trialDays: 3 })));
     assert.equal((await plan("growth")).name, "Growth (sample)", "customers see the old name until it is published");
-    assert.deepEqual((await plan("growth")).draft.changes.slice(0, 5).map(({ kind, from, to }) => [kind, from, to]), [["NAME", "Growth (sample)", "Growth"], ["DESCRIPTION", null, "For growing sales teams"], ["MONTHLY", "0", "4900"], ["YEARLY", null, "49000"], ["TRIAL", "14", "3"]]);
+    assert.deepEqual((await plan("growth")).draft.changes.slice(0, 5).map(({ kind, from, to }) => [kind, from, to]), [["NAME", "Growth (sample)", "Growth"], ["DESCRIPTION", null, "For growing sales teams"], ["MONTHLY", "1500", "4900"], ["YEARLY", null, "49000"], ["TRIAL", "14", "3"]]);
     good(await publish("growth", "Growth"));
     assert.deepEqual(await held("Old Co"), before);
     await choose("Old Co", { planCode: "growth", seats: 8 });

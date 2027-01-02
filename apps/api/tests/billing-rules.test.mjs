@@ -31,6 +31,7 @@ test("TC-BIL-001 a use counts in its calendar month in UTC", () => {
 test("AC-BIL-002 a plan file holds known entitlements only, and one default", () => {
   const plans = readPlanFile(file());
   assert.deepEqual(plans.map((plan) => [plan.code, plan.sample, plan.isDefault, plan.entitlements.seats]), [["starter", true, false, 3], ["growth", true, true, 10], ["business", true, false, 50]]);
+  assert.deepEqual(plans.map((plan) => [plan.priceMinor, plan.currency, plan.interval]), [[0, "USD", "MONTH"], [1500, "USD", "MONTH"], [2900, "USD", "MONTH"]]);
   const refused = (change, message) => {
     const copy = file();
     change(copy);
