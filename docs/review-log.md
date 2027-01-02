@@ -7165,3 +7165,21 @@ M34-C18 (D249), M25-C01 (D250), M27-C01 (D251) and the known faults of wave 1 (D
 | 16 browser test files of the changed parts and of selects in windows, build, `lint`, `typecheck` | Pass |
 | GitHub run 53186716325, `8026f5c` | All six jobs pass |
 | Staging `8026f5c`, after backup `folio-20270101T191849Z` | Healthy, no errors in the logs. Demo visitor at 1440 and 390 px: three segments with their counts and no way to change them, a contact's consent, and the main pages load without errors |
+
+### 2027-01-02 · Repository README · REVIEW
+
+The owner requested a project overview for recruiters and engineers. The [README](../README.md) now starts with the public demo and a short tour. It follows a deal change through the API, database and worker, explains the mail adapters and links to the original M22-C02 measurements. Existing setup anchors remain available to the deployment guides. Baseline `b9023f5`.
+
+Updated `README.md` and this log. Added `docs/images/deals-board.png` and `docs/images/dashboard.png`. The screenshots show only fictional records from the read-only demo. No application, migration, dependency, requirement or release status changed.
+
+| Check | Result |
+| --- | --- |
+| `pnpm.cmd docs:check` | Exit 0. Checked 112 documents, 303 requirements, 759 criteria and 230 test cases. |
+| `node --test tests/release-env.test.mjs` | Exit 0. All four environment and Compose configuration tests passed. |
+| `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check` | Exit 0. Git reported working-copy line ending warnings. |
+| `node -` with Playwright in Chromium | Opened Try the demo, Dashboard, Deals, Board and Reports. Verified the fictional workspace, board at 1690 × 890 and dashboard at 1440 × 900. The first board capture showed loading placeholders. The final capture waited for deal cards. |
+| `node -` with local assertions | Exit 0. Confirmed the screenshot files match the captures, checked package commands and verified seven balanced disclosure sections. The first check misread a hyphenated script name and passed after correcting the check. |
+
+For review, preview the README in GitHub, expand the dashboard, follow the demo tour and check the setup links. Local stack startup, benchmarks, application lint, build, full test suite and API checks were outside this documentation change. GitHub rendering remains unverified. No implementation blockers or new design decisions.
+
+Uncommitted work includes the README, this log and both screenshots. The pre-existing local résumé files and tool settings are unrelated. Next step is owner review of the README.
