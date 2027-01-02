@@ -54,7 +54,9 @@ test("web serves the Folio home page", async (t) => {
   const origin = await startServer(t, [require.resolve("next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], "apps/web", /Ready in/i);
   const response = await fetch(origin);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /<h1>Sales, beautifully organized\.<\/h1>/);
+  const html = await response.text();
+  assert.equal(html.match(/<h1>(.*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, ""), "Sales, beautifully organized.");
+  assert.match(html, /Sample pricing/);
   assert.match(response.headers.get("content-security-policy"), /script-src [^;]*'nonce-/);
   const { chromium } = createRequire(new URL("../apps/api/package.json", import.meta.url))("playwright");
   const browser = await chromium.launch();
@@ -73,6 +75,30 @@ test("web serves the Folio home page", async (t) => {
   await page.locator("main [data-play]").first().waitFor();
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  const preview = page.getByRole("region", { name: "Example sales workspace" });
+  await preview.getByText("£28,600").waitFor();
+  await preview.getByRole("button", { name: "Forecast" }).press("Enter");
+  await preview.getByText("£10,855").waitFor();
+  assert.equal(await preview.getByRole("meter").count(), 4);
+  await preview.getByRole("button", { name: "Pipeline" }).press("Space");
+  await preview.getByText("£28,600").waitFor();
+  await page.getByRole("navigation").getByRole("link", { name: "Pricing" }).click();
+  await page.waitForURL(`${origin}/#pricing`);
+  const pricing = page.getByRole("region", { name: "Plans for your team" });
+  const seats = pricing.getByRole("combobox", { name: "Team size" });
+  const plan = (name) => pricing.getByRole("article", { name });
+  assert.equal(await pricing.getByRole("article").count(), 3);
+  await plan("Growth").getByText("$75 / month").waitFor();
+  await plan("Starter").getByText("Too small for 5 seats").waitFor();
+  for (const [count, tier, total] of [[1, "Starter", "$0"], [3, "Starter", "$0"], [4, "Growth", "$60"],
+    [10, "Growth", "$150"], [11, "Business", "$319"], [50, "Business", "$1,450"]]) {
+    await seats.press("Enter");
+    await page.getByRole("option", { name: count === 1 ? "1 seat" : `${count} seats`, exact: true }).click();
+    await plan(tier).getByText("Suggested").waitFor();
+    await plan(tier).getByText(`${total} / month`, { exact: true }).waitFor();
+    assert.equal(await pricing.getByText("Suggested").count(), 1);
+  }
+  await page.getByRole("link", { name: "Back to top" }).click();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   for (const width of [320, 375, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -107,6 +133,8 @@ test("web serves the Folio home page", async (t) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   // Start a fresh visit. The keyboard pass above already brought the FAQ into focus.
   await page.reload();
+  // The product preview pushes the illustration below the fold on phones. It plays on entering the viewport.
+  await page.locator("div:has(> svg #plane)").scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Replay paper flight" }).click();
   await page.waitForFunction(() => document.getAnimations().some((animation) => animation.playState === "running"));
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "smooth");
@@ -172,7 +200,7 @@ test("web serves the public product pages and their interactive guides", async (
     for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 860 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${path} at ${width}`);
-      assert.equal(await page.locator("header").evaluate((el) => el.scrollWidth <= el.clientWidth), true, path);
+      assert.equal(await page.getByRole("banner").evaluate((el) => el.scrollWidth <= el.clientWidth), true, path);
       assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
     }
   }
@@ -195,6 +223,7 @@ test("web serves the public product pages and their interactive guides", async (
   await page.getByRole("button", { name: "B2B sales" }).click();
   await page.getByRole("heading", { name: /renewal call/ }).waitFor();
   await page.locator("footer a[href='/pricing']").click();
+  await page.getByRole("article", { name: "Business" }).getByText("$29", { exact: true }).waitFor();
   await page.getByText("Who can change billing?").click();
   await page.getByText(/Only the workspace owner/).waitFor();
   await page.getByRole("link", { name: "Ask about pricing" }).click();

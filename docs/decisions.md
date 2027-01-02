@@ -4345,3 +4345,13 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Why.** The demo could not show the page at all, since the only right to see it was the right to change it.
 
 **Status.** Proposed default, chosen under the owner's instruction of 2026-12-31 to take product ownership. It can be changed.
+
+## D255 · Public sales example and sample plan comparison · 2027-01-02
+
+**Context.** The owner requested a landing page refresh with a pricing example and selected USD 0, 15 and 29 per seat per month for Starter, Growth and Business. This request supersedes the instruction to omit example prices in D219.
+
+**Choice.** The public homepage shows a four-deal example from the fictional Fernhill & Wren workspace. Visitors can compare pipeline and forecast, then select a team size. Both public pages use the same sample rates and limits. The suggestion is the lowest monthly cost that fits the selected seat count.
+
+**Alternatives and consequences.** A fixed price list would leave visitors to calculate totals. Reading the authenticated plan endpoint would require a different access policy. Public examples run locally in the browser, without identifying a workspace or starting checkout. Revisit the example when plan terms change. The demo sign-in flag, billing configuration, entitlements and deployment remain separate.
+
+**Status.** In review. The owner selected the illustrative prices. Final plan limits and yearly prices remain open.

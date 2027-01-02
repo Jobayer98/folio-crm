@@ -7183,3 +7183,33 @@ Updated `README.md` and this log. Added `docs/images/deals-board.png` and `docs/
 For review, preview the README in GitHub, expand the dashboard, follow the demo tour and check the setup links. Local stack startup, benchmarks, application lint, build, full test suite and API checks were outside this documentation change. GitHub rendering remains unverified. No implementation blockers or new design decisions.
 
 Uncommitted work includes the README, this log and both screenshots. The pre-existing local résumé files and tool settings are unrelated. Next step is owner review of the README.
+
+### 2027-01-02 · M02 public website follow-up · REVIEW plan
+
+At `aeb9092` the owner asked to refresh the landing page and show illustrative monthly prices of $0, $15 and $29 per seat in USD. This revises D219's exclusion of example prices only. D221, BR-BIL-001 and the owner decision on real prices still apply. R01 and M10-C05 (BR-IDN-012, AC-IDN-019–026) retain their access and entry rules.
+
+- Implementation — Keep the existing artwork, navigation and account routes. Add a sales example and share a pricing comparison between the landing and pricing pages. Use the existing controls and sample plan limits.
+- Security — Use only public fictional examples and local state. No authenticated plan access, checkout, billing writes, new external calls, storage, migrations or dependencies.
+- QA — Test sample prices, seat boundaries, keyboard use, links, the optional demo action, zoom, reduced motion and widths from 320 to 1440 px. Inspect the rendered pages and run static checks and the web build.
+
+### 2027-01-02 · M02 public website follow-up · REVIEW
+
+**Result.** The homepage now pairs Folio’s paper-flight illustration with four fictional deals and a weighted forecast. Pricing in the main navigation jumps to the comparison on the homepage. The pricing route uses the same calculator and links to the existing contact form. See D255. The calculator starts at five seats and suggests the least expensive example that fits. No checkout, public billing API or data collection was added.
+
+**Files.** Updated `apps/web/app/(marketing)/page.tsx`, `pricing/page.tsx` in that route group, `apps/web/features/marketing/home.module.css` and `navigation.tsx`. Added `pipeline-preview.tsx`, `plan-comparison.tsx` and their CSS modules in the marketing feature. Extended `tests/workspace.test.mjs` and updated `docs/decisions.md`, `docs/progress.md` and this log.
+
+| Check | Result |
+| --- | --- |
+| `pnpm.cmd lint` | Exit 0 after changing the forecast control group to a fieldset and ordering the hover selectors. First run exited 1. |
+| `pnpm.cmd --filter @folio/web typecheck` | Exit 0 |
+| `pnpm.cmd --filter @folio/web build` | Exit 0 |
+| `node --test --test-name-pattern 'web serves' tests/workspace.test.mjs` | Exit 0, both tests passed. First run exited 1 because the replay control was below the fold on phones and a header selector matched the plan headers. The test now scrolls the artwork into view and measures the site banner. |
+| `node --test --test-concurrency=1 apps/api/tests/demo-visitor-browser.test.mjs apps/api/tests/registration.test.mjs` | Exit 0, 14 passed against disposable Docker services, including the demo on and off, registration, verification, sessions and password recovery |
+| `pnpm.cmd architecture:check` | Exit 0, all seven tests passed |
+| `node -` with the built web app and Playwright | Exit 0. Checked the mobile pricing link and menu dismissal, keyboard selection, billing anchor, pipeline and forecast, and 20 picker open/close cycles. At 200% text, no clipped controls. Inspected desktop and mobile captures in the local ignored `.turbo/folio-landing/` directory. |
+| `pnpm.cmd docs:check` | Exit 0, 112 documents, 303 requirements, 759 criteria and 230 test cases |
+| `git -c safe.directory=C:/Users/hp/Documents/Projects/folio-crm diff --check` | Exit 0, with Windows line ending warnings |
+
+**Manual review.** At 320, 375, 768, 1024 and 1440 px, open `/` and switch between Pipeline (£28,600) and Forecast (£10,855). Follow Pricing. At three seats Starter is $0, at five Growth is $75 per month, and at eleven Business is $319 per month. Verify that 50 seats gives $1,450, that smaller plans explain their limits, and that the details link opens the billing questions. With reduced motion the artwork stays still. Get started still links to registration.
+
+**Scope.** Public marketing UI only. No migrations, dependencies, authenticated module calls, new events or changes to tenant access. The public browser tests check for unexpected API and third-party requests. OpenAPI generation, permission tests for new endpoints, breaking changes and Swagger checks are inapplicable. No full repository test run, production performance measurement or assistive technology session. No deployment. The owner requested a local commit of the landing-page changes. Separate billing edits are excluded.

@@ -54,7 +54,13 @@ export function SiteNavigation() {
   function item(url: string, label: string) {
     return <Link href={url} prefetch={false} aria-current={path === url ? "page" : undefined}>{label}</Link>;
   }
-  const product = <>{item("/features", "Features")}{item("/solutions", "Solutions")}{item("/pricing", "Pricing")}</>;
+  const product = (
+    <>
+      {item("/features", "Features")}
+      {item("/solutions", "Solutions")}
+      {path === "/" ? <a href="#pricing">Pricing</a> : item("/pricing", "Pricing")}
+    </>
+  );
   const resources = <>{item("/help", "Help Center")}{item("/about", "About Folio")}{item("/contact", "Contact")}</>;
 
   return (

@@ -66,31 +66,49 @@
 .footer a { width: fit-content; color: var(--ink-muted); }
 .nav a[aria-current], .nav a:hover, .footer a:hover { color: var(--action); text-decoration: underline; text-underline-offset: .35em; }
 .nav > :where(div) :where(details[open]) svg { rotate: 180deg; }
-.hero { text-align: center; overflow: hidden; }
-.copy { position: relative; z-index: var(--layer-control); padding: clamp(3rem, 9svh, 7rem) 1rem 0; }
-.copy h1 {
+.hero { overflow: hidden; background: radial-gradient(ellipse at 78% 45%, var(--daylight), transparent 56%); }
+.showcase {
+  position: relative;
+  z-index: var(--layer-control);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 5%;
+  width: min(calc(100% - 2 * var(--edge)), var(--record-width));
   margin-inline: auto;
-  max-width: 14em;
-  font-size: clamp(3.25rem, 6.2vw, 5.5rem);
-  line-height: 1.015;
+  padding-top: clamp(3rem, 7svh, 6rem);
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--action-ink);
+  font-weight: var(--weight-heading);
+  margin-bottom: var(--space-4);
+}
+.eyebrow::before { content: ""; width: var(--space-6); height: 2px; background: currentColor; }
+.copy h1 {
+  font-size: clamp(3rem, 5.25vw, 4.5rem);
+  line-height: 1.04;
   letter-spacing: -.04em;
 }
+.copy h1 span { display: block; color: var(--action); }
 .copy p {
   color: var(--ink-muted);
-  margin: var(--space-6) auto var(--space-8);
-  max-width: 26em;
-  font-size: clamp(1.125rem, 1.5vw, 1.25rem);
-  text-wrap: balance;
+  margin: var(--space-5) 0 var(--space-6);
+  max-width: 25em;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  text-wrap: pretty;
 }
 .site .cta { min-height: 3.25rem; padding-inline: var(--space-8); font-size: 1.0625rem; font-weight: var(--weight-heading); }
 .heroActions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-3);
   align-items: center;
-  justify-content: center;
 }
-.heroActions a:last-child {
+.tour {
+  margin-top: var(--space-2);
   display: inline-flex;
   min-height: var(--control-height);
   align-items: center;
@@ -99,11 +117,11 @@
   font-weight: var(--weight-heading);
   color: var(--action);
 }
-.heroActions a:last-child:hover { text-decoration: underline; text-underline-offset: .25em; }
+.tour:hover { text-decoration: underline; text-underline-offset: .25em; }
 .flight, .folders, .network { position: relative; }
 .flight > svg, .folders > svg, .network > svg { width: 100%; display: block; }
-.flight { margin-top: -1.5rem; }
-.flight > svg { height: clamp(18rem, min(29vw, 45svh), 34rem); }
+.flight { margin-top: 0; }
+.flight > svg { height: clamp(14rem, 22vw, 26rem); }
 .flight .replay {
   display: none;
   position: absolute;
@@ -164,6 +182,11 @@
 @container (max-width: 63em) {
   .actions a + a { display: none; }
   .nav > div { gap: var(--space-4); }
+  .showcase { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 36rem; padding-top: var(--space-8); }
+  .copy { text-align: center; }
+  .copy p { margin-inline: auto; text-wrap: balance; }
+  .heroActions { justify-content: center; }
+  .flight { margin-top: var(--space-4); }
 }
 @container (max-width: 54em) {
   .header { padding-block: var(--space-4); grid-template-columns: auto 1fr auto; }
@@ -171,7 +194,6 @@
   .header .logo { font-size: 1rem; gap: var(--space-2); }
   .split, .walkthrough, .questions { column-gap: 4%; }
   .steps summary, .questions summary { padding-block: var(--space-4); }
-  .copy { padding-top: 4rem; }
   .flight { margin-top: .5rem; }
   .flight > svg { height: 27vw; }
 }
@@ -184,11 +206,9 @@
   .nav > div, .nav summary svg:last-child, .nav details[open] summary svg:first-of-type { display: none; }
   .nav > details, .nav details[open] summary svg:last-child { display: block; }
   .nav summary { display: grid; place-items: center; width: var(--control-height); height: var(--control-height); }
-  .copy { padding-top: clamp(2.75rem, 8svh, 5rem); }
-  .heroActions { column-gap: var(--space-4); }
-  .heroActions .cta { padding-inline: var(--space-5); }
-  .copy h1 { max-width: 10em; font-size: clamp(2.25rem, 11.5vw, 3.75rem); }
-  .copy p { margin: 1.25rem auto 1.5rem; font-size: 1.0625rem; }
+  .heroActions .cta { padding-inline: var(--space-4); font-size: var(--text-body); }
+  .copy h1 { font-size: clamp(2rem, 10.7vw, 3.75rem); }
+  .copy p { margin: var(--space-4) auto var(--space-5); font-size: var(--text-body); }
   .flight { margin-top: 1rem; }
   .flight .replay { bottom: .5rem; right: .75rem; }
   .split, .walkthrough, .questions { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-8); }
@@ -203,6 +223,10 @@
   .folds { transform: translate(300px, 75px) scale(.58, .84); }
   .markers { display: none; }
 }
+@container (max-width: 22em) {
+  .heroActions .cta svg { display: none; }
+  .heroActions .cta { padding-inline: var(--space-3); }
+}
 /* At large text sizes, make room for navigation and keep every action in reach. */
 @container (max-width: 19em) {
   .header, .footer { display: flex; flex-wrap: wrap; justify-content: space-between; }
@@ -213,7 +237,7 @@
   .site h2, .copy h1 { font-size: 1.5rem; }
   .site summary { gap: .5rem; }
   .site details p { padding-right: 0; }
-  .copy { padding-top: 1.5rem; }
+  .showcase { padding-top: var(--space-6); }
 }
 
 /* The current sales step determines the embossed symbol, even without client scripts. */
@@ -230,8 +254,9 @@
   html:has(.site) { scroll-behavior: smooth; }
   .page { animation: pageEnter var(--motion-normal) var(--ease-enter); }
   .page [data-arrived] { animation: reveal var(--motion-slow) var(--ease-enter); }
-  .heroActions svg, .nav summary svg { transition: transform var(--motion-quick) var(--ease-standard), rotate var(--motion-quick) var(--ease-standard); }
-  .heroActions a:hover svg { transform: translateY(.2rem); }
+  .heroActions svg, .tour svg, .nav summary svg { transition: transform var(--motion-quick) var(--ease-standard), rotate var(--motion-quick) var(--ease-standard); }
+  .tour:hover svg { transform: translateY(.2rem); }
+  .heroActions a:first-child:hover svg { transform: translateX(.2rem); }
   .page summary { transition: color var(--motion-fast); }
   .page summary::after { transition: background-size var(--motion-quick) var(--ease-standard); }
   .site .cta { transition: background-color var(--motion-fast), transform var(--motion-quick) var(--ease-standard); }

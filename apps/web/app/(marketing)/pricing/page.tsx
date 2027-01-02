@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageIntro, NextLink, NextStep } from "../../../features/marketing/page-parts";
+import { PlanComparison } from "../../../features/marketing/plan-comparison";
 import styles from "../../../features/marketing/pages.module.css";
 import home from "../../../features/marketing/home.module.css";
 
@@ -12,13 +13,15 @@ export default function PricingPage() {
   return (
     <>
       <PageIntro scene="pricing" label="Pricing" title="Plan around your team.">
-        Folio plans are priced per seat. Public prices haven’t been announced yet. Here’s what to compare when choosing a plan.
+        Each active member uses one seat. Compare example monthly costs and see how many automation rules and API keys each plan includes.
       </PageIntro>
-      <section className={styles.content}>
+      <PlanComparison>
+        <NextLink href="/contact">Ask about pricing</NextLink>
+      </PlanComparison>
+      <section className={styles.content} id="billing">
         <div>
           <h2>Monthly or yearly?</h2>
           <p>Monthly billing covers one month at a time. Yearly billing covers a year in one payment. Available options depend on the plan.</p>
-          <NextLink href="/contact">Ask about pricing</NextLink>
         </div>
         <div className={home.steps}>
           {[

@@ -1,8 +1,11 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ArrowRight, Play } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "../../components/ui/button";
 import { Folders, Network, PaperFlight } from "../../features/marketing/artwork";
+import { NextLink } from "../../features/marketing/page-parts";
+import { PipelinePreview } from "../../features/marketing/pipeline-preview";
+import { PlanComparison } from "../../features/marketing/plan-comparison";
 import { hasDemo } from "../../lib/demo";
 import styles from "../../features/marketing/home.module.css";
 
@@ -54,24 +57,28 @@ export default function Home() {
   return (
     <>
       <section className={styles.hero} aria-label="Folio CRM">
-        <div className={styles.copy}>
-          <h1>Sales, beautifully organized.</h1>
-          <p>Keep leads, deals and follow‑ups in one&nbsp;place so your team knows what to do next.</p>
-          <div className={styles.heroActions}>
-            <Button asChild variant="primary" className={styles.cta}>
-              <Link href="/register" prefetch={false}>
-                Get started
-              </Link>
-            </Button>
-            {hasDemo() && (
-              <Button asChild className={styles.cta}>
-                <Link href="/login#demo" prefetch={false}>
-                  Try the demo
+        <div className={styles.showcase}>
+          <div className={styles.copy}>
+            <span className={styles.eyebrow}>CRM for small sales teams</span>
+            <h1>Sales, beautifully <span>organized.</span></h1>
+            <p>See where every deal stands, who owns it and when to follow up. Keep the whole conversation in one workspace.</p>
+            <div className={styles.heroActions}>
+              <Button asChild variant="primary" className={styles.cta}>
+                <Link href="/register" prefetch={false}>
+                  Get started <ArrowRight aria-hidden="true" />
                 </Link>
               </Button>
-            )}
-            <a href="#workflow">How it works <ArrowDown aria-hidden="true" size={18} /></a>
+              {hasDemo() && (
+                <Button asChild className={styles.cta}>
+                  <Link href="/login#demo" prefetch={false}>
+                    <Play aria-hidden="true" /> Try the demo
+                  </Link>
+                </Button>
+              )}
+            </div>
+            <a className={styles.tour} href="#workflow">How it works <ArrowDown aria-hidden="true" size={16} /></a>
           </div>
+          <PipelinePreview />
         </div>
         <PaperFlight />
       </section>
@@ -102,6 +109,10 @@ export default function Home() {
           <Network />
         </div>
       </section>
+
+      <PlanComparison>
+        <NextLink href="/pricing#billing">More about plans and billing</NextLink>
+      </PlanComparison>
 
       <section id="faq" className={styles.questions} aria-labelledby="questions">
         <h2 id="questions">Common questions</h2>

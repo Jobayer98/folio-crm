@@ -26,7 +26,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 **M02 public website motion · REVIEW** — D222 adds smooth links within the page, short page and section entrances, animated menu and answer disclosures and transitions between team examples. The public motion exception awaits owner review. Reduced motion and account navigation remain immediate.
 
-**M02 public website follow-up · REVIEW** — The homepage and eight new public pages share navigation, original animated illustrations and account links. D219 and D221 await owner review. Contact opens an email draft. Pricing and legal pages explain what is currently available pending approved prices and policy text. The registration and sign-in flows are unchanged.
+**M02 public website follow-up · REVIEW** — The homepage now includes a pipeline and forecast preview. The homepage and Pricing share an interactive comparison of Starter, Growth and Business at $0, $15 and $29 per seat per month (D255). The examples use sample limits and do not start checkout. The original navigation, artwork and account flows remain available. See D219, D221 and D222 for the existing public website.
 
 **M34-C01 follow-up · REVIEW** — The API now [invites the first Super Admin](../README.md#first-super-admin) on an empty, configured console (D216). The local invitation reached Mailpit.
 
