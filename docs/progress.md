@@ -16,9 +16,9 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## In flight
 
-**Wave 2 · REVIEW** — Platform settings (M34-C18, D249), consent records (M25-C01, D250), segments (M27-C01, D251) and the known faults of wave 1 (D252). Migrations 0113 to 0115. On `dev`; on staging (`8026f5c`) since 2027-01-02, with segments and consent in the demo company ([review log](review-log.md), 2027-01-02).
+**Wave 2 · DONE, approved 2027-01-02 (D254)** — Platform settings (M34-C18, D249), consent records (M25-C01, D250), segments (M27-C01, D251) and the known faults of wave 1 (D252). Migrations 0113 to 0115. On `dev`; on staging (`8026f5c`) since 2027-01-02, with segments and consent in the demo company ([review log](review-log.md), 2027-01-02).
 
-**Wave 1 · REVIEW** — Two-step sign-in (D240), support access (D241), calendar and booking pages (D242, D246), team report (D243), webhooks (D244), and tickets with targets, queue and report (D245, D247, D248). Migrations 0102 to 0112. All merged from `integrate/wave-1` and tested against a real database and in a browser ([review log](review-log.md), 2027-01-01). The demo company has meetings and tickets. On staging since 2027-01-01.
+**Wave 1 · DONE, approved 2027-01-02 (D254)** — Two-step sign-in (D240), support access (D241), calendar and booking pages (D242, D246), team report (D243), webhooks (D244), and tickets with targets, queue and report (D245, D247, D248). Migrations 0102 to 0112. All merged from `integrate/wave-1` and tested against a real database and in a browser ([review log](review-log.md), 2027-01-01). The demo company has meetings and tickets. On staging since 2027-01-01.
 
 **M10-C05 · REVIEW** — "Try the demo" on the home and sign-in pages opens the demo company with a read-only account (D238). Off unless `DEMO_VISITOR_EMAIL` is set. Live on staging since 2026-12-31. The demo command now also spreads the dates of its deals over the past weeks (D239) and moves them forward every day, on staging too.
 
@@ -67,14 +67,14 @@ Updated at every large step so that a new session can continue without guessing.
 | M20 | Automation and lead routing | Done (D186 to D189), approved 2026-12-31 |
 | M21 | Products, quotes, targets | Done: C01 to C04 (D196 to D198, D201), approved 2026-12-31 |
 | M22 | Release readiness | C01 security review (D202) and C02 load and soak tests (D204) done, approved 2026-12-31; C03, the release, waits for the owner |
-| M23 | Two-step sign-in | C01, C02 in review (D240) |
-| M25 | WhatsApp and consent | C01 consent in review (D250). C02 and C03 wait for the owner's Meta registration |
-| M26 | Calendar | C01 to C03 in review (D242, D246). Real Google and Microsoft accounts wait for the app registrations |
-| M27 | Marketing | C01 segments in review (D251). C02 to C04 wait for the campaign email provider and the country |
-| M28 | Support tickets | C01 to C03 in review (D245, D247, D248) |
-| M30 | Team report and webhooks | C01, C02 in review (D243, D244) |
-| M24 | Billing | Done (D191, D194, D195), approved 2026-12-31; switched off, with sample plans, until the owner sets prices |
-| M34 | Platform admin | Phase 1 done: C01 to C07 (D206 to D214), approved 2026-12-26. Phase 2 done: C08 to C11 (D217, D218, D220, D223, D232), approved 2026-12-31. Disputed payments (D233) and the notices about them (D234, D235) approved the same day. Phase 3 done: C12 to C15 (D224 to D227), approved 2026-12-31. Of phase 4: C17 (D241) and C18 (D249) in review; C16 (D228), approved the same day, and so is the export offer before a smaller plan (D236) |
+| M23 | Two-step sign-in | Done: C01, C02 (D240), approved 2027-01-02 |
+| M25 | WhatsApp and consent | C01 consent done (D250), approved 2027-01-02. C02 and C03 wait for the owner's Meta registration |
+| M26 | Calendar | C01 to C03 done (D242, D246), approved 2027-01-02. Real Google and Microsoft accounts wait for the app registrations |
+| M27 | Marketing | C01 segments done (D251), approved 2027-01-02. C02 to C04 wait for the campaign email provider and the country |
+| M28 | Support tickets | Done: C01 to C03 (D245, D247, D248), approved 2027-01-02 |
+| M30 | Team report and webhooks | Done: C01, C02 (D243, D244), approved 2027-01-02 |
+| M24 | Billing | Done (D191, D194, D195), approved 2026-12-31; switched off. Prices set to 0, 15 and 29 USD (D254); limits still samples |
+| M34 | Platform admin | Phase 1 done: C01 to C07 (D206 to D214), approved 2026-12-26. Phase 2 done: C08 to C11 (D217, D218, D220, D223, D232), approved 2026-12-31. Disputed payments (D233) and the notices about them (D234, D235) approved the same day. Phase 3 done: C12 to C15 (D224 to D227), approved 2026-12-31. Of phase 4: C17 (D241) and C18 (D249) done, approved 2027-01-02; C16 (D228), approved the same day, and so is the export offer before a smaller plan (D236) |
 
 ## Status rules
 

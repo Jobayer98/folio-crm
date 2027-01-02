@@ -23,7 +23,7 @@ The [first Super Admin setup](../README.md#first-super-admin) now runs at API st
 
 1. **Production hosting and email** (D08, D11) still need confirmation. Hostinger and a Gmail account are in use for staging.
 2. **Legal answers** (jurisdiction, retention, erasure waiting period, W10): needed before real customers. Erasure itself is built (D193) and waits 30 days until you choose.
-3. **Pricing and country of registration**: needed before billing can be switched on. The provider is Stripe (D192). The plans in use are samples.
+3. **Plan limits and country of registration**: needed before billing can be switched on. Prices are 0, 15 and 29 USD per seat a month (D254); the limits are samples. The provider is Stripe (D192).
 
 The full list, in the order each decision blocks work, is in the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block).
 

@@ -4346,6 +4346,22 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 
 **Status.** Proposed default, chosen under the owner's instruction of 2026-12-31 to take product ownership. It can be changed.
 
+## D254 · Waves 1 and 2 approved, and the prices of the three plans · 2027-01-02
+
+**Context.** The owner approved waves 1 and 2 and set the prices.
+
+**Decision** (owner).
+1. **Waves 1 and 2 are approved**: M23-C01 and C02, M25-C01, M26-C01 to C03, M27-C01, M28-C01 to C03, M30-C01 and C02, M34-C17 and C18 (D240 to D253). The defaults in those decisions stand and can still be changed.
+2. **Three plans: 0, 15 and 29 USD.**
+
+**Reading** (agent). The prices are per seat and month, as BR-BIL-001 sells plans, for Starter, Growth and Business in that order. Growth stays the default. The plans stay marked as samples because the owner has not confirmed their limits; the mark keeps a live Stripe key from starting.
+
+**Still open.** Limits; yearly prices. A new business starts a trial of Growth and becomes read-only when it ends, until someone chooses a plan, the free one included. Recommended: move it to Starter by itself, and ask for no card there.
+
+**Consequences.** The plan file only sets up a server without plans of its own. Where plans were written in the platform admin, they are changed there.
+
+**Status.** Accepted by the owner; the reading can be changed.
+
 ## D255 · Public sales example and sample plan comparison · 2027-01-02
 
 **Context.** The owner requested a landing page refresh with a pricing example and selected USD 0, 15 and 29 per seat per month for Starter, Growth and Business. This request supersedes the instruction to omit example prices in D219.

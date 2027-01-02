@@ -53,10 +53,11 @@ Each workspace has one subscription. The Owner picks a plan and pays on the paym
 | BR-BIL-014 | **Add-ons and coupons** are written in the platform admin ([BR-OPS-026, 027](../operator-console/specification.md)) and chosen at checkout: each add-on once, one coupon. They count from the moment the provider confirms them and end with the subscription. A subscription with add-ons can be canceled in the portal, but Stripe lets nobody change its plan or seats there; staff change its plan in the platform admin (D223) |
 | BR-BIL-015 | **Modules** of the plan version decide which parts of Folio a workspace can use ([BR-OPS-029](../operator-console/specification.md)); without a subscription, those of the default plan. After a change to a plan without a module its data is kept and hidden. **Before it**, Owners and Admins can export it (D236): the billing page names the modules that go and exports their lists (contacts, companies, leads, deals; other modules have no export), from the moment a smaller plan is planned and in "Choose a plan" before paying. Owners get one email per planned plan, and a banner stands on every page in the last 7 days. A change that applies at once (staff during a trial or a pause, the provider's portal) has no time before it; staff are told so in their dialog |
 
-**Sample plans** (not real offers; every value is `[OPEN]`):
+**Sample plans.** The prices are the owner's (D254). The limits are still samples and `[OPEN]`, so the plans stay marked as samples:
 
 | Entitlement | Starter | Growth (default) | Business |
 |---|---|---|---|
+| Price per seat a month, USD | 0 | 15 | 29 |
 | `seats` | 3 | 10 | 50 |
 | `automation_rules` (active) | 5 | 25 | 100 |
 | `automation_runs_hour` | 200 | 1,000 | 5,000 |
@@ -156,4 +157,4 @@ Mockup: [settings-billing.html](../../../design/mockups/settings-billing.html). 
 
 ## N. Readiness
 
-**M24 is built** with sample plans and Stripe in test mode (D191, D194, D195). Not yet tried with a real Stripe account. `[OPEN]`: plans, prices and limits; trial and grace length; tax handling (all before real charging); the country the business is registered in, which decides whether Stripe offers it an account (before real charging); whether to limit the number of records; whether a customer with add-ons should change plan or seats online: staff change the plan until then (D218, D223).
+**M24 is built** with sample plans and Stripe in test mode (D191, D194, D195). Not yet tried with a real Stripe account. `[OPEN]`: the limits of the plans; yearly prices; whether a business moves to the free plan by itself when its trial ends, and whether the free plan asks for a card (D254); trial and grace length; tax handling (all before real charging); the country the business is registered in, which decides whether Stripe offers it an account (before real charging); whether to limit the number of records; whether a customer with add-ons should change plan or seats online: staff change the plan until then (D218, D223).

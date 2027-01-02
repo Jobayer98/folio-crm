@@ -7213,3 +7213,16 @@ At `aeb9092` the owner asked to refresh the landing page and show illustrative m
 **Manual review.** At 320, 375, 768, 1024 and 1440 px, open `/` and switch between Pipeline (£28,600) and Forecast (£10,855). Follow Pricing. At three seats Starter is $0, at five Growth is $75 per month, and at eleven Business is $319 per month. Verify that 50 seats gives $1,450, that smaller plans explain their limits, and that the details link opens the billing questions. With reduced motion the artwork stays still. Get started still links to registration.
 
 **Scope.** Public marketing UI only. No migrations, dependencies, authenticated module calls, new events or changes to tenant access. The public browser tests check for unexpected API and third-party requests. OpenAPI generation, permission tests for new endpoints, breaking changes and Swagger checks are inapplicable. No full repository test run, production performance measurement or assistive technology session. No deployment. The owner requested a local commit of the landing-page changes. Separate billing edits are excluded.
+
+### 2027-01-02 · Waves 1 and 2 approved, plan prices (D254) · DONE
+
+The owner approved waves 1 and 2 (D240 to D253) and set the plan prices: 0, 15 and 29 USD. Changed: the plan file, two sentences on the billing page that said pricing is undecided, the tests of the plan file and of the plan list, and the documents. No migration, no API change, no dependency.
+
+| Check | Result |
+|---|---|
+| `node --test --test-concurrency=3` on the billing, `operator-plans`, `operator-plans-browser` and `operator-access` tests | First run: 105 of 128 pass. The admin site was not built, and `operator-plans` expected the old price of 0 in two places. After the build and with the new prices in that test, the two failed files pass: 21 of 21 and 14 of 14 |
+| Builds of API, worker and web; web type check; `pnpm docs:check` | Pass |
+| The other four test files that use the plan file (booking, import, feature access, suspended workspace) | 26 of 26 pass |
+| `pnpm lint` | Pass |
+
+Not done: the full suite, staging, the local database (it lacks recent migrations), a look at the two sentences in a browser, a real Stripe account. Open: plan limits, and how the free plan starts after a trial (D254).
