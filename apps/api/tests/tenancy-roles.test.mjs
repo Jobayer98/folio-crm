@@ -220,7 +220,8 @@ test("TC-TEN-013 custom roles", async (t) => {
     assert.equal(found.status, 200, JSON.stringify(found.body));
     assert.deepEqual([found.body.data.companies.length, found.body.data.deals.length], [1, 0]);
     const today = new Date().toISOString().slice(0, 10);
-    const dashboard = await call("GET", T.dashboard, { path: `${path(T.dashboard)}?from=2026-01-01&to=${today}`, as: holder });
+    const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+    const dashboard = await call("GET", T.dashboard, { path: `${path(T.dashboard)}?from=${yearAgo}&to=${today}`, as: holder });
     assert.equal(dashboard.status, 200, JSON.stringify(dashboard.body));
     assert.equal(dashboard.body.data.hasDeals, false);
     assert.equal(dashboard.body.data.openPipelineValue.count, 0);

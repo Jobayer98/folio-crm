@@ -239,7 +239,8 @@ test("TC-TEN-014 record shares", async (t) => {
     assert.equal((await call("GET", T.timeline, { path: `${path(T.timeline)}?targetType=deal&targetId=${sharedDeal}`, as: repD })).status, 404);
 
     const today = new Date().toISOString().slice(0, 10);
-    const dashboard = ok(await call("GET", T.dashboard, { path: `${path(T.dashboard)}?from=2026-01-01&to=${today}`, as: repC }), 200);
+    const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+    const dashboard = ok(await call("GET", T.dashboard, { path: `${path(T.dashboard)}?from=${yearAgo}&to=${today}`, as: repC }), 200);
     assert.equal(dashboard.openPipelineValue.count, 0, "reports follow the role scope only");
 
     const session = await fetch(`${base}/api/v1/auth/csrf`);
