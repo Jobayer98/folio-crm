@@ -4371,3 +4371,9 @@ The server runs its clean clone at `fa6cb78`. This avoids pushing local changes 
 **Alternatives and consequences.** A fixed price list would leave visitors to calculate totals. Reading the authenticated plan endpoint would require a different access policy. Public examples run locally in the browser, without identifying a workspace or starting checkout. Revisit the example when plan terms change. The demo sign-in flag, billing configuration, entitlements and deployment remain separate.
 
 **Status.** In review. The owner selected the illustrative prices. Final plan limits and yearly prices remain open.
+
+## D256 - Platform admin proxy access - 2027-01-02
+
+Status: In review. The owner requested removal of the IP restriction. Deployment needs separate approval.
+
+Remove the mandatory proxy network list from the optional admin release. Existing ADMIN_ALLOWED_IPS values will no longer restrict access after rollout. The API still checks the networks configured in Platform Settings, authentication, rate limits and role permissions. If the application list is empty or unavailable, anyone can reach sign-in and repeated attempts can lock accounts. This revises the proxy rule in D231 and the assumption in [deployment section 4.1](architecture/deployment.md#41-operator-console). Review that rule before rollout. D237 describes the original staging configuration.

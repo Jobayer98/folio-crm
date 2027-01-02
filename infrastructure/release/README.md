@@ -46,7 +46,6 @@ The console for your own staff is a site of its own and off by default. It has n
    | `OPERATOR_DB_PASSWORD` | A new random secret; `init-env.mjs` writes one, commented out |
    | `ADMIN_DOMAIN` | The host name, never the CRM's |
    | `ADMIN_ORIGIN` | Only when the HTTPS port is not 443: the exact URL, with the port |
-   | `ADMIN_ALLOWED_IPS` | Addresses or ranges administrators work from, separated by spaces, in quotes. Everybody else gets 403 |
    | `OPERATOR_BOOTSTRAP_EMAIL` | The first administrator's address |
    | `OPERATOR_EMAIL_DOMAINS` | Domains more administrators may be invited from. Empty allows none |
 
@@ -58,7 +57,11 @@ The console for your own staff is a site of its own and off by default. It has n
 4. `docker compose up -d --build --wait`. The first administrator gets one invitation, valid for 72 hours. On local and staging it is in Mailpit.
 5. Open the link, choose a password and enrol an authenticator. Then remove `OPERATOR_BOOTSTRAP_EMAIL`.
 
-When your address changes, update `ADMIN_ALLOWED_IPS` and run `docker compose up -d caddy`. On your own machine Docker shows every visitor as a private address, so the list protects nothing there. To switch the site off, remove `:compose.admin.yaml`, `OPERATOR_DB_PASSWORD` and `OPERATOR_BOOTSTRAP_EMAIL` (the API refuses to start with the last one alone), then run `docker compose up -d --remove-orphans`. Background: [deployment §4.1](../../docs/architecture/deployment.md#41-operator-console).
+The admin sign-in page accepts connections from any network. Anyone can attempt sign-in and repeated failures can lock a staff account. Use **Platform Settings ? Security ? Allowed networks** to restrict access in the application.
+
+For an existing installation, remove the unused `ADMIN_ALLOWED_IPS` entry from the release `.env`. After updating the release files, run `docker compose up -d --no-deps --force-recreate caddy` to load the new proxy configuration. Existing application network settings still apply.
+
+To switch the site off, remove `:compose.admin.yaml`, `OPERATOR_DB_PASSWORD` and `OPERATOR_BOOTSTRAP_EMAIL` (the API refuses to start with the last one alone), then run `docker compose up -d --remove-orphans`. Background: [deployment §4.1](../../docs/architecture/deployment.md#41-operator-console).
 
 **Locked out by the platform settings.** When the allowed networks or another security setting keep every administrator out, put the security settings back to their defaults on the server. Accounts and sessions stay, and the log keeps your reason:
 
@@ -66,7 +69,7 @@ When your address changes, update `ADMIN_ALLOWED_IPS` and run `docker compose up
 docker compose exec -e OPERATOR_REASON="why this is needed" api node apps/api/dist/operator-console/super-admin-command.js reset-security
 ```
 
-A Super Admin who lost the password or the authenticator uses `recover` instead, with `OPERATOR_EMAIL` as well. `ADMIN_ALLOWED_IPS` above is a list of its own, in front of this one.
+A Super Admin who lost the password or the authenticator uses `recover` instead, with `OPERATOR_EMAIL` as well.
 
 ## Demo data
 

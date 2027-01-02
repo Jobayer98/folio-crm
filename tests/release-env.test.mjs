@@ -97,7 +97,7 @@ test("original commands still work and re-running setup preserves existing setti
   assert.equal(server.settings().SMTP_HOST, "");
 });
 
-test("the platform admin site is off by default, and on only with a password, an address and allowed networks", (t) => {
+test("the platform admin site is off by default, and requires a password and domain but no proxy IP list", (t) => {
   const { init, render } = fixture(t);
   assert.equal(init("--env", "staging", "--domain", "crm.example.test").status, 0);
   const off = JSON.parse(render().stdout).services;
@@ -106,9 +106,9 @@ test("the platform admin site is off by default, and on only with a password, an
 
   const settings = {
     COMPOSE_FILE: "compose.yaml:compose.local.yaml:compose.admin.yaml", COMPOSE_PATH_SEPARATOR: ":",
-    OPERATOR_DB_PASSWORD: "test-only", ADMIN_DOMAIN: "admin.example.test", ADMIN_ALLOWED_IPS: "203.0.113.7 2001:db8::/48",
+    OPERATOR_DB_PASSWORD: "test-only", ADMIN_DOMAIN: "admin.example.test",
   };
-  for (const name of ["OPERATOR_DB_PASSWORD", "ADMIN_DOMAIN", "ADMIN_ALLOWED_IPS"]) {
+  for (const name of ["OPERATOR_DB_PASSWORD", "ADMIN_DOMAIN"]) {
     const refused = render({ ...settings, [name]: "" });
     assert.notEqual(refused.status, 0, `${name} is required`);
     assert.match(refused.stderr, new RegExp(name));
@@ -126,7 +126,11 @@ test("the platform admin site is off by default, and on only with a password, an
   assert.ok(!JSON.stringify(admin.environment).includes("test-only"));
   assert.ok(api.environment.TRUSTED_PROXIES.split(",").includes(admin.networks.internal.ipv4_address));
   for (const service of [api, worker]) assert.equal(service.environment.ADMIN_ORIGIN, "https://admin.example.test");
-  assert.equal(caddy.environment.ADMIN_ALLOWED_IPS, settings.ADMIN_ALLOWED_IPS);
+  assert.equal(caddy.environment.ADMIN_ALLOWED_IPS, undefined);
+  const proxy = readFileSync(new URL("../infrastructure/release/admin.caddy", import.meta.url), "utf8");
+  assert.doesNotMatch(proxy, /remote_ip|ADMIN_ALLOWED_IPS/);
+  assert.match(proxy, /reverse_proxy admin:3003/);
+  assert.equal(api.ports, undefined);
   assert.ok(caddy.volumes.some(({ target }) => target === "/etc/caddy/sites/admin.caddy"));
   const port = JSON.parse(render({ ...settings, ADMIN_ORIGIN: "https://admin.example.test:8443" }).stdout).services;
   assert.equal(port.api.environment.ADMIN_ORIGIN, "https://admin.example.test:8443");

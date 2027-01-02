@@ -7245,3 +7245,12 @@ Not done: the full suite, staging, the local database (it lacks recent migration
 | Chromium at 1440 and 390 px: home, pricing, and as the demo visitor home, deals, calendar, tickets, segments, reports | No errors, no overflow; the pricing page shows the three prices |
 
 Not checked: the plans in the platform admin, which needs a staff sign-in.
+
+## 2027-01-02 - Platform admin proxy access (D256, REVIEW)
+
+Baseline 45d83d8. Changed infrastructure/release/{admin.caddy,compose.admin.yaml,init-env.mjs,README.md}, tests/release-env.test.mjs and the decision, progress and review records. No deployment or changes to the API, data, authentication, permissions or application network settings.
+
+- node --test tests/release-env.test.mjs exited 0 (4 passed).
+- caddy validate --config /etc/caddy/admin.caddy --adapter caddyfile exited 0 in the pinned Caddy container with an isolated network and a test domain.
+- No API schema, migration or UI change. Live sign-in remains unverified pending approval. Review the deployment section 4.1 conflict and account lockout risk in D256.
+- After approved rollout open /login from a previously excluded network. Expect the sign-in page. Confirm anonymous users cannot view staff data, and any configured application network policy still applies.

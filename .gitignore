@@ -11,3 +11,7 @@ design/video
 !.env.infra.example
 infrastructure/release/backups/
 infrastructure/release/caddy-root.crt
+/tmp
+
+/resume
+/output

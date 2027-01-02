@@ -46,7 +46,6 @@ services:
   caddy:
     environment:
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN}
-      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:?set ADMIN_ALLOWED_IPS to the addresses administrators work from}
     volumes:
       - ./admin.caddy:/etc/caddy/sites/admin.caddy:ro
     depends_on:

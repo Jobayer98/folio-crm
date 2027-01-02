@@ -1,5 +1,4 @@
-# The platform admin site; compose.admin.yaml mounts it. Only the listed networks get past this proxy: anybody else could
-# lock an administrator out with wrong passwords. Certificates are still issued, as Caddy answers those checks itself.
+# The platform admin site is optional. The operator API enforces staff access and configured network policies.
 {$ADMIN_DOMAIN} {
 	{$CADDY_TLS}
 
@@ -15,17 +14,10 @@
 		-X-Powered-By
 	}
 
-	# The connection's own address, never one a header claims.
-	@allowed remote_ip {$ADMIN_ALLOWED_IPS}
-	handle @allowed {
-		request_body {
-			max_size 1MB
-		}
-		reverse_proxy admin:3003
+	request_body {
+		max_size 1MB
 	}
-	handle {
-		respond 403
-	}
+	reverse_proxy admin:3003
 
 	# Searches carry customer data in the query string.
 	log {

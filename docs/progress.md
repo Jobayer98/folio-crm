@@ -7,6 +7,7 @@ Status: Living document. Last updated 2027-01-02.
 | | |
 |---|---|
 | **Current milestone** | M10 Release preparation: the Docker release stack, backups, restore and demo data are done (D102, D103). M06 to M09 are done. Remaining chores are approved in advance ([autonomous delivery](governance/autonomous-delivery.md), D84) |
+| **REVIEW** | D256 removes the platform admin proxy IP list in the release files. Pending review and rollout. |
 | **Waiting on the owner** | Review Hostinger staging (D230). Production needs hosting confirmation, email, Identity decisions I-1 and I-2, backup storage, alerts and release approval. Decide whether to commit the `pnpm-workspace.yaml` release-age exemptions. See the [readiness checklist](governance/readiness-checklist.md#4-owner-decisions-in-the-order-they-block). |
 | **Next chore** | M22-C03, release to real customers ([plan](implementation-plan.md#build-order)), after the owner's approval and decisions. The owner tests M14 to M20 meanwhile (D151). M11 is built with a configurable waiting period, 30 days by default, until the owner decides W10 (D150). M10-C04: the owner deploys with `infrastructure/release` (D102) and chooses the email provider (D11) for it; review of D68 with its session-loading finding R-1 |
 | **Overall** | 9 of 11 milestones complete. 43 of 46 chores DONE, 1 in REVIEW (M10-C05) |
