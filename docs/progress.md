@@ -16,7 +16,7 @@ What a user can do today, locally: register, verify their email, sign in and out
 
 ## In flight
 
-**Wave 2 · DONE, approved 2027-01-02 (D254)** — Platform settings (M34-C18, D249), consent records (M25-C01, D250), segments (M27-C01, D251) and the known faults of wave 1 (D252). Migrations 0113 to 0115. On `dev`; on staging (`8026f5c`) since 2027-01-02, with segments and consent in the demo company ([review log](review-log.md), 2027-01-02).
+**Wave 2 · DONE, approved 2027-01-02 (D254)** — Platform settings (M34-C18, D249), consent records (M25-C01, D250), segments (M27-C01, D251) and the known faults of wave 1 (D252). Migrations 0113 to 0115. On `dev`; on staging (`8026f5c`) since 2027-01-02, with segments and consent in the demo company. Staging runs `fecffd0` with the three plan prices since 2027-01-02 ([review log](review-log.md), 2027-01-02).
 
 **Wave 1 · DONE, approved 2027-01-02 (D254)** — Two-step sign-in (D240), support access (D241), calendar and booking pages (D242, D246), team report (D243), webhooks (D244), and tickets with targets, queue and report (D245, D247, D248). Migrations 0102 to 0112. All merged from `integrate/wave-1` and tested against a real database and in a browser ([review log](review-log.md), 2027-01-01). The demo company has meetings and tickets. On staging since 2027-01-01.
 

@@ -7226,3 +7226,22 @@ The owner approved waves 1 and 2 (D240 to D253) and set the plan prices: 0, 15 a
 | `pnpm lint` | Pass |
 
 Not done: the full suite, staging, the local database (it lacks recent migrations), a look at the two sentences in a browser, a real Stripe account. Open: plan limits, and how the free plan starts after a trial (D254).
+
+### 2027-01-02 · Plan prices on staging (D254)
+
+**Staging.** `fecffd0`, after backup `folio-20270102T134123Z`. No new migration. The three plans were loaded with the plan file: 0, 15 and 29 USD, still marked as samples. Billing stays off there, with no subscriptions.
+
+**Two faults in tests that stopped GitHub, fixed.**
+
+| Where | Bug | Proof |
+|---|---|---|
+| `tenancy-roles`, `tenancy-shares` | They asked for a dashboard from 2026-01-01 until today, more than 366 days since today | 21 of 21 pass with the last 365 days |
+| `workspace.test.mjs` | The web server was stopped before the browser was closed, and waited for its connections: the job ran into its limit | Reproduced on Linux under load, after every step had passed. The browser closes first now |
+
+| Check | Result |
+|---|---|
+| GitHub run 53303654707, `39a6da8` (differs from `fecffd0` in one test file) | All six jobs pass |
+| Smoke test, public part | Pass. The signed-in part was not run |
+| Chromium at 1440 and 390 px: home, pricing, and as the demo visitor home, deals, calendar, tickets, segments, reports | No errors, no overflow; the pricing page shows the three prices |
+
+Not checked: the plans in the platform admin, which needs a staff sign-in.
